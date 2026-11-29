@@ -1,5 +1,5 @@
 diff --git a/packages/app/component-tests/timeline-virtualizer.spec.ts b/packages/app/component-tests/timeline-virtualizer.spec.ts
-index a460187..07fda66 100644
+index a46018732e9a3720764669e35a102b1e17a37df7..07fda66776a0e5b7bea9e85df25c3d012166e0d3 100644
 --- a/packages/app/component-tests/timeline-virtualizer.spec.ts
 +++ b/packages/app/component-tests/timeline-virtualizer.spec.ts
 @@ -187,8 +187,8 @@ for (const input of [
@@ -14,7 +14,7 @@ index a460187..07fda66 100644
        await expect(root.getByTestId("timeline-controls")).toHaveAttribute("data-pinned", "false")
      }
 diff --git a/packages/app/e2e/regression/settings.spec.ts b/packages/app/e2e/regression/settings.spec.ts
-index 6ff88fa..7e01a49 100644
+index 6ff88fae26d288efa84988199932110a7e0c5d93..7e01a4954d4578621e2ce0513062a728756f5580 100644
 --- a/packages/app/e2e/regression/settings.spec.ts
 +++ b/packages/app/e2e/regression/settings.spec.ts
 @@ -378,6 +378,8 @@ for (const [locale, dict] of [
@@ -35,7 +35,7 @@ index 6ff88fa..7e01a49 100644
        }
  
 diff --git a/packages/app/e2e/regression/timeline-geometry.spec.ts b/packages/app/e2e/regression/timeline-geometry.spec.ts
-index fe39295..bfd5c6e 100644
+index fe3929582afa2c6a1136128ac61a1cce72801008..bfd5c6e46059be4c5dce723bc7598085cc4af89e 100644
 --- a/packages/app/e2e/regression/timeline-geometry.spec.ts
 +++ b/packages/app/e2e/regression/timeline-geometry.spec.ts
 @@ -742,9 +742,7 @@ for (const input of [
@@ -115,7 +115,7 @@ index fe39295..bfd5c6e 100644
  
  test("groups consecutive sent prompts under the last one's meta line, with each bubble's actions beside it", async ({
 diff --git a/packages/app/e2e/regression/timeline-stream.spec.ts b/packages/app/e2e/regression/timeline-stream.spec.ts
-index f36cc81..0b0c65b 100644
+index f36cc8117b8fa0a53e2308a118fa1b125de03c2b..0b0c65bf0d59fbf2db60e8b0b39395e7ccfdc3f1 100644
 --- a/packages/app/e2e/regression/timeline-stream.spec.ts
 +++ b/packages/app/e2e/regression/timeline-stream.spec.ts
 @@ -873,6 +873,8 @@ test.describe("Working", () => {
@@ -149,7 +149,7 @@ index f36cc81..0b0c65b 100644
        await expect(trigger).toHaveAttribute("aria-expanded", "true")
        await expect(working).toBeVisible()
 diff --git a/packages/app/src/composer/editor/editor.tsx b/packages/app/src/composer/editor/editor.tsx
-index 45fc69a..ba98008 100644
+index 45fc69a2cb96d2da0a384954a0e14322ace95e7f..ba9800872643ba7262f19531731dfe1cb8a34f68 100644
 --- a/packages/app/src/composer/editor/editor.tsx
 +++ b/packages/app/src/composer/editor/editor.tsx
 @@ -116,8 +116,11 @@ export function ComposerEditor(props: ComposerEditorProps) {
@@ -167,7 +167,7 @@ index 45fc69a..ba98008 100644
    const [dock, setDock] = createSignal<HTMLElement>()
  
 diff --git a/packages/app/src/index.css b/packages/app/src/index.css
-index 0163e30..4422b00 100644
+index 0163e3082575bdad46e7877965ba8e7d60ccabc9..4422b00033f4bd232c3a018517a6bb1c826888e8 100644
 --- a/packages/app/src/index.css
 +++ b/packages/app/src/index.css
 @@ -90,8 +90,8 @@
@@ -182,7 +182,7 @@ index 0163e30..4422b00 100644
    [data-slot="session-timeline-scroll"] > .scroll-view__viewport {
      --session-timeline-fade-start: var(--session-timeline-inset, 0px);
 diff --git a/packages/app/src/providers/models/provider-group.tsx b/packages/app/src/providers/models/provider-group.tsx
-index b5ecb8c..c337aec 100644
+index b5ecb8c35d6c17003efda5ae2c6953438b272a36..c337aeca599cabc06eecdb2f6660490fc1d67a24 100644
 --- a/packages/app/src/providers/models/provider-group.tsx
 +++ b/packages/app/src/providers/models/provider-group.tsx
 @@ -1,9 +1,8 @@
@@ -212,10 +212,18 @@ index b5ecb8c..c337aec 100644
    return (
      <Switch>
 diff --git a/packages/app/src/runtime/i18n/en.ts b/packages/app/src/runtime/i18n/en.ts
-index e30ffdf..420c567 100644
+index e30ffdf8e384896ef5a2bd96aac85afff6b0d319..d11952ac01e1d79df07f690817c6d28b9a004b39 100644
 --- a/packages/app/src/runtime/i18n/en.ts
 +++ b/packages/app/src/runtime/i18n/en.ts
-@@ -1232,6 +1232,8 @@ export const dict = {
+@@ -834,6 +834,7 @@ export const dict = {
+   "sidebar.settings": "Settings",
+   "sidebar.help": "Help",
+   "sidebar.inbox.empty": "Sessions you work on will appear here",
++  "sidebar.inbox.grouping.menu": "Group sessions",
+   "sidebar.inbox.section.needsAttention": "Needs attention",
+   "sidebar.inbox.showMore": "Show more",
+   "sidebar.inbox.showLess": "Show less",
+@@ -1232,6 +1233,8 @@ export const dict = {
    "settings.general.row.terminalFont.description": "Customise the font used in the terminal",
    "settings.general.row.uiFont.title": "UI Font",
    "settings.general.row.uiFont.description": "Customise the font used throughout the interface",
@@ -224,8 +232,190 @@ index e30ffdf..420c567 100644
    "settings.general.row.mobileTitlebarBottom.title": "Bottom navigation",
    "settings.general.row.mobileTitlebarBottom.description": "Place the title bar at the bottom of the screen on mobile",
    "settings.general.row.showCustomAgents.title": "Show agent",
+diff --git a/packages/app/src/runtime/plugin/host-apis.tsx b/packages/app/src/runtime/plugin/host-apis.tsx
+index 479e51ae0b7b1ef216f9fcf1a0996c64ff388a4e..9773042df88a40a0c647863299662347f5258b49 100644
+--- a/packages/app/src/runtime/plugin/host-apis.tsx
++++ b/packages/app/src/runtime/plugin/host-apis.tsx
+@@ -720,12 +720,11 @@ export function createPluginAttachment(apis: HostApis) {
+     pane === "bottom" ? tabs.region(shellTab(session), "bottom", true) : sideOpened(session)
+ 
+   // Shows the pane a stored tab landed in.
+-  const reveal = (session: SessionRef, value: string, key: string) =>
+-    tabs.setRegion(
+-      shellTab(session),
+-      sessionTabPane(layout.panel.state(value), key) === "bottom" ? "bottom" : "side",
+-      true,
+-    )
++  const reveal = (session: SessionRef, value: string, key: string) => {
++    const pane = sessionTabPane(layout.panel.state(value), key) === "bottom" ? "bottom" : "side"
++    tabs.setRegion(shellTab(session), pane, true)
++    if (pane === "side" && narrow() && current()?.key === session.key) layout.setMobileSurface("utility")
++  }
+ 
+   // The keys a session tab's sessions go by: the session it shows and the one it routes.
+   const tabSessions = (tab: Tab) =>
+@@ -879,7 +878,6 @@ export function createPluginAttachment(apis: HostApis) {
+   }
+ 
+   const place = (key: string, session: SessionRef, value: string, options: BuiltinOpenOptions | undefined) => {
+-    const item = provider(key)
+     const placement = options?.tab ?? "open"
+ 
+     // An append adds the tab quietly: no selection, no region change, no preview replacement.
+@@ -898,13 +896,6 @@ export function createPluginAttachment(apis: HostApis) {
+     const transient = new Set(known.flatMap((entry) => (entry.tab.transient ? [entry.key] : [])))
+     const first = known.some((entry) => entry.key === key && entry.tab.first)
+     batch(() => {
+-      if (narrow() && !options?.background) {
+-        if (item?.value.mobile) selectMobile(session, `${item.plugin}:${item.value.id}`)
+-
+-        // A tab its panel does not list, or a transient one, stays unstored: the open only selects the panel's view.
+-        if (mountedSession(session) && !known.some((entry) => entry.key === key && !entry.tab.transient)) return
+-      }
+-
+       uncover(session, key)
+ 
+       // Pinned tabs are listed without being stored; opening one only selects it.
+@@ -913,7 +904,7 @@ export function createPluginAttachment(apis: HostApis) {
+       else layout.panel.open(value, key, transient, first)
+ 
+       // A background open keeps the narrow-screen view, but its tab still shows once the window is wide.
+-      if (!narrow() || options?.background) reveal(session, value, key)
++      if (!options?.background) reveal(session, value, key)
+     })
+   }
+ 
+@@ -939,7 +930,10 @@ export function createPluginAttachment(apis: HostApis) {
+       layout.panel.close(value, key)
+ 
+       // Closing the last tab closes the side region, which opens with a new tab next time.
+-      if (all.length === 1 && all[0] === key) tabs.setRegion(shellTab(session), "side", false)
++      if (all.length === 1 && all[0] === key) {
++        tabs.setRegion(shellTab(session), "side", false)
++        if (narrow() && current()?.key === session.key) layout.setMobileSurface("conversation")
++      }
+     })
+ 
+     if (view && tab && currentScreen) item?.value.close?.({ tab, session: view, screen: currentScreen })
+@@ -1223,7 +1217,12 @@ export function createPluginAttachment(apis: HostApis) {
+       },
+       side: {
+         opened: sideOpened,
+-        toggle: (session) => tabs.setRegion(shellTab(session), "side", !sideOpened(session)),
++        toggle: (session) => {
++          const opened = !sideOpened(session)
++          tabs.setRegion(shellTab(session), "side", opened)
++          if (!narrow() || current()?.key !== session.key) return
++          layout.setMobileSurface(opened ? "utility" : "conversation")
++        },
+         menu,
+         width: layout.panelWidth.get,
+         resize: layout.panelWidth.set,
+diff --git a/packages/app/src/runtime/plugin/panels.tsx b/packages/app/src/runtime/plugin/panels.tsx
+index ebce124c65d60d0efe2e3db6cea4a31e9786b7fe..bad02fb89afb6707ad6c75626aa2e70ffff420dc 100644
+--- a/packages/app/src/runtime/plugin/panels.tsx
++++ b/packages/app/src/runtime/plugin/panels.tsx
+@@ -14,7 +14,6 @@ import {
+   type JSX,
+ } from "solid-js"
+ import { Schema } from "effect"
+-import { createMediaQuery } from "@solid-primitives/media"
+ import {
+   SESSION_REVIEW_V2_SIDEBAR_WIDTH_DEFAULT,
+   SESSION_REVIEW_V2_SIDEBAR_WIDTH_MAX,
+@@ -243,16 +242,13 @@ export function createRegion(input: {
+     return entry ? paneOf(entry) : sessionTabPane(input.tabs().tabs(), key)
+   }
+ 
+-  // Narrow screens never select a transient tab: a stored one falls back like a missing tab.
+-  const desktop = createMediaQuery("(min-width: 768px)")
+-
+   const active = createMemo(() => {
+     const value = input.tabs().active()
+ 
+-    if (value && strip().some((entry) => entry.key === value && (desktop() || !entry.tab.transient))) return value
++    if (value && strip().some((entry) => entry.key === value)) return value
+ 
+     const eligible = strip().filter(
+-      (entry) => paneOf(entry) === "side" && entry.tab.fallback && (desktop() || !entry.tab.transient),
++      (entry) => paneOf(entry) === "side" && entry.tab.fallback,
+     )
+ 
+     return [
+@@ -290,10 +286,10 @@ export function createRegion(input: {
+       if (key && members.some((entry) => entry.key === key)) return key
+       const shown = input.tabs().tabs().selected?.[pane]
+ 
+-      if (shown && members.some((entry) => entry.key === shown && (desktop() || !entry.tab.transient))) return shown
++      if (shown && members.some((entry) => entry.key === shown)) return shown
+ 
+       if (pane !== "side") return members[0]?.key
+-      const eligible = members.filter((entry) => entry.tab.fallback && (desktop() || !entry.tab.transient))
++      const eligible = members.filter((entry) => entry.tab.fallback)
+ 
+       return [
+         ...eligible.filter((entry) => !entry.tab.pinned && !entry.tab.first),
+diff --git a/packages/app/src/runtime/plugin/side-region.tsx b/packages/app/src/runtime/plugin/side-region.tsx
+index 9ab0a7b3cd8696627ee530c4434f2fc271d0464c..634de7fd5d38e513bc8fd190e289a0d65c7addff 100644
+--- a/packages/app/src/runtime/plugin/side-region.tsx
++++ b/packages/app/src/runtime/plugin/side-region.tsx
+@@ -43,6 +43,7 @@ export function SideRegion(props: {
+   region: Region
+   sidebar: PanelSidebar
+   present?: boolean
++  open: Accessor<boolean>
+   size: Sizing
+   /**
+    * The width the contents keep, the side region's open width, which a close keeps as the far end of its travel. Set
+@@ -59,7 +60,7 @@ export function SideRegion(props: {
+   const { view, params } = useSessionLayout()
+ 
+   const isDesktop = createMediaQuery("(min-width: 768px)")
+-  const tabsOpen = createMemo(() => isDesktop() && view().side.opened())
++  const tabsOpen = createMemo(() => props.open())
+   const tabsVisible = createMemo(() => tabsOpen() || !!props.present)
+   // Once shown, the contents stay mounted while the region is hidden, so reopening doesn't rebuild them mid-flight.
+   const contentMounted = createMemo<boolean>((mounted) => mounted || tabsVisible(), false)
+@@ -79,6 +80,11 @@ export function SideRegion(props: {
+     if (props.region.pane("side").keys().length === 0 && props.region.newTabs("side").length === 0)
+       return ["split"] as const
+ 
++    if (!isDesktop()) {
++      const active = props.region.active()
++      return [active && props.region.paneOf(active) === "split" ? "split" : "side"] as const
++    }
++
+     return ["side", "split"] as const
+   })
+ 
+@@ -100,14 +106,14 @@ export function SideRegion(props: {
+   })
+ 
+   return (
+-    <Show when={isDesktop() && !!params.id}>
++    <Show when={!!params.id}>
+       <aside
+         ref={setRoot}
+         id="review-panel"
+         data-focus-scope
+         tabIndex={-1}
+         aria-label={language.t("session.panel.reviewAndFiles")}
+-        aria-hidden={!tabsOpen()}
++        aria-hidden={!tabsVisible()}
+         data-focused={props.region.focus.focused() || undefined}
+         class="relative h-full shrink-0 min-w-0 flex overflow-hidden bg-v2-background-bg-base rounded-[10px] shadow-[var(--v2-elevation-raised)] outline-none"
+         classList={{ "flex-1": tabsVisible() }}
+@@ -120,7 +126,7 @@ export function SideRegion(props: {
+           <div
+             data-slot="session-review-content"
+             class="h-full flex shrink-0 contain-strict"
+-            style={{ width: `var(--panel-hold-width, ${props.contentWidth()})` }}
++            style={{ width: isDesktop() ? `var(--panel-hold-width, ${props.contentWidth()})` : "100%" }}
+           >
+             <div
+               ref={stack}
 diff --git a/packages/app/src/session/composer/composer-lane.tsx b/packages/app/src/session/composer/composer-lane.tsx
-index 540b622..8b3f0a2 100644
+index 540b6224764523ed80d5b7235f4dedb4dcf649be..8b3f0a2b856ab8d3aed9ca871826d84c4bd71d40 100644
 --- a/packages/app/src/session/composer/composer-lane.tsx
 +++ b/packages/app/src/session/composer/composer-lane.tsx
 @@ -3,7 +3,7 @@ import { useLanguage } from "@/runtime/i18n/language"
@@ -257,8 +447,332 @@ index 540b622..8b3f0a2 100644
        classList={{
          "justify-start": alignment() === "start",
          "justify-center": alignment() === "center",
+diff --git a/packages/app/src/session/screen-layout.ts b/packages/app/src/session/screen-layout.ts
+index cf61045cbdf8590349b3f52e0058bc38cba6af2a..5d86ca9f3a339ef46e7a726ae3f35d2419c70d07 100644
+--- a/packages/app/src/session/screen-layout.ts
++++ b/packages/app/src/session/screen-layout.ts
+@@ -26,7 +26,7 @@ export function createSessionScreenLayout(
+ ) {
+   const size = createSizing()
+   const view = session.layout.view
+-  const tabsOpen = createMemo(() => session.isDesktop() && view().side.opened() && !!session.identity.params.id)
++  const tabsOpen = createMemo(() => view().side.opened() && !!session.identity.params.id)
+ 
+   const sized = createMemo(() => {
+     const entry = input.panel()
+diff --git a/packages/app/src/session/screen.tsx b/packages/app/src/session/screen.tsx
+index fa9b866dce1cabee2ecff00d8cde4c5d5b0dfb4a..e2724a3b13e74559e4c3e8caf330ac493d55abef 100644
+--- a/packages/app/src/session/screen.tsx
++++ b/packages/app/src/session/screen.tsx
+@@ -1,7 +1,6 @@
+ import {
+   batch,
+   ErrorBoundary,
+-  For,
+   Show,
+   Match,
+   Switch,
+@@ -18,14 +17,12 @@ import { ResizeHandle } from "@opencode/ui/resize-handle"
+ import type { BackgroundTask, MountedSession, SessionScreen } from "@opencode/plugin/gui"
+ import { MessageTimeline } from "@/session/timeline/message-timeline"
+ import { ComposerDropzone } from "@/composer/dropzone"
+-import { useSettings } from "@/settings/model"
+ import type { SessionModel } from "@/session/model"
+ import { SESSION_PANEL_WIDTH_MIN } from "@/session/session-panel-width"
+ import { useLayout } from "@/shell/state/layout"
+ import { SessionPanelFrame } from "@/session/session-frame"
+ import { createWebLinks, PluginLinks } from "@/runtime/plugin/render"
+-import { createPanelSidebar, createRegion, MobilePanel } from "@/runtime/plugin/panels"
+-import { createMobileViews, MobileViewTabs } from "@/runtime/plugin/mobile"
++import { createPanelSidebar, createRegion } from "@/runtime/plugin/panels"
+ import { usePluginAttachment } from "@/runtime/plugin/host-apis"
+ import { createMountedSession, type ScreenPrompt } from "@/runtime/plugin/mounted-session"
+ import { useUsageExceededDialogs } from "./usage-exceeded-dialogs"
+@@ -43,7 +40,7 @@ import { TimelineSearchBar } from "./timeline/search-bar"
+ import { createTimelineQuote, TimelineQuote } from "./timeline/quote"
+ import { createTimelineQuoteHighlight } from "./timeline/quote-highlight"
+ import { ActiveSessionComposerRegion, createActiveSessionRegion } from "./composer/region"
+-import { SessionIdentityHeader, SessionLocation } from "./session-identity-header"
++import { SessionIdentityHeader } from "./session-identity-header"
+ import { SessionHeaderDrag, windowDragEnabled } from "./header/drag-area"
+ import { usePlatform } from "@/runtime/platform/platform"
+ import { useServer } from "@/runtime/server/current"
+@@ -80,10 +77,9 @@ function SessionScreenContent(props: {
+   const session = props.session
+   const language = useLanguage()
+   const attachment = usePluginAttachment()
+-  const settings = useSettings()
+   const server = useServer()
++  const shellLayout = useLayout()
+   const isDesktop = session.isDesktop
+-  const bottomMobileTabs = () => settings.general.mobileTitlebarPosition() === "bottom"
+   const sidebar = createPanelSidebar()
+ 
+   const region = createRegion({
+@@ -97,6 +93,7 @@ function SessionScreenContent(props: {
+     // Closing the last tab closes the side region, which opens with a new tab next time. It slides shut as the toggle
+     // closes it.
+     onEmptied: () => {
++      if (!isDesktop()) return shellLayout.setMobileSurface("conversation")
+       if (!session.layout.view().side.opened()) return
+       session.layout.view().side.toggle()
+     },
+@@ -104,8 +101,6 @@ function SessionScreenContent(props: {
+   })
+ 
+   onCleanup(attachment.region(region))
+-  const mobile = createMobileViews()
+-
+   const bottomTabs = createMemo(() => region.pane("bottom").keys().length > 0)
+   const bottomOpen = createMemo(() => bottomTabs() && session.layout.view().bottom.opened())
+ 
+@@ -123,12 +118,11 @@ function SessionScreenContent(props: {
+   const screen = createSessionScreenLayout(session, {
+     wide: region.wide,
+     panel: region.pane("side").selected,
+-    widths: useLayout().panelWidth,
++    widths: shellLayout.panelWidth,
+   })
+ 
+-  const mobileView = attachment.mobile.current
+-
+-  const conversationVisible = createMemo(() => isDesktop() || mobileView() === "session")
++  const mobileUtilityOpen = createMemo(() => !isDesktop() && shellLayout.mobileSurface() === "utility")
++  const conversationVisible = createMemo(() => isDesktop() || !mobileUtilityOpen())
+ 
+   const timeline = createSessionTimelineInteraction(session, conversationVisible)
+ 
+@@ -141,24 +135,11 @@ function SessionScreenContent(props: {
+ 
+   const messagesReady = timeline.ready
+ 
+-  const [store, setStore] = createStore<{
+-    timelineScrollbarHidden: boolean
+-    mobileCached: string[]
+-  }>({
++  const [store, setStore] = createStore({
+     timelineScrollbarHidden: false,
+-    mobileCached: [],
+   })
+ 
+-  const sideVisible = createMemo(() => isDesktop() && screen.side.open())
+-
+-  const location = {
+-    directory: () => session.data.info()?.location.directory,
+-    project: createMemo(() => {
+-      const info = session.data.info()
+-
+-      return info ? server.ctx.projects.forSession(info) : undefined
+-    }),
+-  }
++  const sideVisible = createMemo(() => (isDesktop() ? screen.side.open() : mobileUtilityOpen()))
+ 
+   // The chat keeps its open width as the far end of a close's travel.
+   const chatOpenWidth = createMemo<string>((previous) => (sideVisible() ? screen.panel.width() : previous), "100%")
+@@ -206,10 +187,15 @@ function SessionScreenContent(props: {
+   })
+ 
+   // The pinned header toggle tabs in the chat's order, so a settled open panel shows its own copy in its strip.
+-  const toggleInPanel = createMemo(() => sideVisible() && sideMotion.openAtRest())
++  const toggleInPanel = createMemo(() => sideVisible() && (!isDesktop() || sideMotion.openAtRest()))
+ 
+   const hideTimelineScrollbar = () => setStore("timelineScrollbarHidden", true)
+ 
++  const toggleSide = () => {
++    if (isDesktop()) return region.toggle()
++    shellLayout.setMobileSurface(mobileUtilityOpen() ? "conversation" : "utility")
++  }
++
+   const revealTimelineScrollbar = (event: Event) => {
+     if (!store.timelineScrollbarHidden) return
+ 
+@@ -217,22 +203,6 @@ function SessionScreenContent(props: {
+     setStore("timelineScrollbarHidden", false)
+   }
+ 
+-  const mobileEntry = createMemo(() => {
+-    const key = mobileView()
+-
+-    return key === "session" ? undefined : mobile.find(key)
+-  })
+-
+-  // Narrow-screen views that ask to stay mounted once shown, e.g. a terminal that keeps its shell's screen.
+-  createEffect(() => {
+-    const entry = mobileEntry()
+-
+-    if (isDesktop() || !entry?.mobile.cached || store.mobileCached.includes(entry.key)) return
+-    setStore("mobileCached", (keys) => [...keys, entry.key])
+-  })
+-
+-  const cachedViews = createMemo(() => store.mobileCached.flatMap((key) => mobile.find(key) ?? []))
+-
+   const composer = createActiveSessionRegion({
+     session,
+     screen,
+@@ -302,7 +272,7 @@ function SessionScreenContent(props: {
+         <PluginLinks session={own()} active={active()}>
+           <MessageTimeline
+             active={active()}
+-            hideHeader={!isDesktop()}
++            hideHeader={false}
+             registerHeaderGap={registerHeaderGap}
+             session={source}
+             view={own()}
+@@ -330,7 +300,7 @@ function SessionScreenContent(props: {
+                 onClick={hideTimelineScrollbar}
+               >
+                 <SessionReviewToggle
+-                  onToggle={region.toggle}
++                  onToggle={toggleSide}
+                   glyph={(fill) => {
+                     sideGlyph = fill
+                     paintSideGlyph(sideMotion.closed())
+@@ -359,23 +329,6 @@ function SessionScreenContent(props: {
+     (sessionID) => server.ctx.data.session.message.list(sessionID),
+   )
+ 
+-  const mobileTabs = () => (
+-    <Show when={session.identity.sessionKey()} keyed>
+-      {(_key) => (
+-        <MobileViewTabs
+-          bottom={bottomMobileTabs()}
+-          screen={props.screen}
+-          views={mobile}
+-          region={region}
+-          current={mobileView()}
+-          session={props.view()}
+-          sidebar={sidebar}
+-          onSelect={attachment.mobile.select}
+-        />
+-      )}
+-    </Show>
+-  )
+-
+   const sessionPanelContent = () => (
+     <>
+       <ComposerDropzone
+@@ -384,26 +337,7 @@ function SessionScreenContent(props: {
+         identity={session.layout.tabKey}
+       />
+       <TimelineQuote controller={quote} />
+-      <Show when={!isDesktop() && !!session.identity.params.id && !bottomMobileTabs()}>{mobileTabs()}</Show>
+-      {/* Narrow screens hide the timeline header, so the session's location gets its own bar. */}
+-      <Show when={!isDesktop() && !!session.identity.params.id && mobileView() === "session"}>
+-        <div
+-          data-slot="session-location-bar"
+-          class="flex h-9 shrink-0 items-center border-b border-v2-border-border-base px-2"
+-        >
+-          <SessionLocation
+-            project={location.project()}
+-            directory={location.directory()}
+-            compact={!!session.data.info()?.parentID}
+-            context={{
+-              get session() {
+-                return props.view()
+-              },
+-              screen: props.screen,
+-            }}
+-          />
+-        </div>
+-      </Show>
++
+       {/* Surface query errors without suspending session metadata while messages load. */}
+       <Show when={timeline.resource.error}>
+         {(error) => {
+@@ -411,42 +345,7 @@ function SessionScreenContent(props: {
+         }}
+       </Show>
+       <div class="relative isolate flex-1 min-h-0 overflow-hidden">
+-        <Show when={!isDesktop() && session.identity.params.id}>
+-          <For each={cachedViews()}>
+-            {(entry) => (
+-              <div
+-                class="absolute inset-0"
+-                classList={{ invisible: mobileView() !== entry.key }}
+-                inert={mobileView() !== entry.key || undefined}
+-              >
+-                <MobilePanel
+-                  screen={props.screen}
+-                  entry={entry}
+-                  view={props.view()}
+-                  sidebar={sidebar}
+-                  visible={mobileView() === entry.key}
+-                  open={() => region.openFor(entry.plugin)}
+-                />
+-              </div>
+-            )}
+-          </For>
+-        </Show>
+         <Switch>
+-          <Match when={!isDesktop() && mobileEntry()?.mobile.cached}>
+-            <></>
+-          </Match>
+-          <Match when={!isDesktop() && session.identity.params.id ? mobileEntry() : undefined}>
+-            {(entry) => (
+-              <MobilePanel
+-                screen={props.screen}
+-                entry={entry()}
+-                view={props.view()}
+-                sidebar={sidebar}
+-                visible
+-                open={() => region.openFor(entry().plugin)}
+-              />
+-            )}
+-          </Match>
+           <Match when={session.identity.params.id}>
+             <Show when={isDesktop() && !messagesReady()}>
+               <SessionIdentityHeader sessionID={session.identity.params.id ?? ""} session={session.data.info()} />
+@@ -472,7 +371,7 @@ function SessionScreenContent(props: {
+           )}
+         </Show>
+       </div>
+-      <Show when={!isDesktop() && !!session.identity.params.id && bottomMobileTabs()}>{mobileTabs()}</Show>
++
+     </>
+   )
+ 
+@@ -485,6 +384,8 @@ function SessionScreenContent(props: {
+             class="relative z-10 min-w-0 shrink-0 flex flex-col min-h-0 h-full flex-1 md:flex-none"
+             data-slot="session-chat-panel"
+             data-scrollbar-hidden={store.timelineScrollbarHidden}
++            inert={!isDesktop() && mobileUtilityOpen() || undefined}
++            style={{ display: !isDesktop() && mobileUtilityOpen() ? "none" : undefined }}
+             onPointerMove={revealTimelineScrollbar}
+             onPointerDown={revealTimelineScrollbar}
+             on:wheel={{ passive: true, handleEvent: revealTimelineScrollbar }}
+@@ -525,7 +426,9 @@ function SessionScreenContent(props: {
+                 !sideMotion.present()
+                   ? // Out of the row, so a closed panel takes no space or gap.
+                     "absolute inset-y-0 end-0 w-0 [content-visibility:hidden]"
+-                  : "relative flex-1"
++                  : isDesktop()
++                    ? "relative flex-1"
++                    : "relative w-full flex-1"
+               }`}
+             >
+               <div
+@@ -541,8 +444,9 @@ function SessionScreenContent(props: {
+                       region={region}
+                       sidebar={sidebar}
+                       present={sideMotion.present()}
++                      open={sideVisible}
+                       size={screen.size}
+-                      contentWidth={screen.side.contentWidth}
++                      contentWidth={() => (isDesktop() ? screen.side.contentWidth() : "100%")}
+                       drag={drag}
+                       toggle={
+                         <div
+@@ -551,7 +455,7 @@ function SessionScreenContent(props: {
+                           onPointerDown={hideTimelineScrollbar}
+                           onClick={hideTimelineScrollbar}
+                         >
+-                          <SessionReviewToggle onToggle={region.toggle} />
++                          <SessionReviewToggle onToggle={toggleSide} />
+                         </div>
+                       }
+                     />
 diff --git a/packages/app/src/session/session-panel-width.test.ts b/packages/app/src/session/session-panel-width.test.ts
-index 15af222..2de0d97 100644
+index 15af22204665cab24689b9c7778ad1037e078cd2..2de0d9719f845c24bc711c75408394ababa423a0 100644
 --- a/packages/app/src/session/session-panel-width.test.ts
 +++ b/packages/app/src/session/session-panel-width.test.ts
 @@ -14,6 +14,8 @@ test.each([
@@ -271,7 +785,7 @@ index 15af222..2de0d97 100644
    ["skips clamping before the layout is measured", 1600, undefined, false, false, 1600],
    ["lets a dragged width leave the side pane its hard minimum, split diffs included", 1600, 1700, true, true, 1380],
 diff --git a/packages/app/src/session/session-panel-width.ts b/packages/app/src/session/session-panel-width.ts
-index 6ed74af..23a3193 100644
+index 6ed74af4efea3bd0b99b3a375235765e96046c8e..23a3193aa04b50baee04a67440cf42f13b5bb762 100644
 --- a/packages/app/src/session/session-panel-width.ts
 +++ b/packages/app/src/session/session-panel-width.ts
 @@ -20,21 +20,47 @@ const REVIEW_PANE_WIDTH_FIT = 480
@@ -327,7 +841,7 @@ index 6ed74af..23a3193 100644
  
  // A panel with a side width of its own: the chat panel takes the rest of the row, keeping at least its minimum.
 diff --git a/packages/app/src/session/timeline/interaction.ts b/packages/app/src/session/timeline/interaction.ts
-index 3b7205a..04fe79a 100644
+index 3b7205a2dfb356515a88a4c9ac2f201f1e07926d..04fe79a9fa823d39516783c511a2efa031574284 100644
 --- a/packages/app/src/session/timeline/interaction.ts
 +++ b/packages/app/src/session/timeline/interaction.ts
 @@ -385,7 +385,7 @@ export function createSessionTimelineInteraction(session: SessionModel, visible:
@@ -340,7 +854,7 @@ index 3b7205a..04fe79a 100644
        const next = Math.round((entry.borderBoxSize[0]?.blockSize ?? 0) * dpr) / dpr
  
 diff --git a/packages/app/src/session/timeline/message-timeline.tsx b/packages/app/src/session/timeline/message-timeline.tsx
-index 96f462f..7c83deb 100644
+index 96f462fd2622d6bed1eec58696ff8a45fb0b2d19..7c83debbe610c099704efb3bcf805351b4d9f89f 100644
 --- a/packages/app/src/session/timeline/message-timeline.tsx
 +++ b/packages/app/src/session/timeline/message-timeline.tsx
 @@ -537,8 +537,8 @@ function MessageTimelineView(
@@ -364,7 +878,7 @@ index 96f462f..7c83deb 100644
                <div data-component="session-working" role="status">
                  <TextShimmer text={language.t("session.timeline.working")} active />
 diff --git a/packages/app/src/session/timeline/virtualizer.tsx b/packages/app/src/session/timeline/virtualizer.tsx
-index 009a4aa..2967a13 100644
+index 009a4aa148da0c19b5fb2fc622a99f4fe51c7578..2967a13f360a2dca877c47ff16e52748616b9633 100644
 --- a/packages/app/src/session/timeline/virtualizer.tsx
 +++ b/packages/app/src/session/timeline/virtualizer.tsx
 @@ -153,11 +153,9 @@ export function createTimelineVirtualizer(input: Input) {
@@ -383,7 +897,7 @@ index 009a4aa..2967a13 100644
    const entry = cache.get(ownerSessionKey)
    const cached = entry?.presentationKey === input.presentationKey?.() ? entry : undefined
 diff --git a/packages/app/src/settings/appearance/appearance.tsx b/packages/app/src/settings/appearance/appearance.tsx
-index c406494..69cc2f6 100644
+index c406494ce5abec1af6d6085dd95ca8bfe01bbda8..69cc2f6f29e2c890762be53771f2d28435ec92d1 100644
 --- a/packages/app/src/settings/appearance/appearance.tsx
 +++ b/packages/app/src/settings/appearance/appearance.tsx
 @@ -1,4 +1,5 @@
@@ -586,8 +1100,36 @@ index c406494..69cc2f6 100644
  
              <Show when={appearance.zoom.available()}>
                <SettingsRow
+diff --git a/packages/app/src/settings/general/interface-mode.tsx b/packages/app/src/settings/general/interface-mode.tsx
+index ad1a1c40a9bbc4fdc049debfe1faec8652322d98..0c64556324dd59eb4857a8ab4916c96f8c3d8416 100644
+--- a/packages/app/src/settings/general/interface-mode.tsx
++++ b/packages/app/src/settings/general/interface-mode.tsx
+@@ -1,4 +1,5 @@
+ import { For, Show, createUniqueId } from "solid-js"
++import { createMediaQuery } from "@solid-primitives/media"
+ import { Icon } from "@opencode/ui/icon"
+ import { Select } from "@opencode/ui/select"
+ import { useLanguage } from "@/runtime/i18n/language"
+@@ -101,6 +102,8 @@ function TabLayoutSetting() {
+   const language = useLanguage()
+   const settings = useSettings()
+   const id = createUniqueId()
++  const mobile = createMediaQuery("(max-width: 767px)")
++  const available = () => modes.filter((mode) => !mobile() || mode.layout !== "horizontal")
+ 
+   return (
+     <SettingsRow
+@@ -110,7 +113,7 @@ function TabLayoutSetting() {
+     >
+       <fieldset data-component="interface-mode" data-action="settings-tab-layout">
+         <legend class="sr-only">{language.t("settings.general.row.interfaceMode.title")}</legend>
+-        <For each={modes}>
++        <For each={available()}>
+           {(mode) => (
+             <label
+               data-slot="interface-mode-option"
 diff --git a/packages/app/src/settings/model.tsx b/packages/app/src/settings/model.tsx
-index f3c2484..3df004e 100644
+index f3c2484b6a798db2a65a22e57695f01bcb58d85f..2feb5f7f9873f0a7270e41d85786db1e3c881b04 100644
 --- a/packages/app/src/settings/model.tsx
 +++ b/packages/app/src/settings/model.tsx
 @@ -351,7 +351,7 @@ function withFallback<T>(read: () => T | undefined, fallback: T) {
@@ -599,7 +1141,7 @@ index f3c2484..3df004e 100644
    return platform === "desktop" && (channel === "local" || channel === "dev")
  }
  
-@@ -397,6 +397,16 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
+@@ -397,8 +397,19 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
        void document.fonts?.load(`440 13px ${mono}`).catch(() => undefined)
      })
  
@@ -615,17 +1157,58 @@ index f3c2484..3df004e 100644
 +
      const reduceMotion = withFallback(() => store.appearance?.reduceMotion, defaultSettings.appearance.reduceMotion)
      const systemReducedMotion = createMediaQuery("(prefers-reduced-motion: reduce)")
++    const mobile = createMediaQuery("(max-width: 767px)")
  
+     // Motion styles key off this attribute instead of the media query so the setting can override the system.
+     createEffect(() => {
+@@ -530,6 +541,7 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
+           const prototype = sidebarOrganize() === "consolidated"
+ 
+           if (prototype && (store.appearance?.navigation === "list" || stored === "inbox")) return "vertical"
++          if (mobile() && stored === "horizontal") return "vertical"
+ 
+           return stored
+         }),
 diff --git a/packages/app/src/shell/shell.tsx b/packages/app/src/shell/shell.tsx
-index 5f9d2ed..d3e86f9 100644
+index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..e49029ed2ecd81646cfd74e3e9819e45ef58750e 100644
 --- a/packages/app/src/shell/shell.tsx
 +++ b/packages/app/src/shell/shell.tsx
-@@ -28,12 +28,16 @@ import {
+@@ -1,11 +1,14 @@
+-import { Show, startTransition, Suspense, type ParentProps } from "solid-js"
++import { createEffect, on, onCleanup, Show, startTransition, Suspense, type ParentProps } from "solid-js"
+ import { createStore } from "solid-js/store"
+ import { createMediaQuery } from "@solid-primitives/media"
+ import { ResizeHandle } from "@opencode/ui/resize-handle"
++import { Icon } from "@opencode/ui/icon"
++import { Mark } from "@opencode/ui/logo"
+ import { useDialog } from "@opencode/ui/context/dialog"
+ import { prefersReducedMotion } from "@opencode/ui/motion"
+ import { Titlebar } from "@/shell/titlebar/titlebar"
+ import { usePlatform } from "@/runtime/platform/platform"
++import { registerAndroidEditingNavigation } from "@/runtime/platform/android-editing"
+ import { ToastRegion } from "@/shell/notifications/toast"
+ import { createTipToasts } from "@/tips/model"
+ import { useDeepLinks } from "@/shell/deep-links/deep-links"
+@@ -17,8 +20,9 @@ import { PluginSlot } from "@/runtime/plugin/render"
+ import { COMMAND_SEARCH_ID, useCommand } from "@/shell/commands/command"
+ import { useLanguage } from "@/runtime/i18n/language"
+ import { useGlobal } from "@/runtime/server/runtime"
+-import { useServers } from "@/runtime/server/registry"
++import { ServerConnection, useServers } from "@/runtime/server/registry"
+ import { useTabs } from "@/shell/tabs/tabs"
++import { useProjectStart } from "@/home/projects/start"
+ import {
+   CollapsedSidebarToggle,
+   collapsedSidebarToggleEnd,
+@@ -27,13 +31,19 @@ import {
+ } from "@/shell/sidebar-toggle"
  import { createPanelMotion, guardClosingFocus, panelOpacity, setPanelResizing } from "@/shell/panel-motion"
  import { createSidebarPeek } from "@/shell/sidebar-peek"
++import { useCurrentRoute, useLayout } from "@/shell/state/layout"
  import { windowDragEnabled } from "@/session/header/drag-area"
 +// Injected by the Android build (frontend/android/sources.mjs); a no-op on every other platform.
 +import { installAndroidBack } from "@/runtime/platform/android-back"
++import { uuid } from "@opencode/util/uuid"
  
  type SidebarPose = { closed: number; peek: number | undefined }
  
@@ -637,549 +1220,568 @@ index 5f9d2ed..d3e86f9 100644
    const platform = usePlatform()
    const settings = useSettingsSurface()
    const preferences = useSettings()
-diff --git a/packages/app/src/shell/titlebar/titlebar.tsx b/packages/app/src/shell/titlebar/titlebar.tsx
-index 5267a4c..a250e48 100644
---- a/packages/app/src/shell/titlebar/titlebar.tsx
-+++ b/packages/app/src/shell/titlebar/titlebar.tsx
-@@ -123,7 +123,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
-   const location = useLocation()
+@@ -43,7 +53,10 @@ export default function Layout(props: ParentProps) {
+   const global = useGlobal()
+   const servers = useServers()
+   const tabs = useTabs()
++  const projectStart = useProjectStart()
    const mobile = createMediaQuery("(max-width: 767px)")
-   const bottom = createMemo(() => mobile() && settings.general.mobileTitlebarPosition() === "bottom")
--  const mobileTop = createMemo(() => platform.platform === "web" && mobile() && !bottom())
-+  const mobileTop = createMemo(() => platform.platform !== "desktop" && mobile() && !bottom())
++  const layout = useLayout()
++  const route = useCurrentRoute()
  
-   const mac = createMemo(() => platform.platform === "desktop" && platform.os === "macos")
-   const windows = createMemo(() => platform.platform === "desktop" && platform.os === "windows")
-@@ -224,7 +224,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
-       }}
-       style={{
-         height:
--          platform.platform === "web"
-+          platform.platform !== "desktop"
-             ? bottom()
-               ? "calc(28px + max(8px, var(--shell-safe-area-bottom, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))))"
-               : mobileTop()
-@@ -768,8 +768,15 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
-                         "ps-3.5": windows() && !props.verticalTabs,
-                       }}
-                     >
--                      <Show when={(windows() || linux()) && !hideVerticalTitlebar()}>
--                        <WindowsAppMenu command={command} platform={platform} />
-+                      <Show
-+                        when={(windows() || linux() || platform.platform === "android") && !hideVerticalTitlebar()}
-+                      >
-+                        <WindowsAppMenu
-+                          command={command}
-+                          platform={platform}
-+                          menuPlatform={platform.platform === "android" ? "android" : "windows"}
-+                          actionEnabled={platform.platform === "android" ? platform.androidMenuActionEnabled : undefined}
-+                        />
-                       </Show>
-                       <Show when={windows() && props.verticalTabs}>
-                         <SidebarToggle />
-@@ -990,6 +997,14 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
-                                       <Show when={actionInSidebarHeader()} fallback={<div class="flex-1" />}>
-                                         <div class="min-w-0 flex-1">{firstSidebarAction()}</div>
-                                       </Show>
-+                                      <Show when={platform.platform === "android"}>
-+                                        <WindowsAppMenu
-+                                          command={command}
-+                                          platform={platform}
-+                                          menuPlatform="android"
-+                                          actionEnabled={platform.androidMenuActionEnabled}
-+                                        />
-+                                      </Show>
-                                       <SidebarToggle handoff="out" />
-                                     </div>
-                                   </Show>
-diff --git a/packages/gui-plugins/src/context/i18n/en.ts b/packages/gui-plugins/src/context/i18n/en.ts
-index 24cfd5c..80f23b0 100644
---- a/packages/gui-plugins/src/context/i18n/en.ts
-+++ b/packages/gui-plugins/src/context/i18n/en.ts
-@@ -28,4 +28,7 @@ export default {
-   "export.success.description": "Saved session to {{filename}}",
-   "export.failed.title": "Failed to export session",
-   "export.failed.description": "An error occurred while exporting the session",
-+  "history.loading": "Loading the full history…",
-+  "history.failed": "Could not load the full history",
-+  "history.retry": "Retry",
- }
-diff --git a/packages/gui-plugins/src/context/i18n/zh.ts b/packages/gui-plugins/src/context/i18n/zh.ts
-index c7a6853..258e524 100644
---- a/packages/gui-plugins/src/context/i18n/zh.ts
-+++ b/packages/gui-plugins/src/context/i18n/zh.ts
-@@ -28,4 +28,7 @@ export default {
-   "export.failed.title": "导出会话失败",
-   "export.failed.description": "导出会话时发生错误",
-   "usage.toggle": "切换会话上下文",
-+  "history.loading": "正在加载完整历史…",
-+  "history.failed": "无法加载完整历史",
-+  "history.retry": "重试",
- }
-diff --git a/packages/gui-plugins/src/context/i18n/zht.ts b/packages/gui-plugins/src/context/i18n/zht.ts
-index 9687843..0bb9c27 100644
---- a/packages/gui-plugins/src/context/i18n/zht.ts
-+++ b/packages/gui-plugins/src/context/i18n/zht.ts
-@@ -28,4 +28,7 @@ export default {
-   "export.failed.title": "匯出工作階段失敗",
-   "export.failed.description": "匯出工作階段時發生錯誤",
-   "usage.toggle": "切換工作階段上下文",
-+  "history.loading": "正在載入完整歷史…",
-+  "history.failed": "無法載入完整歷史",
-+  "history.retry": "重試",
- }
-diff --git a/packages/gui-plugins/src/context/tab.tsx b/packages/gui-plugins/src/context/tab.tsx
-index 1117a3b..0326667 100644
---- a/packages/gui-plugins/src/context/tab.tsx
-+++ b/packages/gui-plugins/src/context/tab.tsx
-@@ -1,4 +1,4 @@
--import { createMemo, createSignal, on, onCleanup, For, Show } from "solid-js"
-+import { createEffect, createMemo, createSignal, on, onCleanup, For, Show } from "solid-js"
- import type { JSX } from "solid-js"
- import { makeEventListener } from "@solid-primitives/event-listener"
- import { checksum } from "@opencode/util/encode"
-@@ -106,6 +106,71 @@ export default function SessionContextTab(props: { session: MountedSession }) {
-     { equals: same },
-   )
+   createTipToasts()
  
-+  // The panel is the transcript view, so it reads the whole history rather than the timeline's first page: the
-+  // last `system` notice (system prompt) and older frames sit before that page. `loadMore(all)` drains every page
-+  // and publishes once; the recent page stays on screen while it runs, and a failure keeps it with a reason.
-+  const [history, setHistory] = createSignal<"idle" | "loading" | "done" | "failed">("idle")
-+  const [historyError, setHistoryError] = createSignal<string>()
-+  // The raw-message list starts folded: after the full-history read it holds one row per message, and the section
-+  // exists to inspect a row, not to render the whole transcript.
-+  const [rawOpen, setRawOpen] = createSignal(false)
-+  // The session this tab belongs to, and the one it already drained. `message.sync` resets the store's cursor on a
-+  // transcript refresh, so "still has older pages" can turn true again; the marker keeps that from draining twice,
-+  // and the explicit retry is the only second attempt. No abort: the client's `loadMore` joins an in-flight read,
-+  // and a settled cursor is itself the "already drained" mark, so a rebuilt panel does not re-read either.
-+  let historySession: string | undefined
-+  let historyTried: string | undefined
-+
-+  const loadHistory = (id: string) => {
-+    if (historyTried === id) return
-+    historyTried = id
-+    setHistory("loading")
-+    setHistoryError(undefined)
-+    const store = data().session
-+    void store.message
-+      .loadMore(id, { all: true })
-+      .then(() => setHistory("done"))
-+      .catch((error: unknown) => {
-+        setHistory("failed")
-+        setHistoryError(error instanceof Error ? error.message : String(error))
-+      })
+@@ -61,16 +74,67 @@ export default function Layout(props: ParentProps) {
+     tabsPanel: undefined,
+   })
+ 
+-  const verticalTabs = () => preferences.appearance.tabLayout() !== "horizontal" && !mobile()
++  const verticalTabs = () => preferences.appearance.tabLayout() !== "horizontal"
+ 
+   const organizedSidebar = () =>
+     preferences.appearance.tabLayout() === "vertical" && preferences.general.sidebarOrganize() !== "list"
+ 
+-  const toggleSidebar = () => preferences.appearance.setSidebarOpen(!preferences.appearance.sidebarOpen())
++  const sidebarOpen = () => (mobile() ? layout.mobileSurface() === "navigation" : preferences.appearance.sidebarOpen())
++  const sidebarWidth = () => (mobile() ? Math.min(344, window.innerWidth * 0.88) : state.tabsWidth)
++  const closeMobileSurfaces = () => layout.setMobileSurface("conversation")
++  onCleanup(
++    registerAndroidEditingNavigation(() => {
++      if (layout.mobileSurface() === "navigation") closeMobileSurfaces()
++    }),
++  )
++  const toggleSidebar = () => {
++    if (!mobile()) return preferences.appearance.setSidebarOpen(!preferences.appearance.sidebarOpen())
++    layout.setMobileSurface(sidebarOpen() ? "conversation" : "navigation")
 +  }
 +
-+  // Retry is explicit: a failed attempt leaves the reason on screen until this clears the marker.
-+  const retryHistory = () => {
-+    const id = props.session.id
-+    if (!id) return
-+    historyTried = undefined
-+    loadHistory(id)
-+  }
-+
-+  // Drain once per session, as soon as its first page is in the store and older pages remain. `messageLoading`
-+  // belongs to the timeline's own paging, so it is deliberately not a trigger. The session-change reset happens in
-+  // this same run, before the drain decision, so the two can never race into a second read.
 +  createEffect(
-+    on(
-+      () => {
-+        const id = props.session.id
-+        if (!id) return
-+        const store = data().session
-+        return [id, store.message.list(id).length > 0, store.message.more(id)] as const
-+      },
-+      (value) => {
-+        if (!value) return
-+        const [id, ready, more] = value
-+        if (historySession !== id) {
-+          historySession = id
-+          historyTried = undefined
-+          setHistoryError(undefined)
-+          setHistory("idle")
-+        }
-+        if (!ready || !more) return
-+        if (historyTried === id) return
-+        loadHistory(id)
-+      },
-+    ),
++    on(route, () => {
++      if (mobile()) closeMobileSurfaces()
++    }, { defer: true }),
++  )
++  createEffect(
++    on(mobile, (value) => {
++      if (!value) closeMobileSurfaces()
++    }),
 +  )
 +
-   const usd = createMemo(
-     () =>
-       new Intl.NumberFormat(i18n.locale(), {
-@@ -393,15 +458,48 @@ export default function SessionContextTab(props: { session: MountedSession }) {
-       }
-     >
-       <div data-slot="session-usage-content" class="px-4 pt-4 pb-6 flex flex-col gap-6 md:px-6 md:pb-10 md:gap-10">
-+        <Show when={historyError()}>
-+          {(reason) => (
-+            <div data-slot="session-context-history-error" class="flex flex-col gap-1 rounded-md border border-border-base bg-surface-base px-3 py-2">
-+              <div class="text-12-regular text-text-danger-base">{ctx.t("history.failed")}</div>
-+              <div class="text-12-regular text-text-weak">{reason()}</div>
-+              <div>
-+                <Button size="small" variant="ghost" class="px-2" onClick={retryHistory}>
-+                  {ctx.t("history.retry")}
-+                </Button>
-+              </div>
-+            </div>
-+          )}
-+        </Show>
++  const startupHome = route().type === "home"
++  let startupDone = false
++  createEffect(() => {
++    if (startupDone || !startupHome || platform.platform !== "android" || !mobile()) return
++    if (route().type !== "home") {
++      // A notification, deep link or explicit navigation that wins the startup race cancels the launcher-draft policy.
++      startupDone = true
++      return
++    }
++    const next = projectStart.target()
 +
-         <div class="grid grid-cols-1 @[32rem]:grid-cols-2 gap-4">
-           <For each={stats}>
-             {(stat) => <Show when={stat.value()}>{(value) => <Stat label={ctx.t(stat.label)} value={value()} />}</Show>}
-           </For>
-         </div>
- 
-+        <Show when={history() === "loading"}>
-+          <div data-slot="session-context-history-loading" class="text-12-regular text-text-weak">
-+            {ctx.t("history.loading")}
-+          </div>
-+        </Show>
++    if (next.type === "loading") return
++    startupDone = true
++    if (next.type === "reconnect") return
 +
-         <div class="flex flex-col gap-2">
-           <div class="flex items-center justify-between">
--            <div class="text-12-regular text-text-weak">{ctx.t("rawMessages.title")}</div>
-+            {/* Section-level fold: the raw rows are an inspection view, so the whole list mounts on demand instead
-+                of rendering one accordion item per message (hundreds after the full-history read). */}
-+            <button
-+              type="button"
-+              aria-expanded={rawOpen()}
-+              aria-controls="session-context-raw-messages"
-+              data-slot="session-context-raw-messages-toggle"
-+              class="flex min-w-0 items-center gap-1 rounded-sm text-text-weak hover:text-text-base focus-visible:outline-none"
-+              onClick={() => setRawOpen((open) => !open)}
-+            >
-+              <Icon name={rawOpen() ? "chevron-down" : "chevron-right"} size="small" class="shrink-0" />
-+              <span class="truncate text-12-regular">{ctx.t("rawMessages.title")}</span>
-+              <span class="shrink-0 text-12-regular text-text-faint tabular-nums">{messages().length}</span>
-+            </button>
-             <Button
-               size="small"
-               variant="ghost"
-@@ -415,13 +513,17 @@ export default function SessionContextTab(props: { session: MountedSession }) {
-               <span>{ctx.t("export.session")}</span>
-             </Button>
-           </div>
--          <Accordion multiple>
--            <For each={messages()}>
--              {(message) => (
--                <RawMessage message={message} onRendered={() => dispatchScroll(contentChanged)} time={formatter().time} />
--              )}
--            </For>
--          </Accordion>
-+          <Show when={rawOpen()}>
-+            <div id="session-context-raw-messages">
-+              <Accordion multiple>
-+                <For each={messages()}>
-+                  {(message) => (
-+                    <RawMessage message={message} onRendered={() => dispatchScroll(contentChanged)} time={formatter().time} />
-+                  )}
-+                </For>
-+              </Accordion>
-+            </div>
-+          </Show>
-         </div>
-       </div>
-     </div>
-diff --git a/packages/ui/src/components/image-preview.tsx b/packages/ui/src/components/image-preview.tsx
-index aed607f..b141102 100644
---- a/packages/ui/src/components/image-preview.tsx
-+++ b/packages/ui/src/components/image-preview.tsx
-@@ -70,6 +70,14 @@ export interface ImagePreviewProps {
- 
- const STEP = Math.SQRT2
- 
-+// How long a second tap may follow the first, and how far apart the two may be, for them to count as
-+// a double tap.
-+const DOUBLE_TAP_WINDOW = 300
-+const DOUBLE_TAP_DISTANCE = 24
++    const server = ServerConnection.key(next.connection)
++    const project =
++      next.type === "new" ? next.project : global.serverCtx(server)?.projects.unique()[0]
 +
-+// How far a press may travel and still count as a tap.
-+const TAP_SLOP = 8
++    if (!project) return
++    const existing = tabs.store.find(
++      (tab) => tab.type === "draft" && tab.server === server && tab.directory === project.worktree,
++    )
 +
- // How far up from its bottom edge a video keeps its own controls, whose drag scrubs rather than pans.
- const CONTROLS = 56
++    if (existing) return tabs.select(existing)
++    global.serverCtx(server)?.projects.touch(project.worktree)
++    void tabs.newDraft({ server, directory: project.worktree, draftID: uuid() })
++  })
  
-@@ -144,6 +152,21 @@ export function ImagePreview(props: ImagePreviewProps) {
-   const followEvent = { type: "follow" as const, zoomed: false }
-   const movedEvent = { type: "pointer.moved" as const, pointerId: 0 }
- 
-+  // The fingers on the body, in client coordinates: one drags the zoomed picture, two pinch it. The
-+  // preview follows them from the first touch, so a pinch that starts at the fitted size reads too.
-+  const pointers = new Map<number, { id: number; x: number; y: number }>()
-+  // The zoom a pinch started from, and the spread between the fingers then, so the picture follows
-+  // the fingers instead of jumping to the new spread.
-+  let pinch: { distance: number; zoom: ZoomView } | undefined
-+  // A press that is still down, so a press that travelled is not read as a tap.
-+  let pressed: { id: number; x: number; y: number } | undefined
-+  // A completed tap, used to recognise a double tap. Set on release, never on press: a pinch or a
-+  // drag also starts with a press, and must not arm the second tap of a double tap.
-+  let tap: { at: number; x: number; y: number } | undefined
-+  // A double tap on a touch host also fires the browser's own double click, which would zoom the
-+  // picture a second time; the tap owns the gesture and the click is skipped.
-+  let tapped = false
-+
-   const percent = createMemo(() => new Intl.NumberFormat(i18n.locale(), { style: "percent", maximumFractionDigits: 0 }))
- 
-   const dispatchFlight = (event: PreviewFlightEvent) => {
-@@ -537,12 +560,17 @@ export function ImagePreview(props: ImagePreviewProps) {
-   )
- 
-   // From the center of the box zoom is measured in: the window's for an image, the frame's for a video.
--  const point = (event: MouseEvent) => {
-+  const anchor = (x: number, y: number) => {
-     const rect = (props.video ? image : viewport).getBoundingClientRect()
- 
--    return { x: event.clientX - rect.left - rect.width / 2, y: event.clientY - rect.top - rect.height / 2 }
-+    return { x: x - rect.left - rect.width / 2, y: y - rect.top - rect.height / 2 }
+   // How far closed the docked sidebar is, and how far in its peek has it, undefined while it isn't peeking.
+   const sidebar: SidebarPose = {
+-    closed: preferences.appearance.sidebarOpen() ? 0 : 1,
++    closed: sidebarOpen() ? 0 : 1,
+     peek: undefined,
    }
  
-+  const point = (event: MouseEvent) => anchor(event.clientX, event.clientY)
-+
-+  // The distance between two points, for the spread between the fingers of a pinch.
-+  const spread = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y)
-+
-   const measure = () => {
-     natural.width = image instanceof HTMLImageElement ? image.naturalWidth : image.width
-     natural.height = image instanceof HTMLImageElement ? image.naturalHeight : image.height
-@@ -583,12 +611,60 @@ export function ImagePreview(props: ImagePreviewProps) {
-   const detail = (event: MouseEvent) => {
-     if (!interactive()) return
- 
-+    // The browser's own double click follows a touch double tap, and would zoom the picture twice.
-+    if (tapped) {
-+      tapped = false
-+
-+      return
-+    }
-+
-     if (scaleSpring.target > 1) return ease(FIT_VIEW)
-     ease(zoomAt(goal(), detailScale(fitRatio), point(event), bounds))
+@@ -115,29 +179,29 @@ export default function Layout(props: ParentProps) {
    }
  
-   const press = (event: PointerEvent, target: PanTarget | "content", onBackdrop: boolean) => {
-     if (!interactive()) return
-+
-+    pointers.set(event.pointerId, { id: event.pointerId, x: event.clientX, y: event.clientY })
-+    pressed = { id: event.pointerId, x: event.clientX, y: event.clientY }
-+
-+    // A second finger turns the gesture into a pinch: the picture scales about the fingers' midpoint.
-+    if (pointers.size === 2) {
-+      const [a, b] = [...pointers.values()]
-+
-+      pinch = { distance: spread(a, b), zoom: view() }
-+      // The pinch owns the picture now, so the first finger's drag ends with it.
-+      dispatchZoom({ type: "pointer.cancel", pointerId: a.id })
-+      event.preventDefault()
-+      panElement(target === "content" ? "viewport" : target).setPointerCapture(event.pointerId)
-+
-+      return
-+    }
-+
-+    // A second tap zooms the picture: a touch host has no double click of its own to rely on.
-+    if (
-+      event.pointerType !== "mouse" &&
-+      tap &&
-+      performance.now() - tap.at < DOUBLE_TAP_WINDOW &&
-+      spread(tap, { x: event.clientX, y: event.clientY }) < DOUBLE_TAP_DISTANCE
-+    ) {
-+      tap = undefined
-+      pressed = undefined
-+      tapped = true
-+      // The browser's own double click follows; it must not zoom the picture a second time.
-+      window.setTimeout(() => (tapped = false), DOUBLE_TAP_WINDOW * 2)
-+      event.preventDefault()
-+      panElement(target === "content" ? "viewport" : target).setPointerCapture(event.pointerId)
-+
-+      if (goal().scale > 1) ease(FIT_VIEW)
-+      else ease(zoomAt(goal(), detailScale(fitRatio), anchor(event.clientX, event.clientY), bounds))
-+
-+      return
-+    }
-+
-+    // A tap that is older than the double tap window cannot pair with the next one.
-+    if (tap && performance.now() - tap.at >= DOUBLE_TAP_WINDOW) tap = undefined
-+
-     dispatchZoom({
-       type: "pointer.down",
-       pointerId: event.pointerId,
-@@ -606,6 +682,33 @@ export function ImagePreview(props: ImagePreviewProps) {
+   const sidebarMotion = createPanelMotion({
+-    open: preferences.appearance.sidebarOpen,
++    open: sidebarOpen,
+     // The aside's real width moves main's edge with the sidebar's; its contents keep their width, pinned to that edge.
+     paint: (closed) => {
+       sidebar.closed = closed
+       const aside = state.tabsAside
  
-   // The hot path of a pan: no layout reads, and no Solid writes once the pan has moved.
-   const pan = (event: PointerEvent) => {
-+    if (pinch) {
-+      // The pinch owns the picture: its spread drives the scale, about the fingers' midpoint.
-+      const [a, b] = [...pointers.values()]
-+
-+      if (!a || !b || !pinch.distance) return
-+
-+      pointers.set(event.pointerId, { id: event.pointerId, x: event.clientX, y: event.clientY })
-+
-+      const midpoint = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
-+      const next = zoomAt(
-+        pinch.zoom,
-+        pinch.zoom.scale * (spread(a, b) / pinch.distance),
-+        anchor(midpoint.x, midpoint.y),
-+        bounds,
-+      )
-+
-+      follow(next.scale, next.x, next.y)
-+
-+      return
-+    }
-+
-+    // A press that travelled is not a tap, and the tap before it cannot pair with the next press.
-+    if (pressed?.id === event.pointerId && spread(pressed, { x: event.clientX, y: event.clientY }) > TAP_SLOP) {
-+      pressed = undefined
-+      tap = undefined
-+    }
-+
-     if (!selectPanPointer(untrack(zoom), event.pointerId)) return
+-      if (aside) aside.style.width = `${state.tabsWidth * (1 - closed)}px`
++      if (aside) aside.style.width = `${sidebarWidth() * (1 - closed)}px`
  
-     // The button came up without a pointerup reaching the preview, so this is a hover, not a drag.
-@@ -626,8 +729,46 @@ export function ImagePreview(props: ImagePreviewProps) {
-     )
-   }
+       // Dims the contents, background included, as they leave and brightens them as they arrive.
+       paintSidebarContents()
+       paintCollapsedSlots(closed)
+     },
+     // The contents slide by their own width, which a peek widens past the docked sidebar's.
+-    measure: () => measureSidebarToggles((state.tabsMount?.offsetWidth ?? state.tabsWidth) * sidebarHidden()),
++    measure: () => measureSidebarToggles((state.tabsMount?.offsetWidth ?? sidebarWidth()) * sidebarHidden()),
+     // A dock from a peek already shows the sidebar, so reduced motion has nothing to fade in.
+     element: () => (peek.handedOff() ? undefined : state.tabsPanel),
+-    distance: () => state.tabsWidth,
++    distance: () => sidebarWidth(),
+   })
  
--  const release = (event: PointerEvent) => dispatchZoom({ type: "pointer.up", pointerId: event.pointerId })
--  const cancel = (event: PointerEvent) => dispatchZoom({ type: "pointer.cancel", pointerId: event.pointerId })
-+  const release = (event: PointerEvent) => {
-+    pointers.delete(event.pointerId)
+   const peek = createSidebarPeek({
+-    enabled: verticalTabs,
+-    available: () => verticalTabs() && !preferences.appearance.sidebarOpen() && !sidebarMotion.present(),
+-    open: preferences.appearance.sidebarOpen,
++    enabled: () => verticalTabs() && !mobile(),
++    available: () => verticalTabs() && !mobile() && !sidebarOpen() && !sidebarMotion.present(),
++    open: sidebarOpen,
+     aside: () => state.tabsAside,
+     panel: () => state.tabsPanel,
+     paint: (shown) => {
+@@ -149,7 +213,7 @@ export default function Layout(props: ParentProps) {
+ 
+   guardClosingFocus({
+     root: () => state.tabsAside,
+-    closing: () => !preferences.appearance.sidebarOpen() && sidebarMotion.present(),
++    closing: () => !sidebarOpen() && sidebarMotion.present(),
+     // The toggle that reopens the sidebar, outside it.
+     target: () =>
+       [...document.querySelectorAll<HTMLElement>('button[aria-controls="vertical-tabs-sidebar"]')].find(
+@@ -211,6 +275,82 @@ export default function Layout(props: ParentProps) {
+   const bottomTitlebar = () => mobile() && preferences.general.mobileTitlebarPosition() === "bottom"
+   const dragInset = () => windowDragEnabled(platform) && !mobile()
+ 
++  const utilityRoute = () => route().type === "draft" || route().type === "session"
++  let swipe: { x: number; y: number; id: number } | undefined
 +
-+    // A press that stayed put is a tap, and two quick taps zoom the picture. A mouse has a double
-+    // click of its own, so only a touch arms the next tap.
-+    if (pressed?.id === event.pointerId) {
-+      if (event.pointerType !== "mouse") tap = { at: performance.now(), x: event.clientX, y: event.clientY }
-+      pressed = undefined
-+    }
++  const swipeBlocked = (target: EventTarget | null, dx: number, startX: number) => {
++    if (!(target instanceof Element)) return true
++    const utilityReturn = dx > 0 && layout.mobileSurface() === "utility" && startX <= 32
++    if (!utilityReturn && target.closest('input, textarea, [contenteditable], [role="dialog"], [role="menu"], [data-shell-swipe-ignore]'))
++      return true
++    if (!utilityReturn && target.closest('#terminal-panel, [data-component="server-browser"]')) return true
++    const floating = target.closest("[data-floating-overlay]")
++    if (floating && !target.closest('[data-slot="vertical-tabs-panel"], [data-slot="mobile-utility-empty"]')) return true
 +
-+    if (pointers.size < 2) {
-+      pinch = undefined
-+
-+      // Dropping from two fingers to one continues the drag from where that finger is now.
-+      const remaining = [...pointers.entries()][0]
-+
-+      if (remaining && view().scale > 1) {
-+        dispatchZoom({
-+          type: "pointer.down",
-+          pointerId: remaining[0],
-+          button: 0,
-+          target: props.video ? "video" : "viewport",
-+          onBackdrop: false,
-+          zoomed: true,
-+        })
-+        cursor.x = remaining[1].x
-+        cursor.y = remaining[1].y
++    let element: Element | null = target
++    while (element) {
++      if (element instanceof HTMLElement && element.dataset.scrollable !== undefined) {
++        const horizontal = element.scrollWidth > element.clientWidth + 1
++        if (!utilityReturn && horizontal && ((dx < 0 && element.scrollLeft + element.clientWidth < element.scrollWidth - 1) || (dx > 0 && element.scrollLeft > 1)))
++          return true
 +      }
++      element = element.parentElement
 +    }
 +
-+    dispatchZoom({ type: "pointer.up", pointerId: event.pointerId })
++    return false
 +  }
-+  const cancel = (event: PointerEvent) => {
-+    pointers.delete(event.pointerId)
 +
-+    if (pressed?.id === event.pointerId) pressed = undefined
-+    if (pointers.size < 2) pinch = undefined
-+
-+    dispatchZoom({ type: "pointer.cancel", pointerId: event.pointerId })
++  const touchStart = (event: TouchEvent) => {
++    const touch = event.changedTouches[0]
++    if (!mobile() || !touch || event.touches.length !== 1 || swipe) {
++      swipe = undefined
++      return
++    }
++    swipe = { x: touch.clientX, y: touch.clientY, id: touch.identifier }
 +  }
- 
-   if (props.video) {
-     const video = props.video
-diff --git a/packages/ui/src/components/provider-icon.tsx b/packages/ui/src/components/provider-icon.tsx
-index bc21bd7..c8621f2 100644
---- a/packages/ui/src/components/provider-icon.tsx
-+++ b/packages/ui/src/components/provider-icon.tsx
-@@ -1,7 +1,10 @@
- import type { Component, JSX } from "solid-js"
- import { createMemo, splitProps } from "solid-js"
- import sprite from "./provider-icons/sprite.svg"
--import { iconNames } from "./provider-icons/types"
-+import extraSprite from "./provider-icons/extra.svg?no-inline"
-+import { isExtraProviderIcon, resolveProviderIcon } from "./provider-icons/resolve"
 +
-+export { resolveProviderIcon } from "./provider-icons/resolve"
- 
- export type ProviderIconProps = JSX.SVGElementTags["svg"] & {
-   id: string
-@@ -9,12 +12,12 @@ export type ProviderIconProps = JSX.SVGElementTags["svg"] & {
- 
- /** Whether a provider has its own icon. Others fall back to a generic one, which callers may prefer to leave out. */
- export function hasProviderIcon(id: string) {
--  return iconNames.some((name) => name === id)
-+  return resolveProviderIcon(id) !== undefined
- }
- 
- export const ProviderIcon: Component<ProviderIconProps> = (props) => {
-   const [local, rest] = splitProps(props, ["id", "class", "classList"])
--  const resolved = createMemo(() => (hasProviderIcon(local.id) ? local.id : "synthetic"))
-+  const resolved = createMemo(() => resolveProviderIcon(local.id))
- 
++  const touchEnd = (event: TouchEvent) => {
++    const start = swipe
++    swipe = undefined
++    const touch = [...event.changedTouches].find((item) => item.identifier === start?.id)
++    if (!start || !touch) return
++    const dx = touch.clientX - start.x
++    const dy = touch.clientY - start.y
++    if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.5 || swipeBlocked(event.target, dx, start.x)) return
++
++    if (dx > 0) {
++      if (layout.mobileSurface() === "utility") return closeMobileSurfaces()
++      if (layout.mobileSurface() === "conversation") return layout.setMobileSurface("navigation")
++      return
++    }
++
++    if (layout.mobileSurface() === "navigation") return closeMobileSurfaces()
++    if (layout.mobileSurface() === "conversation" && utilityRoute()) layout.setMobileSurface("utility")
++  }
++
++  const touchCancel = () => {
++    swipe = undefined
++  }
++
++  const escapeMobileNavigation = (event: KeyboardEvent) => {
++    if (event.key !== "Escape" || !mobile() || layout.mobileSurface() !== "navigation") return
++    event.preventDefault()
++    closeMobileSurfaces()
++  }
++
++  // Terminal and browser surfaces may stop propagation for their own touch input. Shell navigation is a
++  // viewport-level gesture, so claim the event in capture order and let swipeBlocked arbitrate the content.
++  document.addEventListener("touchstart", touchStart, { capture: true })
++  document.addEventListener("touchend", touchEnd, { capture: true })
++  document.addEventListener("touchcancel", touchCancel, { capture: true })
++  document.addEventListener("keydown", escapeMobileNavigation, { capture: true })
++  onCleanup(() => {
++    document.removeEventListener("touchstart", touchStart, { capture: true })
++    document.removeEventListener("touchend", touchEnd, { capture: true })
++    document.removeEventListener("touchcancel", touchCancel, { capture: true })
++    document.removeEventListener("keydown", escapeMobileNavigation, { capture: true })
++  })
++
    return (
-     <svg
-@@ -25,7 +28,7 @@ export const ProviderIcon: Component<ProviderIconProps> = (props) => {
-         [local.class ?? ""]: !!local.class,
+     <div
+       class="relative bg-v2-background-bg-deep flex-1 min-h-0 min-w-0 flex flex-col select-none [&_input]:select-text [&_textarea]:select-text [&_[contenteditable]]:select-text"
+@@ -234,7 +374,15 @@ export default function Layout(props: ParentProps) {
+           : "max(0px, calc(8px - var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))))",
        }}
      >
--      <use href={`${sprite}#${resolved()}`} />
-+      <use href={`${isExtraProviderIcon(resolved()) ? extraSprite : sprite}#${resolved() ?? "synthetic"}`} />
-     </svg>
-   )
- }
-diff --git a/packages/ui/src/i18n/en.ts b/packages/ui/src/i18n/en.ts
-index 28e9af9..ee45a82 100644
---- a/packages/ui/src/i18n/en.ts
-+++ b/packages/ui/src/i18n/en.ts
-@@ -266,6 +266,7 @@ const source = {
-   "ui.textField.copied": "Copied",
+-      <Titlebar verticalTabs={verticalTabs() ? { mount: state.tabsMount } : undefined} />
++      <Titlebar
++        verticalTabs={
++          verticalTabs()
++            ? {
++                mount: () => state.tabsMount,
++              }
++            : undefined
++        }
++      />
+       <div class="relative flex flex-1 min-h-0 min-w-0 flex-row">
+         {/* The empty inset above the panels moves the window, as the titlebar does. */}
+         <Show when={dragInset()}>
+@@ -245,27 +393,70 @@ export default function Layout(props: ParentProps) {
+             data-tauri-drag-region
+           />
+         </Show>
++        <Show when={mobile() && sidebarMotion.present()}>
++          <button
++            type="button"
++            data-slot="mobile-navigation-scrim"
++            aria-label={language.t("command.sidebar.toggle")}
++            class="absolute inset-0 z-30 cursor-default bg-black/30"
++            onClick={closeMobileSurfaces}
++          />
++        </Show>
++        <Show when={mobile() && layout.mobileSurface() === "utility" && route().type === "draft"}>
++          <div
++            data-slot="mobile-utility-empty"
++            data-floating-overlay
++            class="absolute inset-0 z-50 flex flex-col bg-v2-background-bg-base"
++          >
++            <div class="flex h-12 shrink-0 items-center gap-1 border-b border-v2-border-border-base px-2">
++              <div class="flex h-8 items-center rounded-[6px] bg-v2-background-bg-deep px-3 text-13-medium text-v2-text-text-base">
++                {language.t("session.tab.new")}
++              </div>
++              <div class="flex-1" />
++              <button
++                type="button"
++                aria-label={language.t("common.close")}
++                class="flex size-8 items-center justify-center rounded-[6px] text-v2-icon-icon-muted hover:bg-v2-background-bg-deep"
++                onClick={closeMobileSurfaces}
++              >
++                <Icon name="layout-right-full" />
++              </button>
++            </div>
++            <div class="flex flex-1 flex-col items-center justify-center gap-5 px-8 text-center">
++              <Mark class="w-14 opacity-10" />
++              <div class="max-w-56 text-14-regular text-v2-text-text-weak">{language.t("home.sessions.empty.description")}</div>
++            </div>
++          </div>
++        </Show>
+         <Show when={verticalTabs()}>
+           <aside
+             id="vertical-tabs-sidebar"
+             data-slot="vertical-tabs-sidebar"
+             data-focus-scope
+-            data-state={preferences.appearance.sidebarOpen() ? "open" : "closed"}
++            data-state={sidebarOpen() ? "open" : "closed"}
+             data-peek={peek.shown() ? "" : undefined}
++            role={mobile() && sidebarOpen() ? "dialog" : undefined}
++            aria-modal={mobile() && sidebarOpen() ? "true" : undefined}
++            aria-label={mobile() && sidebarOpen() ? language.t("titlebar.tabs") : undefined}
++            tabIndex={mobile() && sidebarOpen() ? -1 : undefined}
+             style={{
+               "--sidebar-peek-width": peek.shown()
+                 ? `calc(${state.tabsWidth}px + var(--shell-inline-inset, 8px))`
+-                : `${state.tabsWidth}px`,
++                : `${sidebarWidth()}px`,
+             }}
+             ref={(element) => setState("tabsAside", element)}
+-            class="relative z-10 h-full min-h-0 shrink-0"
++            class="h-full min-h-0 shrink-0"
++            classList={{
++              "absolute inset-y-0 start-0 z-40": mobile(),
++              "relative z-10": !mobile(),
++            }}
+           >
+             {/* Skipped rather than display: none or inert, so neither direction restyles the sidebar's contents and
+                   a reopen reuses their layout. */}
+             <div
+               ref={(element) => setState("tabsPanel", element)}
+               data-slot="vertical-tabs-panel"
+-              data-floating-overlay={peek.shown() ? "" : undefined}
++              data-floating-overlay={peek.shown() || mobile() ? "" : undefined}
+               class="absolute inset-0 overflow-clip [contain:layout_style_paint] [overflow-clip-margin:var(--sidebar-divider-bleed,0px)]"
+               classList={{
+                 "z-20": organizedSidebar(),
+@@ -294,9 +485,9 @@ export default function Layout(props: ParentProps) {
+             {/* Takes the pointer while the sidebar closes, without restyling its contents. */}
+             <div
+               class="absolute inset-0 z-20"
+-              classList={{ hidden: preferences.appearance.sidebarOpen() || !sidebarMotion.present() }}
++              classList={{ hidden: sidebarOpen() || !sidebarMotion.present() }}
+             />
+-            <Show when={preferences.appearance.sidebarOpen()}>
++            <Show when={sidebarOpen() && !mobile()}>
+               <ResizeHandle
+                 direction="horizontal"
+                 size={state.tabsWidth}
+@@ -311,6 +502,7 @@ export default function Layout(props: ParentProps) {
+         {/* Size containment collapses percentage-height descendants in WebKit. */}
+         <main
+           class="flex-1 min-h-0 min-w-0 overflow-x-hidden flex flex-col items-start contain-content"
++          inert={mobile() && sidebarOpen() ? true : undefined}
+           style={{
+             "padding-top": bottomTitlebar() ? "env(safe-area-inset-top, 0px)" : "0px",
+             // A docked composer touch bar takes over the safe area.
+diff --git a/packages/app/src/shell/sidebar-toggle.tsx b/packages/app/src/shell/sidebar-toggle.tsx
+index 4f838a0432728c5f144c3e04a7a83d9c91465d16..f583f355e548b12de12889bb8444870e95d76077 100644
+--- a/packages/app/src/shell/sidebar-toggle.tsx
++++ b/packages/app/src/shell/sidebar-toggle.tsx
+@@ -8,6 +8,7 @@ import { useCommand } from "@/shell/commands/command"
+ import { useLanguage } from "@/runtime/i18n/language"
+ import { usePlatform } from "@/runtime/platform/platform"
+ import { useSettings } from "@/settings/model"
++import { useLayout } from "@/shell/state/layout"
+ import { sidebarUnread } from "@/shell/sidebar-peek"
  
-   "ui.imagePreview.alt": "Image preview",
-+  "ui.imagePreview.reset": "Reset zoom",
-   "ui.imagePreview.zoomIn": "Zoom in",
-   "ui.imagePreview.zoomOut": "Zoom out",
-   "ui.imagePreview.zoomToFit": "Zoom to fit",
-diff --git a/packages/ui/src/i18n/zh.ts b/packages/ui/src/i18n/zh.ts
-index 38c3de7..0844921 100644
---- a/packages/ui/src/i18n/zh.ts
-+++ b/packages/ui/src/i18n/zh.ts
-@@ -142,6 +142,7 @@ export const dict = {
-   "ui.textField.copied": "已复制",
+ // The toggle's dot for sidebar sessions with unread activity, shown while the sidebar is closed.
+@@ -61,11 +62,18 @@ export function SidebarToggle(props: { handoff?: "out" | "in" }) {
+   const command = useCommand()
+   const language = useLanguage()
+   const settings = useSettings()
++  const layout = useLayout()
++  const mobile = createMediaQuery("(max-width: 767px)")
++  const opened = () => (mobile() ? layout.mobileSurface() === "navigation" : settings.appearance.sidebarOpen())
++  const toggle = () => {
++    if (!mobile()) return settings.appearance.setSidebarOpen(!settings.appearance.sidebarOpen())
++    layout.setMobileSurface(opened() ? "conversation" : "navigation")
++  }
+   const keybind = () => command.keybindParts("sidebar.toggle")
+   const side = props.handoff
+   let full: SVGSVGElement | undefined
+   let outline: HTMLSpanElement | undefined
+-  const unread = () => !settings.appearance.sidebarOpen() && sidebarUnread()
++  const unread = () => !opened() && sidebarUnread()
  
-   "ui.imagePreview.alt": "图片预览",
-+  "ui.imagePreview.reset": "重置缩放",
-   "ui.scrollView.ariaLabel": "可滚动内容",
+   const paints = {
+     out: (button: HTMLElement, closed: number) => {
+@@ -74,6 +82,11 @@ export function SidebarToggle(props: { handoff?: "out" | "in" }) {
+     },
+     in: (button: HTMLElement, closed: number) => {
+       travel.toggle = button
++      if (mobile()) {
++        button.style.opacity = opened() ? "0" : ""
++        button.style.transform = ""
++        return
++      }
+       const moving = closed > 0 && closed < 1
+       travel.dx = moving ? travel.x * (1 - closed) : 0
+       travel.dy = moving ? travel.y * (1 - closed) : 0
+@@ -93,7 +106,7 @@ export function SidebarToggle(props: { handoff?: "out" | "in" }) {
+       class="shrink-0 [app-region:no-drag]"
+       placement="bottom"
+       // Held shut while the closed sidebar peeks on hover, where it would cover the peek.
+-      forceOpen={!settings.appearance.sidebarOpen() ? false : undefined}
++      forceOpen={!opened() ? false : undefined}
+       value={
+         <>
+           {language.t("command.sidebar.toggle")}
+@@ -110,9 +123,9 @@ export function SidebarToggle(props: { handoff?: "out" | "in" }) {
+         size="large"
+         class="shrink-0 focus-visible:-outline-offset-2"
+         onMouseDown={(event) => event.preventDefault()}
+-        onClick={() => settings.appearance.setSidebarOpen(!settings.appearance.sidebarOpen())}
++        onClick={toggle}
+         aria-label={language.t(unread() ? "command.sidebar.toggle.unread" : "command.sidebar.toggle")}
+-        aria-expanded={settings.appearance.sidebarOpen()}
++        aria-expanded={opened()}
+         aria-controls="vertical-tabs-sidebar"
+         icon={
+           side === "in" ? (
+@@ -127,7 +140,7 @@ export function SidebarToggle(props: { handoff?: "out" | "in" }) {
+             <span class="relative flex">
+               <Icon
+                 name={
+-                  side === "out" || (!side && settings.appearance.sidebarOpen()) ? "layout-left-full" : "layout-left"
++                  side === "out" || (!side && opened()) ? "layout-left-full" : "layout-left"
+                 }
+               />
+               <UnreadBadge show={!side && unread()} ring="deep" />
+@@ -144,13 +157,14 @@ export function SidebarToggle(props: { handoff?: "out" | "in" }) {
+ function useCollapsedSlot() {
+   const platform = usePlatform()
+   const settings = useSettings()
+-  const desktop = createMediaQuery("(min-width: 768px)")
++  const layout = useLayout()
++  const mobile = createMediaQuery("(max-width: 767px)")
+   const windows = () => platform.platform === "desktop" && platform.os === "windows"
+   const mac = () => platform.platform === "desktop" && platform.os === "macos" && !platform.windowFullscreen?.()
  
-   "ui.tool.read": "读取",
-diff --git a/packages/ui/src/i18n/zht.ts b/packages/ui/src/i18n/zht.ts
-index f53f1df..66d4760 100644
---- a/packages/ui/src/i18n/zht.ts
-+++ b/packages/ui/src/i18n/zht.ts
-@@ -142,6 +142,7 @@ export const dict = {
-   "ui.textField.copied": "已複製",
+   return {
+-    visible: () => desktop() && !windows() && settings.appearance.tabLayout() !== "horizontal",
+-    open: settings.appearance.sidebarOpen,
++    visible: () => !windows() && settings.appearance.tabLayout() !== "horizontal",
++    open: () => (mobile() ? layout.mobileSurface() === "navigation" : settings.appearance.sidebarOpen()),
+     // Lays the toggle out as if the traffic lights were the header's first control.
+     width: () =>
+       mac()
+diff --git a/packages/app/src/shell/state/layout.tsx b/packages/app/src/shell/state/layout.tsx
+index cbfc8f82f75643bc8b50541ff63c99126efc0afe..0cf33be773826bbea6e755124eccedb126750d12 100644
+--- a/packages/app/src/shell/state/layout.tsx
++++ b/packages/app/src/shell/state/layout.tsx
+@@ -36,6 +36,12 @@ import {
+   type LayoutIntentEffect,
+   type LayoutIntentEvent,
+ } from "./intent-machine"
++import {
++  initialMobileNavigationState,
++  transitionMobileNavigation,
++  type MobileNavigationEvent,
++  type MobileShellSurface,
++} from "./mobile-navigation-machine"
+ import {
+   canPruneSessions,
+   INITIAL_SCOPED_SESSION_STATE,
+@@ -520,9 +526,17 @@ export const { use: useLayout, provider: LayoutProvider } = createSimpleContext(
+       })
+     })
  
-   "ui.imagePreview.alt": "圖片預覽",
-+  "ui.imagePreview.reset": "重設縮放",
-   "ui.scrollView.ariaLabel": "可捲動內容",
++    const [mobileNavigation, setMobileNavigation] = createSignal(initialMobileNavigationState())
++    const dispatchMobileNavigation = (event: MobileNavigationEvent) =>
++      setMobileNavigation((state) => transitionMobileNavigation(state, event))
++    const mobileSurface = () => mobileNavigation().surface
++    const setMobileSurface = (surface: MobileShellSurface) => dispatchMobileNavigation({ type: "surface.set", surface })
++
+     return {
+       route,
+       ready,
++      mobileSurface,
++      setMobileSurface,
+       home: {
+         selection: createMemo(() => store.home.selection),
+         setSelection(selection: HomeProjectSelection) {
+diff --git a/packages/app/src/shell/state/mobile-navigation-machine.test.ts b/packages/app/src/shell/state/mobile-navigation-machine.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..cfc60088ddb77db6154f2afae0192e1680f0481e
+--- /dev/null
++++ b/packages/app/src/shell/state/mobile-navigation-machine.test.ts
+@@ -0,0 +1,29 @@
++import { expect, test } from "bun:test"
++import {
++  initialMobileNavigationState,
++  transitionMobileNavigation,
++} from "./mobile-navigation-machine"
++
++test("mobile shell navigation moves between its three surfaces", () => {
++  const initial = initialMobileNavigationState()
++  const open = transitionMobileNavigation(initial, { type: "surface.set", surface: "navigation" })
++  expect(open.surface).toBe("navigation")
++  expect(transitionMobileNavigation(open, { type: "closed" })).toBe(initial)
++
++  const utility = transitionMobileNavigation(initial, { type: "surface.set", surface: "utility" })
++  expect(utility.surface).toBe("utility")
++  expect(transitionMobileNavigation(utility, { type: "closed" })).toBe(initial)
++})
++
++test("route changes and leaving the phone viewport reset transient mobile surfaces", () => {
++  const open = transitionMobileNavigation(initialMobileNavigationState(), { type: "surface.set", surface: "navigation" })
++  expect(transitionMobileNavigation(open, { type: "route.changed" }).surface).toBe("conversation")
++  expect(transitionMobileNavigation(open, { type: "viewport.changed", mobile: false }).surface).toBe("conversation")
++  expect(transitionMobileNavigation(open, { type: "viewport.changed", mobile: true })).toBe(open)
++})
++
++test("events that do not apply return the same state object", () => {
++  const initial = initialMobileNavigationState()
++  expect(transitionMobileNavigation(initial, { type: "closed" })).toBe(initial)
++  expect(transitionMobileNavigation(initial, { type: "route.changed" })).toBe(initial)
++})
+diff --git a/packages/app/src/shell/state/mobile-navigation-machine.ts b/packages/app/src/shell/state/mobile-navigation-machine.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..02d9ed390e961cdd434bfc7cbc96100668554503
+--- /dev/null
++++ b/packages/app/src/shell/state/mobile-navigation-machine.ts
+@@ -0,0 +1,28 @@
++export type MobileShellSurface = "conversation" | "navigation" | "utility"
++
++export type MobileNavigationState = { type: "surface"; surface: MobileShellSurface }
++
++export type MobileNavigationEvent =
++  | { type: "surface.set"; surface: MobileShellSurface }
++  | { type: "closed" }
++  | { type: "route.changed" }
++  | { type: "viewport.changed"; mobile: boolean }
++
++const conversation: MobileNavigationState = Object.freeze({ type: "surface", surface: "conversation" })
++const navigation: MobileNavigationState = Object.freeze({ type: "surface", surface: "navigation" })
++const utility: MobileNavigationState = Object.freeze({ type: "surface", surface: "utility" })
++
++const states: Record<MobileShellSurface, MobileNavigationState> = { conversation, navigation, utility }
++
++export const initialMobileNavigationState = () => conversation
++
++export function transitionMobileNavigation(
++  state: MobileNavigationState,
++  event: MobileNavigationEvent,
++): MobileNavigationState {
++  if (event.type === "surface.set") return states[event.surface]
++  if (event.type === "closed") return conversation
++  if (event.type === "route.changed") return conversation
++  if (event.type === "viewport.changed" && !event.mobile) return conversation
++  return state
++}
+diff --git a/packages/app/src/shell/tabs/tabs.tsx b/packages/app/src/shell/tabs/tabs.tsx
+index 888ea008b6370bf35bedb1ca2f8793cfc91eb2e9..cdf6fb3cc478d111f5c566b98f52159695a3e925 100644
+--- a/packages/app/src/shell/tabs/tabs.tsx
++++ b/packages/app/src/shell/tabs/tabs.tsx
+@@ -555,25 +555,21 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
+         const draftID = draft.draftID ?? uuid()
+         const tab = { ...draft, type: "draft" as const, draftID }
+         memory.ensure(tabKey(tab), "prompt", () => createDraftComposerState(draftID, { prompt, model }))
+-        await startTransition(() => {
+-          preview.clear()
+-          setStore(
+-            produce((tabs) => {
+-              tabs.push(tab)
+-            }),
+-          )
+-          navigate(draftHref(draftID))
+-        })
++        preview.clear()
++        setStore(
++          produce((tabs) => {
++            tabs.push(tab)
++          }),
++        )
++        await startTransition(() => navigate(draftHref(draftID)))
  
-   "ui.tool.read": "讀取",
-diff --git a/packages/app/src/runtime/i18n/en.ts b/packages/app/src/runtime/i18n/en.ts
-index e30ffdf..9eed23e 100644
---- a/packages/app/src/runtime/i18n/en.ts
-+++ b/packages/app/src/runtime/i18n/en.ts
-@@ -834,6 +834,7 @@ export const dict = {
-   "sidebar.settings": "Settings",
-   "sidebar.help": "Help",
-   "sidebar.inbox.empty": "Sessions you work on will appear here",
-+  "sidebar.inbox.grouping.menu": "Group sessions",
-   "sidebar.inbox.section.needsAttention": "Needs attention",
-   "sidebar.inbox.showMore": "Show more",
-   "sidebar.inbox.showLess": "Show less",
+         return tab
+       },
+       updateDraft(draftID: string, draft: Partial<Omit<DraftTab, "type" | "draftID">>) {
+-        void startTransition(() => {
+-          setStore(
+-            (tab) => tab.type === "draft" && tab.draftID === draftID,
+-            produce((tab) => Object.assign(tab, draft)),
+-          )
+-        })
++        setStore(
++          (tab) => tab.type === "draft" && tab.draftID === draftID,
++          produce((tab) => Object.assign(tab, draft)),
++        )
+       },
+       initializeDraftWorktrees(server: ServerConnection.Key, directory: string, worktree: string) {
+         setStore(
 diff --git a/packages/app/src/shell/titlebar/inbox.tsx b/packages/app/src/shell/titlebar/inbox.tsx
-index f7105c2..39ddc37 100644
+index f7105c2769df3f174fb45d4fbe2cfb160501dbba..39ddc37221610a12ff5f2cd44e2a4066a473f11a 100644
 --- a/packages/app/src/shell/titlebar/inbox.tsx
 +++ b/packages/app/src/shell/titlebar/inbox.tsx
 @@ -24,7 +24,7 @@ import { TextShimmer } from "@opencode/ui/text-shimmer"
@@ -1260,177 +1862,8 @@ index f7105c2..39ddc37 100644
              </span>
              <Show when={props.worktree}>
                <Tooltip placement="right" value={props.directory} class="flex shrink-0">
-diff --git a/packages/app/src/shell/titlebar/titlebar.tsx b/packages/app/src/shell/titlebar/titlebar.tsx
---- a/packages/app/src/shell/titlebar/titlebar.tsx
-+++ b/packages/app/src/shell/titlebar/titlebar.tsx
-@@ -735,7 +735,7 @@
-                       <TitlebarTabStrip
-                         orientation="vertical"
-                         sections={verticalSections()}
--                        customVerticalDrag={tabGroups.dragBinding}
-+                        customVerticalDrag={tabGroups.nested() ? undefined : tabGroups.dragBinding}
-                         tabContextMenu={
-                           tabGroups.effectiveMode() === "none"
-                             ? (tab) => <TabAddToGroupMenuItems tab={tab} />
-diff --git a/packages/app/src/shell/titlebar/tab-groups.ts b/packages/app/src/shell/titlebar/tab-groups.ts
-index 113654d..cf27f9c 100644
---- a/packages/app/src/shell/titlebar/tab-groups.ts
-+++ b/packages/app/src/shell/titlebar/tab-groups.ts
-@@ -7,6 +7,14 @@ export const TAB_GROUP_MODES = ["none", "server", "project"] as const
- 
- export type TabGroupMode = (typeof TAB_GROUP_MODES)[number]
- 
-+export const TAB_GROUP_DIMENSIONS = ["server", "project"] as const
-+
-+export type TabGroupDimension = (typeof TAB_GROUP_DIMENSIONS)[number]
-+
-+export function canonicalTabGroupDimensions(values: readonly TabGroupDimension[]) {
-+  return TAB_GROUP_DIMENSIONS.filter((dimension) => values.includes(dimension))
-+}
-+
- export const TAB_GROUP_COLORS = ["blue", "green", "orange", "purple", "pink", "cyan", "gray"] as const
- 
- export type TabGroupColor = (typeof TAB_GROUP_COLORS)[number]
-@@ -32,6 +40,7 @@ export const TabGroupsStateSchema = Persistence.struct({
-   mode: Schema.Literals(TAB_GROUP_MODES).pipe(
-     Schema.catchDecoding(() => Effect.succeed(Option.some("none" as const))),
-   ),
-+  dimensions: Persistence.optional(Persistence.array(Schema.Literals(TAB_GROUP_DIMENSIONS))),
-   groupOrder: Persistence.optional(Persistence.array(Schema.String)),
-   collapsed: Persistence.record(Schema.Boolean),
-   overrides: Persistence.record(TabGroupOverrideSchema),
-@@ -78,6 +87,7 @@ export type ComputedTabGroup = {
-   collapsed: boolean
-   allTabs: Tab[]
-   visibleTabs: Tab[]
-+  children?: ComputedTabGroup[]
-   containsActive: boolean
- }
- 
-@@ -150,13 +160,21 @@ export function assignStableGroupColors(
-   return out
- }
- 
-+export function flattenComputedTabGroups(groups: readonly ComputedTabGroup[]): ComputedTabGroup[] {
-+  return groups.flatMap((group) => [group, ...flattenComputedTabGroups(group.children ?? [])])
-+}
-+
-+export function leafComputedTabGroups(groups: readonly ComputedTabGroup[]): ComputedTabGroup[] {
-+  return groups.flatMap((group) => (group.children?.length ? leafComputedTabGroups(group.children) : [group]))
-+}
-+
- /**
-  * Records the position and default color of each automatic group the first time it appears. Without this, group order
-  * follows the first tab of each group in tab order and colors depend on which groups are open, so closing one tab could
-  * reorder or recolor the groups that remain.
-  */
- export function rememberAutoGroups(groups: readonly ComputedTabGroup[] | undefined, state: TabGroupsState) {
--  const auto = (groups ?? []).filter((group) => group.kind === "server" || group.kind === "project")
-+  const auto = flattenComputedTabGroups(groups ?? []).filter((group) => group.kind === "server" || group.kind === "project")
-   const order = state.groupOrder ?? []
-   const known = new Set(order)
-   const added = auto.filter((group) => !known.has(group.key))
-@@ -302,6 +320,7 @@ export function buildComputedTabGroups(input: {
-   items: readonly ResolvedTabMeta[]
-   state: TabGroupsState
-   mode: TabGroupMode
-+  dimensions?: readonly TabGroupDimension[]
-   serverCount: number
-   knownServers?: readonly ServerConnection.Key[]
-   query: string
-@@ -311,7 +330,10 @@ export function buildComputedTabGroups(input: {
- }): ComputedTabGroup[] | undefined {
-   const searching = input.query.trim().length > 0
-   const filtered = searching ? input.items.filter((item) => matchesTabFilter(item, input.query)) : input.items
--  const effectiveMode = input.mode === "server" && input.serverCount <= 1 ? "none" : input.mode
-+  const requested = canonicalTabGroupDimensions(input.dimensions ?? (input.mode === "none" ? [] : [input.mode]))
-+  const dimensions = requested.filter((dimension) => dimension !== "server" || input.serverCount > 1)
-+  const effectiveMode = dimensions.length === 0 ? "none" : dimensions[0]
-+  const projectSeedOf = (item: ResolvedTabMeta) => item.projectID ?? item.directory ?? "other"
- 
-   if (effectiveMode === "none") {
-     if (input.state.manualGroups.length > 0) {
-@@ -337,6 +359,69 @@ export function buildComputedTabGroups(input: {
-     ]
-   }
- 
-+  if (dimensions.length === 2) {
-+    const serverColors = assignStableGroupColors(
-+      [...(input.knownServers ?? []), ...input.items.map((item) => item.server)],
-+      "server:",
-+      input.state.colors ?? {},
-+    )
-+    const projectColors = assignStableGroupColors(input.items.map(projectSeedOf), "project:", input.state.colors ?? {})
-+
-+    const groups = [...Map.groupBy(filtered, (item) => item.server)].map(([server, serverRows]): ComputedTabGroup => {
-+      const key = `server:${server}`
-+      const override = input.state.overrides[key]
-+      const defaultColor = serverColors.get(server) ?? "blue"
-+      const collapsed = searching ? false : !!input.state.collapsed[key]
-+      const allTabs = serverRows.map((row) => row.tab)
-+      const buckets = [...Map.groupBy(serverRows, projectSeedOf)].toSorted(
-+        ([a], [b]) => Number(a === "other") - Number(b === "other"),
-+      )
-+
-+      const children = buckets.map(([projectKey, rows]): ComputedTabGroup => {
-+        const childKey = `${key}/project:${projectKey}`
-+        const childOverride = input.state.overrides[childKey]
-+        const childDefaultColor = projectKey === "other" ? "gray" : (projectColors.get(projectKey) ?? "gray")
-+        const childCollapsed = searching || collapsed ? false : !!input.state.collapsed[childKey]
-+        const childTabs = rows.map((row) => row.tab)
-+
-+        return {
-+          key: childKey,
-+          kind: "project",
-+          server,
-+          directory: rows[0]?.directory,
-+          defaultName: rows[0]?.projectName ?? input.labels.other,
-+          name: childOverride?.name?.trim() || rows[0]?.projectName || input.labels.other,
-+          hasCustomOverride: !!(childOverride?.name?.trim() || childOverride?.color),
-+          color: childOverride?.color ?? childDefaultColor,
-+          defaultColor: childDefaultColor,
-+          collapsed: childCollapsed,
-+          allTabs: childTabs,
-+          visibleTabs: childCollapsed ? [] : childTabs,
-+          containsActive: rows.some((row) => row.active),
-+        }
-+      })
-+
-+      return {
-+        key,
-+        kind: "server",
-+        server,
-+        directory: serverRows[0]?.directory,
-+        defaultName: serverRows[0]?.serverLabel ?? server,
-+        name: override?.name?.trim() || serverRows[0]?.serverLabel || server,
-+        hasCustomOverride: !!(override?.name?.trim() || override?.color),
-+        color: override?.color ?? defaultColor,
-+        defaultColor,
-+        collapsed,
-+        allTabs,
-+        visibleTabs: [],
-+        children,
-+        containsActive: serverRows.some((row) => row.active),
-+      }
-+    })
-+
-+    return applySavedGroupOrder(groups, input.state.groupOrder)
-+  }
-+
-   if (effectiveMode === "server") {
-     const colorMap = assignStableGroupColors(
-       [...(input.knownServers ?? []), ...input.items.map((item) => item.server)],
-@@ -374,8 +459,6 @@ export function buildComputedTabGroups(input: {
-     return applySavedGroupOrder(groups, input.state.groupOrder)
-   }
- 
--  const projectSeedOf = (item: ResolvedTabMeta) => item.projectID ?? item.directory ?? "other"
--
-   const colorMap = assignStableGroupColors(input.items.map(projectSeedOf), "project:", input.state.colors ?? {})
- 
-   const buckets = [...Map.groupBy(filtered, projectSeedOf)]
 diff --git a/packages/app/src/shell/titlebar/tab-groups-ui.tsx b/packages/app/src/shell/titlebar/tab-groups-ui.tsx
-index 53b41b0..abb2120 100644
+index 53b41b025294b79a9cf0fdc632f4b57f63d070b0..abb2120b05df27afe539c95242c582e37b15279f 100644
 --- a/packages/app/src/shell/titlebar/tab-groups-ui.tsx
 +++ b/packages/app/src/shell/titlebar/tab-groups-ui.tsx
 @@ -41,17 +41,21 @@ import {
@@ -1689,34 +2122,8 @@ index 53b41b0..abb2120 100644
            </Menu.Group>
            <Show when={tabGroups.effectiveMode() === "none"}>
              <Menu.Separator />
-diff --git a/packages/app/src/shell/titlebar/tab-strip.tsx b/packages/app/src/shell/titlebar/tab-strip.tsx
-index d7fe0b6..8f4b43b 100644
---- a/packages/app/src/shell/titlebar/tab-strip.tsx
-+++ b/packages/app/src/shell/titlebar/tab-strip.tsx
-@@ -649,6 +649,8 @@ export type TabStripSection = {
-   hideAvatars?: boolean
-   /** A divider before the section, setting it apart from the one before. */
-   separator?: boolean
-+  /** Visual nesting depth for hierarchical automatic groups. */
-+  depth?: number
-   /** Optional browser-style tab group chrome for vertical and horizontal strips. */
-   groupMeta?: {
-     color: string
-@@ -1080,9 +1082,11 @@ export function TitlebarTabStrip(props: {
-                     const dy = customDrag()?.groupTransformY(groupKey()) ?? 0
-                     const rail = railAdj()
- 
--                    if (!dy && !rail) return undefined
-+                    const depth = section().depth ?? 0
-+                    if (!dy && !rail && !depth) return undefined
-                     const style: JSX.CSSProperties = {}
- 
-+                    if (depth) style["padding-inline-start"] = `${depth * 14}px`
-                     if (dy) style.transform = `translate3d(0, ${dy}px, 0)`
- 
-                     if (rail) {
 diff --git a/packages/app/src/shell/titlebar/tab-groups.test.ts b/packages/app/src/shell/titlebar/tab-groups.test.ts
-index ccde662..97c55db 100644
+index ccde662cbe2d6611ea0bb79790bc03249934c952..97c55db1a97d9e3d2ac181cea19526d39dcc9ea0 100644
 --- a/packages/app/src/shell/titlebar/tab-groups.test.ts
 +++ b/packages/app/src/shell/titlebar/tab-groups.test.ts
 @@ -665,3 +665,57 @@ describe("tab-groups", () => {
@@ -1777,8 +2184,796 @@ index ccde662..97c55db 100644
 +    expect(groups[0]?.children?.[0]?.visibleTabs).toEqual([])
 +  })
 +})
+diff --git a/packages/app/src/shell/titlebar/tab-groups.ts b/packages/app/src/shell/titlebar/tab-groups.ts
+index 113654dc9ee25e3e34088fd9f44f5a90c0c448e3..cf27f9c1a6f824702faf43d5ff8777603a172c7d 100644
+--- a/packages/app/src/shell/titlebar/tab-groups.ts
++++ b/packages/app/src/shell/titlebar/tab-groups.ts
+@@ -7,6 +7,14 @@ export const TAB_GROUP_MODES = ["none", "server", "project"] as const
+ 
+ export type TabGroupMode = (typeof TAB_GROUP_MODES)[number]
+ 
++export const TAB_GROUP_DIMENSIONS = ["server", "project"] as const
++
++export type TabGroupDimension = (typeof TAB_GROUP_DIMENSIONS)[number]
++
++export function canonicalTabGroupDimensions(values: readonly TabGroupDimension[]) {
++  return TAB_GROUP_DIMENSIONS.filter((dimension) => values.includes(dimension))
++}
++
+ export const TAB_GROUP_COLORS = ["blue", "green", "orange", "purple", "pink", "cyan", "gray"] as const
+ 
+ export type TabGroupColor = (typeof TAB_GROUP_COLORS)[number]
+@@ -32,6 +40,7 @@ export const TabGroupsStateSchema = Persistence.struct({
+   mode: Schema.Literals(TAB_GROUP_MODES).pipe(
+     Schema.catchDecoding(() => Effect.succeed(Option.some("none" as const))),
+   ),
++  dimensions: Persistence.optional(Persistence.array(Schema.Literals(TAB_GROUP_DIMENSIONS))),
+   groupOrder: Persistence.optional(Persistence.array(Schema.String)),
+   collapsed: Persistence.record(Schema.Boolean),
+   overrides: Persistence.record(TabGroupOverrideSchema),
+@@ -78,6 +87,7 @@ export type ComputedTabGroup = {
+   collapsed: boolean
+   allTabs: Tab[]
+   visibleTabs: Tab[]
++  children?: ComputedTabGroup[]
+   containsActive: boolean
+ }
+ 
+@@ -150,13 +160,21 @@ export function assignStableGroupColors(
+   return out
+ }
+ 
++export function flattenComputedTabGroups(groups: readonly ComputedTabGroup[]): ComputedTabGroup[] {
++  return groups.flatMap((group) => [group, ...flattenComputedTabGroups(group.children ?? [])])
++}
++
++export function leafComputedTabGroups(groups: readonly ComputedTabGroup[]): ComputedTabGroup[] {
++  return groups.flatMap((group) => (group.children?.length ? leafComputedTabGroups(group.children) : [group]))
++}
++
+ /**
+  * Records the position and default color of each automatic group the first time it appears. Without this, group order
+  * follows the first tab of each group in tab order and colors depend on which groups are open, so closing one tab could
+  * reorder or recolor the groups that remain.
+  */
+ export function rememberAutoGroups(groups: readonly ComputedTabGroup[] | undefined, state: TabGroupsState) {
+-  const auto = (groups ?? []).filter((group) => group.kind === "server" || group.kind === "project")
++  const auto = flattenComputedTabGroups(groups ?? []).filter((group) => group.kind === "server" || group.kind === "project")
+   const order = state.groupOrder ?? []
+   const known = new Set(order)
+   const added = auto.filter((group) => !known.has(group.key))
+@@ -302,6 +320,7 @@ export function buildComputedTabGroups(input: {
+   items: readonly ResolvedTabMeta[]
+   state: TabGroupsState
+   mode: TabGroupMode
++  dimensions?: readonly TabGroupDimension[]
+   serverCount: number
+   knownServers?: readonly ServerConnection.Key[]
+   query: string
+@@ -311,7 +330,10 @@ export function buildComputedTabGroups(input: {
+ }): ComputedTabGroup[] | undefined {
+   const searching = input.query.trim().length > 0
+   const filtered = searching ? input.items.filter((item) => matchesTabFilter(item, input.query)) : input.items
+-  const effectiveMode = input.mode === "server" && input.serverCount <= 1 ? "none" : input.mode
++  const requested = canonicalTabGroupDimensions(input.dimensions ?? (input.mode === "none" ? [] : [input.mode]))
++  const dimensions = requested.filter((dimension) => dimension !== "server" || input.serverCount > 1)
++  const effectiveMode = dimensions.length === 0 ? "none" : dimensions[0]
++  const projectSeedOf = (item: ResolvedTabMeta) => item.projectID ?? item.directory ?? "other"
+ 
+   if (effectiveMode === "none") {
+     if (input.state.manualGroups.length > 0) {
+@@ -337,6 +359,69 @@ export function buildComputedTabGroups(input: {
+     ]
+   }
+ 
++  if (dimensions.length === 2) {
++    const serverColors = assignStableGroupColors(
++      [...(input.knownServers ?? []), ...input.items.map((item) => item.server)],
++      "server:",
++      input.state.colors ?? {},
++    )
++    const projectColors = assignStableGroupColors(input.items.map(projectSeedOf), "project:", input.state.colors ?? {})
++
++    const groups = [...Map.groupBy(filtered, (item) => item.server)].map(([server, serverRows]): ComputedTabGroup => {
++      const key = `server:${server}`
++      const override = input.state.overrides[key]
++      const defaultColor = serverColors.get(server) ?? "blue"
++      const collapsed = searching ? false : !!input.state.collapsed[key]
++      const allTabs = serverRows.map((row) => row.tab)
++      const buckets = [...Map.groupBy(serverRows, projectSeedOf)].toSorted(
++        ([a], [b]) => Number(a === "other") - Number(b === "other"),
++      )
++
++      const children = buckets.map(([projectKey, rows]): ComputedTabGroup => {
++        const childKey = `${key}/project:${projectKey}`
++        const childOverride = input.state.overrides[childKey]
++        const childDefaultColor = projectKey === "other" ? "gray" : (projectColors.get(projectKey) ?? "gray")
++        const childCollapsed = searching || collapsed ? false : !!input.state.collapsed[childKey]
++        const childTabs = rows.map((row) => row.tab)
++
++        return {
++          key: childKey,
++          kind: "project",
++          server,
++          directory: rows[0]?.directory,
++          defaultName: rows[0]?.projectName ?? input.labels.other,
++          name: childOverride?.name?.trim() || rows[0]?.projectName || input.labels.other,
++          hasCustomOverride: !!(childOverride?.name?.trim() || childOverride?.color),
++          color: childOverride?.color ?? childDefaultColor,
++          defaultColor: childDefaultColor,
++          collapsed: childCollapsed,
++          allTabs: childTabs,
++          visibleTabs: childCollapsed ? [] : childTabs,
++          containsActive: rows.some((row) => row.active),
++        }
++      })
++
++      return {
++        key,
++        kind: "server",
++        server,
++        directory: serverRows[0]?.directory,
++        defaultName: serverRows[0]?.serverLabel ?? server,
++        name: override?.name?.trim() || serverRows[0]?.serverLabel || server,
++        hasCustomOverride: !!(override?.name?.trim() || override?.color),
++        color: override?.color ?? defaultColor,
++        defaultColor,
++        collapsed,
++        allTabs,
++        visibleTabs: [],
++        children,
++        containsActive: serverRows.some((row) => row.active),
++      }
++    })
++
++    return applySavedGroupOrder(groups, input.state.groupOrder)
++  }
++
+   if (effectiveMode === "server") {
+     const colorMap = assignStableGroupColors(
+       [...(input.knownServers ?? []), ...input.items.map((item) => item.server)],
+@@ -374,8 +459,6 @@ export function buildComputedTabGroups(input: {
+     return applySavedGroupOrder(groups, input.state.groupOrder)
+   }
+ 
+-  const projectSeedOf = (item: ResolvedTabMeta) => item.projectID ?? item.directory ?? "other"
+-
+   const colorMap = assignStableGroupColors(input.items.map(projectSeedOf), "project:", input.state.colors ?? {})
+ 
+   const buckets = [...Map.groupBy(filtered, projectSeedOf)]
+diff --git a/packages/app/src/shell/titlebar/tab-strip.tsx b/packages/app/src/shell/titlebar/tab-strip.tsx
+index d7fe0b67db6f2adac1011b7c24c166bf4e892da4..8f4b43b4e2b27bf8cbd2c665605dc0f99cbc79c8 100644
+--- a/packages/app/src/shell/titlebar/tab-strip.tsx
++++ b/packages/app/src/shell/titlebar/tab-strip.tsx
+@@ -649,6 +649,8 @@ export type TabStripSection = {
+   hideAvatars?: boolean
+   /** A divider before the section, setting it apart from the one before. */
+   separator?: boolean
++  /** Visual nesting depth for hierarchical automatic groups. */
++  depth?: number
+   /** Optional browser-style tab group chrome for vertical and horizontal strips. */
+   groupMeta?: {
+     color: string
+@@ -1080,9 +1082,11 @@ export function TitlebarTabStrip(props: {
+                     const dy = customDrag()?.groupTransformY(groupKey()) ?? 0
+                     const rail = railAdj()
+ 
+-                    if (!dy && !rail) return undefined
++                    const depth = section().depth ?? 0
++                    if (!dy && !rail && !depth) return undefined
+                     const style: JSX.CSSProperties = {}
+ 
++                    if (depth) style["padding-inline-start"] = `${depth * 14}px`
+                     if (dy) style.transform = `translate3d(0, ${dy}px, 0)`
+ 
+                     if (rail) {
+diff --git a/packages/app/src/shell/titlebar/titlebar.tsx b/packages/app/src/shell/titlebar/titlebar.tsx
+index 5267a4c090d2f6823dd79439383dbe907505ccc1..2df9dbab14dee283993b3c3db1f551bfec77e3ce 100644
+--- a/packages/app/src/shell/titlebar/titlebar.tsx
++++ b/packages/app/src/shell/titlebar/titlebar.tsx
+@@ -112,7 +112,7 @@ function SidebarAction(props: {
+   )
+ }
+ 
+-export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
++export function Titlebar(props: { verticalTabs?: { mount: () => HTMLElement | undefined } }) {
+   const platform = usePlatform()
+   const command = useCommand()
+   const language = useLanguage()
+@@ -123,7 +123,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+   const location = useLocation()
+   const mobile = createMediaQuery("(max-width: 767px)")
+   const bottom = createMemo(() => mobile() && settings.general.mobileTitlebarPosition() === "bottom")
+-  const mobileTop = createMemo(() => platform.platform === "web" && mobile() && !bottom())
++  const mobileTop = createMemo(() => platform.platform !== "desktop" && mobile() && !bottom())
+ 
+   const mac = createMemo(() => platform.platform === "desktop" && platform.os === "macos")
+   const windows = createMemo(() => platform.platform === "desktop" && platform.os === "windows")
+@@ -220,11 +220,12 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+       hidden={hideVerticalTitlebar()}
+       classList={{
+         "shrink-0 relative flex flex-row h-9 bg-v2-background-bg-deep overflow-visible": true,
++        hidden: hideVerticalTitlebar(),
+         "order-last": bottom(),
+       }}
+       style={{
+         height:
+-          platform.platform === "web"
++          platform.platform !== "desktop"
+             ? bottom()
+               ? "calc(28px + max(8px, var(--shell-safe-area-bottom, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))))"
+               : mobileTop()
+@@ -367,9 +368,19 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+               }
+             }
+ 
+-            const openNewTab = () => openDraft(uuid())
++            const closeMobileNavigation = () => {
++              if (mobile()) layout.setMobileSurface("conversation")
++            }
+ 
+-            const toggleHome = () => tabs.toggleHome({ home: layout.route().type === "home", current: currentTab() })
++            const openNewTab = () => {
++              closeMobileNavigation()
++              openDraft(uuid())
++            }
++
++            const toggleHome = () => {
++              closeMobileNavigation()
++              tabs.toggleHome({ home: layout.route().type === "home", current: currentTab() })
++            }
+ 
+             const verticalTabStrip = (
+               highlightActive?: () => boolean,
+@@ -389,6 +400,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                 currentTab={currentTab()}
+                 onNavigate={(tab, el) => {
+                   onNavigate?.()
++                  closeMobileNavigation()
+                   tabs.select(tab)
+                   el?.scrollIntoView({ behavior: "instant", block: "nearest" })
+                 }}
+@@ -477,7 +489,10 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                   icon="magnifying-glass"
+                   label={language.t("command.session.search")}
+                   keybind={command.keybindParts("sessions.search")}
+-                  onClick={() => command.trigger("sessions.search")}
++                  onClick={() => {
++                    closeMobileNavigation()
++                    command.trigger("sessions.search")
++                  }}
+                 />
+               </Show>
+             )
+@@ -496,7 +511,10 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                   label={language.t("sidebar.settings")}
+                   keybind={command.keybindParts("settings.open")}
+                   current={layout.route().type === "settings"}
+-                  onClick={show}
++                  onClick={() => {
++                    closeMobileNavigation()
++                    show()
++                  }}
+                 />
+               )
+             }
+@@ -735,7 +753,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                       <TitlebarTabStrip
+                         orientation="vertical"
+                         sections={verticalSections()}
+-                        customVerticalDrag={tabGroups.dragBinding}
++                        customVerticalDrag={tabGroups.nested() ? undefined : tabGroups.dragBinding}
+                         tabContextMenu={
+                           tabGroups.effectiveMode() === "none"
+                             ? (tab) => <TabAddToGroupMenuItems tab={tab} />
+@@ -744,6 +762,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                         tabs={tabsStore}
+                         currentTab={currentTab()}
+                         onNavigate={(tab, el) => {
++                          closeMobileNavigation()
+                           tabs.select(tab)
+                           el?.scrollIntoView({ behavior: "instant", block: "nearest" })
+                         }}
+@@ -768,8 +787,15 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                         "ps-3.5": windows() && !props.verticalTabs,
+                       }}
+                     >
+-                      <Show when={(windows() || linux()) && !hideVerticalTitlebar()}>
+-                        <WindowsAppMenu command={command} platform={platform} />
++                      <Show
++                        when={(windows() || linux() || platform.platform === "android") && !hideVerticalTitlebar()}
++                      >
++                        <WindowsAppMenu
++                          command={command}
++                          platform={platform}
++                          menuPlatform={platform.platform === "android" ? "android" : "windows"}
++                          actionEnabled={platform.platform === "android" ? platform.androidMenuActionEnabled : undefined}
++                        />
+                       </Show>
+                       <Show when={windows() && props.verticalTabs}>
+                         <SidebarToggle />
+@@ -782,11 +808,52 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                         </div>
+                       </Show>
+ 
++                      <Show when={mobile() && props.verticalTabs}>
++                        <button
++                          type="button"
++                          data-slot="mobile-navigation-trigger"
++                          class="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-[6px] px-2 text-[13px] leading-4 text-v2-text-text-base focus-visible:-outline-offset-2 [app-region:no-drag]"
++                          aria-label={language.t("titlebar.tabs")}
++                          onClick={() => layout.setMobileSurface("navigation")}
++                        >
++                          <Show when={currentTab()} fallback={<Icon name="grid-plus" class="shrink-0" />}>
++                            {(tab) => (
++                              <span data-slot="project-avatar-slot" class="flex size-4 shrink-0 items-center justify-center">
++                                <Show
++                                  when={session()}
++                                  fallback={
++                                    tab().type === "draft" ? (
++                                      <Icon name="edit" />
++                                    ) : (
++                                      <span class="block size-4 rounded-[3px] border border-v2-border-border-muted" aria-hidden="true" />
++                                    )
++                                  }
++                                >
++                                  {(value) => (
++                                    <SessionTabAvatarView
++                                      project={currentProject()}
++                                      directory={value().location.directory}
++                                      unread={currentStatus.unread() && !currentStatus.loading()}
++                                    />
++                                  )}
++                                </Show>
++                              </span>
++                            )}
++                          </Show>
++                          <span data-slot="mobile-tab-title" dir="auto" class="min-w-0 flex-1 truncate text-start">
++                            {currentTitle()}
++                          </span>
++                          <Show when={preparing() || currentStatus.loading()}>
++                            <ActivityRing />
++                          </Show>
++                          <span class="shrink-0 text-v2-text-text-muted">{tabsStore.length}</span>
++                        </button>
++                      </Show>
+                       <Show
+                         when={!mobile()}
+                         fallback={
+                           <MobileDrawer
+-                            open={selectMobileTabsOpen(mobileTabsState())}
++                            open={selectMobileTabsOpen(mobileTabsState()) && !props.verticalTabs}
+                             onOpenChange={(open) => dispatchMobileTabs({ type: "drawer.changed", open })}
+                             onContentPresentChange={(present) => dispatchMobileTabs({ type: "content.present", present })}
+                           >
+@@ -794,6 +861,9 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                               data-slot="mobile-tabs-trigger"
+                               class="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-[6px] px-2 text-[13px] leading-4 text-v2-text-text-base focus-visible:-outline-offset-2 [app-region:no-drag]"
+                               aria-label={language.t("titlebar.tabs")}
++                              onClick={() => {
++                                if (props.verticalTabs) layout.setMobileSurface("navigation")
++                              }}
+                             >
+                               <Show when={currentTab()} fallback={<Icon name="grid-plus" class="shrink-0" />}>
+                                 {(tab) => (
+@@ -910,9 +980,8 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                           </MobileDrawer>
+                         }
+                       >
+-                        <Show
+-                          when={props.verticalTabs}
+-                          fallback={
++                        <Show when={!props.verticalTabs}>
++                          <>
+                             <>
+                               <Show when={prototype() && pins.state.items.length > 0}>
+                                 <PinnedArea orientation="horizontal" />
+@@ -946,10 +1015,12 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                                 }
+                               />
+                             </>
+-                          }
+-                        >
++                          </>
++                        </Show>
++                      </Show>
++                        <Show when={props.verticalTabs}>
+                           {(vertical) => (
+-                            <Show when={vertical().mount} keyed>
++                            <Show when={vertical().mount()} keyed>
+                               {(mount) => (
+                                 <Portal
+                                   mount={mount}
+@@ -990,6 +1061,14 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                                       <Show when={actionInSidebarHeader()} fallback={<div class="flex-1" />}>
+                                         <div class="min-w-0 flex-1">{firstSidebarAction()}</div>
+                                       </Show>
++                                      <Show when={platform.platform === "android"}>
++                                        <WindowsAppMenu
++                                          command={command}
++                                          platform={platform}
++                                          menuPlatform="android"
++                                          actionEnabled={platform.androidMenuActionEnabled}
++                                        />
++                                      </Show>
+                                       <SidebarToggle handoff="out" />
+                                     </div>
+                                   </Show>
+@@ -1052,7 +1131,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                             </Show>
+                           )}
+                         </Show>
+-                      </Show>
++
+                       <Show when={!mobile()}>
+                         <div class="flex-1" />
+                       </Show>
+diff --git a/packages/gui-plugins/src/context/i18n/en.ts b/packages/gui-plugins/src/context/i18n/en.ts
+index 24cfd5c657068782b0a7a941794a96a628a292b5..80f23b0ed2ca41ae4a67cbfd3af12a490083b4b8 100644
+--- a/packages/gui-plugins/src/context/i18n/en.ts
++++ b/packages/gui-plugins/src/context/i18n/en.ts
+@@ -28,4 +28,7 @@ export default {
+   "export.success.description": "Saved session to {{filename}}",
+   "export.failed.title": "Failed to export session",
+   "export.failed.description": "An error occurred while exporting the session",
++  "history.loading": "Loading the full history…",
++  "history.failed": "Could not load the full history",
++  "history.retry": "Retry",
+ }
+diff --git a/packages/gui-plugins/src/context/i18n/zh.ts b/packages/gui-plugins/src/context/i18n/zh.ts
+index c7a6853c0112a6ffba6ba82ff1b806a57784f1c0..258e524ab156f0d6dd7747f17bee03114c31fb3f 100644
+--- a/packages/gui-plugins/src/context/i18n/zh.ts
++++ b/packages/gui-plugins/src/context/i18n/zh.ts
+@@ -28,4 +28,7 @@ export default {
+   "export.failed.title": "导出会话失败",
+   "export.failed.description": "导出会话时发生错误",
+   "usage.toggle": "切换会话上下文",
++  "history.loading": "正在加载完整历史…",
++  "history.failed": "无法加载完整历史",
++  "history.retry": "重试",
+ }
+diff --git a/packages/gui-plugins/src/context/i18n/zht.ts b/packages/gui-plugins/src/context/i18n/zht.ts
+index 9687843db727e896d5c03d496379ffeaed4b4cb4..0bb9c2745a65c412a62913080ba5a435f44333f2 100644
+--- a/packages/gui-plugins/src/context/i18n/zht.ts
++++ b/packages/gui-plugins/src/context/i18n/zht.ts
+@@ -28,4 +28,7 @@ export default {
+   "export.failed.title": "匯出工作階段失敗",
+   "export.failed.description": "匯出工作階段時發生錯誤",
+   "usage.toggle": "切換工作階段上下文",
++  "history.loading": "正在載入完整歷史…",
++  "history.failed": "無法載入完整歷史",
++  "history.retry": "重試",
+ }
+diff --git a/packages/gui-plugins/src/context/tab.tsx b/packages/gui-plugins/src/context/tab.tsx
+index 1117a3b8386e4fd2002552efae56622c023e70b3..032666715490c7ac3e37d568b32eded478b275d4 100644
+--- a/packages/gui-plugins/src/context/tab.tsx
++++ b/packages/gui-plugins/src/context/tab.tsx
+@@ -1,4 +1,4 @@
+-import { createMemo, createSignal, on, onCleanup, For, Show } from "solid-js"
++import { createEffect, createMemo, createSignal, on, onCleanup, For, Show } from "solid-js"
+ import type { JSX } from "solid-js"
+ import { makeEventListener } from "@solid-primitives/event-listener"
+ import { checksum } from "@opencode/util/encode"
+@@ -106,6 +106,71 @@ export default function SessionContextTab(props: { session: MountedSession }) {
+     { equals: same },
+   )
+ 
++  // The panel is the transcript view, so it reads the whole history rather than the timeline's first page: the
++  // last `system` notice (system prompt) and older frames sit before that page. `loadMore(all)` drains every page
++  // and publishes once; the recent page stays on screen while it runs, and a failure keeps it with a reason.
++  const [history, setHistory] = createSignal<"idle" | "loading" | "done" | "failed">("idle")
++  const [historyError, setHistoryError] = createSignal<string>()
++  // The raw-message list starts folded: after the full-history read it holds one row per message, and the section
++  // exists to inspect a row, not to render the whole transcript.
++  const [rawOpen, setRawOpen] = createSignal(false)
++  // The session this tab belongs to, and the one it already drained. `message.sync` resets the store's cursor on a
++  // transcript refresh, so "still has older pages" can turn true again; the marker keeps that from draining twice,
++  // and the explicit retry is the only second attempt. No abort: the client's `loadMore` joins an in-flight read,
++  // and a settled cursor is itself the "already drained" mark, so a rebuilt panel does not re-read either.
++  let historySession: string | undefined
++  let historyTried: string | undefined
++
++  const loadHistory = (id: string) => {
++    if (historyTried === id) return
++    historyTried = id
++    setHistory("loading")
++    setHistoryError(undefined)
++    const store = data().session
++    void store.message
++      .loadMore(id, { all: true })
++      .then(() => setHistory("done"))
++      .catch((error: unknown) => {
++        setHistory("failed")
++        setHistoryError(error instanceof Error ? error.message : String(error))
++      })
++  }
++
++  // Retry is explicit: a failed attempt leaves the reason on screen until this clears the marker.
++  const retryHistory = () => {
++    const id = props.session.id
++    if (!id) return
++    historyTried = undefined
++    loadHistory(id)
++  }
++
++  // Drain once per session, as soon as its first page is in the store and older pages remain. `messageLoading`
++  // belongs to the timeline's own paging, so it is deliberately not a trigger. The session-change reset happens in
++  // this same run, before the drain decision, so the two can never race into a second read.
++  createEffect(
++    on(
++      () => {
++        const id = props.session.id
++        if (!id) return
++        const store = data().session
++        return [id, store.message.list(id).length > 0, store.message.more(id)] as const
++      },
++      (value) => {
++        if (!value) return
++        const [id, ready, more] = value
++        if (historySession !== id) {
++          historySession = id
++          historyTried = undefined
++          setHistoryError(undefined)
++          setHistory("idle")
++        }
++        if (!ready || !more) return
++        if (historyTried === id) return
++        loadHistory(id)
++      },
++    ),
++  )
++
+   const usd = createMemo(
+     () =>
+       new Intl.NumberFormat(i18n.locale(), {
+@@ -393,15 +458,48 @@ export default function SessionContextTab(props: { session: MountedSession }) {
+       }
+     >
+       <div data-slot="session-usage-content" class="px-4 pt-4 pb-6 flex flex-col gap-6 md:px-6 md:pb-10 md:gap-10">
++        <Show when={historyError()}>
++          {(reason) => (
++            <div data-slot="session-context-history-error" class="flex flex-col gap-1 rounded-md border border-border-base bg-surface-base px-3 py-2">
++              <div class="text-12-regular text-text-danger-base">{ctx.t("history.failed")}</div>
++              <div class="text-12-regular text-text-weak">{reason()}</div>
++              <div>
++                <Button size="small" variant="ghost" class="px-2" onClick={retryHistory}>
++                  {ctx.t("history.retry")}
++                </Button>
++              </div>
++            </div>
++          )}
++        </Show>
++
+         <div class="grid grid-cols-1 @[32rem]:grid-cols-2 gap-4">
+           <For each={stats}>
+             {(stat) => <Show when={stat.value()}>{(value) => <Stat label={ctx.t(stat.label)} value={value()} />}</Show>}
+           </For>
+         </div>
+ 
++        <Show when={history() === "loading"}>
++          <div data-slot="session-context-history-loading" class="text-12-regular text-text-weak">
++            {ctx.t("history.loading")}
++          </div>
++        </Show>
++
+         <div class="flex flex-col gap-2">
+           <div class="flex items-center justify-between">
+-            <div class="text-12-regular text-text-weak">{ctx.t("rawMessages.title")}</div>
++            {/* Section-level fold: the raw rows are an inspection view, so the whole list mounts on demand instead
++                of rendering one accordion item per message (hundreds after the full-history read). */}
++            <button
++              type="button"
++              aria-expanded={rawOpen()}
++              aria-controls="session-context-raw-messages"
++              data-slot="session-context-raw-messages-toggle"
++              class="flex min-w-0 items-center gap-1 rounded-sm text-text-weak hover:text-text-base focus-visible:outline-none"
++              onClick={() => setRawOpen((open) => !open)}
++            >
++              <Icon name={rawOpen() ? "chevron-down" : "chevron-right"} size="small" class="shrink-0" />
++              <span class="truncate text-12-regular">{ctx.t("rawMessages.title")}</span>
++              <span class="shrink-0 text-12-regular text-text-faint tabular-nums">{messages().length}</span>
++            </button>
+             <Button
+               size="small"
+               variant="ghost"
+@@ -415,13 +513,17 @@ export default function SessionContextTab(props: { session: MountedSession }) {
+               <span>{ctx.t("export.session")}</span>
+             </Button>
+           </div>
+-          <Accordion multiple>
+-            <For each={messages()}>
+-              {(message) => (
+-                <RawMessage message={message} onRendered={() => dispatchScroll(contentChanged)} time={formatter().time} />
+-              )}
+-            </For>
+-          </Accordion>
++          <Show when={rawOpen()}>
++            <div id="session-context-raw-messages">
++              <Accordion multiple>
++                <For each={messages()}>
++                  {(message) => (
++                    <RawMessage message={message} onRendered={() => dispatchScroll(contentChanged)} time={formatter().time} />
++                  )}
++                </For>
++              </Accordion>
++            </div>
++          </Show>
+         </div>
+       </div>
+     </div>
+diff --git a/packages/gui-plugins/src/file/renderer.tsx b/packages/gui-plugins/src/file/renderer.tsx
+index 61f30ead903e47340d6ae638844bffcfe33f8ec6..c77fb0f06b36bcffae1efa188594b35ab07bdbaa 100644
+--- a/packages/gui-plugins/src/file/renderer.tsx
++++ b/packages/gui-plugins/src/file/renderer.tsx
+@@ -332,15 +332,13 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
+     shared.reveal.run(session.key, path)
+   }
+ 
+-  // Reuses the selected launcher; otherwise wide screens add another one beside the open tabs, so several can stay
+-  // open. Narrow screens never store a launcher, so they keep the one.
++  // Reuses the selected launcher; otherwise adds another one beside the open tabs, so several can stay open.
+   const openPicker = (session: MountedSession, query: string, options?: OpenOptions & { another?: boolean }) => {
+     const selected = options?.another
+       ? undefined
+       : layout.stored(session).find((id) => isLauncher(id) && active(session, id))
+ 
+-    const narrow = layout.narrow()
+-    const tab = selected ?? (narrow ? OPEN : `${OPEN}:${uuid()}`)
++    const tab = selected ?? `${OPEN}:${uuid()}`
+ 
+     batch(() => {
+       // Before the tab opens, so selecting the launcher keeps the focus request for its filter input.
+@@ -348,14 +346,12 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
+         type: "picker.opened",
+         sessionKey: session.key,
+         query,
+-        target: narrow ? { kind: "mobile" } : { kind: "launcher", tabId: tab },
++        target: { kind: "launcher", tabId: tab },
+         background: Boolean(options?.background),
+       })
+ 
+-      if (selected || narrow) layout.open(`file:${tab}`, session, { tab: "preview", background: options?.background })
++      if (selected) layout.open(`file:${tab}`, session, { tab: "preview", background: options?.background })
+       else layout.open(`file:${tab}`, session, { tab: "select" })
+-
+-      if (!options?.background && narrow && !layout.side.opened(session)) layout.side.toggle(session)
+     })
+   }
+ 
+@@ -442,8 +438,6 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
+       void Tree.preload()
+       void List.preload()
+       void import("./resolve-link")
+-
+-      if (layout.narrow()) void MobileFiles.preload()
+     }),
+   )
+ 
+@@ -573,9 +567,7 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
+ 
+       if (!isFileTab(input.tab.id)) return
+ 
+-      // A file the user selects on a wide screen is what the narrow-screen view shows too, not the browser. Narrow
+-      // screens skip this: their side region falls back to a file tab while the launcher opens.
+-      if (!input.restored && !layout.narrow()) dispatchPicker({ type: "file.opened", sessionKey: input.session.key })
++      if (!input.restored) dispatchPicker({ type: "file.opened", sessionKey: input.session.key })
+ 
+       focused.set(input.screen, input.tab.id)
+       void input.screen.file.sync(fileTabPath(input.screen.file, input.tab.id), { silent: true })
+@@ -937,9 +929,6 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
+     batch(() => {
+       applySelection(routed, screen.file, effect.path, effect.selection)
+       layout.open(key(screen.file, effect.path), routed, { background: effect.background })
+-
+-      // A tapped link switches the narrow-screen view; the side region still opens for when the window is wide.
+-      if (layout.narrow() && !layout.side.opened(routed)) layout.side.toggle(routed)
+     })
+     // After the batch, as in `open`: the mobile tab strip registers the tab before it leaves the browser.
+     dispatchPicker({ type: "file.opened", sessionKey: routed.key })
+diff --git a/packages/gui-plugins/src/review/model.ts b/packages/gui-plugins/src/review/model.ts
+index 854e921908f7aea7d660e165679fbe940b94e1d1..41fb0831098d5e276bd110f95ad713d399e35f6e 100644
+--- a/packages/gui-plugins/src/review/model.ts
++++ b/packages/gui-plugins/src/review/model.ts
+@@ -426,7 +426,7 @@ export function createReviewModel(input: {
+   // A region restored open does not load them until something shows them.
+   const opened = createMemo(
+     on(
+-      () => !layout.narrow() && layout.side.opened(view()),
++      () => layout.side.opened(view()),
+       (open, previous) => (open && !previous ? {} : undefined),
+       { defer: true },
+     ),
+diff --git a/packages/gui-plugins/src/review/renderer.tsx b/packages/gui-plugins/src/review/renderer.tsx
+index e343dd5ab4efc5a88d549d2519d0c11a3d8212c2..7347511dca061d6c67dfff60644b18b205a8600e 100644
+--- a/packages/gui-plugins/src/review/renderer.tsx
++++ b/packages/gui-plugins/src/review/renderer.tsx
+@@ -199,7 +199,7 @@ const setup: Plugin.Setup<typeof Review> = (ctx) => {
+   const ReviewPanel = lazy(() => import("./panel"))
+   const MobileReview = lazy(() => import("./mobile"))
+ 
+-  onCleanup(onIdle(() => void (layout.narrow() ? MobileReview : ReviewPanel).preload()))
++  onCleanup(onIdle(() => void ReviewPanel.preload()))
+ 
+   ctx.add(BuiltinPanel, {
+     id: "main",
+@@ -216,7 +216,7 @@ const setup: Plugin.Setup<typeof Review> = (ctx) => {
+       order: 10,
+       kind: "tab",
+     },
+-    list: (input) => (!layout.narrow() && input.session.project ? [tab] : []),
++    list: (input) => (input.session.project ? [tab] : []),
+     // Lists as "Review" rather than the tab's change count.
+     closed: (): ClosedPanelTab => ({ title: ctx.t("tab.title"), icon: "review" }),
+     render: (props) => {
+@@ -282,7 +282,7 @@ const setup: Plugin.Setup<typeof Review> = (ctx) => {
+   const show = () => {
+     const session = sessions.current()
+ 
+-    if (session?.project && !layout.narrow()) layout.open(KEY, session, { tab: "select" })
++    if (session?.project) layout.open(KEY, session, { tab: "select" })
+   }
+ 
+   const mac = /(Mac|iPhone|iPad)/.test(navigator.platform)
+@@ -295,7 +295,7 @@ const setup: Plugin.Setup<typeof Review> = (ctx) => {
+       group: ctx.t("command.category.view"),
+       bind: mac ? "ctrl+meta+r" : "ctrl+alt+r",
+       editable: true,
+-      enabled: !!sessions.current()?.project && !layout.narrow(),
++      enabled: !!sessions.current()?.project,
+       run: show,
+     }),
+   )
+@@ -303,7 +303,7 @@ const setup: Plugin.Setup<typeof Review> = (ctx) => {
+   ctx.add(MenuItem, (): MenuItem | undefined => {
+     const session = sessions.current()
+ 
+-    if (!session?.project || layout.narrow()) return undefined
++    if (!session?.project) return undefined
+ 
+     return {
+       menu: "session.panel",
+@@ -329,7 +329,7 @@ const setup: Plugin.Setup<typeof Review> = (ctx) => {
+ 
+       batch(() => {
+         // Narrow screens keep their view, as they did before plugins.
+-        if (!layout.narrow() && session.project) layout.open(KEY, session)
++        if (session.project) layout.open(KEY, session)
+ 
+         modelFor(session)?.focusFile(link.href)
+       })
+diff --git a/packages/gui-plugins/src/terminal/renderer.tsx b/packages/gui-plugins/src/terminal/renderer.tsx
+index b540b90da5cc5c9368df5579ce3a278320a5786a..61bdc0cfa29672fcf0ad2f03a3e7af987d6c1d03 100644
+--- a/packages/gui-plugins/src/terminal/renderer.tsx
++++ b/packages/gui-plugins/src/terminal/renderer.tsx
+@@ -52,7 +52,7 @@ const setup: Plugin.Setup<typeof Terminal> = (ctx) => {
+     terminal.select(id)
+     terminal.requestFocus(id)
+     // A narrow screen shows the terminal view; a wide one adds the tab without replacing the preview tab.
+-    layout.open(key(id), session, layout.narrow() ? undefined : { tab: "select" })
++    layout.open(key(id), session, { tab: "select" })
+   }
+ 
+   // `new` selects the terminal and asks it to take focus, unless the user moved on while it was created. Then opening
+@@ -62,7 +62,7 @@ const setup: Plugin.Setup<typeof Terminal> = (ctx) => {
+       if (!id || ctx.signal.aborted) return
+       const focused = terminal.focusRequested(id)
+ 
+-      layout.open(key(id), session, layout.narrow() ? undefined : { tab: "select" })
++      layout.open(key(id), session, { tab: "select" })
+ 
+       if (!focused) terminal.cancelFocus()
+     })
+@@ -100,7 +100,7 @@ const setup: Plugin.Setup<typeof Terminal> = (ctx) => {
+         if (!id) return create(target.session, target.terminal)
+ 
+         // A visible tab hides with its pane; a narrow screen has no strip, so there the command only shows it.
+-        if (!layout.narrow() && layout.state(key(id), target.session) === "visible") {
++        if (layout.state(key(id), target.session) === "visible") {
+           target.terminal.cancelFocus()
+           layout.hide(key(id), target.session)
+ 
 diff --git a/packages/ui/src/components/context-menu.tsx b/packages/ui/src/components/context-menu.tsx
-index 49a92f1..6472f54 100644
+index 49a92f1acdb23eb913e30a029af22802faf8fa78..6472f5469692044f52d5cf93d0f0b5a0b1a69117 100644
 --- a/packages/ui/src/components/context-menu.tsx
 +++ b/packages/ui/src/components/context-menu.tsx
 @@ -1,5 +1,7 @@
@@ -1843,8 +3038,289 @@ index 49a92f1..6472f54 100644
        data-slot="context-menu-trigger"
        classList={{
          ...local.classList,
+diff --git a/packages/ui/src/components/image-preview.tsx b/packages/ui/src/components/image-preview.tsx
+index aed607fcad97529561e13d2be150c2f50dbb666f..b141102330a1572b578e88538ef8c703e7b05663 100644
+--- a/packages/ui/src/components/image-preview.tsx
++++ b/packages/ui/src/components/image-preview.tsx
+@@ -70,6 +70,14 @@ export interface ImagePreviewProps {
+ 
+ const STEP = Math.SQRT2
+ 
++// How long a second tap may follow the first, and how far apart the two may be, for them to count as
++// a double tap.
++const DOUBLE_TAP_WINDOW = 300
++const DOUBLE_TAP_DISTANCE = 24
++
++// How far a press may travel and still count as a tap.
++const TAP_SLOP = 8
++
+ // How far up from its bottom edge a video keeps its own controls, whose drag scrubs rather than pans.
+ const CONTROLS = 56
+ 
+@@ -144,6 +152,21 @@ export function ImagePreview(props: ImagePreviewProps) {
+   const followEvent = { type: "follow" as const, zoomed: false }
+   const movedEvent = { type: "pointer.moved" as const, pointerId: 0 }
+ 
++  // The fingers on the body, in client coordinates: one drags the zoomed picture, two pinch it. The
++  // preview follows them from the first touch, so a pinch that starts at the fitted size reads too.
++  const pointers = new Map<number, { id: number; x: number; y: number }>()
++  // The zoom a pinch started from, and the spread between the fingers then, so the picture follows
++  // the fingers instead of jumping to the new spread.
++  let pinch: { distance: number; zoom: ZoomView } | undefined
++  // A press that is still down, so a press that travelled is not read as a tap.
++  let pressed: { id: number; x: number; y: number } | undefined
++  // A completed tap, used to recognise a double tap. Set on release, never on press: a pinch or a
++  // drag also starts with a press, and must not arm the second tap of a double tap.
++  let tap: { at: number; x: number; y: number } | undefined
++  // A double tap on a touch host also fires the browser's own double click, which would zoom the
++  // picture a second time; the tap owns the gesture and the click is skipped.
++  let tapped = false
++
+   const percent = createMemo(() => new Intl.NumberFormat(i18n.locale(), { style: "percent", maximumFractionDigits: 0 }))
+ 
+   const dispatchFlight = (event: PreviewFlightEvent) => {
+@@ -537,12 +560,17 @@ export function ImagePreview(props: ImagePreviewProps) {
+   )
+ 
+   // From the center of the box zoom is measured in: the window's for an image, the frame's for a video.
+-  const point = (event: MouseEvent) => {
++  const anchor = (x: number, y: number) => {
+     const rect = (props.video ? image : viewport).getBoundingClientRect()
+ 
+-    return { x: event.clientX - rect.left - rect.width / 2, y: event.clientY - rect.top - rect.height / 2 }
++    return { x: x - rect.left - rect.width / 2, y: y - rect.top - rect.height / 2 }
+   }
+ 
++  const point = (event: MouseEvent) => anchor(event.clientX, event.clientY)
++
++  // The distance between two points, for the spread between the fingers of a pinch.
++  const spread = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y)
++
+   const measure = () => {
+     natural.width = image instanceof HTMLImageElement ? image.naturalWidth : image.width
+     natural.height = image instanceof HTMLImageElement ? image.naturalHeight : image.height
+@@ -583,12 +611,60 @@ export function ImagePreview(props: ImagePreviewProps) {
+   const detail = (event: MouseEvent) => {
+     if (!interactive()) return
+ 
++    // The browser's own double click follows a touch double tap, and would zoom the picture twice.
++    if (tapped) {
++      tapped = false
++
++      return
++    }
++
+     if (scaleSpring.target > 1) return ease(FIT_VIEW)
+     ease(zoomAt(goal(), detailScale(fitRatio), point(event), bounds))
+   }
+ 
+   const press = (event: PointerEvent, target: PanTarget | "content", onBackdrop: boolean) => {
+     if (!interactive()) return
++
++    pointers.set(event.pointerId, { id: event.pointerId, x: event.clientX, y: event.clientY })
++    pressed = { id: event.pointerId, x: event.clientX, y: event.clientY }
++
++    // A second finger turns the gesture into a pinch: the picture scales about the fingers' midpoint.
++    if (pointers.size === 2) {
++      const [a, b] = [...pointers.values()]
++
++      pinch = { distance: spread(a, b), zoom: view() }
++      // The pinch owns the picture now, so the first finger's drag ends with it.
++      dispatchZoom({ type: "pointer.cancel", pointerId: a.id })
++      event.preventDefault()
++      panElement(target === "content" ? "viewport" : target).setPointerCapture(event.pointerId)
++
++      return
++    }
++
++    // A second tap zooms the picture: a touch host has no double click of its own to rely on.
++    if (
++      event.pointerType !== "mouse" &&
++      tap &&
++      performance.now() - tap.at < DOUBLE_TAP_WINDOW &&
++      spread(tap, { x: event.clientX, y: event.clientY }) < DOUBLE_TAP_DISTANCE
++    ) {
++      tap = undefined
++      pressed = undefined
++      tapped = true
++      // The browser's own double click follows; it must not zoom the picture a second time.
++      window.setTimeout(() => (tapped = false), DOUBLE_TAP_WINDOW * 2)
++      event.preventDefault()
++      panElement(target === "content" ? "viewport" : target).setPointerCapture(event.pointerId)
++
++      if (goal().scale > 1) ease(FIT_VIEW)
++      else ease(zoomAt(goal(), detailScale(fitRatio), anchor(event.clientX, event.clientY), bounds))
++
++      return
++    }
++
++    // A tap that is older than the double tap window cannot pair with the next one.
++    if (tap && performance.now() - tap.at >= DOUBLE_TAP_WINDOW) tap = undefined
++
+     dispatchZoom({
+       type: "pointer.down",
+       pointerId: event.pointerId,
+@@ -606,6 +682,33 @@ export function ImagePreview(props: ImagePreviewProps) {
+ 
+   // The hot path of a pan: no layout reads, and no Solid writes once the pan has moved.
+   const pan = (event: PointerEvent) => {
++    if (pinch) {
++      // The pinch owns the picture: its spread drives the scale, about the fingers' midpoint.
++      const [a, b] = [...pointers.values()]
++
++      if (!a || !b || !pinch.distance) return
++
++      pointers.set(event.pointerId, { id: event.pointerId, x: event.clientX, y: event.clientY })
++
++      const midpoint = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
++      const next = zoomAt(
++        pinch.zoom,
++        pinch.zoom.scale * (spread(a, b) / pinch.distance),
++        anchor(midpoint.x, midpoint.y),
++        bounds,
++      )
++
++      follow(next.scale, next.x, next.y)
++
++      return
++    }
++
++    // A press that travelled is not a tap, and the tap before it cannot pair with the next press.
++    if (pressed?.id === event.pointerId && spread(pressed, { x: event.clientX, y: event.clientY }) > TAP_SLOP) {
++      pressed = undefined
++      tap = undefined
++    }
++
+     if (!selectPanPointer(untrack(zoom), event.pointerId)) return
+ 
+     // The button came up without a pointerup reaching the preview, so this is a hover, not a drag.
+@@ -626,8 +729,46 @@ export function ImagePreview(props: ImagePreviewProps) {
+     )
+   }
+ 
+-  const release = (event: PointerEvent) => dispatchZoom({ type: "pointer.up", pointerId: event.pointerId })
+-  const cancel = (event: PointerEvent) => dispatchZoom({ type: "pointer.cancel", pointerId: event.pointerId })
++  const release = (event: PointerEvent) => {
++    pointers.delete(event.pointerId)
++
++    // A press that stayed put is a tap, and two quick taps zoom the picture. A mouse has a double
++    // click of its own, so only a touch arms the next tap.
++    if (pressed?.id === event.pointerId) {
++      if (event.pointerType !== "mouse") tap = { at: performance.now(), x: event.clientX, y: event.clientY }
++      pressed = undefined
++    }
++
++    if (pointers.size < 2) {
++      pinch = undefined
++
++      // Dropping from two fingers to one continues the drag from where that finger is now.
++      const remaining = [...pointers.entries()][0]
++
++      if (remaining && view().scale > 1) {
++        dispatchZoom({
++          type: "pointer.down",
++          pointerId: remaining[0],
++          button: 0,
++          target: props.video ? "video" : "viewport",
++          onBackdrop: false,
++          zoomed: true,
++        })
++        cursor.x = remaining[1].x
++        cursor.y = remaining[1].y
++      }
++    }
++
++    dispatchZoom({ type: "pointer.up", pointerId: event.pointerId })
++  }
++  const cancel = (event: PointerEvent) => {
++    pointers.delete(event.pointerId)
++
++    if (pressed?.id === event.pointerId) pressed = undefined
++    if (pointers.size < 2) pinch = undefined
++
++    dispatchZoom({ type: "pointer.cancel", pointerId: event.pointerId })
++  }
+ 
+   if (props.video) {
+     const video = props.video
+diff --git a/packages/ui/src/components/provider-icon.tsx b/packages/ui/src/components/provider-icon.tsx
+index bc21bd7613e34b09515ae671e267f26391b00acf..c8621f21fdfe7ba9c5f144eda26d07c796eb8337 100644
+--- a/packages/ui/src/components/provider-icon.tsx
++++ b/packages/ui/src/components/provider-icon.tsx
+@@ -1,7 +1,10 @@
+ import type { Component, JSX } from "solid-js"
+ import { createMemo, splitProps } from "solid-js"
+ import sprite from "./provider-icons/sprite.svg"
+-import { iconNames } from "./provider-icons/types"
++import extraSprite from "./provider-icons/extra.svg?no-inline"
++import { isExtraProviderIcon, resolveProviderIcon } from "./provider-icons/resolve"
++
++export { resolveProviderIcon } from "./provider-icons/resolve"
+ 
+ export type ProviderIconProps = JSX.SVGElementTags["svg"] & {
+   id: string
+@@ -9,12 +12,12 @@ export type ProviderIconProps = JSX.SVGElementTags["svg"] & {
+ 
+ /** Whether a provider has its own icon. Others fall back to a generic one, which callers may prefer to leave out. */
+ export function hasProviderIcon(id: string) {
+-  return iconNames.some((name) => name === id)
++  return resolveProviderIcon(id) !== undefined
+ }
+ 
+ export const ProviderIcon: Component<ProviderIconProps> = (props) => {
+   const [local, rest] = splitProps(props, ["id", "class", "classList"])
+-  const resolved = createMemo(() => (hasProviderIcon(local.id) ? local.id : "synthetic"))
++  const resolved = createMemo(() => resolveProviderIcon(local.id))
+ 
+   return (
+     <svg
+@@ -25,7 +28,7 @@ export const ProviderIcon: Component<ProviderIconProps> = (props) => {
+         [local.class ?? ""]: !!local.class,
+       }}
+     >
+-      <use href={`${sprite}#${resolved()}`} />
++      <use href={`${isExtraProviderIcon(resolved()) ? extraSprite : sprite}#${resolved() ?? "synthetic"}`} />
+     </svg>
+   )
+ }
+diff --git a/packages/ui/src/i18n/en.ts b/packages/ui/src/i18n/en.ts
+index 28e9af97fe731969c04a8d68db4ccc8a10a4287d..ee45a8205424cf5e81a0ef2b366dabbfc7652ad2 100644
+--- a/packages/ui/src/i18n/en.ts
++++ b/packages/ui/src/i18n/en.ts
+@@ -266,6 +266,7 @@ const source = {
+   "ui.textField.copied": "Copied",
+ 
+   "ui.imagePreview.alt": "Image preview",
++  "ui.imagePreview.reset": "Reset zoom",
+   "ui.imagePreview.zoomIn": "Zoom in",
+   "ui.imagePreview.zoomOut": "Zoom out",
+   "ui.imagePreview.zoomToFit": "Zoom to fit",
+diff --git a/packages/ui/src/i18n/zh.ts b/packages/ui/src/i18n/zh.ts
+index 38c3de7d343e0d82c3aea42a2545731472773d43..084492111e696b46c3a3b0781d0923d302836091 100644
+--- a/packages/ui/src/i18n/zh.ts
++++ b/packages/ui/src/i18n/zh.ts
+@@ -142,6 +142,7 @@ export const dict = {
+   "ui.textField.copied": "已复制",
+ 
+   "ui.imagePreview.alt": "图片预览",
++  "ui.imagePreview.reset": "重置缩放",
+   "ui.scrollView.ariaLabel": "可滚动内容",
+ 
+   "ui.tool.read": "读取",
+diff --git a/packages/ui/src/i18n/zht.ts b/packages/ui/src/i18n/zht.ts
+index f53f1dfbe894e9d17c900326f43e88f382710cac..66d4760fea95c0d455db06d69cee548638fc4ca1 100644
+--- a/packages/ui/src/i18n/zht.ts
++++ b/packages/ui/src/i18n/zht.ts
+@@ -142,6 +142,7 @@ export const dict = {
+   "ui.textField.copied": "已複製",
+ 
+   "ui.imagePreview.alt": "圖片預覽",
++  "ui.imagePreview.reset": "重設縮放",
+   "ui.scrollView.ariaLabel": "可捲動內容",
+ 
+   "ui.tool.read": "讀取",
 diff --git a/packages/ui/src/navigation/menu/menu.tsx b/packages/ui/src/navigation/menu/menu.tsx
-index 97962eb..2743279 100644
+index 97962eb3ac48d822284dd65b2d818f7c99737a78..2fc16f16fefebb379c34c3710175a20ed4fb5447 100644
 --- a/packages/ui/src/navigation/menu/menu.tsx
 +++ b/packages/ui/src/navigation/menu/menu.tsx
 @@ -1,5 +1,6 @@
@@ -1863,7 +3339,7 @@ index 97962eb..2743279 100644
  import {
    createMenuState,
    MENU_CLOSE_AUTOFOCUS,
-@@ -127,11 +129,19 @@ export interface MenuItemProps extends ComponentProps<typeof DropdownMenu.Item> {
+@@ -127,11 +129,19 @@ export interface MenuItemProps extends ComponentProps<typeof DropdownMenu.Item>
  
  function MenuItem(props: ParentProps<MenuItemProps>) {
    const ctx = useMenuContext()
@@ -1884,7 +3360,7 @@ index 97962eb..2743279 100644
        data-component="menu-v2-item"
        data-appearance={ctx.appearance()}
        classList={{ ...s.classList, [s.class ?? ""]: !!s.class }}
-@@ -529,6 +531,12 @@ function MenuRoot(props: MenuProps) {
+@@ -529,6 +539,12 @@ function MenuRoot(props: MenuProps) {
    )
  }
  
@@ -1897,7 +3373,7 @@ index 97962eb..2743279 100644
  export interface MenuContextProps extends ComponentProps<typeof ContextMenu> {
    appearance?: MenuAppearance
  }
-@@ -537,6 +545,18 @@ function MenuContextRoot(props: MenuContextProps) {
+@@ -537,6 +553,18 @@ function MenuContextRoot(props: MenuContextProps) {
    const [local, rest] = splitProps(props, ["appearance", "children", "onOpenChange"])
    const appearance = () => local.appearance ?? "compact"
    const overlayFocus = createOverlayFocus()
@@ -1916,7 +3392,7 @@ index 97962eb..2743279 100644
  
    return (
      <MenuAppearanceContext.Provider
-@@ -544,9 +564,10 @@ function MenuContextRoot(props: MenuContextProps) {
+@@ -544,9 +572,10 @@ function MenuContextRoot(props: MenuContextProps) {
      >
        <ContextMenu
          {...rest}
@@ -1930,7 +3406,7 @@ index 97962eb..2743279 100644
          }}
        >
          {local.children}
-@@ -555,6 +576,29 @@ function MenuContextRoot(props: MenuContextProps) {
+@@ -555,6 +584,29 @@ function MenuContextRoot(props: MenuContextProps) {
    )
  }
  
@@ -1960,7 +3436,7 @@ index 97962eb..2743279 100644
  function MenuContextContent(props: ComponentProps<typeof ContextMenu.Content>) {
    const ctx = useMenuContext()
    const [s, r] = splitProps(props, ["class", "classList", "children", "onCloseAutoFocus"])
-@@ -576,7 +620,7 @@ function MenuContextContent(props: ComponentProps<typeof ContextMenu.Content>) {
+@@ -576,7 +628,7 @@ function MenuContextContent(props: ComponentProps<typeof ContextMenu.Content>) {
  }
  
  const MenuContext = Object.assign(MenuContextRoot, {

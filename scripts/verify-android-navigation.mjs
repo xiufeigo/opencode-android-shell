@@ -38,6 +38,17 @@ async function selectSettingsEntry(page, phone, name) {
 }
 
 
+async function openPhoneNavigation(page) {
+  await page.locator('[data-slot="collapsed-sidebar-toggle"] button[aria-controls="vertical-tabs-sidebar"]').click()
+  await page.locator('[data-slot="vertical-tabs-sidebar"][data-state="open"]').waitFor()
+}
+
+async function openPhoneHome(page) {
+  await openPhoneNavigation(page)
+  await button(page, "Home").click()
+  await page.locator('[data-component="home-projects-dropdown"]').waitFor()
+}
+
 async function openServersSettings(page, phone) {
   await openSettings(page)
   if (await button(page, "Add server").isVisible()) return
@@ -116,6 +127,7 @@ async function runProfile(browser, profile, ui, servers) {
     record(profile.name, "edit-second-server", await registry(page))
     await button(page, "Add server").waitFor()
     await button(page, "Back to app").click()
+    if (profile.name === "phone") await openPhoneHome(page)
     for (const name of [new URL(servers[0].origin).host, "Server C", "Server D", "Server E", "Server B edited"]) {
       if (profile.name === "phone") await page.locator('[data-component="home-projects-dropdown"]').click()
       const homeRow = visible(page.locator("[data-home-row]")).filter({ hasText: name })
@@ -127,6 +139,7 @@ async function runProfile(browser, profile, ui, servers) {
     }
     await page.waitForFunction(url => JSON.parse(localStorage.getItem("opencode.global.dat:layout"))?.home?.selection?.server === url, servers[1].origin)
     await page.reload({ waitUntil: "domcontentloaded" })
+    if (profile.name === "phone") await openPhoneHome(page)
     if (profile.name === "phone") await page.locator('[data-component="home-projects-dropdown"]').click()
     await visible(page.locator("[data-home-row]")).filter({ hasText: "Server B edited" }).locator(":scope[data-selected]").waitFor()
     if (profile.name === "phone") await page.keyboard.press("Escape")
@@ -220,12 +233,14 @@ async function runAppMenu(browser, profile, ui, server) {
   await page.addInitScript({ content: seedScript({ serverOrigin: server.origin, workspace: server.workspace, sessionId: server.sessionId }) + ";" + nativeBridgeSource() + ";" + ocHostLoaderSource(fs.readFileSync(path.join(root, "webapp/src/main/assets/www/oc-host.js"), "utf8")) })
   const item = name => visible(page.getByRole("menuitem").filter({ has: page.getByText(name, { exact: true }) })).first()
   const open = async group => {
+    if (profile.name === "phone" && !await page.locator('[data-slot="vertical-tabs-sidebar"][data-state="open"]').isVisible()) await openPhoneNavigation(page)
     await button(page, "OpenCode menu").click()
     await item(group).click()
   }
   const select = async (group, name) => { await open(group); await item(name).click() }
   try {
     await page.goto(`${ui}/server/${base64url(server.origin)}/session/${server.sessionId}`, { waitUntil: "domcontentloaded" })
+    if (profile.name === "phone") await openPhoneNavigation(page)
     await button(page, "OpenCode menu").click()
     for (const name of ["File", "Edit", "View", "Go", "Window", "Help"]) await item(name).waitFor()
     await page.screenshot({ path: path.join(output, profile.name + "-application-menu.png") })
@@ -260,7 +275,12 @@ async function runAppMenu(browser, profile, ui, server) {
     await select("View", "Toggle Full Screen")
     await page.waitForFunction(() => window.__ocNativeCalls.some(call => call.name === "menuAction" && call.args.action === "view.toggleFullscreen"))
     record(profile.name, "application-view-actions-zoom-reset-and-native-fullscreen-request", { zoom: 1 })
-    // Use a real editor field so the menu must restore focus and selection.
+    // Use a real editor field so the menu must restore focus and selection. On phone the
+    // navigation overlay is closed while the user edits, then reopened to reach the menu.
+    if (profile.name === "phone" && await page.locator('[data-slot="vertical-tabs-sidebar"][data-state="open"]').isVisible()) {
+      await page.locator('[data-slot="mobile-navigation-scrim"]').click({ position: { x: 400, y: 450 } })
+      await page.locator('[data-slot="vertical-tabs-sidebar"][data-state="closed"]').waitFor()
+    }
     const editor = visible(page.locator('[contenteditable="true"]')).first()
     await editor.fill("menu editing proof")
     await editor.press("Control+a")
@@ -297,6 +317,7 @@ async function runImport(browser, profile, ui, server) {
   }
   try {
     await page.goto(ui, { waitUntil: "domcontentloaded" })
+    if (profile.name === "phone") await openPhoneHome(page)
     const before = server.sessionImports.length
     await importFile('{"invalid":')
     await page.getByText("Request failed", { exact: true }).waitFor()

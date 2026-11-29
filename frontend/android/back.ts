@@ -23,8 +23,8 @@ export function installAndroidBack() {
   const settings = useSettingsSurface()
 
   host.setBackHandler(() => {
-    if (layout.mobileSidebar.opened()) {
-      layout.mobileSidebar.hide()
+    if (layout.mobileSurface() !== "conversation") {
+      layout.setMobileSurface("conversation")
       return true
     }
     if (settings.active()) {
