@@ -37,6 +37,14 @@ async function selectSettingsEntry(page, phone, name) {
   }
 }
 
+
+async function openServersSettings(page, phone) {
+  await openSettings(page)
+  if (await button(page, "Add server").isVisible()) return
+  await selectSettingsEntry(page, phone, "Servers")
+  await button(page, "Add server").waitFor()
+}
+
 async function addServer(page, url, name) {
   await button(page, "Add server").click()
   const dialog = page.getByRole("dialog")
@@ -123,23 +131,19 @@ async function runProfile(browser, profile, ui, servers) {
     await visible(page.locator("[data-home-row]")).filter({ hasText: "Server B edited" }).locator(":scope[data-selected]").waitFor()
     if (profile.name === "phone") await page.keyboard.press("Escape")
     record(profile.name, "selected-server-persists-after-reload", { selected: "Server B edited" })
-    await openSettings(page)
-    await button(page, "Add server").waitFor()
+    await openServersSettings(page, profile.name === "phone")
     assert.equal((await registry(page)).list.find(server => server.http.url === servers[1].origin).displayName, "Server B edited")
     record(profile.name, "edited-servers-persist-after-reload", await registry(page))
-    await selectSettingsEntry(page, profile.name === "phone", "Server C")
-    await page.locator(".settings-servers-row").getByRole("button", { name: "More options", exact: true }).click()
+    await page.locator(".settings-servers-row").filter({ hasText: "Server C" }).getByRole("button", { name: "More options", exact: true }).click()
     await page.getByRole("menuitem", { name: "Remove", exact: true }).click()
     await page.waitForFunction(url => !JSON.parse(localStorage.getItem("opencode.global.dat:server")).list.some(server => server.http.url === url), servers[2].origin)
     await button(page, "Add server").waitFor()
     assert.equal((await registry(page)).list.length, 4)
     await page.reload({ waitUntil: "domcontentloaded" })
     assert.equal((await registry(page)).list.length, 4)
-    await openSettings(page)
-    await button(page, "Add server").waitFor()
+    await openServersSettings(page, profile.name === "phone")
     record(profile.name, "remove-server-and-persist-four-remaining", await registry(page))
     for (const [name, index] of [["Server E", 4], ["Server D", 3], ["Server B edited", 1]]) {
-      await selectSettingsEntry(page, profile.name === "phone", name)
       await page.locator(".settings-servers-row").filter({ hasText: name }).getByRole("button", { name: "More options", exact: true }).click()
       await page.getByRole("menuitem", { name: "Remove", exact: true }).click()
       await page.waitForFunction(url => !JSON.parse(localStorage.getItem("opencode.global.dat:server")).list.some(server => server.http.url === url), servers[index].origin)
@@ -167,7 +171,11 @@ async function runOfficialPlus(browser, ui, server) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "en-US" })
   const page = await context.newPage()
   const errors = []
+  const rpcResponses = []
   page.on("pageerror", error => errors.push(error.stack))
+  page.on("response", response => {
+    if (response.url().includes("/api/rpc/xiufeigo.server-browser/")) rpcResponses.push({ url: new URL(response.url()).pathname, status: response.status() })
+  })
   server.sessionId = "ses_navigation_plus"
   await page.addInitScript({ content: seedScript({ serverOrigin: server.origin, workspace: server.workspace, sessionId: server.sessionId }) + ";" + nativeBridgeSource() + ";" + ocHostLoaderSource(fs.readFileSync(path.join(root, "webapp/src/main/assets/www/oc-host.js"), "utf8")) })
   try {
@@ -187,19 +195,19 @@ async function runOfficialPlus(browser, ui, server) {
     record("tablet", "official-review-plus-menu-opens-workspace-files", { customChooser: false, browserEntry: true })
     const consumed = await page.evaluate(() => {
       const event = new KeyboardEvent("keydown", { key: "b", code: "KeyB", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true })
-      document.dispatchEvent(event)
+      document.body.dispatchEvent(event)
       return event.defaultPrevented
     })
     assert.equal(consumed, true)
     await visible(page.locator('[data-component="server-browser"]')).waitFor()
-    await visible(page.locator('[data-component="server-browser"] [role="alert"]')).waitFor()
+    await visible(page.getByText("Server browser unavailable", { exact: true })).waitFor()
     assert.equal(await page.evaluate(() => window.__ocNativeCalls.some(call => ["browserConfig", "configureBrowser"].includes(call.name))), false)
     assert.equal(await page.locator('[data-android-browser-surface]').count(), 0)
-    record("tablet", "server-browser-shortcut-shows-explicit-missing-plugin-without-native-pairing", { shortcutConsumed: true })
+    record("tablet", "server-browser-shortcut-shows-explicit-missing-plugin-without-native-pairing", { shortcutConsumed: true, rpcResponses })
     await page.screenshot({ path: path.join(output, "tablet-official-plus.png"), fullPage: true })
   } catch (error) {
     await page.screenshot({ path: path.join(output, "tablet-plus-failure.png"), fullPage: true })
-    report.checks.push({ device: "tablet", name: "official-review-plus", status: "fail", error: error.stack, text: await page.locator("body").innerText(), buttons: await page.locator("#review-panel button").evaluateAll(nodes => nodes.map(node => ({ label: node.getAttribute("aria-label"), title: node.getAttribute("title"), html: node.outerHTML.slice(0,500) }))), pageErrors: errors })
+    report.checks.push({ device: "tablet", name: "official-review-plus", status: "fail", error: error.stack, rpcResponses, text: await page.locator("body").innerText(), buttons: await page.locator("#review-panel button").evaluateAll(nodes => nodes.map(node => ({ label: node.getAttribute("aria-label"), title: node.getAttribute("title"), html: node.outerHTML.slice(0,500) }))), pageErrors: errors })
     console.error("FAIL", "tablet official plus", error.message)
   } finally { await context.close() }
 }
@@ -330,10 +338,8 @@ async function runUpgrade(browser, ui, servers) {
     await page.locator('[data-component="home-projects-dropdown"]').waitFor()
     assert.deepEqual(await registry(page), saved)
     assert.equal(await page.evaluate(() => localStorage.getItem("opencode.settings.dat:defaultServerUrl")), null)
-    await openSettings(page)
-    await button(page, "Add server").waitFor()
-    await page.locator(".settings-mobile-menu-trigger").click()
-    for (const name of servers.map((_, index) => `Saved ${index + 1}`)) await page.getByRole("menuitemradio", { name, exact: true }).waitFor()
+    await openServersSettings(page, true)
+    for (const name of servers.map((_, index) => `Saved ${index + 1}`)) await page.locator(".settings-servers-name").filter({ hasText: name }).waitFor()
     record("phone", "upgrade-keeps-three-real-servers-and-settings", await registry(page))
     await page.screenshot({ path: path.join(output, "phone-upgrade.png"), fullPage: true })
   } catch (error) {

@@ -346,8 +346,8 @@ function startBackend({ record = () => {} } = {}) {
     }
 
     // --- config / provider / model -------------------------------------
-    if (p === "/api/rpc/xiufeigo.server-browser/state" && method === "POST") {
-      send({ output: { version: 1, tabs: [], focusedTabID: null } })
+    if (p.startsWith("/api/rpc/xiufeigo.server-browser/") && method === "POST") {
+      send({ _tag: "RpcError", type: "rpc.unavailable", message: "RPC is unavailable: xiufeigo.server-browser" }, 404)
       return
     }
     // config.list() feeds a store that the app calls .findLast() on, so this MUST
