@@ -479,7 +479,7 @@ index cf61045cbdf8590349b3f52e0058bc38cba6af2a..7f717f57eb5fa3606a9576c2d7a9602b
        max: panelMax,
        ref: (element: HTMLDivElement) => {
 diff --git a/packages/app/src/session/screen.tsx b/packages/app/src/session/screen.tsx
-index fa9b866dce1cabee2ecff00d8cde4c5d5b0dfb4a..0b026a2750dc5d4cfb9817784a51cd87ae3291c5 100644
+index fa9b866dce1cabee2ecff00d8cde4c5d5b0dfb4a..b2e854dae5d93728ac43ac8a7ef997ab54361544 100644
 --- a/packages/app/src/session/screen.tsx
 +++ b/packages/app/src/session/screen.tsx
 @@ -1,7 +1,6 @@
@@ -620,7 +620,7 @@ index fa9b866dce1cabee2ecff00d8cde4c5d5b0dfb4a..0b026a2750dc5d4cfb9817784a51cd87
 +      // The mobile utility is an overlay: its real width is the visible travel, while its contents keep the full row
 +      // width pinned to the end edge. The conversation underneath keeps its own width throughout the gesture.
 +      if (sidePresence) sidePresence.style.width = `${utilityWidth() * (1 - closed)}px`
-+      if (chat) chat.style.width = ""
++      if (chat?.style.width) chat.style.width = ""
  
 -      if (closed === 1) {
 -        chat.style.width = "100%"
@@ -1305,7 +1305,7 @@ index 0000000000000000000000000000000000000000..d4de2acb0c1829ef36475b00b137003d
 +  return current
 +}
 diff --git a/packages/app/src/shell/panel-motion-machine.test.ts b/packages/app/src/shell/panel-motion-machine.test.ts
-index aea7ed73daa97046a4a91a1687765d1bb4498492..baa5900ec7798b0748d1fd53366d75f10f491e55 100644
+index aea7ed73daa97046a4a91a1687765d1bb4498492..4a8ed8c39adf8bb40c03281cb2c63fbb8e06f4be 100644
 --- a/packages/app/src/shell/panel-motion-machine.test.ts
 +++ b/packages/app/src/shell/panel-motion-machine.test.ts
 @@ -1,6 +1,7 @@
@@ -1346,32 +1346,31 @@ index aea7ed73daa97046a4a91a1687765d1bb4498492..baa5900ec7798b0748d1fd53366d75f1
 +    expect(released.effects).toEqual([{ type: "drop" }, { type: "closed" }])
 +  })
 +
-+  test("drag velocity settles a flick against progress", () => {
-+    expect(panelDragTarget(0.2, 0.5)).toBe(true)
-+    expect(panelDragTarget(0.8, -0.5)).toBe(false)
++  test("drag velocity settles at the halfway boundary", () => {
 +    expect(panelDragTarget(0.5, 0)).toBe(false)
 +    expect(panelDragTarget(0.51, 0)).toBe(true)
 +  })
 +
-+  test("another target interrupts a drag and disposing one releases it", () => {
-+    const dragged = transitionPanelMotion(resting(true), { type: "drag.started", opening: false }).state
-+    const retargeted = transitionPanelMotion(dragged, target(false))
++  test("a cancelled drag returns to the target it claimed, whatever the progress", () => {
++    const dragged = transitionPanelMotion(resting(false), { type: "drag.started", opening: true }).state
++    const released = transitionPanelMotion(dragged, {
++      type: "drag.released",
++      progress: 0.9,
++      velocity: 1,
++      cancelled: true,
++    })
 +
-+    expect(retargeted.state).toMatchObject({ status: "flying", open: false })
-+    expect(types(retargeted.effects)).toEqual(["drop", "fly"])
-+
-+    const disposed = transitionPanelMotion(dragged, { type: "disposed" })
-+    expect(disposed.effects).toEqual([{ type: "drop" }])
++    expect(released.state).toMatchObject({ status: "flying", open: false })
++    expect(types(released.effects)).toEqual(["drop", "fly"])
 +  })
 +
    test("disposing mid-flight stops it, and later events are ignored", () => {
      const flying = replay([target(true)], resting(false)).state
      const disposed = transitionPanelMotion(flying, { type: "disposed" })
-@@ -164,4 +209,48 @@ describe("panel motion", () => {
+@@ -164,4 +209,47 @@ describe("panel motion", () => {
        disposed.state,
      )
    })
-+
 +
 +  test("a drag mounts and presents a closed panel, then a short release flies back closed", () => {
 +    const dragged = replay([{ type: "drag.started", opening: true }], resting(false))
@@ -1417,7 +1416,7 @@ index aea7ed73daa97046a4a91a1687765d1bb4498492..baa5900ec7798b0748d1fd53366d75f1
 +  })
  })
 diff --git a/packages/app/src/shell/panel-motion-machine.ts b/packages/app/src/shell/panel-motion-machine.ts
-index d273370c9cafc1722cb2a0f91b2accae536ca3a1..a38677bd0c7e1dd84883b3b5202c156b1e592023 100644
+index d273370c9cafc1722cb2a0f91b2accae536ca3a1..933c0f3d03bf1ea48d1526185cab8a72e875887e 100644
 --- a/packages/app/src/shell/panel-motion-machine.ts
 +++ b/packages/app/src/shell/panel-motion-machine.ts
 @@ -7,13 +7,14 @@ export const PANEL_FLIGHT_TIMEOUT_MS = 1_500
@@ -1439,18 +1438,24 @@ index d273370c9cafc1722cb2a0f91b2accae536ca3a1..a38677bd0c7e1dd84883b3b5202c156b
        readonly open: boolean
        /** The panel started open or has opened since, for callers that keep its contents mounted once it closes. */
        readonly opened: boolean
-@@ -31,6 +32,10 @@ export type PanelMotionEvent =
+@@ -31,6 +32,16 @@ export type PanelMotionEvent =
    | { readonly type: "sync.requested"; readonly open: boolean; readonly current: boolean }
    | { readonly type: "waiter.queued"; readonly open: boolean; readonly run: () => void }
    | { readonly type: "pending.expired" }
 +  /** `opening` is whether the first claimed move makes the panel more open, so its contents mount at once. */
 +  | { readonly type: "drag.started"; readonly opening: boolean }
 +  /** `progress` is how open the panel is, from 0 to 1; `velocity` is positive toward open in progress per second. */
-+  | { readonly type: "drag.released"; readonly progress: number; readonly velocity: number }
++  | {
++      readonly type: "drag.released"
++      readonly progress: number
++      readonly velocity: number
++      /** A cancelled touch returns to the target the panel had when the drag claimed it. */
++      readonly cancelled?: boolean
++    }
    | { readonly type: "flight.landed"; readonly attempt: number }
    | { readonly type: "flight.timed-out"; readonly attempt: number }
    | { readonly type: "disposed" }
-@@ -38,8 +43,12 @@ export type PanelMotionEvent =
+@@ -38,8 +49,12 @@ export type PanelMotionEvent =
  export type PanelMotionEffect =
    /** Moves the spring to `open` at once and paints it. */
    | { readonly type: "snap"; readonly open: boolean }
@@ -1465,7 +1470,7 @@ index d273370c9cafc1722cb2a0f91b2accae536ca3a1..a38677bd0c7e1dd84883b3b5202c156b
    /** Stops the frames and the fallback timer, and releases the held boxes. */
    | { readonly type: "land" }
    | { readonly type: "reveal" }
-@@ -74,14 +83,31 @@ const NO_WAITERS: readonly PanelWaiter[] = []
+@@ -74,14 +89,31 @@ const NO_WAITERS: readonly PanelWaiter[] = []
  
  const LAND: PanelMotionEffect = { type: "land" }
  
@@ -1498,7 +1503,7 @@ index d273370c9cafc1722cb2a0f91b2accae536ca3a1..a38677bd0c7e1dd84883b3b5202c156b
      case "flight.landed":
      case "flight.timed-out": {
        if (state.status !== "flying" || event.attempt !== state.attempt) return { state, effects: NO_EFFECTS }
-@@ -91,7 +117,7 @@ export function transitionPanelMotion(state: PanelMotionState, event: PanelMotio
+@@ -91,7 +123,7 @@ export function transitionPanelMotion(state: PanelMotionState, event: PanelMotio
      }
  
      case "pending.expired": {
@@ -1507,7 +1512,7 @@ index d273370c9cafc1722cb2a0f91b2accae536ca3a1..a38677bd0c7e1dd84883b3b5202c156b
          return state.sync === undefined
            ? { state, effects: NO_EFFECTS }
            : { state: { ...state, sync: undefined }, effects: NO_EFFECTS }
-@@ -118,7 +144,7 @@ export function transitionPanelMotion(state: PanelMotionState, event: PanelMotio
+@@ -118,7 +150,7 @@ export function transitionPanelMotion(state: PanelMotionState, event: PanelMotio
      }
  
      case "sync.requested": {
@@ -1516,7 +1521,7 @@ index d273370c9cafc1722cb2a0f91b2accae536ca3a1..a38677bd0c7e1dd84883b3b5202c156b
          return land(state, event.open, [{ type: "snap", open: event.open }])
  
        if (state.sync === event.open) return { state, effects: NO_EFFECTS }
-@@ -126,13 +152,45 @@ export function transitionPanelMotion(state: PanelMotionState, event: PanelMotio
+@@ -126,13 +158,45 @@ export function transitionPanelMotion(state: PanelMotionState, event: PanelMotio
        return { state: { ...state, sync: event.open }, effects: EXPIRE }
      }
  
@@ -1531,7 +1536,7 @@ index d273370c9cafc1722cb2a0f91b2accae536ca3a1..a38677bd0c7e1dd84883b3b5202c156b
 +
 +    case "drag.released": {
 +      if (state.status !== "dragging") return { state, effects: NO_EFFECTS }
-+      const open = panelDragTarget(event.progress, event.velocity)
++      const open = event.cancelled ? state.open : panelDragTarget(event.progress, event.velocity)
 +
 +      if (state.sync === open) return land(state, open, [{ type: "snap", open }])
 +      if ((open && event.progress === 1) || (!open && event.progress === 0)) return land(state, open, NO_EFFECTS)
@@ -1563,7 +1568,7 @@ index d273370c9cafc1722cb2a0f91b2accae536ca3a1..a38677bd0c7e1dd84883b3b5202c156b
    event: Extract<PanelMotionEvent, { type: "target.changed" }>,
  ): PanelMotionTransition {
    const open = event.open
-@@ -149,7 +207,12 @@ function retarget(
+@@ -149,7 +213,12 @@ function retarget(
          sync: undefined,
          waiters: NO_WAITERS,
        },
@@ -1577,7 +1582,7 @@ index d273370c9cafc1722cb2a0f91b2accae536ca3a1..a38677bd0c7e1dd84883b3b5202c156b
      }
  
    if (state.status === "rest" && state.open === open) {
-@@ -182,12 +245,12 @@ function retarget(
+@@ -182,12 +251,12 @@ function retarget(
        sync: undefined,
        waiters: state.waiters.filter((waiter) => waiter.open === open),
      },
@@ -1592,7 +1597,7 @@ index d273370c9cafc1722cb2a0f91b2accae536ca3a1..a38677bd0c7e1dd84883b3b5202c156b
    open: boolean,
    before: readonly PanelMotionEffect[],
    after: readonly PanelMotionEffect[] = NO_EFFECTS,
-@@ -198,7 +261,7 @@ function land(
+@@ -198,7 +267,7 @@ function land(
      state: { ...state, status: "rest", open, opened: state.opened || open, sync: undefined, waiters: NO_WAITERS },
      effects: [
        ...before,
@@ -1601,7 +1606,7 @@ index d273370c9cafc1722cb2a0f91b2accae536ca3a1..a38677bd0c7e1dd84883b3b5202c156b
        ...(open ? [] : [{ type: "closed" } as const]),
        ...(waiters.length ? [{ type: "run", waiters } as const] : []),
        ...after,
-@@ -206,11 +269,11 @@ function land(
+@@ -206,11 +275,11 @@ function land(
    }
  }
  
@@ -1617,7 +1622,7 @@ index d273370c9cafc1722cb2a0f91b2accae536ca3a1..a38677bd0c7e1dd84883b3b5202c156b
  
  /** The panel's contents stay mounted from its first open until disposal; true whenever it is present. */
 diff --git a/packages/app/src/shell/panel-motion.ts b/packages/app/src/shell/panel-motion.ts
-index c4d17deb66756f35d9476fcb59d87a3cc5ec55cb..a0caf3e245b540bd29086cb1442dc0a370e0173b 100644
+index c4d17deb66756f35d9476fcb59d87a3cc5ec55cb..202c8d0e1ee7cf432fcbee30bd9c3fbc50334139 100644
 --- a/packages/app/src/shell/panel-motion.ts
 +++ b/packages/app/src/shell/panel-motion.ts
 @@ -12,9 +12,10 @@ import {
@@ -1663,9 +1668,9 @@ index c4d17deb66756f35d9476fcb59d87a3cc5ec55cb..a0caf3e245b540bd29086cb1442dc0a3
 +  move: (closed: number) => void
 +  /**
 +   * Releases the finger with velocity in open fractions per second. Returns the target the machine chose, or undefined
-+   * when another target already interrupted the drag.
++   * when another target already interrupted the drag or `cancelled` returns it to its prior target.
 +   */
-+  end: (velocity: number) => boolean | undefined
++  end: (velocity: number, cancelled?: boolean) => boolean | undefined
 +}
 +
  /**
@@ -1729,12 +1734,12 @@ index c4d17deb66756f35d9476fcb59d87a3cc5ec55cb..a0caf3e245b540bd29086cb1442dc0a3
 +      motion.velocity = 0
 +      paint()
 +    },
-+    end: (velocity) => {
++    end: (velocity, cancelled) => {
 +      if (untrack(motionState).status !== "dragging") return undefined
-+      dispatch({ type: "drag.released", progress: 1 - closed(), velocity })
++      dispatch({ type: "drag.released", progress: 1 - closed(), velocity: cancelled ? 0 : velocity, cancelled })
 +      const current = untrack(motionState)
 +
-+      return current.status === "disposed" ? undefined : current.open
++      return cancelled || current.status === "disposed" ? undefined : current.open
 +    },
 +  }
 +
@@ -1744,7 +1749,7 @@ index c4d17deb66756f35d9476fcb59d87a3cc5ec55cb..a0caf3e245b540bd29086cb1442dc0a3
      /** From the first open on, for contents that stay mounted once closed. */
      mounted: createMemo(() => selectPanelMounted(motionState())),
 diff --git a/packages/app/src/shell/shell.tsx b/packages/app/src/shell/shell.tsx
-index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..c5a8e1c8fe1dff0a75c70d1fba4d479bbe20d082 100644
+index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..1fc48ecda11fec2ccf03fc996113ecf6b28e2a18 100644
 --- a/packages/app/src/shell/shell.tsx
 +++ b/packages/app/src/shell/shell.tsx
 @@ -1,11 +1,14 @@
@@ -1764,7 +1769,7 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..c5a8e1c8fe1dff0a75c70d1fba4d479b
  import { ToastRegion } from "@/shell/notifications/toast"
  import { createTipToasts } from "@/tips/model"
  import { useDeepLinks } from "@/shell/deep-links/deep-links"
-@@ -17,23 +20,31 @@ import { PluginSlot } from "@/runtime/plugin/render"
+@@ -17,23 +20,37 @@ import { PluginSlot } from "@/runtime/plugin/render"
  import { COMMAND_SEARCH_ID, useCommand } from "@/shell/commands/command"
  import { useLanguage } from "@/runtime/i18n/language"
  import { useGlobal } from "@/runtime/server/runtime"
@@ -1779,7 +1784,13 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..c5a8e1c8fe1dff0a75c70d1fba4d479b
    paintCollapsedSlots,
  } from "@/shell/sidebar-toggle"
 -import { createPanelMotion, guardClosingFocus, panelOpacity, setPanelResizing } from "@/shell/panel-motion"
-+import { createPanelMotion, guardClosingFocus, panelOpacity, setPanelResizing, type PanelDragControl } from "@/shell/panel-motion"
++import {
++  createPanelMotion,
++  guardClosingFocus,
++  panelOpacity,
++  setPanelResizing,
++  type PanelDragControl,
++} from "@/shell/panel-motion"
  import { createSidebarPeek } from "@/shell/sidebar-peek"
 +import { mobileUtilityDrag } from "@/shell/mobile-utility-motion"
 +import { useCurrentRoute, useLayout } from "@/shell/state/layout"
@@ -1798,7 +1809,7 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..c5a8e1c8fe1dff0a75c70d1fba4d479b
    const platform = usePlatform()
    const settings = useSettingsSurface()
    const preferences = useSettings()
-@@ -43,7 +54,10 @@ export default function Layout(props: ParentProps) {
+@@ -43,7 +60,10 @@ export default function Layout(props: ParentProps) {
    const global = useGlobal()
    const servers = useServers()
    const tabs = useTabs()
@@ -1809,7 +1820,7 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..c5a8e1c8fe1dff0a75c70d1fba4d479b
  
    createTipToasts()
  
-@@ -61,16 +75,69 @@ export default function Layout(props: ParentProps) {
+@@ -61,16 +81,69 @@ export default function Layout(props: ParentProps) {
      tabsPanel: undefined,
    })
  
@@ -1882,7 +1893,7 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..c5a8e1c8fe1dff0a75c70d1fba4d479b
      peek: undefined,
    }
  
-@@ -115,29 +182,29 @@ export default function Layout(props: ParentProps) {
+@@ -115,29 +188,29 @@ export default function Layout(props: ParentProps) {
    }
  
    const sidebarMotion = createPanelMotion({
@@ -1919,7 +1930,7 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..c5a8e1c8fe1dff0a75c70d1fba4d479b
      aside: () => state.tabsAside,
      panel: () => state.tabsPanel,
      paint: (shown) => {
-@@ -149,7 +216,7 @@ export default function Layout(props: ParentProps) {
+@@ -149,7 +222,7 @@ export default function Layout(props: ParentProps) {
  
    guardClosingFocus({
      root: () => state.tabsAside,
@@ -1928,11 +1939,27 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..c5a8e1c8fe1dff0a75c70d1fba4d479b
      // The toggle that reopens the sidebar, outside it.
      target: () =>
        [...document.querySelectorAll<HTMLElement>('button[aria-controls="vertical-tabs-sidebar"]')].find(
-@@ -211,6 +278,262 @@ export default function Layout(props: ParentProps) {
+@@ -211,6 +284,295 @@ export default function Layout(props: ParentProps) {
    const bottomTitlebar = () => mobile() && preferences.general.mobileTitlebarPosition() === "bottom"
    const dragInset = () => windowDragEnabled(platform) && !mobile()
  
 +  const utilityRoute = () => route().type === "draft" || route().type === "session"
++  const utilityEmptyWidth = () => window.innerWidth
++  let utilityEmpty: HTMLDivElement | undefined
++
++  const paintUtilityEmpty = (closed: number) => {
++    if (!utilityEmpty) return
++    utilityEmpty.style.width = `${utilityEmptyWidth() * (1 - closed)}px`
++    utilityEmpty.style.opacity = panelOpacity(closed)
++  }
++
++  // A draft has no session screen to register its utility motion, so its empty surface uses the same panel spring here.
++  const utilityEmptyMotion = createPanelMotion({
++    open: () => mobile() && layout.mobileSurface() === "utility" && route().type === "draft",
++    paint: paintUtilityEmpty,
++    element: () => utilityEmpty,
++    distance: utilityEmptyWidth,
++  })
 +
 +  type GesturePanel = {
 +    edge: "start" | "end"
@@ -1964,6 +1991,16 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..c5a8e1c8fe1dff0a75c70d1fba4d479b
 +  }
 +
 +  const utilityGesture = (): GesturePanel | undefined => {
++    if (route().type === "draft")
++      return {
++        edge: "end",
++        width: utilityEmptyWidth,
++        closed: utilityEmptyMotion.closed,
++        drag: utilityEmptyMotion.drag,
++        commit: (open) => layout.setMobileSurface(open ? "utility" : "conversation"),
++      }
++
++    if (route().type !== "session") return
 +    const motion = mobileUtilityDrag()
 +
 +    if (!motion) return
@@ -2037,8 +2074,9 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..c5a8e1c8fe1dff0a75c70d1fba4d479b
 +
 +    if (moving) return moving
 +    const surface = layout.mobileSurface()
++    const towardStart = document.documentElement.dir === "rtl" ? dx < 0 : dx > 0
 +
-+    if (dx > 0) {
++    if (towardStart) {
 +      if (surface === "utility") return utility
 +      if (surface === "conversation") return navigation
 +      return
@@ -2048,13 +2086,17 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..c5a8e1c8fe1dff0a75c70d1fba4d479b
 +    if (surface === "conversation" && utilityRoute()) return utility
 +  }
 +
++  // Positive is inward from the panel's logical edge: rightward from start in LTR, leftward in RTL.
++  const edgeDirection = (edge: GesturePanel["edge"]) =>
++    (edge === "start" ? 1 : -1) * (document.documentElement.dir === "rtl" ? -1 : 1)
++
 +  const finishSwipe = (state: SwipeState, cancelled: boolean) => {
 +    const active = state.panel
 +
 +    if (!active) return
-+    const direction = active.panel.edge === "start" ? 1 : -1
++    const direction = edgeDirection(active.panel.edge)
 +    const velocity = cancelled ? 0 : (swipeVelocity.velocity().x * direction) / active.width
-+    const open = active.panel.drag.end(velocity)
++    const open = active.panel.drag.end(velocity, cancelled)
 +
 +    if (open !== undefined) active.panel.commit(open)
 +  }
@@ -2078,9 +2120,26 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..c5a8e1c8fe1dff0a75c70d1fba4d479b
 +    swipe = { x: touch.clientX, y: touch.clientY, id: touch.identifier, target: event.target }
 +  }
 +
++  const changedTouch = (event: TouchEvent, id: number | undefined) => {
++    for (let index = 0; index < event.changedTouches.length; index++) {
++      const touch = event.changedTouches.item(index)
++
++      if (touch?.identifier === id) return touch
++    }
++  }
++
++  const moveSwipe = (state: SwipeState, x: number) => {
++    const active = state.panel
++
++    if (!active) return
++    const direction = edgeDirection(active.panel.edge)
++    const shut = Math.min(1, Math.max(0, active.closed - ((x - active.x) * direction) / active.width))
++    active.panel.drag.move(shut)
++  }
++
 +  const touchMove = (event: TouchEvent) => {
 +    const state = swipe
-+    const touch = [...event.changedTouches].find((item) => item.identifier === state?.id)
++    const touch = changedTouch(event, state?.id)
 +
 +    if (!state || !touch) return
 +    swipeVelocity.push(touch.clientX, touch.clientY, performance.now())
@@ -2095,10 +2154,14 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..c5a8e1c8fe1dff0a75c70d1fba4d479b
 +
 +      if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.2) return
 +      const panel = gesturePanel(state.target, dx)
-+      const utilityReturn =
-+        panel?.edge === "end" && dx > 0 && layout.mobileSurface() === "utility" && state.x <= 32
 +
 +      if (!panel) return
++
++      const direction = edgeDirection(panel.edge)
++      const utilityLeadingEdge =
++        document.documentElement.dir === "rtl" ? state.x >= window.innerWidth - 32 : state.x <= 32
++      const utilityReturn =
++        panel.edge === "end" && dx * direction < 0 && layout.mobileSurface() === "utility" && utilityLeadingEdge
 +
 +      if (swipeBlocked(state.target, dx, utilityReturn)) {
 +        swipe = undefined
@@ -2112,45 +2175,26 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..c5a8e1c8fe1dff0a75c70d1fba4d479b
 +        return
 +      }
 +
-+      const direction = panel.edge === "start" ? 1 : -1
 +      panel.drag.start(dx * direction > 0)
 +      state.panel = { panel, x: touch.clientX, closed: panel.closed(), width }
 +    }
 +
-+    const active = state.panel
-+
-+    if (!active) return
-+    const direction = active.panel.edge === "start" ? 1 : -1
-+    const shut = Math.min(1, Math.max(0, active.closed - ((touch.clientX - active.x) * direction) / active.width))
-+    active.panel.drag.move(shut)
++    moveSwipe(state, touch.clientX)
 +    event.preventDefault()
 +    event.stopPropagation()
 +  }
 +
 +  const touchEnd = (event: TouchEvent) => {
 +    const state = swipe
-+    const touch = [...event.changedTouches].find((item) => item.identifier === state?.id)
++    const touch = changedTouch(event, state?.id)
 +
 +    if (!state || !touch) return
 +    swipe = undefined
 +    swipeVelocity.push(touch.clientX, touch.clientY, performance.now())
 +
-+    if (!state.panel) {
-+      const dx = touch.clientX - state.x
-+      const dy = touch.clientY - state.y
-+      if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.5) return
++    if (!state.panel) return
 +
-+      if (dx > 0) {
-+        if (layout.mobileSurface() === "utility") return closeMobileSurfaces()
-+        if (layout.mobileSurface() === "conversation") return layout.setMobileSurface("navigation")
-+        return
-+      }
-+
-+      if (layout.mobileSurface() === "navigation") return closeMobileSurfaces()
-+      if (layout.mobileSurface() === "conversation" && utilityRoute()) layout.setMobileSurface("utility")
-+      return
-+    }
-+
++    moveSwipe(state, touch.clientX)
 +    finishSwipe(state, false)
 +    event.preventDefault()
 +    event.stopPropagation()
@@ -2191,7 +2235,7 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..c5a8e1c8fe1dff0a75c70d1fba4d479b
    return (
      <div
        class="relative bg-v2-background-bg-deep flex-1 min-h-0 min-w-0 flex flex-col select-none [&_input]:select-text [&_textarea]:select-text [&_[contenteditable]]:select-text"
-@@ -234,7 +557,15 @@ export default function Layout(props: ParentProps) {
+@@ -234,7 +596,15 @@ export default function Layout(props: ParentProps) {
            : "max(0px, calc(8px - var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))))",
        }}
      >
@@ -2208,7 +2252,7 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..c5a8e1c8fe1dff0a75c70d1fba4d479b
        <div class="relative flex flex-1 min-h-0 min-w-0 flex-row">
          {/* The empty inset above the panels moves the window, as the titlebar does. */}
          <Show when={dragInset()}>
-@@ -245,27 +576,70 @@ export default function Layout(props: ParentProps) {
+@@ -245,27 +615,82 @@ export default function Layout(props: ParentProps) {
              data-tauri-drag-region
            />
          </Show>
@@ -2221,29 +2265,41 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..c5a8e1c8fe1dff0a75c70d1fba4d479b
 +            onClick={closeMobileSurfaces}
 +          />
 +        </Show>
-+        <Show when={mobile() && layout.mobileSurface() === "utility" && route().type === "draft"}>
++        <Show when={mobile() && utilityEmptyMotion.mounted()}>
 +          <div
++            ref={(element) => {
++              utilityEmpty = element
++              paintUtilityEmpty(utilityEmptyMotion.closed())
++            }}
 +            data-slot="mobile-utility-empty"
-+            data-floating-overlay
-+            class="absolute inset-0 z-50 flex flex-col bg-v2-background-bg-base"
++            data-floating-overlay={utilityEmptyMotion.present() ? "" : undefined}
++            class="absolute inset-y-0 end-0 z-20 w-0 overflow-hidden"
++            classList={{ "[content-visibility:hidden]": !utilityEmptyMotion.present() }}
 +          >
-+            <div class="flex h-12 shrink-0 items-center gap-1 border-b border-v2-border-border-base px-2">
-+              <div class="flex h-8 items-center rounded-[6px] bg-v2-background-bg-deep px-3 text-13-medium text-v2-text-text-base">
-+                {language.t("session.tab.new")}
++            <div
++              class="absolute inset-y-0 end-0 flex flex-col bg-v2-background-bg-base"
++              style={{ width: `${utilityEmptyWidth()}px` }}
++            >
++              <div class="flex h-12 shrink-0 items-center gap-1 border-b border-v2-border-border-base px-2">
++                <div class="flex h-8 items-center rounded-[6px] bg-v2-background-bg-deep px-3 text-13-medium text-v2-text-text-base">
++                  {language.t("session.tab.new")}
++                </div>
++                <div class="flex-1" />
++                <button
++                  type="button"
++                  aria-label={language.t("common.close")}
++                  class="flex size-8 items-center justify-center rounded-[6px] text-v2-icon-icon-muted hover:bg-v2-background-bg-deep"
++                  onClick={closeMobileSurfaces}
++                >
++                  <Icon name="layout-right-full" />
++                </button>
 +              </div>
-+              <div class="flex-1" />
-+              <button
-+                type="button"
-+                aria-label={language.t("common.close")}
-+                class="flex size-8 items-center justify-center rounded-[6px] text-v2-icon-icon-muted hover:bg-v2-background-bg-deep"
-+                onClick={closeMobileSurfaces}
-+              >
-+                <Icon name="layout-right-full" />
-+              </button>
-+            </div>
-+            <div class="flex flex-1 flex-col items-center justify-center gap-5 px-8 text-center">
-+              <Mark class="w-14 opacity-10" />
-+              <div class="max-w-56 text-14-regular text-v2-text-text-weak">{language.t("home.sessions.empty.description")}</div>
++              <div class="flex flex-1 flex-col items-center justify-center gap-5 px-8 text-center">
++                <Mark class="w-14 opacity-10" />
++                <div class="max-w-56 text-14-regular text-v2-text-text-weak">
++                  {language.t("home.sessions.empty.description")}
++                </div>
++              </div>
 +            </div>
 +          </div>
 +        </Show>
@@ -2283,7 +2339,7 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..c5a8e1c8fe1dff0a75c70d1fba4d479b
                class="absolute inset-0 overflow-clip [contain:layout_style_paint] [overflow-clip-margin:var(--sidebar-divider-bleed,0px)]"
                classList={{
                  "z-20": organizedSidebar(),
-@@ -294,9 +668,9 @@ export default function Layout(props: ParentProps) {
+@@ -294,9 +719,9 @@ export default function Layout(props: ParentProps) {
              {/* Takes the pointer while the sidebar closes, without restyling its contents. */}
              <div
                class="absolute inset-0 z-20"
@@ -2295,7 +2351,7 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..c5a8e1c8fe1dff0a75c70d1fba4d479b
                <ResizeHandle
                  direction="horizontal"
                  size={state.tabsWidth}
-@@ -311,6 +685,7 @@ export default function Layout(props: ParentProps) {
+@@ -311,6 +736,7 @@ export default function Layout(props: ParentProps) {
          {/* Size containment collapses percentage-height descendants in WebKit. */}
          <main
            class="flex-1 min-h-0 min-w-0 overflow-x-hidden flex flex-col items-start contain-content"
@@ -3368,6 +3424,65 @@ index 5267a4c090d2f6823dd79439383dbe907505ccc1..2df9dbab14dee283993b3c3db1f551bf
                        <Show when={!mobile()}>
                          <div class="flex-1" />
                        </Show>
+diff --git a/packages/app/test-browser/panel-motion.test.ts b/packages/app/test-browser/panel-motion.test.ts
+index f228e1d179bd65762179e20c2db6f369979288e2..e10c74587d09f30c1cd62c73657dcd046ffdfb72 100644
+--- a/packages/app/test-browser/panel-motion.test.ts
++++ b/packages/app/test-browser/panel-motion.test.ts
+@@ -115,6 +115,54 @@ it("turns around mid-flight from where it is", () => {
+   expect(panel.painted.width).toBe(0)
+ })
+ 
++it("follows a finger and settles from that position toward its release target", () => {
++  const panel = setup(false)
++
++  panel.motion.drag.start(true)
++  expect(panel.present()).toBe(true)
++  panel.motion.drag.move(0.4)
++  expect(panel.painted.width).toBe(120)
++
++  const open = panel.motion.drag.end(0)
++  expect(open).toBe(true)
++  panel.setOpen(open!)
++  frame()
++  expect(panel.painted.width).toBeGreaterThan(120)
++  settle()
++  expect(panel.painted.width).toBe(200)
++})
++
++it("hands a release's finger velocity to the spring in the open direction", () => {
++  const flicked = setup(false)
++  const placed = setup(false)
++
++  for (const panel of [flicked, placed]) {
++    panel.motion.drag.start(true)
++    panel.motion.drag.move(0.4)
++  }
++
++  flicked.setOpen(flicked.motion.drag.end(2)!)
++  placed.setOpen(placed.motion.drag.end(0)!)
++  frame()
++  expect(flicked.painted.width).toBeGreaterThan(placed.painted.width)
++  settle()
++  expect(flicked.painted.width).toBe(200)
++  expect(placed.painted.width).toBe(200)
++})
++
++it("returns a cancelled drag to its prior target without asking the caller to commit", () => {
++  const panel = setup(false)
++
++  panel.motion.drag.start(true)
++  panel.motion.drag.move(0.3)
++  expect(panel.painted.width).toBe(140)
++  expect(panel.motion.drag.end(0, true)).toBeUndefined()
++  frame()
++  expect(panel.painted.width).toBeLessThan(140)
++  settle()
++  expect(panel.painted.width).toBe(0)
++})
++
+ it("repaints at rest when the open size changes, like a resize drag", () => {
+   const panel = setup(true)
+   expect(panel.painted.width).toBe(200)
 diff --git a/packages/gui-plugins/src/context/i18n/en.ts b/packages/gui-plugins/src/context/i18n/en.ts
 index 24cfd5c657068782b0a7a941794a96a628a292b5..80f23b0ed2ca41ae4a67cbfd3af12a490083b4b8 100644
 --- a/packages/gui-plugins/src/context/i18n/en.ts

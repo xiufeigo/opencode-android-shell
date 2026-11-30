@@ -126,7 +126,7 @@ function shellState() {
       aside: aside && { state: aside.dataset.state, rect: rect(aside) },
       mount: mount && { children: mount.children.length, text: mount.innerText, rect: rect(mount) },
       scrim: document.querySelectorAll('[data-slot="mobile-navigation-scrim"]').length,
-      utility: utility ? { rect: rect(utility), text: utility.innerText } : undefined,
+      utility: utility ? { rect: rect(utility), text: utility.innerText, visibility: getComputedStyle(utility).visibility } : undefined,
       utilityPanel: utilityPanel && {
         rect: rect(utilityPanel),
         transform: getComputedStyle(utilityPanel).transform,
@@ -249,7 +249,7 @@ try {
   native(["shell", "input", "keyevent", "4"])
   await page.waitForTimeout(900)
   state = await shellState()
-  assert.equal(state.utility, undefined)
+  assert.ok(!state.utility || state.utility.rect.width <= 2 || state.utility.visibility === "hidden", JSON.stringify(state.utility))
   pass("Android Back closes the utility surface before navigation")
 
   await page.evaluate(
