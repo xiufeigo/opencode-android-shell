@@ -13,6 +13,7 @@ class StartupNavigationHost(
     private val localUiServerProvider: () -> LocalUiOriginServer,
     private val startupRecovery: StartupRecoveryHost,
     private val restoredUrlProvider: () -> String?,
+    private val startupKindProvider: () -> String,
     private val loadUrl: (String) -> Unit,
 ) {
     fun launch(uiOrigin: String) {
@@ -34,7 +35,10 @@ class StartupNavigationHost(
             return
         }
         val restored = restoredUrlProvider()
-        val url = if (restored != null && restored.startsWith(uiOrigin)) restored else "$uiOrigin/"
+        val restore = restored != null && restored.startsWith(uiOrigin)
+        val baseUrl = if (restore) restored else "$uiOrigin/"
+        val separator = if (baseUrl.contains("?")) "&" else "?"
+        val url = "$baseUrl${separator}ocStartup=${if (restore) "restore" else startupKindProvider()}"
 
         // Never load the official UI into a WebView too old to parse it; that
         // failure mode is a white page with otherwise successful resource loads.

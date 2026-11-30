@@ -23,8 +23,13 @@ export function createAndroidMenu(request: NativeRequest) {
     input: HTMLInputElement | HTMLTextAreaElement | undefined
     start: number | null | undefined
     end: number | null | undefined
+    direction: "forward" | "backward" | "none" | undefined
     content: string | null
     range: Range | undefined
+    anchorNode: Node | undefined
+    anchorOffset: number | undefined
+    focusNode: Node | undefined
+    focusOffset: number | undefined
     text: string
   }
 
@@ -43,18 +48,25 @@ export function createAndroidMenu(request: NativeRequest) {
     const field = input ?? target.closest('[contenteditable="true"]')
     if (!(field instanceof HTMLElement)) return
     const selection = window.getSelection()
-    const range =
-      !input && selection?.rangeCount && field.contains(selection.anchorNode)
-        ? selection.getRangeAt(0).cloneRange()
-        : undefined
-    if (!input && !range) return
+    const within =
+      !input &&
+      selection?.rangeCount &&
+      field.contains(selection.anchorNode) &&
+      field.contains(selection.focusNode)
+    const range = within && selection ? selection.getRangeAt(0).cloneRange() : undefined
+    if (!input && !within) return
     lastEditor = {
       field,
       input,
       start: input?.selectionStart,
       end: input?.selectionEnd,
+      direction: input?.selectionDirection ?? undefined,
       content: input ? input.value : field.textContent,
       range,
+      anchorNode: selection?.anchorNode ?? undefined,
+      anchorOffset: selection?.anchorOffset,
+      focusNode: selection?.focusNode ?? undefined,
+      focusOffset: selection?.focusOffset,
       text: input ? input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0) : (selection?.toString() ?? ""),
     }
   }
@@ -70,18 +82,30 @@ export function createAndroidMenu(request: NativeRequest) {
   const restoreEditor = () => {
     const snapshot = lastEditor
     if (!snapshot) throw new Error("No focused editor")
-    const { field, input, start, end, content, range } = snapshot
+    const { field, input, start, end, direction, content, range, anchorNode, anchorOffset, focusNode, focusOffset } = snapshot
     if (!field.isConnected || (input ? input.value : field.textContent) !== content)
       throw new Error("The editor changed while waiting for the clipboard")
     field.focus({ preventScroll: true })
     if (input && start !== null && start !== undefined && end !== null && end !== undefined)
-      input.setSelectionRange(start, end)
+      input.setSelectionRange(start, end, direction)
     if (!input) {
-      if (!range || !field.contains(range.startContainer) || !field.contains(range.endContainer))
+      if (
+        !range ||
+        !field.contains(range.startContainer) ||
+        !field.contains(range.endContainer) ||
+        !anchorNode ||
+        !focusNode ||
+        !field.contains(anchorNode) ||
+        !field.contains(focusNode)
+      )
         throw new Error("The editor selection changed while waiting for the clipboard")
       const current = window.getSelection()
-      current?.removeAllRanges()
-      current?.addRange(range)
+      if (anchorNode && focusNode && anchorOffset !== undefined && focusOffset !== undefined) {
+        current?.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset)
+      } else {
+        current?.removeAllRanges()
+        current?.addRange(range)
+      }
     }
     return snapshot
   }

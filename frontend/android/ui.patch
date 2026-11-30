@@ -356,7 +356,7 @@ index ebce124c65d60d0efe2e3db6cea4a31e9786b7fe..bad02fb89afb6707ad6c75626aa2e70f
        return [
          ...eligible.filter((entry) => !entry.tab.pinned && !entry.tab.first),
 diff --git a/packages/app/src/runtime/plugin/side-region.tsx b/packages/app/src/runtime/plugin/side-region.tsx
-index 9ab0a7b3cd8696627ee530c4434f2fc271d0464c..634de7fd5d38e513bc8fd190e289a0d65c7addff 100644
+index 9ab0a7b3cd8696627ee530c4434f2fc271d0464c..47caf59e275a31c1072cfcf3a126d06193359bc5 100644
 --- a/packages/app/src/runtime/plugin/side-region.tsx
 +++ b/packages/app/src/runtime/plugin/side-region.tsx
 @@ -43,6 +43,7 @@ export function SideRegion(props: {
@@ -376,18 +376,18 @@ index 9ab0a7b3cd8696627ee530c4434f2fc271d0464c..634de7fd5d38e513bc8fd190e289a0d6
    const tabsVisible = createMemo(() => tabsOpen() || !!props.present)
    // Once shown, the contents stay mounted while the region is hidden, so reopening doesn't rebuild them mid-flight.
    const contentMounted = createMemo<boolean>((mounted) => mounted || tabsVisible(), false)
-@@ -79,6 +80,11 @@ export function SideRegion(props: {
-     if (props.region.pane("side").keys().length === 0 && props.region.newTabs("side").length === 0)
-       return ["split"] as const
+@@ -91,6 +92,11 @@ export function SideRegion(props: {
+     ({ height }) => setColumn({ height }),
+   )
  
-+    if (!isDesktop()) {
-+      const active = props.region.active()
-+      return [active && props.region.paneOf(active) === "split" ? "split" : "side"] as const
-+    }
++  const foregroundPane = () => {
++    const active = props.region.active()
++    return active && props.region.paneOf(active) === "split" ? "split" : "side"
++  }
 +
-     return ["side", "split"] as const
-   })
+   const lowerHeight = createMemo(() => Math.round(column.height * (1 - view().split.ratio())))
  
+   guardClosingFocus({
 @@ -100,14 +106,14 @@ export function SideRegion(props: {
    })
  
@@ -414,6 +414,16 @@ index 9ab0a7b3cd8696627ee530c4434f2fc271d0464c..634de7fd5d38e513bc8fd190e289a0d6
            >
              <div
                ref={stack}
+@@ -135,7 +141,9 @@ export function SideRegion(props: {
+                     classList={{
+                       "flex-1": panes().length === 1 || index() === 0,
+                       "shrink-0 border-t border-v2-border-border-base": index() > 0,
++                      hidden: !isDesktop() && pane !== foregroundPane(),
+                     }}
++                    inert={!isDesktop() && pane !== foregroundPane() ? true : undefined}
+                     style={index() > 0 ? { height: `${lowerHeight()}px` } : undefined}
+                   >
+                     <Show when={index() > 0}>
 diff --git a/packages/app/src/session/composer/composer-lane.tsx b/packages/app/src/session/composer/composer-lane.tsx
 index 540b6224764523ed80d5b7235f4dedb4dcf649be..8b3f0a2b856ab8d3aed9ca871826d84c4bd71d40 100644
 --- a/packages/app/src/session/composer/composer-lane.tsx
@@ -448,7 +458,7 @@ index 540b6224764523ed80d5b7235f4dedb4dcf649be..8b3f0a2b856ab8d3aed9ca871826d84c
          "justify-start": alignment() === "start",
          "justify-center": alignment() === "center",
 diff --git a/packages/app/src/session/screen-layout.ts b/packages/app/src/session/screen-layout.ts
-index cf61045cbdf8590349b3f52e0058bc38cba6af2a..5d86ca9f3a339ef46e7a726ae3f35d2419c70d07 100644
+index cf61045cbdf8590349b3f52e0058bc38cba6af2a..7f717f57eb5fa3606a9576c2d7a9602be23c857e 100644
 --- a/packages/app/src/session/screen-layout.ts
 +++ b/packages/app/src/session/screen-layout.ts
 @@ -26,7 +26,7 @@ export function createSessionScreenLayout(
@@ -460,8 +470,16 @@ index cf61045cbdf8590349b3f52e0058bc38cba6af2a..5d86ca9f3a339ef46e7a726ae3f35d24
  
    const sized = createMemo(() => {
      const entry = input.panel()
+@@ -117,6 +117,7 @@ export function createSessionScreenLayout(
+ 
+   return {
+     centered: createMemo(() => session.isDesktop()),
++    rowWidth: createMemo(() => rowSize.width),
+     panel: {
+       max: panelMax,
+       ref: (element: HTMLDivElement) => {
 diff --git a/packages/app/src/session/screen.tsx b/packages/app/src/session/screen.tsx
-index fa9b866dce1cabee2ecff00d8cde4c5d5b0dfb4a..e2724a3b13e74559e4c3e8caf330ac493d55abef 100644
+index fa9b866dce1cabee2ecff00d8cde4c5d5b0dfb4a..0b026a2750dc5d4cfb9817784a51cd87ae3291c5 100644
 --- a/packages/app/src/session/screen.tsx
 +++ b/packages/app/src/session/screen.tsx
 @@ -1,7 +1,6 @@
@@ -488,7 +506,7 @@ index fa9b866dce1cabee2ecff00d8cde4c5d5b0dfb4a..e2724a3b13e74559e4c3e8caf330ac49
  import { usePluginAttachment } from "@/runtime/plugin/host-apis"
  import { createMountedSession, type ScreenPrompt } from "@/runtime/plugin/mounted-session"
  import { useUsageExceededDialogs } from "./usage-exceeded-dialogs"
-@@ -43,7 +40,7 @@ import { TimelineSearchBar } from "./timeline/search-bar"
+@@ -43,13 +40,14 @@ import { TimelineSearchBar } from "./timeline/search-bar"
  import { createTimelineQuote, TimelineQuote } from "./timeline/quote"
  import { createTimelineQuoteHighlight } from "./timeline/quote-highlight"
  import { ActiveSessionComposerRegion, createActiveSessionRegion } from "./composer/region"
@@ -497,7 +515,14 @@ index fa9b866dce1cabee2ecff00d8cde4c5d5b0dfb4a..e2724a3b13e74559e4c3e8caf330ac49
  import { SessionHeaderDrag, windowDragEnabled } from "./header/drag-area"
  import { usePlatform } from "@/runtime/platform/platform"
  import { useServer } from "@/runtime/server/current"
-@@ -80,10 +77,9 @@ function SessionScreenContent(props: {
+ import { reviewGlyphFill, SessionReviewToggle } from "./header/session-header-actions"
+ import { createTimelineCache } from "./timeline/cache"
+ import { createPanelMotion, holdLandingWidth, panelOpacity, setPanelResizing } from "@/shell/panel-motion"
++import { registerMobileUtilityDrag } from "@/shell/mobile-utility-motion"
+ 
+ export function SessionScreenView(props: { session: SessionModel }) {
+   // Link handling for the rest of the screen; each cached timeline provides its own for its session.
+@@ -80,10 +78,9 @@ function SessionScreenContent(props: {
    const session = props.session
    const language = useLanguage()
    const attachment = usePluginAttachment()
@@ -509,7 +534,7 @@ index fa9b866dce1cabee2ecff00d8cde4c5d5b0dfb4a..e2724a3b13e74559e4c3e8caf330ac49
    const sidebar = createPanelSidebar()
  
    const region = createRegion({
-@@ -97,6 +93,7 @@ function SessionScreenContent(props: {
+@@ -97,6 +94,7 @@ function SessionScreenContent(props: {
      // Closing the last tab closes the side region, which opens with a new tab next time. It slides shut as the toggle
      // closes it.
      onEmptied: () => {
@@ -517,7 +542,7 @@ index fa9b866dce1cabee2ecff00d8cde4c5d5b0dfb4a..e2724a3b13e74559e4c3e8caf330ac49
        if (!session.layout.view().side.opened()) return
        session.layout.view().side.toggle()
      },
-@@ -104,8 +101,6 @@ function SessionScreenContent(props: {
+@@ -104,8 +102,6 @@ function SessionScreenContent(props: {
    })
  
    onCleanup(attachment.region(region))
@@ -526,7 +551,7 @@ index fa9b866dce1cabee2ecff00d8cde4c5d5b0dfb4a..e2724a3b13e74559e4c3e8caf330ac49
    const bottomTabs = createMemo(() => region.pane("bottom").keys().length > 0)
    const bottomOpen = createMemo(() => bottomTabs() && session.layout.view().bottom.opened())
  
-@@ -123,12 +118,11 @@ function SessionScreenContent(props: {
+@@ -123,12 +119,11 @@ function SessionScreenContent(props: {
    const screen = createSessionScreenLayout(session, {
      wide: region.wide,
      panel: region.pane("side").selected,
@@ -542,7 +567,7 @@ index fa9b866dce1cabee2ecff00d8cde4c5d5b0dfb4a..e2724a3b13e74559e4c3e8caf330ac49
  
    const timeline = createSessionTimelineInteraction(session, conversationVisible)
  
-@@ -141,24 +135,11 @@ function SessionScreenContent(props: {
+@@ -141,24 +136,11 @@ function SessionScreenContent(props: {
  
    const messagesReady = timeline.ready
  
@@ -569,9 +594,67 @@ index fa9b866dce1cabee2ecff00d8cde4c5d5b0dfb4a..e2724a3b13e74559e4c3e8caf330ac49
  
    // The chat keeps its open width as the far end of a close's travel.
    const chatOpenWidth = createMemo<string>((previous) => (sideVisible() ? screen.panel.width() : previous), "100%")
-@@ -206,10 +187,15 @@ function SessionScreenContent(props: {
+@@ -179,37 +161,56 @@ function SessionScreenContent(props: {
+   )
+   // The toggle's pane fills from the panel's edge as far as the panel is open.
+   const paintSideGlyph = (closed: number) => sideGlyph?.setAttribute("transform", reviewGlyphFill(1 - closed))
++  const utilityWidth = () => screen.rowWidth() ?? window.innerWidth
+ 
+-  const sideMotion = createPanelMotion({
+-    open: sideVisible,
+-    identity: session.layout.tabKey,
+-    // The chat's real width moves the side panel's edge, whose contents keep their open width pinned to it.
+-    paint: (closed) => {
+-      paintSideGlyph(closed)
++  const paintSide = (closed: number) => {
++    paintSideGlyph(closed)
+ 
+-      // Dims the contents as they leave and fades them in as they arrive.
+-      if (sideContent) sideContent.style.opacity = panelOpacity(closed)
++    // Dims the contents as they leave and fades them in as they arrive.
++    if (sideContent) sideContent.style.opacity = panelOpacity(closed)
+ 
+-      if (!chat) return
+-      const open = chatOpenWidth()
++    if (!isDesktop()) {
++      // The mobile utility is an overlay: its real width is the visible travel, while its contents keep the full row
++      // width pinned to the end edge. The conversation underneath keeps its own width throughout the gesture.
++      if (sidePresence) sidePresence.style.width = `${utilityWidth() * (1 - closed)}px`
++      if (chat) chat.style.width = ""
+ 
+-      if (closed === 1) {
+-        chat.style.width = "100%"
++      return
++    }
+ 
+-        return
+-      }
++    if (!chat) return
++    const open = chatOpenWidth()
+ 
+-      chat.style.width = closed === 0 ? open : `calc(${open} + (100% - ${open}) * ${closed})`
+-    },
++    if (closed === 1) {
++      chat.style.width = "100%"
++
++      return
++    }
++
++    chat.style.width = closed === 0 ? open : `calc(${open} + (100% - ${open}) * ${closed})`
++  }
++
++  const sideMotion = createPanelMotion({
++    open: sideVisible,
++    identity: session.layout.tabKey,
++    // The chat's real width moves the desktop side panel's edge, whose contents keep their open width pinned to it.
++    paint: paintSide,
+     element: () => sidePresence,
+-    distance: screen.side.width,
++    distance: () => (isDesktop() ? screen.side.width() : utilityWidth()),
    })
  
++  onCleanup(registerMobileUtilityDrag({ width: utilityWidth, closed: sideMotion.closed, drag: sideMotion.drag }))
++
    // The pinned header toggle tabs in the chat's order, so a settled open panel shows its own copy in its strip.
 -  const toggleInPanel = createMemo(() => sideVisible() && sideMotion.openAtRest())
 +  const toggleInPanel = createMemo(() => sideVisible() && (!isDesktop() || sideMotion.openAtRest()))
@@ -586,7 +669,7 @@ index fa9b866dce1cabee2ecff00d8cde4c5d5b0dfb4a..e2724a3b13e74559e4c3e8caf330ac49
    const revealTimelineScrollbar = (event: Event) => {
      if (!store.timelineScrollbarHidden) return
  
-@@ -217,22 +203,6 @@ function SessionScreenContent(props: {
+@@ -217,22 +218,6 @@ function SessionScreenContent(props: {
      setStore("timelineScrollbarHidden", false)
    }
  
@@ -609,7 +692,7 @@ index fa9b866dce1cabee2ecff00d8cde4c5d5b0dfb4a..e2724a3b13e74559e4c3e8caf330ac49
    const composer = createActiveSessionRegion({
      session,
      screen,
-@@ -302,7 +272,7 @@ function SessionScreenContent(props: {
+@@ -302,7 +287,7 @@ function SessionScreenContent(props: {
          <PluginLinks session={own()} active={active()}>
            <MessageTimeline
              active={active()}
@@ -618,7 +701,7 @@ index fa9b866dce1cabee2ecff00d8cde4c5d5b0dfb4a..e2724a3b13e74559e4c3e8caf330ac49
              registerHeaderGap={registerHeaderGap}
              session={source}
              view={own()}
-@@ -330,7 +300,7 @@ function SessionScreenContent(props: {
+@@ -330,7 +315,7 @@ function SessionScreenContent(props: {
                  onClick={hideTimelineScrollbar}
                >
                  <SessionReviewToggle
@@ -627,7 +710,7 @@ index fa9b866dce1cabee2ecff00d8cde4c5d5b0dfb4a..e2724a3b13e74559e4c3e8caf330ac49
                    glyph={(fill) => {
                      sideGlyph = fill
                      paintSideGlyph(sideMotion.closed())
-@@ -359,23 +329,6 @@ function SessionScreenContent(props: {
+@@ -359,23 +344,6 @@ function SessionScreenContent(props: {
      (sessionID) => server.ctx.data.session.message.list(sessionID),
    )
  
@@ -651,7 +734,7 @@ index fa9b866dce1cabee2ecff00d8cde4c5d5b0dfb4a..e2724a3b13e74559e4c3e8caf330ac49
    const sessionPanelContent = () => (
      <>
        <ComposerDropzone
-@@ -384,26 +337,7 @@ function SessionScreenContent(props: {
+@@ -384,26 +352,7 @@ function SessionScreenContent(props: {
          identity={session.layout.tabKey}
        />
        <TimelineQuote controller={quote} />
@@ -679,7 +762,7 @@ index fa9b866dce1cabee2ecff00d8cde4c5d5b0dfb4a..e2724a3b13e74559e4c3e8caf330ac49
        {/* Surface query errors without suspending session metadata while messages load. */}
        <Show when={timeline.resource.error}>
          {(error) => {
-@@ -411,42 +345,7 @@ function SessionScreenContent(props: {
+@@ -411,42 +360,7 @@ function SessionScreenContent(props: {
          }}
        </Show>
        <div class="relative isolate flex-1 min-h-0 overflow-hidden">
@@ -722,7 +805,7 @@ index fa9b866dce1cabee2ecff00d8cde4c5d5b0dfb4a..e2724a3b13e74559e4c3e8caf330ac49
            <Match when={session.identity.params.id}>
              <Show when={isDesktop() && !messagesReady()}>
                <SessionIdentityHeader sessionID={session.identity.params.id ?? ""} session={session.data.info()} />
-@@ -472,7 +371,7 @@ function SessionScreenContent(props: {
+@@ -472,7 +386,7 @@ function SessionScreenContent(props: {
            )}
          </Show>
        </div>
@@ -731,27 +814,52 @@ index fa9b866dce1cabee2ecff00d8cde4c5d5b0dfb4a..e2724a3b13e74559e4c3e8caf330ac49
      </>
    )
  
-@@ -485,6 +384,8 @@ function SessionScreenContent(props: {
+@@ -485,6 +399,10 @@ function SessionScreenContent(props: {
              class="relative z-10 min-w-0 shrink-0 flex flex-col min-h-0 h-full flex-1 md:flex-none"
              data-slot="session-chat-panel"
              data-scrollbar-hidden={store.timelineScrollbarHidden}
 +            inert={!isDesktop() && mobileUtilityOpen() || undefined}
-+            style={{ display: !isDesktop() && mobileUtilityOpen() ? "none" : undefined }}
++            style={{
++              visibility: !isDesktop() && mobileUtilityOpen() && sideMotion.openAtRest() ? "hidden" : undefined,
++            }}
              onPointerMove={revealTimelineScrollbar}
              onPointerDown={revealTimelineScrollbar}
              on:wheel={{ passive: true, handleEvent: revealTimelineScrollbar }}
-@@ -525,7 +426,9 @@ function SessionScreenContent(props: {
+@@ -519,19 +437,28 @@ function SessionScreenContent(props: {
+ 
+           <Show when={sideMotion.mounted()}>
+             <div
+-              ref={sidePresence}
++              ref={(element) => {
++                sidePresence = element
++                paintSide(sideMotion.closed())
++              }}
+               data-slot="session-side-panel-presence"
+-              class={`z-0 min-w-0 h-full overflow-visible ${
++              data-floating-overlay={!isDesktop() && sideMotion.present() ? "" : undefined}
++              class={`min-w-0 h-full ${
                  !sideMotion.present()
                    ? // Out of the row, so a closed panel takes no space or gap.
-                     "absolute inset-y-0 end-0 w-0 [content-visibility:hidden]"
+-                    "absolute inset-y-0 end-0 w-0 [content-visibility:hidden]"
 -                  : "relative flex-1"
++                    "absolute inset-y-0 end-0 z-0 w-0 overflow-visible [content-visibility:hidden]"
 +                  : isDesktop()
-+                    ? "relative flex-1"
-+                    : "relative w-full flex-1"
++                    ? "relative z-0 flex-1 overflow-visible"
++                    : "absolute inset-y-0 end-0 z-20 w-0 overflow-hidden"
                }`}
              >
                <div
-@@ -541,8 +444,9 @@ function SessionScreenContent(props: {
+                 ref={sideContent}
+                 data-slot="session-side-panel-content"
+-                class="absolute inset-y-0 start-0 size-full [contain:layout_style] will-change-[opacity]"
++                class={`absolute inset-y-0 [contain:layout_style] will-change-[opacity] ${
++                  isDesktop() ? "start-0 size-full" : "end-0"
++                }`}
++                style={{ width: isDesktop() ? undefined : `${utilityWidth()}px` }}
+               >
+                 <div data-slot="session-side-region" class="absolute inset-0 min-h-0 overflow-visible">
+                   <div data-slot="session-side-region-presence" class="absolute inset-0">
+@@ -541,8 +468,9 @@ function SessionScreenContent(props: {
                        region={region}
                        sidebar={sidebar}
                        present={sideMotion.present()}
@@ -762,7 +870,7 @@ index fa9b866dce1cabee2ecff00d8cde4c5d5b0dfb4a..e2724a3b13e74559e4c3e8caf330ac49
                        drag={drag}
                        toggle={
                          <div
-@@ -551,7 +455,7 @@ function SessionScreenContent(props: {
+@@ -551,7 +479,7 @@ function SessionScreenContent(props: {
                            onPointerDown={hideTimelineScrollbar}
                            onClick={hideTimelineScrollbar}
                          >
@@ -1169,8 +1277,474 @@ index f3c2484b6a798db2a65a22e57695f01bcb58d85f..2feb5f7f9873f0a7270e41d85786db1e
  
            return stored
          }),
+diff --git a/packages/app/src/shell/mobile-utility-motion.ts b/packages/app/src/shell/mobile-utility-motion.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..d4de2acb0c1829ef36475b00b137003d34577648
+--- /dev/null
++++ b/packages/app/src/shell/mobile-utility-motion.ts
+@@ -0,0 +1,21 @@
++import type { PanelDragControl } from "./panel-motion"
++
++export type MobileUtilityDrag = {
++  width: () => number
++  closed: () => number
++  drag: PanelDragControl
++}
++
++let current: MobileUtilityDrag | undefined
++
++export function registerMobileUtilityDrag(motion: MobileUtilityDrag) {
++  current = motion
++
++  return () => {
++    if (current === motion) current = undefined
++  }
++}
++
++export function mobileUtilityDrag() {
++  return current
++}
+diff --git a/packages/app/src/shell/panel-motion-machine.test.ts b/packages/app/src/shell/panel-motion-machine.test.ts
+index aea7ed73daa97046a4a91a1687765d1bb4498492..baa5900ec7798b0748d1fd53366d75f10f491e55 100644
+--- a/packages/app/src/shell/panel-motion-machine.test.ts
++++ b/packages/app/src/shell/panel-motion-machine.test.ts
+@@ -1,6 +1,7 @@
+ import { describe, expect, test } from "bun:test"
+ import {
+   createPanelMotionState,
++  panelDragTarget,
+   selectPanelMounted,
+   selectPanelPresent,
+   transitionPanelMotion,
+@@ -155,6 +156,50 @@ describe("panel motion", () => {
+     expect(selectPanelMounted(transitionPanelMotion(resting(false), target(true, "a", true)).state)).toBe(true)
+   })
+ 
++  test("a drag interrupts a flight, ignores its stale landing, and settles by progress", () => {
++    const opening = replay([target(true)], resting(false)).state
++    const grabbed = transitionPanelMotion(opening, { type: "drag.started", opening: true })
++
++    expect(grabbed.state).toMatchObject({ status: "dragging", open: true })
++    expect(grabbed.effects).toEqual([{ type: "drag" }])
++    expect(transitionPanelMotion(grabbed.state, { type: "flight.landed", attempt: attempt(opening) }).state).toBe(
++      grabbed.state,
++    )
++
++    const released = transitionPanelMotion(grabbed.state, { type: "drag.released", progress: 0.4, velocity: 0 })
++    expect(released.state).toMatchObject({ status: "flying", open: false, attempt: attempt(opening) + 1 })
++    expect(released.effects).toEqual([
++      { type: "drop" },
++      { type: "fly", attempt: attempt(released.state), open: false, velocity: 0 },
++    ])
++  })
++
++  test("a drag released at its chosen edge lands without starting another flight", () => {
++    const dragged = transitionPanelMotion(resting(false), { type: "drag.started", opening: true }).state
++    const released = transitionPanelMotion(dragged, { type: "drag.released", progress: 0, velocity: 0 })
++
++    expect(released.state).toMatchObject({ status: "rest", open: false })
++    expect(released.effects).toEqual([{ type: "drop" }, { type: "closed" }])
++  })
++
++  test("drag velocity settles a flick against progress", () => {
++    expect(panelDragTarget(0.2, 0.5)).toBe(true)
++    expect(panelDragTarget(0.8, -0.5)).toBe(false)
++    expect(panelDragTarget(0.5, 0)).toBe(false)
++    expect(panelDragTarget(0.51, 0)).toBe(true)
++  })
++
++  test("another target interrupts a drag and disposing one releases it", () => {
++    const dragged = transitionPanelMotion(resting(true), { type: "drag.started", opening: false }).state
++    const retargeted = transitionPanelMotion(dragged, target(false))
++
++    expect(retargeted.state).toMatchObject({ status: "flying", open: false })
++    expect(types(retargeted.effects)).toEqual(["drop", "fly"])
++
++    const disposed = transitionPanelMotion(dragged, { type: "disposed" })
++    expect(disposed.effects).toEqual([{ type: "drop" }])
++  })
++
+   test("disposing mid-flight stops it, and later events are ignored", () => {
+     const flying = replay([target(true)], resting(false)).state
+     const disposed = transitionPanelMotion(flying, { type: "disposed" })
+@@ -164,4 +209,48 @@ describe("panel motion", () => {
+       disposed.state,
+     )
+   })
++
++
++  test("a drag mounts and presents a closed panel, then a short release flies back closed", () => {
++    const dragged = replay([{ type: "drag.started", opening: true }], resting(false))
++
++    expect(dragged.state.status).toBe("dragging")
++    expect(types(dragged.effects)).toEqual(["drag"])
++    expect(selectPanelPresent(dragged.state)).toBe(true)
++    expect(selectPanelMounted(dragged.state)).toBe(true)
++
++    const released = replay([{ type: "drag.released", progress: 0.4, velocity: 0 }], dragged.state)
++    expect(released.state).toMatchObject({ status: "flying", open: false })
++    expect(types(released.effects)).toEqual(["drop", "fly"])
++  })
++
++  test("a drag released fully open lands without another flight", () => {
++    const dragged = replay([{ type: "drag.started", opening: true }], resting(false))
++    const released = replay([{ type: "drag.released", progress: 1, velocity: 0 }], dragged.state)
++
++    expect(released.state).toMatchObject({ status: "rest", open: true })
++    expect(types(released.effects)).toEqual(["drop"])
++  })
++
++  test("a flick toward open wins below halfway, and a flick toward closed wins above halfway", () => {
++    const dragged = replay([{ type: "drag.started", opening: true }], resting(false))
++
++    expect(replay([{ type: "drag.released", progress: 0.2, velocity: 0.6 }], dragged.state).state).toMatchObject({
++      status: "flying",
++      open: true,
++    })
++    expect(replay([{ type: "drag.released", progress: 0.8, velocity: -0.6 }], dragged.state).state).toMatchObject({
++      status: "flying",
++      open: false,
++    })
++  })
++
++  test("another target interrupts a drag through the drop effect", () => {
++    const dragged = replay([{ type: "drag.started", opening: true }], resting(false))
++    const interrupted = replay([target(false)], dragged.state)
++
++    expect(interrupted.state.status).toBe("flying")
++    expect(types(interrupted.effects)).toEqual(["drop", "fly"])
++    expect(types(transitionPanelMotion(dragged.state, { type: "disposed" }).effects)).toEqual(["drop"])
++  })
+ })
+diff --git a/packages/app/src/shell/panel-motion-machine.ts b/packages/app/src/shell/panel-motion-machine.ts
+index d273370c9cafc1722cb2a0f91b2accae536ca3a1..a38677bd0c7e1dd84883b3b5202c156b1e592023 100644
+--- a/packages/app/src/shell/panel-motion-machine.ts
++++ b/packages/app/src/shell/panel-motion-machine.ts
+@@ -7,13 +7,14 @@ export const PANEL_FLIGHT_TIMEOUT_MS = 1_500
+ export type PanelWaiter = { readonly open: boolean; readonly run: () => void }
+ 
+ /**
+- * An edge panel at rest or in flight toward `open`. The spring that carries a flight frame by frame lives in the
+- * driver; the machine owns only the phases. `sync` and rest `waiters` are requests made before the open change
+- * reached the motion, e.g. inside a batch; they last until the change arrives or the microtask after.
++ * An edge panel at rest, in flight toward `open`, or held under a finger. The spring that carries a flight frame by
++ * frame, and the position that follows a finger move by move, live in the driver; the machine owns only the phases.
++ * `sync` and rest `waiters` are requests made before the open change reached the motion, e.g. inside a batch; they
++ * last until the change arrives or the microtask after.
+  */
+ export type PanelMotionState =
+   | {
+-      readonly status: "rest" | "flying"
++      readonly status: "rest" | "flying" | "dragging"
+       readonly open: boolean
+       /** The panel started open or has opened since, for callers that keep its contents mounted once it closes. */
+       readonly opened: boolean
+@@ -31,6 +32,10 @@ export type PanelMotionEvent =
+   | { readonly type: "sync.requested"; readonly open: boolean; readonly current: boolean }
+   | { readonly type: "waiter.queued"; readonly open: boolean; readonly run: () => void }
+   | { readonly type: "pending.expired" }
++  /** `opening` is whether the first claimed move makes the panel more open, so its contents mount at once. */
++  | { readonly type: "drag.started"; readonly opening: boolean }
++  /** `progress` is how open the panel is, from 0 to 1; `velocity` is positive toward open in progress per second. */
++  | { readonly type: "drag.released"; readonly progress: number; readonly velocity: number }
+   | { readonly type: "flight.landed"; readonly attempt: number }
+   | { readonly type: "flight.timed-out"; readonly attempt: number }
+   | { readonly type: "disposed" }
+@@ -38,8 +43,12 @@ export type PanelMotionEvent =
+ export type PanelMotionEffect =
+   /** Moves the spring to `open` at once and paints it. */
+   | { readonly type: "snap"; readonly open: boolean }
+-  /** Retargets the spring toward `open` and runs frames until it lands. */
+-  | { readonly type: "fly"; readonly attempt: number; readonly open: boolean }
++  /** Retargets the spring toward `open` and runs frames until it lands. `velocity` is positive toward open. */
++  | { readonly type: "fly"; readonly attempt: number; readonly open: boolean; readonly velocity?: number }
++  /** Holds the panel under the user's finger, stopping any flight. */
++  | { readonly type: "drag" }
++  /** Releases the panel from the user's finger before it flies or rests. */
++  | { readonly type: "drop" }
+   /** Stops the frames and the fallback timer, and releases the held boxes. */
+   | { readonly type: "land" }
+   | { readonly type: "reveal" }
+@@ -74,14 +83,31 @@ const NO_WAITERS: readonly PanelWaiter[] = []
+ 
+ const LAND: PanelMotionEffect = { type: "land" }
+ 
++const DRAG: PanelMotionEffect = { type: "drag" }
++
++const DROP: PanelMotionEffect = { type: "drop" }
++
+ const EXPIRE: readonly PanelMotionEffect[] = [{ type: "expire" }]
+ 
++/** A flick faster than half the panel's travel a second settles in its direction, whatever the progress was. */
++export const PANEL_DRAG_FLICK_VELOCITY = 0.5
++
++export const panelDragTarget = (progress: number, velocity: number) => {
++  if (velocity >= PANEL_DRAG_FLICK_VELOCITY) return true
++  if (velocity <= -PANEL_DRAG_FLICK_VELOCITY) return false
++
++  return progress > 0.5
++}
++
+ export function transitionPanelMotion(state: PanelMotionState, event: PanelMotionEvent): PanelMotionTransition {
+   if (state.status === "disposed") return { state, effects: NO_EFFECTS }
+ 
+   switch (event.type) {
+     case "disposed":
+-      return { state: DISPOSED_PANEL_MOTION_STATE, effects: state.status === "flying" ? [LAND] : NO_EFFECTS }
++      return {
++        state: DISPOSED_PANEL_MOTION_STATE,
++        effects: state.status === "flying" ? [LAND] : state.status === "dragging" ? [DROP] : NO_EFFECTS,
++      }
+     case "flight.landed":
+     case "flight.timed-out": {
+       if (state.status !== "flying" || event.attempt !== state.attempt) return { state, effects: NO_EFFECTS }
+@@ -91,7 +117,7 @@ export function transitionPanelMotion(state: PanelMotionState, event: PanelMotio
+     }
+ 
+     case "pending.expired": {
+-      if (state.status === "flying")
++      if (state.status === "flying" || state.status === "dragging")
+         return state.sync === undefined
+           ? { state, effects: NO_EFFECTS }
+           : { state: { ...state, sync: undefined }, effects: NO_EFFECTS }
+@@ -118,7 +144,7 @@ export function transitionPanelMotion(state: PanelMotionState, event: PanelMotio
+     }
+ 
+     case "sync.requested": {
+-      if (state.status === "flying" && event.current === event.open)
++      if ((state.status === "flying" || state.status === "dragging") && event.current === event.open)
+         return land(state, event.open, [{ type: "snap", open: event.open }])
+ 
+       if (state.sync === event.open) return { state, effects: NO_EFFECTS }
+@@ -126,13 +152,45 @@ export function transitionPanelMotion(state: PanelMotionState, event: PanelMotio
+       return { state: { ...state, sync: event.open }, effects: EXPIRE }
+     }
+ 
++    case "drag.started": {
++      if (state.status === "dragging") return { state, effects: NO_EFFECTS }
++
++      return {
++        state: { ...state, status: "dragging", opened: state.opened || event.opening, sync: undefined },
++        effects: [DRAG],
++      }
++    }
++
++    case "drag.released": {
++      if (state.status !== "dragging") return { state, effects: NO_EFFECTS }
++      const open = panelDragTarget(event.progress, event.velocity)
++
++      if (state.sync === open) return land(state, open, [{ type: "snap", open }])
++      if ((open && event.progress === 1) || (!open && event.progress === 0)) return land(state, open, NO_EFFECTS)
++
++      const attempt = state.attempt + 1
++
++      return {
++        state: {
++          ...state,
++          status: "flying",
++          open,
++          opened: state.opened || open,
++          attempt,
++          sync: undefined,
++          waiters: state.waiters.filter((waiter) => waiter.open === open),
++        },
++        effects: [DROP, { type: "fly", attempt, open, velocity: event.velocity }],
++      }
++    }
++
+     case "target.changed":
+       return retarget(state, event)
+   }
+ }
+ 
+ function retarget(
+-  state: Extract<PanelMotionState, { status: "rest" | "flying" }>,
++  state: Extract<PanelMotionState, { status: "rest" | "flying" | "dragging" }>,
+   event: Extract<PanelMotionEvent, { type: "target.changed" }>,
+ ): PanelMotionTransition {
+   const open = event.open
+@@ -149,7 +207,12 @@ function retarget(
+         sync: undefined,
+         waiters: NO_WAITERS,
+       },
+-      effects: state.status === "flying" ? [{ type: "snap", open }, LAND] : [{ type: "snap", open }],
++      effects:
++        state.status === "flying"
++          ? [{ type: "snap", open }, LAND]
++          : state.status === "dragging"
++            ? [{ type: "snap", open }, DROP]
++            : [{ type: "snap", open }],
+     }
+ 
+   if (state.status === "rest" && state.open === open) {
+@@ -182,12 +245,12 @@ function retarget(
+       sync: undefined,
+       waiters: state.waiters.filter((waiter) => waiter.open === open),
+     },
+-    effects: [{ type: "fly", attempt, open }],
++    effects: state.status === "dragging" ? [DROP, { type: "fly", attempt, open }] : [{ type: "fly", attempt, open }],
+   }
+ }
+ 
+ function land(
+-  state: Extract<PanelMotionState, { status: "rest" | "flying" }>,
++  state: Extract<PanelMotionState, { status: "rest" | "flying" | "dragging" }>,
+   open: boolean,
+   before: readonly PanelMotionEffect[],
+   after: readonly PanelMotionEffect[] = NO_EFFECTS,
+@@ -198,7 +261,7 @@ function land(
+     state: { ...state, status: "rest", open, opened: state.opened || open, sync: undefined, waiters: NO_WAITERS },
+     effects: [
+       ...before,
+-      ...(state.status === "flying" ? [LAND] : []),
++      ...(state.status === "flying" ? [LAND] : state.status === "dragging" ? [DROP] : []),
+       ...(open ? [] : [{ type: "closed" } as const]),
+       ...(waiters.length ? [{ type: "run", waiters } as const] : []),
+       ...after,
+@@ -206,11 +269,11 @@ function land(
+   }
+ }
+ 
+-/** The panel renders: open, or in flight either way, until a close lands. */
++/** The panel renders: open, held under a finger, or in flight either way until a close lands. */
+ export const selectPanelPresent = (state: PanelMotionState) =>
+-  state.status === "flying" || (state.status === "rest" && state.open)
++  state.status === "flying" || state.status === "dragging" || (state.status === "rest" && state.open)
+ 
+-/** The panel is open and no flight is moving it. */
++/** The panel is open and neither a flight nor a drag is moving it. */
+ export const selectPanelOpenAtRest = (state: PanelMotionState) => state.status === "rest" && state.open
+ 
+ /** The panel's contents stay mounted from its first open until disposal; true whenever it is present. */
+diff --git a/packages/app/src/shell/panel-motion.ts b/packages/app/src/shell/panel-motion.ts
+index c4d17deb66756f35d9476fcb59d87a3cc5ec55cb..a0caf3e245b540bd29086cb1442dc0a370e0173b 100644
+--- a/packages/app/src/shell/panel-motion.ts
++++ b/packages/app/src/shell/panel-motion.ts
+@@ -12,9 +12,10 @@ import {
+   type PanelMotionEvent,
+ } from "./panel-motion-machine"
+ 
+-// Panels in flight across the app, the size of `landings`. Native views, which no DOM box clips, stay hidden while any
+-// panel moves.
++// Panels in flight across the app, the size of `landings`, plus panels held under a finger. Native views, which no DOM
++// box clips, stay hidden while any panel moves.
+ const [flights, setFlights] = createSignal(0)
++const [drags, setDrags] = createSignal(0)
+ 
+ // A resize handle being dragged. On Linux a native view's bounds land on screen frames before the DOM around it, so one
+ // kept live through a drag would jump against its panel on every move. macOS and Windows put both on the same frame, or
+@@ -23,7 +24,7 @@ const [flights, setFlights] = createSignal(0)
+ // panel grows.
+ const [resizing, setResizing] = createSignal(false)
+ 
+-export const panelsMoving = () => flights() > 0 || resizing()
++export const panelsMoving = () => flights() > 0 || drags() > 0 || resizing()
+ 
+ /** Pass to a resize handle's `onDraggingChange` when its drag moves a panel that can hold a native view. */
+ export const setPanelResizing = (dragging: boolean) => setResizing(dragging && !/Mac|Win/.test(navigator.platform))
+@@ -80,6 +81,9 @@ const holds = new Set<Hold>()
+ // The spring flights in progress, and the one whose travel carries the held boxes' shift.
+ const landings = new Set<Landing>()
+ 
++// Panels under direct touch control. They have no landing to hold widths for yet; one is chosen when they settle.
++const dragging = new Set<Landing>()
++
+ let driver: Landing | undefined
+ 
+ let held: HTMLElement[] = []
+@@ -243,6 +247,18 @@ function measureBlocks(box: HTMLElement) {
+   }
+ }
+ 
++export type PanelDragControl = {
++  /** Claims the panel for a finger. `opening` is the direction of the first claimed move. */
++  start: (opening: boolean) => void
++  /** Moves the panel to a fraction closed, from 0 (open) to 1 (closed). */
++  move: (closed: number) => void
++  /**
++   * Releases the finger with velocity in open fractions per second. Returns the target the machine chose, or undefined
++   * when another target already interrupted the drag.
++   */
++  end: (velocity: number) => boolean | undefined
++}
++
+ /**
+  * Opens and closes an edge panel on the shared sidebar spring. `paint` receives how far closed the panel is, from 0
+  * (open) to 1 (closed), every frame of a flight and whenever a signal it reads changes at rest. It sizes the panel's
+@@ -321,8 +337,13 @@ export function createPanelMotion(input: {
+         const tuning = panelSpring(input.distance?.())
+         motion.omega = (2 * Math.PI) / tuning.duration
+         motion.zeta = 1 - tuning.bounce
+-        // Retargeting keeps the current position and velocity, so a second toggle mid-flight turns around smoothly.
+-        motion.set(effect.open ? 0 : 100)
++        // Retargeting keeps the current position and velocity, so a second toggle mid-flight turns around smoothly. A
++        // released drag instead hands the spring its finger velocity, positive toward open here and toward closed in
++        // the spring's percent-closed units.
++        motion.set(
++          effect.open ? 0 : 100,
++          effect.velocity === undefined ? undefined : { velocity: -effect.velocity * 100 },
++        )
+         landings.add(landing)
+         setFlights(landings.size)
+         rehold(landing)
+@@ -336,6 +357,27 @@ export function createPanelMotion(input: {
+         return
+       }
+ 
++      case "drag":
++        stop?.()
++        stop = undefined
++        clearTimeout(flightTimer)
++        flightTimer = undefined
++
++        if (landings.delete(landing)) {
++          setFlights(landings.size)
++          rehold(driver === landing ? landings.values().next().value : driver)
++        }
++
++        if (!dragging.has(landing)) {
++          dragging.add(landing)
++          setDrags(dragging.size)
++        }
++
++        return
++      case "drop":
++        if (dragging.delete(landing)) setDrags(dragging.size)
++
++        return
+       case "land":
+         stop?.()
+         stop = undefined
+@@ -382,7 +424,27 @@ export function createPanelMotion(input: {
+ 
+   onCleanup(() => dispatch({ type: "disposed" }))
+ 
++  const drag: PanelDragControl = {
++    start: (opening) => dispatch({ type: "drag.started", opening }),
++    move: (shut) => {
++      if (untrack(motionState).status !== "dragging") return
++      const value = Math.min(1, Math.max(0, shut)) * 100
++      motion.value = value
++      motion.target = value
++      motion.velocity = 0
++      paint()
++    },
++    end: (velocity) => {
++      if (untrack(motionState).status !== "dragging") return undefined
++      dispatch({ type: "drag.released", progress: 1 - closed(), velocity })
++      const current = untrack(motionState)
++
++      return current.status === "disposed" ? undefined : current.open
++    },
++  }
++
+   return {
++    drag,
+     present: createMemo(() => selectPanelPresent(motionState())),
+     /** From the first open on, for contents that stay mounted once closed. */
+     mounted: createMemo(() => selectPanelMounted(motionState())),
 diff --git a/packages/app/src/shell/shell.tsx b/packages/app/src/shell/shell.tsx
-index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..e49029ed2ecd81646cfd74e3e9819e45ef58750e 100644
+index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..c5a8e1c8fe1dff0a75c70d1fba4d479bbe20d082 100644
 --- a/packages/app/src/shell/shell.tsx
 +++ b/packages/app/src/shell/shell.tsx
 @@ -1,11 +1,14 @@
@@ -1182,14 +1756,15 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..e49029ed2ecd81646cfd74e3e9819e45
 +import { Icon } from "@opencode/ui/icon"
 +import { Mark } from "@opencode/ui/logo"
  import { useDialog } from "@opencode/ui/context/dialog"
- import { prefersReducedMotion } from "@opencode/ui/motion"
+-import { prefersReducedMotion } from "@opencode/ui/motion"
++import { prefersReducedMotion, VelocityTracker } from "@opencode/ui/motion"
  import { Titlebar } from "@/shell/titlebar/titlebar"
  import { usePlatform } from "@/runtime/platform/platform"
 +import { registerAndroidEditingNavigation } from "@/runtime/platform/android-editing"
  import { ToastRegion } from "@/shell/notifications/toast"
  import { createTipToasts } from "@/tips/model"
  import { useDeepLinks } from "@/shell/deep-links/deep-links"
-@@ -17,8 +20,9 @@ import { PluginSlot } from "@/runtime/plugin/render"
+@@ -17,23 +20,31 @@ import { PluginSlot } from "@/runtime/plugin/render"
  import { COMMAND_SEARCH_ID, useCommand } from "@/shell/commands/command"
  import { useLanguage } from "@/runtime/i18n/language"
  import { useGlobal } from "@/runtime/server/runtime"
@@ -1200,10 +1775,13 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..e49029ed2ecd81646cfd74e3e9819e45
  import {
    CollapsedSidebarToggle,
    collapsedSidebarToggleEnd,
-@@ -27,13 +31,19 @@ import {
+   measureSidebarToggles,
+   paintCollapsedSlots,
  } from "@/shell/sidebar-toggle"
- import { createPanelMotion, guardClosingFocus, panelOpacity, setPanelResizing } from "@/shell/panel-motion"
+-import { createPanelMotion, guardClosingFocus, panelOpacity, setPanelResizing } from "@/shell/panel-motion"
++import { createPanelMotion, guardClosingFocus, panelOpacity, setPanelResizing, type PanelDragControl } from "@/shell/panel-motion"
  import { createSidebarPeek } from "@/shell/sidebar-peek"
++import { mobileUtilityDrag } from "@/shell/mobile-utility-motion"
 +import { useCurrentRoute, useLayout } from "@/shell/state/layout"
  import { windowDragEnabled } from "@/session/header/drag-area"
 +// Injected by the Android build (frontend/android/sources.mjs); a no-op on every other platform.
@@ -1220,7 +1798,7 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..e49029ed2ecd81646cfd74e3e9819e45
    const platform = usePlatform()
    const settings = useSettingsSurface()
    const preferences = useSettings()
-@@ -43,7 +53,10 @@ export default function Layout(props: ParentProps) {
+@@ -43,7 +54,10 @@ export default function Layout(props: ParentProps) {
    const global = useGlobal()
    const servers = useServers()
    const tabs = useTabs()
@@ -1231,7 +1809,7 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..e49029ed2ecd81646cfd74e3e9819e45
  
    createTipToasts()
  
-@@ -61,16 +74,67 @@ export default function Layout(props: ParentProps) {
+@@ -61,16 +75,69 @@ export default function Layout(props: ParentProps) {
      tabsPanel: undefined,
    })
  
@@ -1269,7 +1847,9 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..e49029ed2ecd81646cfd74e3e9819e45
 +  const startupHome = route().type === "home"
 +  let startupDone = false
 +  createEffect(() => {
-+    if (startupDone || !startupHome || platform.platform !== "android" || !mobile()) return
++    const startupKinds = new URLSearchParams(window.location.search).getAll("ocStartup")
++    const startupKind = startupKinds.at(-1)
++    if (startupDone || !startupHome || startupKind !== "launcher" || platform.platform !== "android" || !mobile()) return
 +    if (route().type !== "home") {
 +      // A notification, deep link or explicit navigation that wins the startup race cancels the launcher-draft policy.
 +      startupDone = true
@@ -1302,7 +1882,7 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..e49029ed2ecd81646cfd74e3e9819e45
      peek: undefined,
    }
  
-@@ -115,29 +179,29 @@ export default function Layout(props: ParentProps) {
+@@ -115,29 +182,29 @@ export default function Layout(props: ParentProps) {
    }
  
    const sidebarMotion = createPanelMotion({
@@ -1339,7 +1919,7 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..e49029ed2ecd81646cfd74e3e9819e45
      aside: () => state.tabsAside,
      panel: () => state.tabsPanel,
      paint: (shown) => {
-@@ -149,7 +213,7 @@ export default function Layout(props: ParentProps) {
+@@ -149,7 +216,7 @@ export default function Layout(props: ParentProps) {
  
    guardClosingFocus({
      root: () => state.tabsAside,
@@ -1348,27 +1928,84 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..e49029ed2ecd81646cfd74e3e9819e45
      // The toggle that reopens the sidebar, outside it.
      target: () =>
        [...document.querySelectorAll<HTMLElement>('button[aria-controls="vertical-tabs-sidebar"]')].find(
-@@ -211,6 +275,82 @@ export default function Layout(props: ParentProps) {
+@@ -211,6 +278,262 @@ export default function Layout(props: ParentProps) {
    const bottomTitlebar = () => mobile() && preferences.general.mobileTitlebarPosition() === "bottom"
    const dragInset = () => windowDragEnabled(platform) && !mobile()
  
 +  const utilityRoute = () => route().type === "draft" || route().type === "session"
-+  let swipe: { x: number; y: number; id: number } | undefined
 +
-+  const swipeBlocked = (target: EventTarget | null, dx: number, startX: number) => {
++  type GesturePanel = {
++    edge: "start" | "end"
++    width: () => number
++    closed: () => number
++    drag: PanelDragControl
++    commit: (open: boolean) => void
++  }
++
++  type SwipeState = {
++    x: number
++    y: number
++    id: number
++    target: EventTarget | null
++    panel?: {
++      panel: GesturePanel
++      x: number
++      closed: number
++      width: number
++    }
++  }
++
++  const navigationGesture: GesturePanel = {
++    edge: "start",
++    width: sidebarWidth,
++    closed: sidebarMotion.closed,
++    drag: sidebarMotion.drag,
++    commit: (open) => layout.setMobileSurface(open ? "navigation" : "conversation"),
++  }
++
++  const utilityGesture = (): GesturePanel | undefined => {
++    const motion = mobileUtilityDrag()
++
++    if (!motion) return
++
++    return {
++      edge: "end",
++      width: motion.width,
++      closed: motion.closed,
++      drag: motion.drag,
++      commit: (open) => layout.setMobileSurface(open ? "utility" : "conversation"),
++    }
++  }
++
++  let swipe: SwipeState | undefined
++  const swipeVelocity = new VelocityTracker()
++
++  const swipeBlocked = (target: EventTarget | null, dx: number, utilityReturn: boolean) => {
 +    if (!(target instanceof Element)) return true
-+    const utilityReturn = dx > 0 && layout.mobileSurface() === "utility" && startX <= 32
-+    if (!utilityReturn && target.closest('input, textarea, [contenteditable], [role="dialog"], [role="menu"], [data-shell-swipe-ignore]'))
-+      return true
++    if (!utilityReturn && target.closest('input, textarea, [contenteditable], [data-shell-swipe-ignore]')) return true
++    if (!utilityReturn && target.closest('[role="menu"]')) return true
++    const dialog = target.closest('[role="dialog"]')
++    if (!utilityReturn && dialog && dialog.getAttribute("data-slot") !== "vertical-tabs-sidebar") return true
 +    if (!utilityReturn && target.closest('#terminal-panel, [data-component="server-browser"]')) return true
 +    const floating = target.closest("[data-floating-overlay]")
-+    if (floating && !target.closest('[data-slot="vertical-tabs-panel"], [data-slot="mobile-utility-empty"]')) return true
++    if (
++      floating &&
++      !target.closest(
++        '[data-slot="vertical-tabs-panel"], [data-slot="mobile-utility-empty"], [data-slot="session-side-panel-presence"]',
++      )
++    )
++      return true
 +
 +    let element: Element | null = target
 +    while (element) {
 +      if (element instanceof HTMLElement && element.dataset.scrollable !== undefined) {
 +        const horizontal = element.scrollWidth > element.clientWidth + 1
-+        if (!utilityReturn && horizontal && ((dx < 0 && element.scrollLeft + element.clientWidth < element.scrollWidth - 1) || (dx > 0 && element.scrollLeft > 1)))
++        if (
++          !utilityReturn &&
++          horizontal &&
++          ((dx < 0 && element.scrollLeft + element.clientWidth < element.scrollWidth - 1) ||
++            (dx > 0 && element.scrollLeft > 1))
++        )
 +          return true
 +      }
 +      element = element.parentElement
@@ -1377,40 +2014,161 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..e49029ed2ecd81646cfd74e3e9819e45
 +    return false
 +  }
 +
++  const gesturePanel = (target: EventTarget | null, dx: number) => {
++    const navigation = verticalTabs() ? navigationGesture : undefined
++    const utility = utilityGesture()
++
++    if (target instanceof Element) {
++      if (
++        navigation &&
++        sidebarMotion.present() &&
++        target.closest('[data-slot="vertical-tabs-sidebar"], [data-slot="mobile-navigation-scrim"]')
++      )
++        return navigation
++      if (utility && target.closest('[data-slot="session-side-panel-presence"], [data-slot="mobile-utility-empty"]'))
++        return utility
++    }
++
++    // A panel interrupted mid-flight belongs to the finger whichever way it moves next, so a reversal cannot open the
++    // opposite surface over it.
++    const moving = [navigation, utility]
++      .filter((panel): panel is GesturePanel => !!panel)
++      .find((panel) => panel.closed() > 0 && panel.closed() < 1)
++
++    if (moving) return moving
++    const surface = layout.mobileSurface()
++
++    if (dx > 0) {
++      if (surface === "utility") return utility
++      if (surface === "conversation") return navigation
++      return
++    }
++
++    if (surface === "navigation") return navigation
++    if (surface === "conversation" && utilityRoute()) return utility
++  }
++
++  const finishSwipe = (state: SwipeState, cancelled: boolean) => {
++    const active = state.panel
++
++    if (!active) return
++    const direction = active.panel.edge === "start" ? 1 : -1
++    const velocity = cancelled ? 0 : (swipeVelocity.velocity().x * direction) / active.width
++    const open = active.panel.drag.end(velocity)
++
++    if (open !== undefined) active.panel.commit(open)
++  }
++
 +  const touchStart = (event: TouchEvent) => {
 +    const touch = event.changedTouches[0]
-+    if (!mobile() || !touch || event.touches.length !== 1 || swipe) {
++
++    if (!mobile() || !touch) {
 +      swipe = undefined
 +      return
 +    }
-+    swipe = { x: touch.clientX, y: touch.clientY, id: touch.identifier }
-+  }
 +
-+  const touchEnd = (event: TouchEvent) => {
-+    const start = swipe
-+    swipe = undefined
-+    const touch = [...event.changedTouches].find((item) => item.identifier === start?.id)
-+    if (!start || !touch) return
-+    const dx = touch.clientX - start.x
-+    const dy = touch.clientY - start.y
-+    if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.5 || swipeBlocked(event.target, dx, start.x)) return
-+
-+    if (dx > 0) {
-+      if (layout.mobileSurface() === "utility") return closeMobileSurfaces()
-+      if (layout.mobileSurface() === "conversation") return layout.setMobileSurface("navigation")
++    if (event.touches.length !== 1 || swipe) {
++      if (swipe) finishSwipe(swipe, true)
++      swipe = undefined
 +      return
 +    }
 +
-+    if (layout.mobileSurface() === "navigation") return closeMobileSurfaces()
-+    if (layout.mobileSurface() === "conversation" && utilityRoute()) layout.setMobileSurface("utility")
++    swipeVelocity.reset()
++    swipeVelocity.push(touch.clientX, touch.clientY, performance.now())
++    swipe = { x: touch.clientX, y: touch.clientY, id: touch.identifier, target: event.target }
++  }
++
++  const touchMove = (event: TouchEvent) => {
++    const state = swipe
++    const touch = [...event.changedTouches].find((item) => item.identifier === state?.id)
++
++    if (!state || !touch) return
++    swipeVelocity.push(touch.clientX, touch.clientY, performance.now())
++    const dx = touch.clientX - state.x
++    const dy = touch.clientY - state.y
++
++    if (!state.panel) {
++      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) {
++        swipe = undefined
++        return
++      }
++
++      if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.2) return
++      const panel = gesturePanel(state.target, dx)
++      const utilityReturn =
++        panel?.edge === "end" && dx > 0 && layout.mobileSurface() === "utility" && state.x <= 32
++
++      if (!panel) return
++
++      if (swipeBlocked(state.target, dx, utilityReturn)) {
++        swipe = undefined
++        return
++      }
++
++      const width = panel.width()
++
++      if (!Number.isFinite(width) || width <= 0) {
++        swipe = undefined
++        return
++      }
++
++      const direction = panel.edge === "start" ? 1 : -1
++      panel.drag.start(dx * direction > 0)
++      state.panel = { panel, x: touch.clientX, closed: panel.closed(), width }
++    }
++
++    const active = state.panel
++
++    if (!active) return
++    const direction = active.panel.edge === "start" ? 1 : -1
++    const shut = Math.min(1, Math.max(0, active.closed - ((touch.clientX - active.x) * direction) / active.width))
++    active.panel.drag.move(shut)
++    event.preventDefault()
++    event.stopPropagation()
++  }
++
++  const touchEnd = (event: TouchEvent) => {
++    const state = swipe
++    const touch = [...event.changedTouches].find((item) => item.identifier === state?.id)
++
++    if (!state || !touch) return
++    swipe = undefined
++    swipeVelocity.push(touch.clientX, touch.clientY, performance.now())
++
++    if (!state.panel) {
++      const dx = touch.clientX - state.x
++      const dy = touch.clientY - state.y
++      if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.5) return
++
++      if (dx > 0) {
++        if (layout.mobileSurface() === "utility") return closeMobileSurfaces()
++        if (layout.mobileSurface() === "conversation") return layout.setMobileSurface("navigation")
++        return
++      }
++
++      if (layout.mobileSurface() === "navigation") return closeMobileSurfaces()
++      if (layout.mobileSurface() === "conversation" && utilityRoute()) layout.setMobileSurface("utility")
++      return
++    }
++
++    finishSwipe(state, false)
++    event.preventDefault()
++    event.stopPropagation()
 +  }
 +
 +  const touchCancel = () => {
++    const state = swipe
 +    swipe = undefined
++
++    if (state) finishSwipe(state, true)
 +  }
 +
 +  const escapeMobileNavigation = (event: KeyboardEvent) => {
 +    if (event.key !== "Escape" || !mobile() || layout.mobileSurface() !== "navigation") return
++    const floatingMenu = [...document.querySelectorAll<HTMLElement>('[role="menu"], [role="listbox"]')].some(
++      (element) => element.getClientRects().length > 0,
++    )
++    if (floatingMenu) return
 +    event.preventDefault()
 +    closeMobileSurfaces()
 +  }
@@ -1418,11 +2176,13 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..e49029ed2ecd81646cfd74e3e9819e45
 +  // Terminal and browser surfaces may stop propagation for their own touch input. Shell navigation is a
 +  // viewport-level gesture, so claim the event in capture order and let swipeBlocked arbitrate the content.
 +  document.addEventListener("touchstart", touchStart, { capture: true })
++  document.addEventListener("touchmove", touchMove, { capture: true, passive: false })
 +  document.addEventListener("touchend", touchEnd, { capture: true })
 +  document.addEventListener("touchcancel", touchCancel, { capture: true })
 +  document.addEventListener("keydown", escapeMobileNavigation, { capture: true })
 +  onCleanup(() => {
 +    document.removeEventListener("touchstart", touchStart, { capture: true })
++    document.removeEventListener("touchmove", touchMove, { capture: true })
 +    document.removeEventListener("touchend", touchEnd, { capture: true })
 +    document.removeEventListener("touchcancel", touchCancel, { capture: true })
 +    document.removeEventListener("keydown", escapeMobileNavigation, { capture: true })
@@ -1431,7 +2191,7 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..e49029ed2ecd81646cfd74e3e9819e45
    return (
      <div
        class="relative bg-v2-background-bg-deep flex-1 min-h-0 min-w-0 flex flex-col select-none [&_input]:select-text [&_textarea]:select-text [&_[contenteditable]]:select-text"
-@@ -234,7 +374,15 @@ export default function Layout(props: ParentProps) {
+@@ -234,7 +557,15 @@ export default function Layout(props: ParentProps) {
            : "max(0px, calc(8px - var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))))",
        }}
      >
@@ -1448,7 +2208,7 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..e49029ed2ecd81646cfd74e3e9819e45
        <div class="relative flex flex-1 min-h-0 min-w-0 flex-row">
          {/* The empty inset above the panels moves the window, as the titlebar does. */}
          <Show when={dragInset()}>
-@@ -245,27 +393,70 @@ export default function Layout(props: ParentProps) {
+@@ -245,27 +576,70 @@ export default function Layout(props: ParentProps) {
              data-tauri-drag-region
            />
          </Show>
@@ -1523,7 +2283,7 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..e49029ed2ecd81646cfd74e3e9819e45
                class="absolute inset-0 overflow-clip [contain:layout_style_paint] [overflow-clip-margin:var(--sidebar-divider-bleed,0px)]"
                classList={{
                  "z-20": organizedSidebar(),
-@@ -294,9 +485,9 @@ export default function Layout(props: ParentProps) {
+@@ -294,9 +668,9 @@ export default function Layout(props: ParentProps) {
              {/* Takes the pointer while the sidebar closes, without restyling its contents. */}
              <div
                class="absolute inset-0 z-20"
@@ -1535,7 +2295,7 @@ index 5f9d2ed8ec66635452a5081d3684d9553ecaacc0..e49029ed2ecd81646cfd74e3e9819e45
                <ResizeHandle
                  direction="horizontal"
                  size={state.tabsWidth}
-@@ -311,6 +502,7 @@ export default function Layout(props: ParentProps) {
+@@ -311,6 +685,7 @@ export default function Layout(props: ParentProps) {
          {/* Size containment collapses percentage-height descendants in WebKit. */}
          <main
            class="flex-1 min-h-0 min-w-0 overflow-x-hidden flex flex-col items-start contain-content"

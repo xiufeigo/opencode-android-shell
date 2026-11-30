@@ -81,22 +81,23 @@ async function seed() {
   }, backend.origin)
 }
 
-async function swipe(x1, y1, x2, y2) {
+async function sendTouch(type, touchPoints) {
   cdp ??= await page.context().newCDPSession(page)
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x1, y: y1, id: 1 }] })
+  await cdp.send("Input.dispatchTouchEvent", { type, touchPoints })
+}
+
+async function swipe(x1, y1, x2, y2, pause = 0) {
+  await sendTouch("touchStart", [{ x: x1, y: y1, id: 1 }])
   for (let index = 1; index <= 8; index++)
-    await cdp.send("Input.dispatchTouchEvent", {
-      type: "touchMove",
-      touchPoints: [{ x: x1 + ((x2 - x1) * index) / 8, y: y1 + ((y2 - y1) * index) / 8, id: 1 }],
-    })
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+    await sendTouch("touchMove", [{ x: x1 + ((x2 - x1) * index) / 8, y: y1 + ((y2 - y1) * index) / 8, id: 1 }])
+  if (pause) await page.waitForTimeout(pause)
+  await sendTouch("touchEnd", [])
   await page.waitForTimeout(900)
 }
 
 async function tap(x, y) {
-  cdp ??= await page.context().newCDPSession(page)
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 1 }] })
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+  await sendTouch("touchStart", [{ x, y, id: 1 }])
+  await sendTouch("touchEnd", [])
   await page.waitForTimeout(1_000)
 }
 
@@ -114,6 +115,8 @@ function shellState() {
     const chat = document.querySelector('[data-slot="session-chat-panel"]')
     const review = document.querySelector("#review-panel")
     const utility = document.querySelector('[data-slot="mobile-utility-empty"]')
+    const utilityPanel = document.querySelector('[data-slot="session-side-panel-content"]')
+    const utilityPresence = document.querySelector('[data-slot="session-side-panel-presence"]')
     return {
       url: location.href,
       width: innerWidth,
@@ -124,7 +127,13 @@ function shellState() {
       mount: mount && { children: mount.children.length, text: mount.innerText, rect: rect(mount) },
       scrim: document.querySelectorAll('[data-slot="mobile-navigation-scrim"]').length,
       utility: utility ? { rect: rect(utility), text: utility.innerText } : undefined,
-      chat: chat && { display: getComputedStyle(chat).display, rect: rect(chat) },
+      utilityPanel: utilityPanel && {
+        rect: rect(utilityPanel),
+        transform: getComputedStyle(utilityPanel).transform,
+        opacity: getComputedStyle(utilityPanel).opacity,
+      },
+      utilityPresence: utilityPresence && { rect: rect(utilityPresence) },
+      chat: chat && { display: getComputedStyle(chat).display, visibility: getComputedStyle(chat).visibility, inert: chat.inert, rect: rect(chat) },
       review: review && { rect: rect(review), text: review.innerText, hidden: review.getAttribute("aria-hidden") },
       mobileViewTabs: document.querySelectorAll('[data-component="mobile-view-tabs"], [data-slot="mobile-view-tabs"]').length,
       horizontalTabs: document.querySelectorAll('[data-slot="horizontal-tabs"]').length,
@@ -149,7 +158,7 @@ try {
   await page.waitForTimeout(1_500)
   await seed()
   await page.evaluate(() => {
-    location.href = "/"
+    location.href = "/?ocStartup=launcher"
   })
   await waitForMobileDraft()
 
@@ -182,7 +191,21 @@ try {
 
   const width = state.width
   const height = state.height
-  await swipe(width * 0.35, height * 0.5, width * 0.9, height * 0.5)
+  await swipe(width * 0.35, height * 0.5, width * 0.43, height * 0.5, 120)
+  state = await shellState()
+  assert.equal(state.aside?.state, "closed", "short navigation drag settles back closed")
+  pass("short navigation drag reverses without opening")
+
+  await sendTouch("touchStart", [{ x: width * 0.35, y: height * 0.5, id: 1 }])
+  for (let index = 1; index <= 8; index++)
+    await sendTouch("touchMove", [{ x: width * (0.35 + (0.35 * index) / 8), y: height * 0.5, id: 1 }])
+  const draggingNavigation = await shellState()
+  assert.ok(
+    draggingNavigation.aside.rect.width > 40 && draggingNavigation.aside.rect.width < width * 0.8,
+    `navigation follows the finger before settling: ${JSON.stringify(draggingNavigation.aside)}`,
+  )
+  await sendTouch("touchEnd", [])
+  await page.waitForTimeout(900)
   state = await shellState()
   assert.equal(state.aside?.state, "open")
   assert.ok(state.aside.rect.width > 250, `navigation width ${state.aside.rect.width}`)
@@ -198,6 +221,14 @@ try {
   state = await shellState()
   assert.equal(state.aside?.state, "closed")
   pass("Android Back closes the navigation overlay before route navigation")
+
+  await swipe(width * 0.35, height * 0.5, width * 0.9, height * 0.5)
+  state = await shellState()
+  assert.equal(state.aside?.state, "open")
+  await swipe(width * 0.55, height * 0.5, width * 0.18, height * 0.5)
+  state = await shellState()
+  assert.equal(state.aside?.state, "closed", "left drag inside navigation closes it")
+  pass("reverse drag closes navigation")
 
   await swipe(width * 0.35, height * 0.5, width * 0.9, height * 0.5)
   state = await shellState()
@@ -242,9 +273,27 @@ try {
   await page.screenshot({ path: path.join(output, "session.png") })
   pass("session uses the desktop conversation surface without mobile view tabs")
 
+  await sendTouch("touchStart", [{ x: width * 0.65, y: height * 0.5, id: 1 }])
+  for (let index = 1; index <= 8; index++)
+    await sendTouch("touchMove", [{ x: width * (0.65 - (0.3 * index) / 8), y: height * 0.5, id: 1 }])
+  const draggingUtility = await shellState()
+  assert.ok(
+    draggingUtility.utilityPresence &&
+      draggingUtility.utilityPresence.rect.width > width * 0.15 &&
+      draggingUtility.utilityPresence.rect.width < width * 0.55,
+    `utility follows the finger before settling: ${JSON.stringify(draggingUtility.utilityPresence)}`,
+  )
+  await page.waitForTimeout(120)
+  await sendTouch("touchEnd", [])
+  await page.waitForTimeout(900)
+  state = await shellState()
+  assert.equal(state.chat?.visibility, "visible", JSON.stringify({ panel: draggingUtility.utilityPresence, state }))
+  pass("short utility drag follows the finger and reverses closed")
+
   await swipe(width * 0.65, height * 0.5, width * 0.08, height * 0.5)
   state = await shellState()
-  assert.equal(state.chat?.display, "none")
+  assert.equal(state.chat?.visibility, "hidden", JSON.stringify(state.chat))
+  assert.equal(state.chat?.inert, true)
   assert.ok(state.review, "side region exists")
   assert.ok(state.review.rect.width >= width - 8, `side region width ${state.review.rect.width}`)
   assert.ok(state.review.rect.y - state.shell.rect.y < 12, `utility region starts at the shell inset, got delta=${state.review.rect.y - state.shell.rect.y}`)

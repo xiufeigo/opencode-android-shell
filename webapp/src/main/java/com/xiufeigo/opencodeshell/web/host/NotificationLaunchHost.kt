@@ -12,8 +12,11 @@ class NotificationLaunchHost(
     private val webViewProvider: () -> WebView?,
     private val bridgeProvider: () -> WebHostBridge,
 ) {
+    fun isNotificationLaunch(intent: Intent?): Boolean =
+        intent?.getBooleanExtra(NotifierHost.EXTRA_FROM_NOTIFICATION, false) == true
+
     fun consume(intent: Intent?) {
-        if (intent == null || !intent.getBooleanExtra(NotifierHost.EXTRA_FROM_NOTIFICATION, false)) return
+        if (intent == null || !isNotificationLaunch(intent)) return
         intent.removeExtra(NotifierHost.EXTRA_FROM_NOTIFICATION)
         val sessionId = intent.getStringExtra(NotifierHost.EXTRA_SESSION_ID)
         Log.i(TAG, "opened from notification, session=$sessionId")

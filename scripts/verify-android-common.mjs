@@ -7,6 +7,7 @@
 function nativeBridgeSource() {
   return `(() => {
   const calls = []
+  let clipboardText = ""
   window.__ocNativeCalls = calls
   window.__ocPlatform = {
     onmessage: null,
@@ -14,7 +15,8 @@ function nativeBridgeSource() {
       const request = JSON.parse(raw)
       calls.push({ name: request.method, args: request.payload })
       if (["browserConfig", "configureBrowser"].includes(request.method)) throw new Error("Built-in browser platform methods have been removed")
-      const value = request.method === "readClipboardImage" ? null : true
+      if (request.method === "writeClipboardText") clipboardText = String(request.payload?.text ?? "")
+      const value = request.method === "readClipboardImage" ? null : request.method === "readClipboardText" ? clipboardText : true
       queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ id: request.id, value }) }))
     },
   }
