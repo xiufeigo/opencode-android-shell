@@ -8,9 +8,18 @@
       "value": "__ocAndroidNative",
       "owner": "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/WebHostBridge.kt",
       "participants": [
-        { "path": "frontend/host-runtime/facade-bootstrap.js", "token": "window.__ocAndroidNative" },
-        { "path": "frontend/host-runtime/oc-preflight.js", "token": "window.__ocAndroidNative" },
-        { "path": "frontend/host-runtime/index.html", "token": "window.__ocAndroidNative" }
+        {
+          "path": "frontend/host-runtime/facade-bootstrap.js",
+          "token": "window.__ocAndroidNative"
+        },
+        {
+          "path": "frontend/host-runtime/oc-preflight.js",
+          "token": "window.__ocAndroidNative"
+        },
+        {
+          "path": "frontend/host-runtime/index.html",
+          "token": "window.__ocAndroidNative"
+        }
       ],
       "notes": "Native object injected by WebView; page code normally uses the facade instead."
     },
@@ -21,8 +30,14 @@
       "owner": "frontend/host-runtime/android-facade.js",
       "ownerToken": "window.__ocAndroid = oc",
       "participants": [
-        { "path": "frontend/host-runtime/facade-bootstrap.js", "token": "window.__ocAndroid" },
-        { "path": "frontend/android/back.ts", "token": "window.__ocAndroid" }
+        {
+          "path": "frontend/host-runtime/facade-bootstrap.js",
+          "token": "window.__ocAndroid"
+        },
+        {
+          "path": "frontend/android/back.ts",
+          "token": "window.__ocAndroid"
+        }
       ],
       "notes": "Facade object consumed by embedded UI integration code."
     },
@@ -32,7 +47,10 @@
       "value": "oc:insets",
       "owner": "frontend/host-runtime/android-facade.js",
       "participants": [
-        { "path": "frontend/terminal/terminal.js", "token": "oc:insets" }
+        {
+          "path": "frontend/terminal/terminal.js",
+          "token": "oc:insets"
+        }
       ],
       "notes": "Dispatched after each applied host insets payload; terminal uses it to schedule fitting."
     },
@@ -42,7 +60,10 @@
       "value": "oc:notifyPerm",
       "owner": "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/NotificationPermissionHost.kt",
       "participants": [
-        { "path": "frontend/host-runtime/notification-shim.js", "token": "oc:notifyPerm" }
+        {
+          "path": "frontend/host-runtime/notification-shim.js",
+          "token": "oc:notifyPerm"
+        }
       ],
       "notes": "Host pushes the real Android notification permission state into the page shim."
     },
@@ -53,7 +74,10 @@
       "owner": "frontend/host-runtime/background-state-shim.js",
       "ownerToken": "window.__ocSetBackground",
       "participants": [
-        { "path": "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/BackgroundLifecycleHost.kt", "token": "__ocSetBackground" }
+        {
+          "path": "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/BackgroundLifecycleHost.kt",
+          "token": "__ocSetBackground"
+        }
       ],
       "notes": "Host invokes this hook before WebView pause/resume so notification focus gating sees the correct background state."
     },
@@ -63,7 +87,10 @@
       "value": "__ocHostSchemeInitial",
       "owner": "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/WebViewBootstrapHost.kt",
       "participants": [
-        { "path": "frontend/host-runtime/scheme-bridge.js", "token": "window.__ocHostSchemeInitial" }
+        {
+          "path": "frontend/host-runtime/scheme-bridge.js",
+          "token": "window.__ocHostSchemeInitial"
+        }
       ],
       "notes": "Document-start seed for the host-driven prefers-color-scheme bridge."
     },
@@ -73,7 +100,10 @@
       "value": "oc.settings.terminalFontScale",
       "owner": "frontend/host-runtime/terminal-settings.js",
       "participants": [
-        { "path": "frontend/terminal/terminal.js", "token": "oc.settings.terminalFontScale" }
+        {
+          "path": "frontend/terminal/terminal.js",
+          "token": "oc.settings.terminalFontScale"
+        }
       ],
       "notes": "Shared by the settings UI shim and xterm terminal adapter."
     },
@@ -83,7 +113,10 @@
       "value": "oc_session_id",
       "owner": "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/NotifierHost.kt",
       "participants": [
-        { "path": "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/NotificationLaunchHost.kt", "token": "NotifierHost.EXTRA_SESSION_ID" }
+        {
+          "path": "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/NotificationLaunchHost.kt",
+          "token": "NotifierHost.EXTRA_SESSION_ID"
+        }
       ],
       "notes": "Notification click intent carries the target session id verbatim."
     },
@@ -93,7 +126,10 @@
       "value": "oc_from_notification",
       "owner": "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/NotifierHost.kt",
       "participants": [
-        { "path": "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/NotificationLaunchHost.kt", "token": "NotifierHost.EXTRA_FROM_NOTIFICATION" }
+        {
+          "path": "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/NotificationLaunchHost.kt",
+          "token": "NotifierHost.EXTRA_FROM_NOTIFICATION"
+        }
       ],
       "notes": "One-shot marker consumed and removed by the notification launch host."
     },
@@ -111,9 +147,26 @@
       "value": "__openSessionByRoute",
       "owner": "frontend/host-runtime/android-facade.js",
       "participants": [
-        { "path": "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/WebHostBridge.kt", "token": "__openSessionByRoute" }
+        {
+          "path": "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/WebHostBridge.kt",
+          "token": "__openSessionByRoute"
+        }
       ],
       "notes": "WebHostBridge evaluates this facade method with the canonical session route computed by NotifierHost."
+    },
+    {
+      "id": "startup-kind-query",
+      "kind": "url-query-parameter",
+      "value": "ocStartup",
+      "owner": "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/StartupNavigationHost.kt",
+      "ownerToken": "ocStartup=",
+      "participants": [
+        {
+          "path": "frontend/android/ui.patch",
+          "token": "ocStartup"
+        }
+      ],
+      "notes": "Native startup classification passed to the embedded UI; launcher alone may apply the mobile draft startup policy."
     }
   ]
 }

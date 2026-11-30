@@ -105,6 +105,8 @@ class DirectConnectAuthBoundaryTest {
         val body = navigationSrc
         assertTrue("StartupNavigationHost 必须执行 loadUrl", body.contains("loadUrl(url)"))
         assertTrue("Activity 必须把 launch 委托给 StartupNavigationHost", activitySrc.contains("startupNavigation.launch(uiOrigin)"))
+        assertTrue("启动类型必须显式传给 Web UI", body.contains("ocStartup=") && body.contains("startupKindProvider()"))
+        assertTrue("通知启动必须分类为 notification", activitySrc.contains("isNotificationLaunch(intent) -> \"notification\""))
         assertFalse(
             "launch() 里不允许再出现回环代理（代理已删）",
             body.contains("LoopbackProxy"),

@@ -163,6 +163,13 @@ class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
         localUiServerProvider = { localUiServer },
         startupRecovery = startupRecovery,
         restoredUrlProvider = { restoredUrlOrNull },
+        startupKindProvider = {
+            when {
+                notificationLaunchHost.isNotificationLaunch(intent) -> "notification"
+                intent?.action == Intent.ACTION_VIEW -> "deepLink"
+                else -> "launcher"
+            }
+        },
         loadUrl = { url -> webView.loadUrl(url) },
     )
 
