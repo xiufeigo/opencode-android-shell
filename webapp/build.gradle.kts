@@ -58,9 +58,10 @@ android {
         // 71 官方 UI 升到 2.4.1（跳过单独的 2.4.0），重放 Android 补丁并补齐 87 条新中文。
         // 72 官方 UI 升到 2.4.2，重放 Android 补丁并补齐 16 条新中文。
         // 74 官方 UI 升到 2.4.3，重放 Android 补丁并补齐 77 条新中文。
-        versionCode = 74
+        // 75 手机 Home 改为常驻项目导航，项目内联展开会话并修复左上角重叠。
+        versionCode = 75
         // 保持正式包名和原 CI 签名，允许从 v2.0.8 原地升级。
-        versionName = "2.0.46"
+        versionName = "2.0.47"
     }
 
     signingConfigs {
