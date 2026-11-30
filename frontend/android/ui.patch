@@ -115,7 +115,7 @@ index fe3929582afa2c6a1136128ac61a1cce72801008..bfd5c6e46059be4c5dce723bc7598085
  
  test("groups consecutive sent prompts under the last one's meta line, with each bubble's actions beside it", async ({
 diff --git a/packages/app/e2e/regression/timeline-stream.spec.ts b/packages/app/e2e/regression/timeline-stream.spec.ts
-index f36cc8117b8fa0a53e2308a118fa1b125de03c2b..0b0c65bf0d59fbf2db60e8b0b39395e7ccfdc3f1 100644
+index d038bdcd63006ce11939367c74945dba3d9628c9..bcf547b61ffe275695477c3e0485815f83aaf17c 100644
 --- a/packages/app/e2e/regression/timeline-stream.spec.ts
 +++ b/packages/app/e2e/regression/timeline-stream.spec.ts
 @@ -873,6 +873,8 @@ test.describe("Working", () => {
@@ -167,10 +167,10 @@ index 45fc69a2cb96d2da0a384954a0e14322ace95e7f..ba9800872643ba7262f19531731dfe1c
    const [dock, setDock] = createSignal<HTMLElement>()
  
 diff --git a/packages/app/src/index.css b/packages/app/src/index.css
-index 0163e3082575bdad46e7877965ba8e7d60ccabc9..4422b00033f4bd232c3a018517a6bb1c826888e8 100644
+index 4c48feeb8c945fe629e36a7985917ba892fe4ad2..51478e18aa90e7c3c95067760ae72b7c0fe21683 100644
 --- a/packages/app/src/index.css
 +++ b/packages/app/src/index.css
-@@ -90,8 +90,8 @@
+@@ -252,8 +252,8 @@
      visibility: hidden;
    }
  
@@ -212,10 +212,10 @@ index b5ecb8c35d6c17003efda5ae2c6953438b272a36..c337aeca599cabc06eecdb2f6660490f
    return (
      <Switch>
 diff --git a/packages/app/src/runtime/i18n/en.ts b/packages/app/src/runtime/i18n/en.ts
-index e30ffdf8e384896ef5a2bd96aac85afff6b0d319..d11952ac01e1d79df07f690817c6d28b9a004b39 100644
+index 6596aa72aa202766be2c1388e50d40598bc429f4..19bd74ae436511e1841672895dd922dace036068 100644
 --- a/packages/app/src/runtime/i18n/en.ts
 +++ b/packages/app/src/runtime/i18n/en.ts
-@@ -834,6 +834,7 @@ export const dict = {
+@@ -885,6 +885,7 @@ export const dict = {
    "sidebar.settings": "Settings",
    "sidebar.help": "Help",
    "sidebar.inbox.empty": "Sessions you work on will appear here",
@@ -223,7 +223,7 @@ index e30ffdf8e384896ef5a2bd96aac85afff6b0d319..d11952ac01e1d79df07f690817c6d28b
    "sidebar.inbox.section.needsAttention": "Needs attention",
    "sidebar.inbox.showMore": "Show more",
    "sidebar.inbox.showLess": "Show less",
-@@ -1232,6 +1233,8 @@ export const dict = {
+@@ -1285,6 +1286,8 @@ export const dict = {
    "settings.general.row.terminalFont.description": "Customise the font used in the terminal",
    "settings.general.row.uiFont.title": "UI Font",
    "settings.general.row.uiFont.description": "Customise the font used throughout the interface",
@@ -312,7 +312,7 @@ index 479e51ae0b7b1ef216f9fcf1a0996c64ff388a4e..9773042df88a40a0c647863299662347
          width: layout.panelWidth.get,
          resize: layout.panelWidth.set,
 diff --git a/packages/app/src/runtime/plugin/panels.tsx b/packages/app/src/runtime/plugin/panels.tsx
-index ebce124c65d60d0efe2e3db6cea4a31e9786b7fe..bad02fb89afb6707ad6c75626aa2e70ffff420dc 100644
+index a9d48098c0f80ac8d97327ac02f2231291f3d797..08fb7b8f7ab55dfd00485bb6e719e6d9346333f6 100644
 --- a/packages/app/src/runtime/plugin/panels.tsx
 +++ b/packages/app/src/runtime/plugin/panels.tsx
 @@ -14,7 +14,6 @@ import {
@@ -323,7 +323,7 @@ index ebce124c65d60d0efe2e3db6cea4a31e9786b7fe..bad02fb89afb6707ad6c75626aa2e70f
  import {
    SESSION_REVIEW_V2_SIDEBAR_WIDTH_DEFAULT,
    SESSION_REVIEW_V2_SIDEBAR_WIDTH_MAX,
-@@ -243,16 +242,13 @@ export function createRegion(input: {
+@@ -244,16 +243,13 @@ export function createRegion(input: {
      return entry ? paneOf(entry) : sessionTabPane(input.tabs().tabs(), key)
    }
  
@@ -342,7 +342,7 @@ index ebce124c65d60d0efe2e3db6cea4a31e9786b7fe..bad02fb89afb6707ad6c75626aa2e70f
      )
  
      return [
-@@ -290,10 +286,10 @@ export function createRegion(input: {
+@@ -291,10 +287,10 @@ export function createRegion(input: {
        if (key && members.some((entry) => entry.key === key)) return key
        const shown = input.tabs().tabs().selected?.[pane]
  
@@ -356,10 +356,10 @@ index ebce124c65d60d0efe2e3db6cea4a31e9786b7fe..bad02fb89afb6707ad6c75626aa2e70f
        return [
          ...eligible.filter((entry) => !entry.tab.pinned && !entry.tab.first),
 diff --git a/packages/app/src/runtime/plugin/side-region.tsx b/packages/app/src/runtime/plugin/side-region.tsx
-index 9ab0a7b3cd8696627ee530c4434f2fc271d0464c..634de7fd5d38e513bc8fd190e289a0d65c7addff 100644
+index d9f8f7341a465350cc0d01ca24c7a81181b1821d..ca082d9c578a289bac498c645a2f55109c1bd376 100644
 --- a/packages/app/src/runtime/plugin/side-region.tsx
 +++ b/packages/app/src/runtime/plugin/side-region.tsx
-@@ -43,6 +43,7 @@ export function SideRegion(props: {
+@@ -44,6 +44,7 @@ export function SideRegion(props: {
    region: Region
    sidebar: PanelSidebar
    present?: boolean
@@ -367,7 +367,7 @@ index 9ab0a7b3cd8696627ee530c4434f2fc271d0464c..634de7fd5d38e513bc8fd190e289a0d6
    size: Sizing
    /**
     * The width the contents keep, the side region's open width, which a close keeps as the far end of its travel. Set
-@@ -59,7 +60,7 @@ export function SideRegion(props: {
+@@ -60,7 +61,7 @@ export function SideRegion(props: {
    const { view, params } = useSessionLayout()
  
    const isDesktop = createMediaQuery("(min-width: 768px)")
@@ -376,7 +376,7 @@ index 9ab0a7b3cd8696627ee530c4434f2fc271d0464c..634de7fd5d38e513bc8fd190e289a0d6
    const tabsVisible = createMemo(() => tabsOpen() || !!props.present)
    // Once shown, the contents stay mounted while the region is hidden, so reopening doesn't rebuild them mid-flight.
    const contentMounted = createMemo<boolean>((mounted) => mounted || tabsVisible(), false)
-@@ -79,6 +80,11 @@ export function SideRegion(props: {
+@@ -80,6 +81,11 @@ export function SideRegion(props: {
      if (props.region.pane("side").keys().length === 0 && props.region.newTabs("side").length === 0)
        return ["split"] as const
  
@@ -388,7 +388,7 @@ index 9ab0a7b3cd8696627ee530c4434f2fc271d0464c..634de7fd5d38e513bc8fd190e289a0d6
      return ["side", "split"] as const
    })
  
-@@ -100,14 +106,14 @@ export function SideRegion(props: {
+@@ -101,14 +107,14 @@ export function SideRegion(props: {
    })
  
    return (
@@ -405,7 +405,7 @@ index 9ab0a7b3cd8696627ee530c4434f2fc271d0464c..634de7fd5d38e513bc8fd190e289a0d6
          data-focused={props.region.focus.focused() || undefined}
          class="relative h-full shrink-0 min-w-0 flex overflow-hidden bg-v2-background-bg-base rounded-[10px] shadow-[var(--v2-elevation-raised)] outline-none"
          classList={{ "flex-1": tabsVisible() }}
-@@ -120,7 +126,7 @@ export function SideRegion(props: {
+@@ -121,7 +127,7 @@ export function SideRegion(props: {
            <div
              data-slot="session-review-content"
              class="h-full flex shrink-0 contain-strict"
@@ -854,10 +854,10 @@ index 3b7205a2dfb356515a88a4c9ac2f201f1e07926d..04fe79a9fa823d39516783c511a2efa0
        const next = Math.round((entry.borderBoxSize[0]?.blockSize ?? 0) * dpr) / dpr
  
 diff --git a/packages/app/src/session/timeline/message-timeline.tsx b/packages/app/src/session/timeline/message-timeline.tsx
-index 96f462fd2622d6bed1eec58696ff8a45fb0b2d19..7c83debbe610c099704efb3bcf805351b4d9f89f 100644
+index 94a2b79c9c0acc4be94e558edf0244ba826f0a20..2e506eb3f1fd390f28267ab1cd809d67e3b86877 100644
 --- a/packages/app/src/session/timeline/message-timeline.tsx
 +++ b/packages/app/src/session/timeline/message-timeline.tsx
-@@ -537,8 +537,8 @@ function MessageTimelineView(
+@@ -539,8 +539,8 @@ function MessageTimelineView(
    )
  
    // The lane keeps its height while empty, so Working and the hint come and go without moving the rows around it.
@@ -868,7 +868,7 @@ index 96f462fd2622d6bed1eec58696ff8a45fb0b2d19..7c83debbe610c099704efb3bcf805351
    const activity = (live: () => boolean, inRow = false) => (
      <div
        classList={{
-@@ -549,7 +549,7 @@ function MessageTimelineView(
+@@ -551,7 +551,7 @@ function MessageTimelineView(
        <Show
          when={props.next}
          fallback={
@@ -1129,10 +1129,10 @@ index ad1a1c40a9bbc4fdc049debfe1faec8652322d98..0c64556324dd59eb4857a8ab4916c96f
              <label
                data-slot="interface-mode-option"
 diff --git a/packages/app/src/settings/model.tsx b/packages/app/src/settings/model.tsx
-index f3c2484b6a798db2a65a22e57695f01bcb58d85f..2feb5f7f9873f0a7270e41d85786db1e3c881b04 100644
+index bbf1cb3935ec79378fef5243098a85de73a0dd43..9ed8f428774a1b5845078cbc3775221b1f6e2de4 100644
 --- a/packages/app/src/settings/model.tsx
 +++ b/packages/app/src/settings/model.tsx
-@@ -351,7 +351,7 @@ function withFallback<T>(read: () => T | undefined, fallback: T) {
+@@ -347,7 +347,7 @@ function withFallback<T>(read: () => T | undefined, fallback: T) {
  }
  
  /** Only local/dev desktop builds offer the Recent side-tab organization. */
@@ -1141,7 +1141,7 @@ index f3c2484b6a798db2a65a22e57695f01bcb58d85f..2feb5f7f9873f0a7270e41d85786db1e
    return platform === "desktop" && (channel === "local" || channel === "dev")
  }
  
-@@ -397,8 +397,19 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
+@@ -400,8 +400,19 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
        void document.fonts?.load(`440 13px ${mono}`).catch(() => undefined)
      })
  
@@ -1161,7 +1161,7 @@ index f3c2484b6a798db2a65a22e57695f01bcb58d85f..2feb5f7f9873f0a7270e41d85786db1e
  
      // Motion styles key off this attribute instead of the media query so the setting can override the system.
      createEffect(() => {
-@@ -530,6 +541,7 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
+@@ -538,6 +549,7 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
            const prototype = sidebarOrganize() === "consolidated"
  
            if (prototype && (store.appearance?.navigation === "list" || stored === "inbox")) return "vertical"
@@ -1636,7 +1636,7 @@ index 4f838a0432728c5f144c3e04a7a83d9c91465d16..f583f355e548b12de12889bb8444870e
      width: () =>
        mac()
 diff --git a/packages/app/src/shell/state/layout.tsx b/packages/app/src/shell/state/layout.tsx
-index cbfc8f82f75643bc8b50541ff63c99126efc0afe..0cf33be773826bbea6e755124eccedb126750d12 100644
+index 243b859027ae240d1641f3cdebadacae3bbfcc52..94a7fa208e881849efb5c629fdc073f5edb9e919 100644
 --- a/packages/app/src/shell/state/layout.tsx
 +++ b/packages/app/src/shell/state/layout.tsx
 @@ -36,6 +36,12 @@ import {
@@ -1652,7 +1652,7 @@ index cbfc8f82f75643bc8b50541ff63c99126efc0afe..0cf33be773826bbea6e755124eccedb1
  import {
    canPruneSessions,
    INITIAL_SCOPED_SESSION_STATE,
-@@ -520,9 +526,17 @@ export const { use: useLayout, provider: LayoutProvider } = createSimpleContext(
+@@ -523,9 +529,17 @@ export const { use: useLayout, provider: LayoutProvider } = createSimpleContext(
        })
      })
  
@@ -1740,10 +1740,10 @@ index 0000000000000000000000000000000000000000..02d9ed390e961cdd434bfc7cbc961006
 +  return state
 +}
 diff --git a/packages/app/src/shell/tabs/tabs.tsx b/packages/app/src/shell/tabs/tabs.tsx
-index 888ea008b6370bf35bedb1ca2f8793cfc91eb2e9..cdf6fb3cc478d111f5c566b98f52159695a3e925 100644
+index 254d036fd77cd15d55f3a17a85b19f2b1667adf3..340225ddc4aaa7eee1c4004d5eca119f6a65b95b 100644
 --- a/packages/app/src/shell/tabs/tabs.tsx
 +++ b/packages/app/src/shell/tabs/tabs.tsx
-@@ -555,25 +555,21 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
+@@ -559,25 +559,21 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
          const draftID = draft.draftID ?? uuid()
          const tab = { ...draft, type: "draft" as const, draftID }
          memory.ensure(tabKey(tab), "prompt", () => createDraftComposerState(draftID, { prompt, model }))
@@ -1781,28 +1781,19 @@ index 888ea008b6370bf35bedb1ca2f8793cfc91eb2e9..cdf6fb3cc478d111f5c566b98f521596
        initializeDraftWorktrees(server: ServerConnection.Key, directory: string, worktree: string) {
          setStore(
 diff --git a/packages/app/src/shell/titlebar/inbox.tsx b/packages/app/src/shell/titlebar/inbox.tsx
-index f7105c2769df3f174fb45d4fbe2cfb160501dbba..39ddc37221610a12ff5f2cd44e2a4066a473f11a 100644
+index d56b35c4650266eefd7208c79b3f3bd5284663f3..a8b6515d2f893b87b49f03eea1847a92cd552bd8 100644
 --- a/packages/app/src/shell/titlebar/inbox.tsx
 +++ b/packages/app/src/shell/titlebar/inbox.tsx
-@@ -24,7 +24,7 @@ import { TextShimmer } from "@opencode/ui/text-shimmer"
- import { Tooltip } from "@opencode/ui/tooltip"
- import { Loader } from "@opencode/ui/loader"
- import { displayName } from "@opencode/ui/project-avatar"
--import { useServers } from "@/runtime/server/registry"
-+import { ServerConnection, useServers } from "@/runtime/server/registry"
- import { useLanguage } from "@/runtime/i18n/language"
- import { Persist, persisted } from "@/runtime/persistence/storage"
- import { SessionTabAvatarView } from "@/shell/layout/session-tab-avatar"
-@@ -67,6 +67,8 @@ export function SidebarInbox() {
+@@ -70,6 +70,8 @@ export function SidebarInbox() {
    const global = useGlobal()
    const pins = usePins()
  
 +  const connOf = (server: string) => global.servers.list().find((conn) => ServerConnection.key(conn) === server)
 +
-   const exporter = createSessionExporter()
- 
    const [state, setState, , ready] = persisted(Persist.global("sidebar.inbox"), InboxState, {
-@@ -285,7 +287,7 @@ export function SidebarInbox() {
+     workingExpanded: true,
+     recentExpanded: false,
+@@ -331,7 +333,7 @@ export function SidebarInbox() {
                directory={entry().session.location.directory}
                title={entry().session.title}
                status={entry().status}
@@ -1811,7 +1802,7 @@ index f7105c2769df3f174fb45d4fbe2cfb160501dbba..39ddc37221610a12ff5f2cd44e2a4066
                since={entry().since}
                selected={inbox.selected(entry())}
                now={inbox.now(entry().status)}
-@@ -357,6 +359,11 @@ export function SidebarInbox() {
+@@ -390,6 +392,11 @@ export function SidebarInbox() {
              <InboxDraftCard
                project={global.serverCtx(tab.server)?.projects.forDirectory(tab.directory)}
                directory={tab.directory}
@@ -1823,7 +1814,7 @@ index f7105c2769df3f174fb45d4fbe2cfb160501dbba..39ddc37221610a12ff5f2cd44e2a4066
                title={draftText(tab).split("\n")[0]}
                selected={draftSelected(tab)}
                onOpen={() => tabs.select(tab)}
-@@ -778,6 +785,7 @@ function SectionHeader(props: {
+@@ -814,6 +821,7 @@ function SectionHeader(props: {
  export function InboxDraftCard(props: {
    project?: LocalProject
    directory: string
@@ -1831,7 +1822,7 @@ index f7105c2769df3f174fb45d4fbe2cfb160501dbba..39ddc37221610a12ff5f2cd44e2a4066
    title: string
    selected: boolean
    onOpen: () => void
-@@ -815,7 +823,9 @@ export function InboxDraftCard(props: {
+@@ -851,7 +859,9 @@ export function InboxDraftCard(props: {
          </span>
          <span class="flex h-4 w-full min-w-0 shrink-0 items-center ps-6 text-[13px] leading-4 tracking-[-0.04px] text-v2-text-text-muted">
            <span dir="auto" class="min-w-0 truncate">
@@ -1842,7 +1833,7 @@ index f7105c2769df3f174fb45d4fbe2cfb160501dbba..39ddc37221610a12ff5f2cd44e2a4066
            </span>
          </span>
        </Menu.Context.Trigger>
-@@ -912,16 +922,11 @@ export function InboxSessionCard(props: {
+@@ -981,16 +991,11 @@ export function InboxSessionCard(props: {
            </Show>
          </span>
          <span class="relative flex h-4 w-full min-w-0 shrink-0 items-center gap-2 ps-6 text-[13px] leading-4 tracking-[-0.04px] text-v2-text-text-muted">
@@ -2368,10 +2359,10 @@ index d7fe0b67db6f2adac1011b7c24c166bf4e892da4..8f4b43b4e2b27bf8cbd2c665605dc0f9
  
                      if (rail) {
 diff --git a/packages/app/src/shell/titlebar/titlebar.tsx b/packages/app/src/shell/titlebar/titlebar.tsx
-index 5267a4c090d2f6823dd79439383dbe907505ccc1..2df9dbab14dee283993b3c3db1f551bfec77e3ce 100644
+index 1bbdbda162a3d5a563a023f3e24c46736150fdc4..40a81d339f4ae062ee6cb62f561033b31e5c2373 100644
 --- a/packages/app/src/shell/titlebar/titlebar.tsx
 +++ b/packages/app/src/shell/titlebar/titlebar.tsx
-@@ -112,7 +112,7 @@ function SidebarAction(props: {
+@@ -124,7 +124,7 @@ function SidebarAction(props: {
    )
  }
  
@@ -2380,7 +2371,7 @@ index 5267a4c090d2f6823dd79439383dbe907505ccc1..2df9dbab14dee283993b3c3db1f551bf
    const platform = usePlatform()
    const command = useCommand()
    const language = useLanguage()
-@@ -123,7 +123,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+@@ -135,7 +135,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
    const location = useLocation()
    const mobile = createMediaQuery("(max-width: 767px)")
    const bottom = createMemo(() => mobile() && settings.general.mobileTitlebarPosition() === "bottom")
@@ -2389,7 +2380,7 @@ index 5267a4c090d2f6823dd79439383dbe907505ccc1..2df9dbab14dee283993b3c3db1f551bf
  
    const mac = createMemo(() => platform.platform === "desktop" && platform.os === "macos")
    const windows = createMemo(() => platform.platform === "desktop" && platform.os === "windows")
-@@ -220,11 +220,12 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+@@ -232,11 +232,12 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
        hidden={hideVerticalTitlebar()}
        classList={{
          "shrink-0 relative flex flex-row h-9 bg-v2-background-bg-deep overflow-visible": true,
@@ -2403,7 +2394,7 @@ index 5267a4c090d2f6823dd79439383dbe907505ccc1..2df9dbab14dee283993b3c3db1f551bf
              ? bottom()
                ? "calc(28px + max(8px, var(--shell-safe-area-bottom, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))))"
                : mobileTop()
-@@ -367,9 +368,19 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+@@ -380,9 +381,19 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                }
              }
  
@@ -2411,13 +2402,13 @@ index 5267a4c090d2f6823dd79439383dbe907505ccc1..2df9dbab14dee283993b3c3db1f551bf
 +            const closeMobileNavigation = () => {
 +              if (mobile()) layout.setMobileSurface("conversation")
 +            }
- 
--            const toggleHome = () => tabs.toggleHome({ home: layout.route().type === "home", current: currentTab() })
++
 +            const openNewTab = () => {
 +              closeMobileNavigation()
 +              openDraft(uuid())
 +            }
-+
+ 
+-            const toggleHome = () => tabs.toggleHome({ home: layout.route().type === "home", current: currentTab() })
 +            const toggleHome = () => {
 +              closeMobileNavigation()
 +              tabs.toggleHome({ home: layout.route().type === "home", current: currentTab() })
@@ -2425,7 +2416,7 @@ index 5267a4c090d2f6823dd79439383dbe907505ccc1..2df9dbab14dee283993b3c3db1f551bf
  
              const verticalTabStrip = (
                highlightActive?: () => boolean,
-@@ -389,6 +400,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+@@ -402,6 +413,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                  currentTab={currentTab()}
                  onNavigate={(tab, el) => {
                    onNavigate?.()
@@ -2433,7 +2424,7 @@ index 5267a4c090d2f6823dd79439383dbe907505ccc1..2df9dbab14dee283993b3c3db1f551bf
                    tabs.select(tab)
                    el?.scrollIntoView({ behavior: "instant", block: "nearest" })
                  }}
-@@ -477,7 +489,10 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+@@ -493,7 +505,10 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                    icon="magnifying-glass"
                    label={language.t("command.session.search")}
                    keybind={command.keybindParts("sessions.search")}
@@ -2445,7 +2436,7 @@ index 5267a4c090d2f6823dd79439383dbe907505ccc1..2df9dbab14dee283993b3c3db1f551bf
                  />
                </Show>
              )
-@@ -496,7 +511,10 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+@@ -512,7 +527,10 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                    label={language.t("sidebar.settings")}
                    keybind={command.keybindParts("settings.open")}
                    current={layout.route().type === "settings"}
@@ -2457,16 +2448,7 @@ index 5267a4c090d2f6823dd79439383dbe907505ccc1..2df9dbab14dee283993b3c3db1f551bf
                  />
                )
              }
-@@ -735,7 +753,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
-                       <TitlebarTabStrip
-                         orientation="vertical"
-                         sections={verticalSections()}
--                        customVerticalDrag={tabGroups.dragBinding}
-+                        customVerticalDrag={tabGroups.nested() ? undefined : tabGroups.dragBinding}
-                         tabContextMenu={
-                           tabGroups.effectiveMode() === "none"
-                             ? (tab) => <TabAddToGroupMenuItems tab={tab} />
-@@ -744,6 +762,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+@@ -770,6 +788,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                          tabs={tabsStore}
                          currentTab={currentTab()}
                          onNavigate={(tab, el) => {
@@ -2474,140 +2456,113 @@ index 5267a4c090d2f6823dd79439383dbe907505ccc1..2df9dbab14dee283993b3c3db1f551bf
                            tabs.select(tab)
                            el?.scrollIntoView({ behavior: "instant", block: "nearest" })
                          }}
-@@ -768,8 +787,15 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
-                         "ps-3.5": windows() && !props.verticalTabs,
-                       }}
-                     >
--                      <Show when={(windows() || linux()) && !hideVerticalTitlebar()}>
--                        <WindowsAppMenu command={command} platform={platform} />
-+                      <Show
-+                        when={(windows() || linux() || platform.platform === "android") && !hideVerticalTitlebar()}
-+                      >
-+                        <WindowsAppMenu
-+                          command={command}
-+                          platform={platform}
-+                          menuPlatform={platform.platform === "android" ? "android" : "windows"}
-+                          actionEnabled={platform.platform === "android" ? platform.androidMenuActionEnabled : undefined}
-+                        />
-                       </Show>
-                       <Show when={windows() && props.verticalTabs}>
-                         <SidebarToggle />
-@@ -782,11 +808,52 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
-                         </div>
-                       </Show>
- 
-+                      <Show when={mobile() && props.verticalTabs}>
-+                        <button
-+                          type="button"
-+                          data-slot="mobile-navigation-trigger"
-+                          class="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-[6px] px-2 text-[13px] leading-4 text-v2-text-text-base focus-visible:-outline-offset-2 [app-region:no-drag]"
-+                          aria-label={language.t("titlebar.tabs")}
-+                          onClick={() => layout.setMobileSurface("navigation")}
-+                        >
-+                          <Show when={currentTab()} fallback={<Icon name="grid-plus" class="shrink-0" />}>
-+                            {(tab) => (
-+                              <span data-slot="project-avatar-slot" class="flex size-4 shrink-0 items-center justify-center">
-+                                <Show
-+                                  when={session()}
-+                                  fallback={
-+                                    tab().type === "draft" ? (
-+                                      <Icon name="edit" />
-+                                    ) : (
-+                                      <span class="block size-4 rounded-[3px] border border-v2-border-border-muted" aria-hidden="true" />
-+                                    )
-+                                  }
-+                                >
-+                                  {(value) => (
-+                                    <SessionTabAvatarView
-+                                      project={currentProject()}
-+                                      directory={value().location.directory}
-+                                      unread={currentStatus.unread() && !currentStatus.loading()}
-+                                    />
-+                                  )}
-+                                </Show>
-+                              </span>
-+                            )}
-+                          </Show>
-+                          <span data-slot="mobile-tab-title" dir="auto" class="min-w-0 flex-1 truncate text-start">
-+                            {currentTitle()}
-+                          </span>
-+                          <Show when={preparing() || currentStatus.loading()}>
-+                            <ActivityRing />
-+                          </Show>
-+                          <span class="shrink-0 text-v2-text-text-muted">{tabsStore.length}</span>
-+                        </button>
-+                      </Show>
-                       <Show
-                         when={!mobile()}
-                         fallback={
-                           <MobileDrawer
--                            open={selectMobileTabsOpen(mobileTabsState())}
-+                            open={selectMobileTabsOpen(mobileTabsState()) && !props.verticalTabs}
-                             onOpenChange={(open) => dispatchMobileTabs({ type: "drawer.changed", open })}
-                             onContentPresentChange={(present) => dispatchMobileTabs({ type: "content.present", present })}
-                           >
-@@ -794,6 +861,9 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
-                               data-slot="mobile-tabs-trigger"
-                               class="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-[6px] px-2 text-[13px] leading-4 text-v2-text-text-base focus-visible:-outline-offset-2 [app-region:no-drag]"
-                               aria-label={language.t("titlebar.tabs")}
-+                              onClick={() => {
-+                                if (props.verticalTabs) layout.setMobileSurface("navigation")
-+                              }}
-                             >
-                               <Show when={currentTab()} fallback={<Icon name="grid-plus" class="shrink-0" />}>
-                                 {(tab) => (
-@@ -910,9 +980,8 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
-                           </MobileDrawer>
-                         }
+@@ -790,7 +809,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                         <TitlebarTabStrip
+                           orientation="vertical"
+                           sections={verticalSections()}
+-                          customVerticalDrag={tabGroups.dragBinding}
++                          customVerticalDrag={tabGroups.nested() ? undefined : tabGroups.dragBinding}
+                           tabContextMenu={
+                             tabGroups.effectiveMode() === "none"
+                               ? (tab) => <TabAddToGroupMenuItems tab={tab} />
+@@ -799,6 +818,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                           tabs={tabsStore}
+                           currentTab={currentTab()}
+                           onNavigate={(tab, el) => {
++                            closeMobileNavigation()
+                             tabs.select(tab)
+                             el?.scrollIntoView({ behavior: "instant", block: "nearest" })
+                           }}
+@@ -824,8 +844,17 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                           "ps-3.5": windows() && !props.verticalTabs,
+                         }}
                        >
--                        <Show
--                          when={props.verticalTabs}
--                          fallback={
-+                        <Show when={!props.verticalTabs}>
-+                          <>
-                             <>
-                               <Show when={prototype() && pins.state.items.length > 0}>
-                                 <PinnedArea orientation="horizontal" />
-@@ -946,10 +1015,12 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
-                                 }
-                               />
-                             </>
--                          }
--                        >
-+                          </>
-+                        </Show>
-+                      </Show>
-+                        <Show when={props.verticalTabs}>
-                           {(vertical) => (
--                            <Show when={vertical().mount} keyed>
-+                            <Show when={vertical().mount()} keyed>
-                               {(mount) => (
-                                 <Portal
-                                   mount={mount}
-@@ -990,6 +1061,14 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
-                                       <Show when={actionInSidebarHeader()} fallback={<div class="flex-1" />}>
-                                         <div class="min-w-0 flex-1">{firstSidebarAction()}</div>
-                                       </Show>
-+                                      <Show when={platform.platform === "android"}>
-+                                        <WindowsAppMenu
-+                                          command={command}
-+                                          platform={platform}
-+                                          menuPlatform="android"
-+                                          actionEnabled={platform.androidMenuActionEnabled}
-+                                        />
-+                                      </Show>
-                                       <SidebarToggle handoff="out" />
-                                     </div>
-                                   </Show>
-@@ -1052,7 +1131,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
-                             </Show>
-                           )}
+-                        <Show when={(windows() || linux()) && !hideVerticalTitlebar()}>
+-                          <WindowsAppMenu command={command} platform={platform} />
++                        <Show
++                          when={(windows() || linux() || platform.platform === "android") && !hideVerticalTitlebar()}
++                        >
++                          <WindowsAppMenu
++                            command={command}
++                            platform={platform}
++                            menuPlatform={platform.platform === "android" ? "android" : "windows"}
++                            actionEnabled={
++                              platform.platform === "android" ? platform.androidMenuActionEnabled : undefined
++                            }
++                          />
                          </Show>
--                      </Show>
-+
-                       <Show when={!mobile()}>
-                         <div class="flex-1" />
-                       </Show>
+                         <Show when={windows() && props.verticalTabs}>
+                           <SidebarToggle />
+@@ -843,7 +872,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                           when={!mobile()}
+                           fallback={
+                             <MobileDrawer
+-                              open={selectMobileTabsOpen(mobileTabsState())}
++                              open={selectMobileTabsOpen(mobileTabsState()) && !props.verticalTabs}
+                               onOpenChange={(open) => dispatchMobileTabs({ type: "drawer.changed", open })}
+                               onContentPresentChange={(present) =>
+                                 dispatchMobileTabs({ type: "content.present", present })
+@@ -853,6 +882,9 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                                 data-slot="mobile-tabs-trigger"
+                                 class="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-[6px] px-2 text-[13px] leading-4 text-v2-text-text-base focus-visible:-outline-offset-2 [app-region:no-drag]"
+                                 aria-label={language.t("titlebar.tabs")}
++                                onClick={() => {
++                                  if (props.verticalTabs) layout.setMobileSurface("navigation")
++                                }}
+                               >
+                                 <Show when={currentTab()} fallback={<Icon name="sessions-stack" class="shrink-0" />}>
+                                   {(tab) => (
+@@ -973,9 +1005,8 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                             </MobileDrawer>
+                           }
+                         >
+-                          <Show
+-                            when={props.verticalTabs}
+-                            fallback={
++                          <Show when={!props.verticalTabs}>
++                            <>
+                               <>
+                                 <Show when={prototype() && pins.state.items.length > 0}>
+                                   <PinnedArea orientation="horizontal" />
+@@ -1009,10 +1040,12 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                                   }
+                                 />
+                               </>
+-                            }
+-                          >
++                            </>
++                          </Show>
++                        </Show>
++                        <Show when={props.verticalTabs}>
+                             {(vertical) => (
+-                              <Show when={vertical().mount} keyed>
++                              <Show when={vertical().mount()} keyed>
+                                 {(mount) => (
+                                   <Portal
+                                     mount={mount}
+@@ -1053,6 +1086,14 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                                         <Show when={actionInSidebarHeader()} fallback={<div class="flex-1" />}>
+                                           <div class="min-w-0 flex-1">{firstSidebarAction()}</div>
+                                         </Show>
++                                        <Show when={platform.platform === "android"}>
++                                          <WindowsAppMenu
++                                            command={command}
++                                            platform={platform}
++                                            menuPlatform="android"
++                                            actionEnabled={platform.androidMenuActionEnabled}
++                                          />
++                                        </Show>
+                                         <SidebarToggle handoff="out" />
+                                       </div>
+                                     </Show>
+@@ -1116,7 +1157,6 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                                 )}
+                               </Show>
+                             )}
+-                          </Show>
+                         </Show>
+                         <Show when={!mobile()}>
+                           <div class="flex-1" />
 diff --git a/packages/gui-plugins/src/context/i18n/en.ts b/packages/gui-plugins/src/context/i18n/en.ts
 index 24cfd5c657068782b0a7a941794a96a628a292b5..80f23b0ed2ca41ae4a67cbfd3af12a490083b4b8 100644
 --- a/packages/gui-plugins/src/context/i18n/en.ts
@@ -3284,10 +3239,10 @@ index bc21bd7613e34b09515ae671e267f26391b00acf..c8621f21fdfe7ba9c5f144eda26d07c7
    )
  }
 diff --git a/packages/ui/src/i18n/en.ts b/packages/ui/src/i18n/en.ts
-index 28e9af97fe731969c04a8d68db4ccc8a10a4287d..ee45a8205424cf5e81a0ef2b366dabbfc7652ad2 100644
+index abf0b1eebc44b2954f3edd1294783a5387735ecc..24695355db55a54eb64ebeb28a4ab3d30f7ec9fe 100644
 --- a/packages/ui/src/i18n/en.ts
 +++ b/packages/ui/src/i18n/en.ts
-@@ -266,6 +266,7 @@ const source = {
+@@ -267,6 +267,7 @@ const source = {
    "ui.textField.copied": "Copied",
  
    "ui.imagePreview.alt": "Image preview",

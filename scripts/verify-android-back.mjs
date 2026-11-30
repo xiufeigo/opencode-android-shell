@@ -38,31 +38,37 @@ async function exercise(page, profile, pressBack) {
   page.on("pageerror", error => errors.push({ profile, error: error.stack }))
   const mobile = await page.evaluate(() => innerWidth < 768)
   const slot = id => visible(page.locator("[data-titlebar-tab-slot]").filter({ has: page.locator(`a[href$="/session/${id}"]`) })).first()
-  const showTabs = async () => {
-    if (mobile && await page.locator('[data-slot="mobile-tabs-trigger"]').getAttribute("aria-expanded") !== "true") {
-      await page.locator('[data-slot="mobile-drawer-content"][data-closing]').waitFor({ state: "hidden" })
-      await page.locator('[data-slot="mobile-tabs-trigger"]').click()
-      await visible(page.locator('[data-slot="mobile-drawer-content"]:not([data-closed]):not([data-closing])')).waitFor()
+  const sidebar = () => page.locator('[data-slot="vertical-tabs-sidebar"]')
+  // Phone stores horizontal tabs but renders the vertical shell, and that shell hides the titlebar.
+  // The app menu and session tabs are in the navigation overlay, opened from the collapsed sidebar toggle.
+  const openNavigation = async () => {
+    if ((await sidebar().getAttribute("data-state")) !== "open") {
+      await page.locator('[data-slot="collapsed-sidebar-toggle"] button[aria-controls="vertical-tabs-sidebar"]').click()
+      await sidebar().locator(':scope[data-state="open"]').waitFor()
     }
-    if (mobile) await page.waitForFunction(() => {
-      const el = document.querySelector('[data-slot="mobile-drawer-content"][data-open]')
-      return el && !el.hasAttribute("data-transitioning") && el.getBoundingClientRect().top < innerHeight
+    await page.waitForFunction(() => {
+      const aside = document.querySelector('[data-slot="vertical-tabs-sidebar"]')
+      return !!aside && aside.getBoundingClientRect().width > 200
     })
+  }
+  const showTabs = async () => {
+    if (mobile) await openNavigation()
   }
   const open = async id => {
     await showTabs()
     await slot(id).locator("a").click()
     await page.waitForURL(`**/session/${id}`)
-    if (mobile) await page.locator('[data-slot="mobile-drawer-content"][data-closed]').waitFor({ state: "attached" })
+    if (mobile) await sidebar().locator(':scope[data-state="closed"]').waitFor()
   }
   const close = async id => {
     const active = page.url().endsWith(`/session/${id}`)
     await showTabs()
     await slot(id).locator('[data-slot="tab-close"] button').click()
     await page.waitForFunction(id => !JSON.parse(localStorage.getItem("opencode.window.browser.dat:tabs")).some(tab => tab.sessionId === id), id)
-    if (mobile && active) await page.locator('[data-slot="mobile-drawer-content"][data-closed]').waitFor({ state: "attached" })
+    if (mobile && active) await sidebar().locator(':scope[data-state="closed"]').waitFor()
   }
   const home = () => page.waitForURL(url => url.pathname === "/")
+  if (mobile) await openNavigation()
   await button(page, "OpenCode menu").waitFor()
   assert.deepEqual(await tabs(page), ids)
   await open(ids[1])
@@ -76,6 +82,7 @@ async function exercise(page, profile, pressBack) {
   assert.deepEqual(await tabs(page), [ids[0]])
   pass(profile, "Back after closing two session tabs returns home without reopening either")
 
+  if (mobile) await openNavigation()
   await button(page, "OpenCode menu").click()
   await visible(page.getByRole("menu")).first().waitFor()
   await pressBack()
@@ -101,9 +108,9 @@ async function exercise(page, profile, pressBack) {
   if (mobile) {
     await showTabs()
     await pressBack()
-    await visible(page.locator('[data-slot="mobile-tabs-drawer"]')).waitFor({ state: "hidden" })
+    await sidebar().locator(':scope[data-state="closed"]').waitFor()
     assert.ok(page.url().endsWith(`/session/${ids[0]}`))
-    pass(profile, "Back closes mobile session drawer without leaving its session")
+    pass(profile, "Back closes the phone session list without leaving its session")
   }
   await close(ids[0])
   await home()

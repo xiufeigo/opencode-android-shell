@@ -56,7 +56,7 @@ export async function applyAndroidSources(checkout, here) {
   await Promise.all(browserFiles.map(name => fs.copyFile(path.join(here, "../remote-browser", name), path.join(browser, name))))
   for (const name of ["app", "gui-plugins"]) {
     await fs.writeFile(path.join(checkout, `packages/${name}/tsconfig.android.json`), JSON.stringify({
-      extends: "./tsconfig.json", include: ["src", "package.json"], exclude: ["src/**/*.test.ts", "src/**/*.stories.tsx"],
+      extends: "./tsconfig.json", include: ["src", "package.json"], exclude: ["src/**/*.test.ts", "src/**/*.stories.tsx", "src/**/*.lab.tsx"],
     }, null, 2))
   }
   // Windows Git can check symlinks out as plain text. Resolve the tracked link
