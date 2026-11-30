@@ -46,7 +46,7 @@ async function openPhoneNavigation(page) {
 async function openPhoneHome(page) {
   await openPhoneNavigation(page)
   await button(page, "Home").click()
-  await page.locator('[data-component="home-projects-dropdown"]').waitFor()
+  await page.locator('[data-slot="home-mobile-navigation"]').waitFor()
 }
 
 async function openServersSettings(page, phone) {
@@ -86,7 +86,7 @@ async function runProfile(browser, profile, ui, servers) {
     await page.locator("#server-connect-url").fill(servers[0].origin)
     await button(page, "Connect").click()
     await page.locator('[data-component="connect-server"]').waitFor({ state: "hidden" })
-    if (profile.name === "phone") await page.locator('[data-component="home-projects-dropdown"]').waitFor()
+    if (profile.name === "phone") await page.locator('[data-slot="home-mobile-navigation"]').waitFor()
     else await button(page, "Settings").waitFor()
     await openSettings(page)
     if (profile.name === "phone") await page.locator(".settings-mobile-menu-trigger").click()
@@ -129,20 +129,15 @@ async function runProfile(browser, profile, ui, servers) {
     await button(page, "Back to app").click()
     if (profile.name === "phone") await openPhoneHome(page)
     for (const name of [new URL(servers[0].origin).host, "Server C", "Server D", "Server E", "Server B edited"]) {
-      if (profile.name === "phone") await page.locator('[data-component="home-projects-dropdown"]').click()
       const homeRow = visible(page.locator("[data-home-row]")).filter({ hasText: name })
       await homeRow.getByRole("button").first().click()
-      if (profile.name === "phone") await page.locator('[data-component="home-projects-dropdown"]').click()
       await homeRow.locator(":scope[data-selected]").waitFor()
       record(profile.name, "switch-server", { selected: name })
-      if (profile.name === "phone") await page.keyboard.press("Escape")
     }
     await page.waitForFunction(url => JSON.parse(localStorage.getItem("opencode.global.dat:layout"))?.home?.selection?.server === url, servers[1].origin)
     await page.reload({ waitUntil: "domcontentloaded" })
     if (profile.name === "phone") await openPhoneHome(page)
-    if (profile.name === "phone") await page.locator('[data-component="home-projects-dropdown"]').click()
     await visible(page.locator("[data-home-row]")).filter({ hasText: "Server B edited" }).locator(":scope[data-selected]").waitFor()
-    if (profile.name === "phone") await page.keyboard.press("Escape")
     record(profile.name, "selected-server-persists-after-reload", { selected: "Server B edited" })
     await openServersSettings(page, profile.name === "phone")
     assert.equal((await registry(page)).list.find(server => server.http.url === servers[1].origin).displayName, "Server B edited")
@@ -339,8 +334,6 @@ async function runImport(browser, profile, ui, server) {
   server.sessionId = "ses_navigation_import"
   await page.addInitScript({ content: seedScript({ serverOrigin: server.origin, workspace: server.workspace, sessionId: server.sessionId }) + ";" + nativeBridgeSource() + ";" + ocHostLoaderSource(fs.readFileSync(path.join(root, "webapp/src/main/assets/www/oc-host.js"), "utf8")) })
   const importFile = async content => {
-    if (profile.name === "phone" && !await visible(page.locator('[data-action="home-project-menu"]')).first().isVisible())
-      await page.locator('[data-component="home-projects-dropdown"]').click()
     await visible(page.locator('[data-action="home-project-menu"]')).first().click()
     const chooser = page.waitForEvent("filechooser")
     await page.getByRole("menuitem", { name: "Import session", exact: true }).click()
@@ -348,7 +341,46 @@ async function runImport(browser, profile, ui, server) {
   }
   try {
     await page.goto(ui, { waitUntil: "domcontentloaded" })
-    if (profile.name === "phone") await openPhoneHome(page)
+    if (profile.name === "phone") {
+      await openPhoneHome(page)
+      const layout = await page.evaluate(() => {
+        const rectangle = (element) => {
+          if (!element) return undefined
+          const rect = element.getBoundingClientRect()
+          return { x: rect.x, y: rect.y, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height }
+        }
+        const firstUtility = document.querySelector('[data-action="home-automations"]') ?? document.querySelector('[data-action="home-settings"]')
+        return {
+          dropdowns: document.querySelectorAll('[data-component="home-projects-dropdown"]').length,
+          toggle: rectangle(document.querySelector('[data-slot="collapsed-sidebar-toggle"]')),
+          firstUtility: rectangle(firstUtility),
+          firstUtilityIcon: rectangle(firstUtility?.querySelector("svg")),
+          automations: rectangle(document.querySelector('[data-action="home-automations"]')),
+          settings: rectangle(document.querySelector('[data-action="home-settings"]')),
+          help: rectangle(document.querySelector('[data-action="home-help"]')),
+          projects: rectangle([...document.querySelectorAll("div")].find((element) => element.textContent === "Projects")),
+          project: rectangle(document.querySelector('[data-component="home-project-row"]')),
+        }
+      })
+      assert.equal(layout.dropdowns, 0, "mobile Home keeps projects inline instead of opening the old overlapping dropdown")
+      assert.ok(layout.automations && layout.settings && layout.help && layout.projects && layout.project, JSON.stringify(layout))
+      assert.ok(layout.automations.y < layout.settings.y && layout.settings.y < layout.help.y, `utility rows must lead mobile Home: ${JSON.stringify(layout)}`)
+      assert.ok(layout.help.bottom <= layout.projects.y + 4, `projects start below utility rows: ${JSON.stringify(layout)}`)
+      assert.ok(layout.projects.bottom <= layout.project.y + 4, `project rows start below the Projects header: ${JSON.stringify(layout)}`)
+      assert.ok(
+        layout.firstUtilityIcon.x >= layout.toggle.right - 1 || layout.firstUtility.y >= layout.toggle.bottom,
+        `collapsed sidebar toggle overlaps the first utility row contents: ${JSON.stringify(layout)}`,
+      )
+      const projectRow = page.locator('[data-component="home-project-row"]').first()
+      await projectRow.click()
+      await page.locator('[data-slot="home-mobile-project-sessions"]').waitFor()
+      await page.locator('[data-component="home-session-row-container"]').first().waitFor()
+      const expansion = await page.locator('[data-slot="home-mobile-project-sessions"]').boundingBox()
+      assert.ok(expansion.y > layout.project.y, `sessions open below the expanded project: ${JSON.stringify({ expansion, layout })}`)
+      record(profile.name, "mobile-home-projects-expand-sessions-inline", { ordered: true, overlap: false })
+      await projectRow.click()
+      await page.locator('[data-slot="home-mobile-project-sessions"]').waitFor({ state: "detached" })
+    }
     const before = server.sessionImports.length
     await importFile('{"invalid":')
     await page.getByText("Request failed", { exact: true }).waitFor()
@@ -387,7 +419,7 @@ async function runUpgrade(browser, ui, servers) {
       localStorage.setItem("opencode.settings.dat:defaultServerUrl", ui)
     }, { saved, ui })
     await page.reload({ waitUntil: "domcontentloaded" })
-    await page.locator('[data-component="home-projects-dropdown"]').waitFor()
+    await page.locator('[data-slot="home-mobile-navigation"]').waitFor()
     assert.deepEqual(await registry(page), saved)
     assert.equal(await page.evaluate(() => localStorage.getItem("opencode.settings.dat:defaultServerUrl")), null)
     await openServersSettings(page, true)

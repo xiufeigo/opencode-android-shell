@@ -166,6 +166,456 @@ index 45fc69a2cb96d2da0a384954a0e14322ace95e7f..ba9800872643ba7262f19531731dfe1c
    // The shell's slot at the bottom of the screen; without one (a story), the touch bar stays under the composer.
    const [dock, setDock] = createSignal<HTMLElement>()
  
+diff --git a/packages/app/src/home/projects/region.tsx b/packages/app/src/home/projects/region.tsx
+index 06a7089e213a1d3425406da5055181f008d57946..d040beb7cafffc2bbf1e96e06def7d385ec98fca 100644
+--- a/packages/app/src/home/projects/region.tsx
++++ b/packages/app/src/home/projects/region.tsx
+@@ -2,6 +2,7 @@ import type { HomeProjectsController } from "./controller"
+ import { HomeProjectsView } from "./view"
+ import type { HomeScrollController } from "../scroll"
+ import { useSettings } from "@/settings/model"
++import type { JSX } from "solid-js"
+ 
+ export function HomeProjects(props: {
+   projects: HomeProjectsController
+@@ -10,6 +11,8 @@ export function HomeProjects(props: {
+   scope?: boolean
+   /** Runs after a project or server is picked, or a project is added (which selects it). */
+   onPick?: () => void
++  mobile?: boolean
++  sessionExpansion?: () => JSX.Element
+ }) {
+   const settings = useSettings()
+ 
+@@ -17,6 +20,8 @@ export function HomeProjects(props: {
+     <HomeProjectsView
+       dropdown={props.dropdown}
+       scope={props.scope}
++      mobile={props.mobile}
++      sessionExpansion={props.sessionExpansion}
+       serverScope={settings.appearance.navigationPrototype()}
+       language={props.projects.copy.language}
+       servers={props.projects.server.list()}
+diff --git a/packages/app/src/home/projects/view.tsx b/packages/app/src/home/projects/view.tsx
+index 4d95e6b11e02de0eab3feeb37f4a0cd8bb8438e3..f4271dd8106fea301488a127a93285f68bb5d577 100644
+--- a/packages/app/src/home/projects/view.tsx
++++ b/packages/app/src/home/projects/view.tsx
+@@ -87,6 +87,10 @@ export type HomeProjectsViewProps = {
+   scope?: boolean
+   /** With several servers and no project chosen, names the focused server instead of "All projects". */
+   serverScope?: boolean
++  /** Mobile Home shows the panel as a static navigation list rather than a dropdown or desktop sidebar column. */
++  mobile?: boolean
++  /** The selected project's sessions, opened inline below that project on mobile. */
++  sessionExpansion?: () => JSX.Element
+ }
+ 
+ export function HomeProjectsView(props: HomeProjectsViewProps) {
+@@ -233,7 +237,9 @@ function HomeProjectsPanel(props: HomeProjectsViewProps) {
+       class={
+         props.dropdown
+           ? "flex max-h-[min(60dvh,calc(var(--kb-popper-content-available-height)-12px))] min-h-0 min-w-0 flex-col overflow-hidden"
+-          : `
++          : props.mobile
++            ? "mt-1 flex min-w-0 flex-col gap-3"
++            : `
+         mt-2.5 flex min-h-0 min-w-0 flex-col gap-4 overflow-hidden
+         lg:sticky lg:top-14 lg:mt-14 lg:h-[calc(100cqh-56px)] lg:self-start lg:pt-[52px]
+       `
+@@ -246,11 +252,12 @@ function HomeProjectsPanel(props: HomeProjectsViewProps) {
+     >
+       <Show when={!props.dropdown}>
+         <div class="flex h-7 min-w-0 shrink-0 items-center justify-between pl-1.5 pr-3">
+-          {/* Below lg, Projects heads the page on the collapsed sidebar toggle's line. Starting the space at the row's
+-              edge (the shell's 8px inset plus the grid's 12px padding) keeps the row's 6px padding after the toggle,
+-              which lines the label up with the icons that follow it in the session and settings headers. */}
++          {/* Below lg on session and desktop-style Home layouts, Projects heads the page on the collapsed sidebar
++              toggle's line. Mobile Home places the utility rows there instead, so it does not reserve this space. */}
+           <div class="flex min-w-0 items-center">
+-            <CollapsedSidebarToggleSpace start={20} class="lg:hidden" />
++            <Show when={!props.mobile}>
++              <CollapsedSidebarToggleSpace start={20} class="lg:hidden" />
++            </Show>
+             <div class="text-v2-text-text-muted [font-weight:530]">{props.language.t("home.projects")}</div>
+           </div>
+           <Show when={props.servers.length === 1}>
+@@ -269,12 +276,12 @@ function HomeProjectsPanel(props: HomeProjectsViewProps) {
+           </Show>
+         </div>
+       </Show>
+-      <div data-slot="home-projects-scroll" class="flex min-h-0 min-w-0 shrink flex-col">
++      <div data-slot="home-projects-scroll" class={props.mobile ? "flex min-w-0 flex-col" : "flex min-h-0 min-w-0 shrink flex-col"}>
+         <div
+           data-slot="home-projects-viewport"
+           data-focus-scope
+           data-scrollable
+-          class="min-h-0 flex-1 overflow-y-auto"
++          class={props.mobile ? "flex min-w-0 flex-col" : "min-h-0 flex-1 overflow-y-auto"}
+           ref={(element) => {
+             createResizeObserver(element, () => updateFades(element))
+             observer = new MutationObserver(() => updateFades(element))
+@@ -396,10 +403,12 @@ export function HomeUtilityNav(props: {
+   onOpenHelp: () => void
+   automations?: HomeAutomationsEntry
+   language: ReturnType<typeof useLanguage>
++  /** Mobile Home uses the desktop sidebar's vertical utility ordering rather than the tablet bottom row. */
++  vertical?: boolean
+ }) {
+   return (
+     <div
+-      class={`${props.class ?? ""} min-w-0 flex-row justify-between gap-1 lg:flex-col lg:justify-start lg:pr-3 [&>button]:w-auto lg:[&>button]:w-full`}
++      class={`${props.class ?? ""} min-w-0 ${props.vertical ? "flex-col justify-start" : "flex-row justify-between"} gap-1 lg:flex-col lg:justify-start lg:pr-3 [&>button]:w-auto lg:[&>button]:w-full`}
+       classList={props.classList}
+     >
+       <Show when={props.automations}>
+@@ -415,6 +424,7 @@ export function HomeUtilityNav(props: {
+       </Show>
+       <HomeProjectNavButton
+         type="button"
++        data-action="home-settings"
+         class="text-v2-text-text-faint [&>[data-slot=icon-svg]]:text-v2-icon-icon-muted"
+         onClick={props.onOpenSettings}
+       >
+@@ -423,6 +433,7 @@ export function HomeUtilityNav(props: {
+       </HomeProjectNavButton>
+       <HomeProjectNavButton
+         type="button"
++        data-action="home-help"
+         class="text-v2-text-text-faint [&>[data-slot=icon-svg]]:text-v2-icon-icon-muted"
+         onClick={props.onOpenHelp}
+       >
+@@ -628,17 +639,20 @@ function HomeProjectSlot(props: HomeProjectListProps & { worktree: string }) {
+     (previous) => props.items.find((item) => item.worktree === props.worktree) ?? previous,
+     initial,
+   )
++  const selected = () =>
++    props.selection.server === ServerConnection.key(props.server) && props.selection.directory === props.worktree
+ 
+   return (
+-    <HomeProjectRow
+-      {...props}
+-      project={project()}
+-      server={props.server}
+-      selected={
+-        props.selection.server === ServerConnection.key(props.server) && props.selection.directory === props.worktree
+-      }
+-      unread={props.hasUnread(props.server, project())}
+-    />
++    <div class="flex min-w-0 flex-col">
++      <HomeProjectRow
++        {...props}
++        project={project()}
++        server={props.server}
++        selected={selected()}
++        unread={props.hasUnread(props.server, project())}
++      />
++      <Show when={props.mobile && selected()}>{props.sessionExpansion?.()}</Show>
++    </div>
+   )
+ }
+ 
+@@ -701,6 +715,13 @@ function HomeProjectRow(
+         <span data-slot="home-row-label" class={HOME_PROJECT_NAV_LABEL}>
+           {displayName(props.project)}
+         </span>
++        <Show when={props.mobile}>
++          <Icon
++            name="chevron-down"
++            class="me-14 shrink-0 text-v2-icon-icon-muted transition-transform duration-150 ease-out motion-reduce:transition-none"
++            style={{ transform: `rotate(${props.selected ? 0 : -90}deg)` }}
++          />
++        </Show>
+       </HomeProjectNavButton>
+       <div
+         data-slot="home-row-actions"
+diff --git a/packages/app/src/home/route.tsx b/packages/app/src/home/route.tsx
+index f3f2ad51e36d7a5d853540b0f0028f7c556ffce9..eb9e5a80abd935199c1b9f924573548b92fa4ede 100644
+--- a/packages/app/src/home/route.tsx
++++ b/packages/app/src/home/route.tsx
+@@ -81,6 +81,28 @@ export function HomeView(props: {
+ 
+   const scroll = createHomeScrollController(props.search.result.groups)
+ 
++  const sessionsView = (mobileInline?: boolean) => (
++    <HomeSessions
++      sessions={props.sessions}
++      search={props.search}
++      scroll={scroll}
++      searchScope={
++        scoped() ? (
++          <HomeProjects
++            projects={props.projects}
++            dropdown
++            scope
++            // A pick from the column clears the search by pressing outside it, but this picker is inside the
++            // field. Inline search filters the list in place, so the query carries over to the new project.
++            onPick={props.searchInline ? undefined : props.search.query.close}
++          />
++        ) : undefined
++      }
++      searchInline={props.searchInline}
++      mobileInline={mobileInline}
++    />
++  )
++
+   return (
+     <div
+       data-slot="home-panel"
+@@ -89,11 +111,6 @@ export function HomeView(props: {
+         bg-v2-background-bg-base shadow-[var(--v2-elevation-raised)]
+       `}
+     >
+-      <Show when={mobile() && !props.projectScope}>
+-        <div class="relative z-40 -mb-3 shrink-0 px-3 pt-3">
+-          <HomeProjects projects={props.projects} scroll={scroll} dropdown />
+-        </div>
+-      </Show>
+       <div class="relative flex min-h-0 flex-1 flex-col">
+         <ScrollView
+           class="isolate min-h-0 flex-1 [container-type:size]"
+@@ -104,35 +121,45 @@ export function HomeView(props: {
+         >
+           <div
+             class={
+-              scoped()
+-                ? "mx-auto grid min-h-full w-full max-w-[768px] grid-rows-[minmax(0,1fr)] px-3 lg:px-6"
+-                : `
++              mobile()
++                ? "mx-auto flex min-h-full w-full max-w-[768px] flex-col px-3"
++                : scoped()
++                  ? "mx-auto grid min-h-full w-full max-w-[768px] grid-rows-[minmax(0,1fr)] px-3 lg:px-6"
++                  : `
+             mx-auto grid min-h-full w-full max-w-[1056px] grid-rows-[auto_minmax(0,1fr)] gap-4 px-3
+             max-md:grid-rows-[minmax(0,1fr)] lg:grid-cols-[256px_minmax(0,720px)] lg:grid-rows-1 lg:gap-8 lg:px-6
+           `
+             }
+           >
++            <Show when={mobile()}>
++              <div data-slot="home-mobile-navigation" class="flex min-w-0 shrink-0 flex-col pt-10">
++                <HomeUtilityNav
++                  class="flex"
++                  vertical
++                  onOpenSettings={props.projects.utility.settings}
++                  onOpenHelp={props.projects.utility.help}
++                  automations={props.projects.utility.automations}
++                  language={props.projects.copy.language}
++                />
++                <HomeProjects
++                  projects={props.projects}
++                  scroll={scroll}
++                  mobile
++                  sessionExpansion={() => (
++                    <div
++                      data-slot="home-mobile-project-sessions"
++                      class="mt-1 mb-4 border-t border-v2-border-border-base pt-1"
++                    >
++                      {sessionsView(true)}
++                    </div>
++                  )}
++                />
++              </div>
++            </Show>
+             <Show when={!mobile() && !scoped()}>
+               <HomeProjects projects={props.projects} scroll={scroll} />
+             </Show>
+-            <HomeSessions
+-              sessions={props.sessions}
+-              search={props.search}
+-              scroll={scroll}
+-              searchScope={
+-                scoped() ? (
+-                  <HomeProjects
+-                    projects={props.projects}
+-                    dropdown
+-                    scope
+-                    // A pick from the column clears the search by pressing outside it, but this picker is inside the
+-                    // field. Inline search filters the list in place, so the query carries over to the new project.
+-                    onPick={props.searchInline ? undefined : props.search.query.close}
+-                  />
+-                ) : undefined
+-              }
+-              searchInline={props.searchInline}
+-            />
++            <Show when={!mobile()}>{sessionsView()}</Show>
+           </div>
+         </ScrollView>
+         <Show when={props.providerTip}>
+diff --git a/packages/app/src/home/sessions/region.tsx b/packages/app/src/home/sessions/region.tsx
+index 4b26280e37062979d1f34e17b882976768bf02c9..206bba0edb34546d9d22f4b11ba34fbe5664937e 100644
+--- a/packages/app/src/home/sessions/region.tsx
++++ b/packages/app/src/home/sessions/region.tsx
+@@ -10,6 +10,7 @@ export function HomeSessions(props: {
+   scroll: HomeScrollController
+   searchScope?: JSX.Element
+   searchInline?: boolean
++  mobileInline?: boolean
+ }) {
+   return (
+     <Show when={props.sessions.session.server()}>
+@@ -29,6 +30,7 @@ export function HomeSessions(props: {
+           searchPlaceholder={props.search.query.placeholder()}
+           searchOpen={props.search.query.open()}
+           searchInline={props.searchInline}
++          mobileInline={props.mobileInline}
+           searchLoading={props.search.result.loading()}
+           searchResults={props.search.result.list()}
+           searchActive={props.search.result.active()}
+diff --git a/packages/app/src/home/sessions/view.tsx b/packages/app/src/home/sessions/view.tsx
+index 43461c19114939d756d104da80e8d9bf93b429d7..da4faf4ec557bf4ff5e3691ac9786b915bf6c25d 100644
+--- a/packages/app/src/home/sessions/view.tsx
++++ b/packages/app/src/home/sessions/view.tsx
+@@ -134,6 +134,8 @@ export type HomeSessionsViewProps = {
+   searchScope?: JSX.Element
+   /** The search filters `groups` in place: there is no results panel, and Enter opens the first match. */
+   searchInline?: boolean
++  /** Compact session groups opened inside a mobile project row, without the page search header or viewport-sized chrome. */
++  mobileInline?: boolean
+ }
+ 
+ export function HomeSessionsView(props: HomeSessionsViewProps) {
+@@ -234,46 +236,68 @@ export function HomeSessionsView(props: HomeSessionsViewProps) {
+   return (
+     <section
+       ref={props.onSetHoverTarget}
+-      class="min-h-0 min-w-0 flex-1 flex flex-col"
++      class={props.mobileInline ? "min-w-0 flex flex-col" : "min-h-0 min-w-0 flex-1 flex flex-col"}
+       aria-label={props.language.t("sidebar.project.recentSessions")}
+     >
+-      <div
+-        class="sticky top-0 z-30 shrink-0 bg-v2-background-bg-base pb-1 pt-6 md:pb-3 md:pt-12"
+-        onWheel={props.onWheel}
+-      >
+-        <HomeSessionSearch
+-          {...props}
+-          showLocations={showLocations()}
+-          hoveredSession={hover.sessionID}
+-          onHoverSession={(sessionID) => setHover("sessionID", sessionID)}
+-        />
+-        <Show when={props.groups.length > 0 && props.canCreateSession}>
+-          <div class="pointer-events-none absolute right-0 top-[68px] z-20 flex md:top-[108px]">
+-            <Button
+-              data-action="home-new-session"
+-              variant="ghost-muted"
+-              size="normal"
+-              icon="edit"
+-              class="pointer-events-auto h-7 px-2 [font-weight:530]"
+-              onClick={props.onCreateSession}
+-            >
+-              {props.language.t("command.session.new")}
+-            </Button>
++      <Show
++        when={!props.mobileInline}
++        fallback={
++          <div class="flex h-8 shrink-0 items-center justify-end">
++            <Show when={props.canCreateSession}>
++              <Button
++                data-action="home-new-session"
++                variant="ghost-muted"
++                size="normal"
++                icon="edit"
++                class="h-7 px-2 [font-weight:530]"
++                onClick={props.onCreateSession}
++              >
++                {props.language.t("command.session.new")}
++              </Button>
++            </Show>
+           </div>
+-        </Show>
+-      </div>
+-      <div class="pointer-events-none sticky top-[68px] z-40 h-0 -mr-3 md:top-[108px]">
++        }
++      >
+         <div
+-          ref={props.onSetThumbTrack}
+-          data-component="home-session-scroll-track"
+-          class="relative ml-auto h-[calc(100cqh-68px)] w-3 md:h-[calc(100cqh-108px)]"
+-        />
+-      </div>
++          class="sticky top-0 z-30 shrink-0 bg-v2-background-bg-base pb-1 pt-6 md:pb-3 md:pt-12"
++          onWheel={props.onWheel}
++        >
++          <HomeSessionSearch
++            {...props}
++            showLocations={showLocations()}
++            hoveredSession={hover.sessionID}
++            onHoverSession={(sessionID) => setHover("sessionID", sessionID)}
++          />
++          <Show when={props.groups.length > 0 && props.canCreateSession}>
++            <div class="pointer-events-none absolute right-0 top-[68px] z-20 flex md:top-[108px]">
++              <Button
++                data-action="home-new-session"
++                variant="ghost-muted"
++                size="normal"
++                icon="edit"
++                class="pointer-events-auto h-7 px-2 [font-weight:530]"
++                onClick={props.onCreateSession}
++              >
++                {props.language.t("command.session.new")}
++              </Button>
++            </div>
++          </Show>
++        </div>
++      </Show>
++      <Show when={!props.mobileInline}>
++        <div class="pointer-events-none sticky top-[68px] z-40 h-0 -mr-3 md:top-[108px]">
++          <div
++            ref={props.onSetThumbTrack}
++            data-component="home-session-scroll-track"
++            class="relative ml-auto h-[calc(100cqh-68px)] w-3 md:h-[calc(100cqh-108px)]"
++          />
++        </div>
++      </Show>
+       <div
+         data-slot="home-sessions-list"
+         data-focus-scope
+         data-reveal={skeleton() || undefined}
+-        class="relative -mr-3 min-h-[calc(100cqh-64px)] md:min-h-[calc(100cqh-96px)]"
++        class={props.mobileInline ? "relative" : "relative -mr-3 min-h-[calc(100cqh-64px)] md:min-h-[calc(100cqh-96px)]"}
+         aria-busy={props.listView.status === "loading"}
+       >
+         <Show when={skeleton()}>
+@@ -325,7 +349,7 @@ export function HomeSessionsView(props: HomeSessionsViewProps) {
+             />
+           </Match>
+           <Match when={props.listView.status === "ready"}>
+-            <div ref={props.onSetContent} class="flex flex-col pt-1 pr-3 pb-16 md:pt-3">
++            <div ref={props.onSetContent} class={props.mobileInline ? "flex flex-col pt-1 pb-4" : "flex flex-col pt-1 pr-3 pb-16 md:pt-3"}>
+               {/* Index keeps group subtrees mounted when the group arrays are
+                   rebuilt, so store updates cannot recreate rows mid-gesture. */}
+               <Index each={props.groups}>
+@@ -336,6 +360,7 @@ export function HomeSessionsView(props: HomeSessionsViewProps) {
+                       titleOpacity={props.titleOpacity(group().id)}
+                       onSetRef={(element) => props.onSetHeader(group().id, element)}
+                       elevated={index === 0}
++                      mobileInline={props.mobileInline}
+                     />
+                     <div
+                       class={`flex min-w-0 flex-col gap-px pt-2 md:pt-4 ${index === props.groups.length - 1 ? "" : "mb-6"}`}
+@@ -679,6 +704,7 @@ function HomeSessionGroupHeader(props: {
+   titleOpacity: number
+   onSetRef: (element: HTMLDivElement) => void
+   elevated?: boolean
++  mobileInline?: boolean
+ }) {
+   let element!: HTMLDivElement
+ 
+@@ -689,10 +715,14 @@ function HomeSessionGroupHeader(props: {
+   return (
+     <div
+       ref={element}
+-      class={`
++      class={
++        props.mobileInline
++          ? "pointer-events-none flex h-7 min-w-0 items-center justify-between bg-v2-background-bg-base ps-1.5"
++          : `
+         pointer-events-none sticky top-[68px] flex h-7 min-w-0 items-center justify-between
+         bg-v2-background-bg-base ps-1.5 md:ps-3 md:top-[108px]
+-      `}
++      `
++      }
+       classList={{ "home-session-group-header z-[5]": !!props.elevated, "z-10": !props.elevated }}
+     >
+       <div class={HOME_SECTION_LABEL} style={{ opacity: props.titleOpacity }}>
 diff --git a/packages/app/src/index.css b/packages/app/src/index.css
 index 4c48feeb8c945fe629e36a7985917ba892fe4ad2..51478e18aa90e7c3c95067760ae72b7c0fe21683 100644
 --- a/packages/app/src/index.css
