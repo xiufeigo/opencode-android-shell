@@ -1,5 +1,5 @@
 diff --git a/packages/app/src/entry.tsx b/packages/app/src/entry.tsx
-index f9a06a0f1..233f6327b 100644
+index f9a06a0f135efc9e5bda58525d3fa16310d5bd3c..233f6327b39439b8f905fa3fe2e04b456d803a1b 100644
 --- a/packages/app/src/entry.tsx
 +++ b/packages/app/src/entry.tsx
 @@ -7,6 +7,8 @@ import { AppBaseProviders, AppInterface } from "@/app"
@@ -39,7 +39,7 @@ index f9a06a0f1..233f6327b 100644
              <AppInterface
                canonicalLocalServer={server ? ServerConnection.key(server) : undefined}
 diff --git a/packages/app/src/home/sessions/controller.tsx b/packages/app/src/home/sessions/controller.tsx
-index 2f4270332..f72f159ed 100644
+index 2f4270332dbcc5648a57a742beaaedb1abc1d09b..f72f159ed6972cae5b927d662707dd99207f55c4 100644
 --- a/packages/app/src/home/sessions/controller.tsx
 +++ b/packages/app/src/home/sessions/controller.tsx
 @@ -270,7 +270,7 @@ export function createHomeSessionsController(home: HomeController) {
@@ -61,7 +61,7 @@ index 2f4270332..f72f159ed 100644
      location: {
        value: location,
 diff --git a/packages/app/src/runtime/i18n/language.tsx b/packages/app/src/runtime/i18n/language.tsx
-index a3d12ce43..e048de867 100644
+index a3d12ce43061129972bc8610438f006583b50424..e048de867d283b2f67782d01bf2c4ab29fdaa9a6 100644
 --- a/packages/app/src/runtime/i18n/language.tsx
 +++ b/packages/app/src/runtime/i18n/language.tsx
 @@ -114,8 +114,11 @@ const merge = (app: Promise<Source>, ui: Promise<Source>) =>
@@ -79,7 +79,7 @@ index a3d12ce43..e048de867 100644
    de: () => merge(import("@/runtime/i18n/de"), import("@opencode/ui/i18n/de")),
    es: () => merge(import("@/runtime/i18n/es"), import("@opencode/ui/i18n/es")),
 diff --git a/packages/app/src/runtime/platform/platform.tsx b/packages/app/src/runtime/platform/platform.tsx
-index 4c7185d55..6e248603e 100644
+index c8f9e6f63269e114c6bec902ddc7f4de94376901..2dac318343d987821b075df97e925820760ef7bf 100644
 --- a/packages/app/src/runtime/platform/platform.tsx
 +++ b/packages/app/src/runtime/platform/platform.tsx
 @@ -21,7 +21,7 @@ type OpenFilePathPickerOptions = { title?: string; multiple?: boolean; extension
@@ -118,9 +118,9 @@ index 4c7185d55..6e248603e 100644
    saveFile?(opts: SaveFilePickerOptions, content: string): Promise<boolean>
  
    /** Storage mechanism, defaults to localStorage */
-@@ -140,8 +142,10 @@ type PlatformBase = {
-   /** Turn the native spellchecker on or off (desktop only) */
-   setSpellcheckEnabled?(enabled: boolean): Promise<void>
+@@ -152,8 +154,10 @@ type PlatformBase = {
+   /** Keep the background service running after the app quits, or stop it on quit (desktop only) */
+   setKeepServiceRunning?(enabled: boolean): Promise<void>
  
 -  /** Run a desktop-only menu action from the app chrome */
 +  /** Run a host menu action from the app chrome. */
@@ -130,7 +130,7 @@ index 4c7185d55..6e248603e 100644
  
    /** Check if an editor app exists (desktop only) */
    checkAppExists?(appName: string): Promise<boolean>
-@@ -168,6 +172,14 @@ type PlatformBase = {
+@@ -180,6 +184,14 @@ type PlatformBase = {
  export type Platform = PlatformBase &
    (
      | { platform: "web"; os?: never; windowID?: never }
@@ -146,7 +146,7 @@ index 4c7185d55..6e248603e 100644
          platform: "desktop"
          os?: DesktopOS
 diff --git a/packages/app/src/runtime/polyfills.test.ts b/packages/app/src/runtime/polyfills.test.ts
-index 0c4c8d599..f4b0def11 100644
+index 0c4c8d599f8fa5cc75b2cc6a2d45ec6683e6f027..f4b0def110e65500f59b6d9af2e469429b4db1c3 100644
 --- a/packages/app/src/runtime/polyfills.test.ts
 +++ b/packages/app/src/runtime/polyfills.test.ts
 @@ -1,4 +1,5 @@
@@ -190,7 +190,7 @@ index 0c4c8d599..f4b0def11 100644
 +  expect(pairingLink("http://host:4096")).toBeUndefined()
 +})
 diff --git a/packages/app/src/runtime/polyfills.ts b/packages/app/src/runtime/polyfills.ts
-index edf61c83d..d0636a59b 100644
+index edf61c83dc4f2a3a6ce3186a429317a06f335829..d0636a59bad92aa9f7442dd1b3673a5a36e877a7 100644
 --- a/packages/app/src/runtime/polyfills.ts
 +++ b/packages/app/src/runtime/polyfills.ts
 @@ -37,3 +37,23 @@ if (!Promise.try) {
@@ -218,7 +218,7 @@ index edf61c83d..d0636a59b 100644
 +  }
 +}
 diff --git a/packages/app/src/servers/connect/controller.ts b/packages/app/src/servers/connect/controller.ts
-index dd764c992..add40618f 100644
+index dd764c992aa37aa2885038b4cbbb60015c0698ca..add40618fc306139561ab2fe4f9df737f37e5ef3 100644
 --- a/packages/app/src/servers/connect/controller.ts
 +++ b/packages/app/src/servers/connect/controller.ts
 @@ -214,7 +214,7 @@ export function createServerConnectController(options: ServerConnectControllerOp
@@ -231,10 +231,10 @@ index dd764c992..add40618f 100644
    if (!window.isSecureContext) return "insecure"
  
 diff --git a/packages/app/src/settings/settings.css b/packages/app/src/settings/settings.css
-index f7bc52942..a624ceaad 100644
+index 1fb4bfe7b88887745e3d86690fa61dde003b8547..991f656f65c7d78e95f612854734b8088636c4fc 100644
 --- a/packages/app/src/settings/settings.css
 +++ b/packages/app/src/settings/settings.css
-@@ -212,6 +212,12 @@
+@@ -214,6 +214,12 @@
    background: var(--v2-background-bg-layer-03);
  }
  
@@ -248,7 +248,7 @@ index f7bc52942..a624ceaad 100644
    .settings-nav-group-header:hover {
      background: var(--v2-background-bg-layer-03);
 diff --git a/packages/app/src/shell/commands/desktop-menu.ts b/packages/app/src/shell/commands/desktop-menu.ts
-index b85a79aa2..bfefddca4 100644
+index b85a79aa2a8ffebd177d09b8d54bcf0b6d2b025d..bfefddca45b28480bfb327202743dfb22559e644 100644
 --- a/packages/app/src/shell/commands/desktop-menu.ts
 +++ b/packages/app/src/shell/commands/desktop-menu.ts
 @@ -1,6 +1,6 @@
@@ -269,7 +269,7 @@ index b85a79aa2..bfefddca4 100644
        {
          type: "item",
 diff --git a/packages/app/src/shell/errors/error.tsx b/packages/app/src/shell/errors/error.tsx
-index 176b01cbd..ecea66081 100644
+index 176b01cbdab0e8d4a9817fa822e356e2062cd49e..ecea66081572f3c955a8c1667762aac88e63d35a 100644
 --- a/packages/app/src/shell/errors/error.tsx
 +++ b/packages/app/src/shell/errors/error.tsx
 @@ -427,7 +427,7 @@ export const ErrorPage: Component<ErrorPageProps> = (props) => {
@@ -282,7 +282,7 @@ index 176b01cbd..ecea66081 100644
            <Show when={platform.platform === "desktop" && platform.exportDebugLogs}>
              <Button
 diff --git a/packages/app/src/shell/titlebar/windows-menu.tsx b/packages/app/src/shell/titlebar/windows-menu.tsx
-index c5325b21b..3ac4e921f 100644
+index c5325b21b989d99f530ea5b16c253a7e6eb59e74..3ac4e921fff5fd1f18aa8026d637b524fbc59a02 100644
 --- a/packages/app/src/shell/titlebar/windows-menu.tsx
 +++ b/packages/app/src/shell/titlebar/windows-menu.tsx
 @@ -17,6 +17,7 @@ import {
@@ -384,7 +384,7 @@ index c5325b21b..3ac4e921f 100644
                          />
                        )
 diff --git a/packages/app/vite.pwa.ts b/packages/app/vite.pwa.ts
-index 92f45b1f0..44d3cbfb0 100644
+index 68757400c7c0d08901c57045918edd30416ed694..8c595d275329d72057faaaeb26292acba4a04199 100644
 --- a/packages/app/vite.pwa.ts
 +++ b/packages/app/vite.pwa.ts
 @@ -52,6 +52,8 @@ export function serviceWorker(directory: string) {
@@ -397,7 +397,7 @@ index 92f45b1f0..44d3cbfb0 100644
                ...entry,
                // A revision labels a cache entry; integrity rejects mixed deployments
 diff --git a/packages/gui-plugins/src/renderer.ts b/packages/gui-plugins/src/renderer.ts
-index 5c131e235..59b3734c5 100644
+index 5c131e235d0ca1ef6cf981e0f908e03b4021b308..59b3734c575e2e7a6fce3f36a76f55e02150f74a 100644
 --- a/packages/gui-plugins/src/renderer.ts
 +++ b/packages/gui-plugins/src/renderer.ts
 @@ -29,6 +29,8 @@ import sources from "./sources"
@@ -416,7 +416,7 @@ index 5c131e235..59b3734c5 100644
 +  "server-browser": { ...serverBrowser, windowEntry: eager(serverBrowserRenderer) },
  })
 diff --git a/packages/gui-plugins/src/terminal/model.ts b/packages/gui-plugins/src/terminal/model.ts
-index 0098cfaba..9bda4c4ba 100644
+index 0098cfaba2fdca2f6ed5c3d005e6aaa2067bb7ab..9bda4c4ba3dc253114c2c6845af545cc4b7af82d 100644
 --- a/packages/gui-plugins/src/terminal/model.ts
 +++ b/packages/gui-plugins/src/terminal/model.ts
 @@ -49,7 +49,12 @@ const OVERLAYS = '[role="dialog"], [role="menu"]'
@@ -434,7 +434,7 @@ index 0098cfaba..9bda4c4ba 100644
  /** The one ghostty-web load the window's terminals share; a failed load is retried by the next terminal. */
  type Ghostty = { shared?: ReturnType<typeof importGhostty> }
 diff --git a/packages/gui-plugins/src/terminal/terminal.tsx b/packages/gui-plugins/src/terminal/terminal.tsx
-index a235eb4a4..d57db7795 100644
+index bfeb606b9a9693a717b2bd2c0892a11c017884f1..247862a9bfe437c13962330e996fc742b99d9285 100644
 --- a/packages/gui-plugins/src/terminal/terminal.tsx
 +++ b/packages/gui-plugins/src/terminal/terminal.tsx
 @@ -456,7 +456,7 @@ export const Terminal = (props: TerminalProps) => {
@@ -447,7 +447,7 @@ index a235eb4a4..d57db7795 100644
        scrollback: 10_000,
        ghostty: loaded.ghostty,
 diff --git a/packages/plugin/src/gui/core.ts b/packages/plugin/src/gui/core.ts
-index 404e0c8e8..9ae426492 100644
+index 404e0c8e82d2e6dd1a2e640a781580acc6fd6509..9ae426492c0d98d48bb525eeb7ace70289d00a4b 100644
 --- a/packages/plugin/src/gui/core.ts
 +++ b/packages/plugin/src/gui/core.ts
 @@ -65,9 +65,10 @@ export interface App {
@@ -464,7 +464,7 @@ index 404e0c8e8..9ae426492 100644
  }
  
 diff --git a/packages/ui/src/components/resize-handle.css b/packages/ui/src/components/resize-handle.css
-index 1a8cbbbfc..662a68390 100644
+index 1a8cbbbfcb546357aef076d689fb4f1905a2bcbe..662a68390a283ec1e2c64e60885c9d20ac0fdec3 100644
 --- a/packages/ui/src/components/resize-handle.css
 +++ b/packages/ui/src/components/resize-handle.css
 @@ -1,6 +1,7 @@
