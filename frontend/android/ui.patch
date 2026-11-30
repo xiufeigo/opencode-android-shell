@@ -4725,3 +4725,565 @@ index 97962eb3ac48d822284dd65b2d818f7c99737a78..2fc16f16fefebb379c34c3710175a20e
    Portal: ContextMenu.Portal,
    Content: MenuContextContent,
  })
+diff --git a/packages/session-ui/src/components/shell-submessage.css b/packages/session-ui/src/components/shell-submessage.css
+index 59f0ae0..025aaad 100644
+--- a/packages/session-ui/src/components/shell-submessage.css
++++ b/packages/session-ui/src/components/shell-submessage.css
+@@ -22,3 +22,7 @@
+   line-height: inherit;
+   white-space: nowrap;
+ }
++[data-slot="shell-tool-outcome"] {
++  flex-shrink: 0;
++  white-space: nowrap;
++}
+diff --git a/packages/session-ui/src/timeline-next/tools/shell.tsx b/packages/session-ui/src/timeline-next/tools/shell.tsx
+index 90bd840..b5788dd 100644
+--- a/packages/session-ui/src/timeline-next/tools/shell.tsx
++++ b/packages/session-ui/src/timeline-next/tools/shell.tsx
+@@ -61,7 +61,13 @@ export function ShellTool(props: ToolProps) {
+                 {(command) => <ShellSubmessage text={command()} animate={animateCommand} />}
+               </Show>
+             </Show>
+-            <Show when={outcome()}>{(value) => <Badge variant={value().tone}>{value().label}</Badge>}</Show>
++            <Show when={outcome()}>
++              {(value) => (
++                <Badge data-slot="shell-tool-outcome" variant={value().tone}>
++                  {value().label}
++                </Badge>
++              )}
++            </Show>
+           </div>
+         </div>
+       )}
+diff --git a/packages/gui-plugins/src/terminal/i18n/en.ts b/packages/gui-plugins/src/terminal/i18n/en.ts
+index 7ba21e92..04a93f16 100644
+--- a/packages/gui-plugins/src/terminal/i18n/en.ts
++++ b/packages/gui-plugins/src/terminal/i18n/en.ts
+@@ -19,6 +19,8 @@ export default {
+   connectionFailed: "Terminal connection failed",
+   serverOutdated: "This server is too old for terminals; update OpenCode on it",
+   "tab.title": "Terminal",
++  "quote.copy": "Copy",
++  "quote.copied": "Copied",
+   "quote.actions": "Quote selection",
+   "quote.add": "Quote",
+   "quote.addWithComment": "Quote and comment",
+diff --git a/packages/gui-plugins/src/terminal/i18n/zh.ts b/packages/gui-plugins/src/terminal/i18n/zh.ts
+index b4a0c479..2816c647 100644
+--- a/packages/gui-plugins/src/terminal/i18n/zh.ts
++++ b/packages/gui-plugins/src/terminal/i18n/zh.ts
+@@ -19,6 +19,8 @@ export default {
+   disconnected: "终端已断开连接",
+   connectionFailed: "终端连接失败",
+   serverOutdated: "此服务器版本过旧，不支持终端；请更新其上的 OpenCode",
++  "quote.copy": "复制",
++  "quote.copied": "已复制",
+   "quote.actions": "引用所选内容",
+   "quote.add": "引用",
+   "quote.addWithComment": "引用并评论",
+diff --git a/packages/gui-plugins/src/terminal/i18n/zht.ts b/packages/gui-plugins/src/terminal/i18n/zht.ts
+index 64326740..6c54cd0d 100644
+--- a/packages/gui-plugins/src/terminal/i18n/zht.ts
++++ b/packages/gui-plugins/src/terminal/i18n/zht.ts
+@@ -19,6 +19,8 @@ export default {
+   disconnected: "終端機已中斷連線",
+   connectionFailed: "終端機連線失敗",
+   serverOutdated: "此伺服器版本過舊，無法使用終端機；請更新其上的 OpenCode",
++  "quote.copy": "複製",
++  "quote.copied": "已複製",
+   "quote.actions": "引用選取內容",
+   "quote.add": "引用",
+   "quote.addWithComment": "引用並留言",
+diff --git a/packages/gui-plugins/src/terminal/quote-machine.ts b/packages/gui-plugins/src/terminal/quote-machine.ts
+index d336eb6c..00259bf7 100644
+--- a/packages/gui-plugins/src/terminal/quote-machine.ts
++++ b/packages/gui-plugins/src/terminal/quote-machine.ts
+@@ -84,6 +84,8 @@ export type QuoteState =
+   | (Shared & {
+       readonly status: "shown"
+       readonly text: string
++      /** The exact terminal selection; `text` is trimmed for quoting. */
++      readonly copyText: string
+       readonly truncated: boolean
+       readonly source: QuoteSource
+       readonly placement: QuotePlacement | undefined
+@@ -187,6 +189,7 @@ export function transitionQuote(state: QuoteState, event: QuoteEvent): QuoteTran
+         revision: state.revision,
+         resized: state.resized,
+         text,
++        copyText: event.text,
+         truncated: text.length > TERMINAL_QUOTE_MAX_LENGTH,
+         source: {
+           cells: event.sample.cells,
+@@ -247,6 +250,8 @@ export function selectQuoteToolbar(state: QuoteState, available: boolean) {
+     place: quotePosition(state.toolbarSize, state.placement.bounds, state.placement.anchor),
+     measured: state.toolbarSize.height !== 0,
+     truncated: state.truncated,
++    text: state.text,
++    copyText: state.copyText,
+   }
+ }
+ 
+diff --git a/packages/gui-plugins/src/terminal/quote.tsx b/packages/gui-plugins/src/terminal/quote.tsx
+index 2147a684..16cf29ab 100644
+--- a/packages/gui-plugins/src/terminal/quote.tsx
++++ b/packages/gui-plugins/src/terminal/quote.tsx
+@@ -7,6 +7,7 @@ import { Keybind } from "@opencode/ui/keybind"
+ import { Tooltip } from "@opencode/ui/tooltip"
+ import type { Terminal as Term } from "ghostty-web"
+ import { usePlugin, type ComposerQuoteAnchor } from "@opencode/plugin/gui"
++import { createCopyFeedback } from "@opencode/session-ui/copy"
+ import {
+   createQuoteDispatch,
+   createQuoteState,
+@@ -124,6 +125,7 @@ export function TerminalQuote(props: {
+   const dispatch = createQuoteDispatch({ read: quoteState, write: setQuoteState, run })
+ 
+   const toolbar = createMemo(() => selectQuoteToolbar(quoteState(), props.target.available()))
++  const copy = createCopyFeedback({ write: plugin.system.copy, onError: () => undefined })
+ 
+   // A cached tab can regain its DOM size after visibility changes without changing the terminal's grid.
+   createResizeObserver(
+@@ -190,6 +192,14 @@ export function TerminalQuote(props: {
+                 {plugin.t("quote.tooLong")}
+               </span>
+             </Show>
++            <Button
++              size="small"
++              variant="ghost"
++              icon={copy.copied() ? "check" : "copy"}
++              onClick={() => copy.copy(view().copyText)}
++            >
++              {copy.copied() ? plugin.t("quote.copied") : plugin.t("quote.copy")}
++            </Button>
+             <Tooltip
+               value={
+                 <>
+diff --git a/packages/gui-plugins/src/terminal/terminal.tsx b/packages/gui-plugins/src/terminal/terminal.tsx
+index 247862a9..a7626cc4 100644
+--- a/packages/gui-plugins/src/terminal/terminal.tsx
++++ b/packages/gui-plugins/src/terminal/terminal.tsx
+@@ -23,6 +23,7 @@ import type { TerminalProps } from "./props"
+ import { disposeIfDisposable, getHoveredLinkText, setOptionIfSupported } from "./runtime-adapters"
+ import { terminalLinkLabel } from "./hover-label"
+ import { consumeTerminalMetaKey, terminalKeyInput, terminalLinkTarget } from "./terminal-key-event"
++import { createTerminalTouchSelection } from "./touch-selection"
+ import { TerminalQuote } from "./quote"
+ 
+ type TerminalColors = {
+@@ -465,6 +466,15 @@ export const Terminal = (props: TerminalProps) => {
+     handles.cleanups.push(() => t.dispose())
+     setOptionIfSupported(t, "colorScheme", theme.mode() === "dark" ? "dark" : "light")
+ 
++    const copySelection = () => {
++      const text = t.getSelection()
++
++      if (!text) return false
++      void system.copy(text)
++
++      return true
++    }
++
+     t.attachCustomKeyEventHandler((event) => {
+       const key = event.key.toLowerCase()
+ 
+@@ -476,18 +486,14 @@ export const Terminal = (props: TerminalProps) => {
+         return true
+       }
+ 
+-      if (event.ctrlKey && event.shiftKey && !event.metaKey && key === "c") {
+-        document.execCommand("copy")
+-
+-        return true
+-      }
++      if (event.ctrlKey && !event.metaKey && key === "c" && copySelection()) return true
+ 
+       // allow for toggle terminal keybinds in parent
+       if (keybinds.matches("terminal.toggle", event)) return true
+ 
+       return consumeTerminalMetaKey(event, {
+         paste: () => void document.execCommand("paste"),
+-        copy: () => t.hasSelection() && (document.execCommand("copy") || t.copySelection()),
++        copy: copySelection,
+       })
+     })
+ 
+@@ -506,6 +512,9 @@ export const Terminal = (props: TerminalProps) => {
+       handleLinkClick: (event) => handleLinkClick(t, event),
+       handleFocus: () => connection.interact(),
+     })
++    const canvas = t.renderer?.getCanvas()
++
++    if (canvas) handles.cleanups.push(createTerminalTouchSelection({ term: t, canvas }))
+ 
+     // onAutoFocus consumes the request, which flips autoFocus, so read it once, now that the terminal opened: the
+     // panel may cancel a request it made while mounting this pane.
+@@ -552,23 +561,6 @@ export const Terminal = (props: TerminalProps) => {
+     handles.cleanups.push(() => window.removeEventListener("resize", measure))
+     void document.fonts.ready.then(measure)
+ 
+-    // The canvas keeps what it drew, so a character drawn before its font file arrived stays a fallback glyph until
+-    // its row changes: the icons and the bold and italic styles are files of their own, which load on first use.
+-    // When a file of one of the terminal's families arrives, draw every row again.
+-    const redraw = (event: FontFaceSetLoadEvent) => {
+-      const families = fontFamilies(appearance.font("mono"))
+-
+-      if (!event.fontfaces.some((face) => fontFamilies(face.family).some((family) => families.includes(family)))) return
+-
+-      if (!t.renderer || !t.wasmTerm) return
+-
+-      // The scrollbar fades on the emulator's own frames, so this pass draws none.
+-      t.renderer.render(t.wasmTerm, true, t.viewportY, t, 0)
+-    }
+-
+-    document.fonts.addEventListener("loadingdone", redraw)
+-    handles.cleanups.push(() => document.fonts.removeEventListener("loadingdone", redraw))
+-
+     // The container is laid out once the emulator opened in it, so the first size goes out before the socket opens.
+     dispatch({ type: "terminal.opened", term: t, initialSize: fit.proposeDimensions() })
+   }
+@@ -667,13 +659,3 @@ export const Terminal = (props: TerminalProps) => {
+     </>
+   )
+ }
+-
+-/** The family names of a CSS `font-family` value, without quotes and in lower case, as CSS compares them. */
+-function fontFamilies(value: string) {
+-  return value.split(",").map((family) =>
+-    family
+-      .trim()
+-      .replace(/^(["'])(.*)\1$/, "$2")
+-      .toLowerCase(),
+-  )
+-}
+diff --git a/packages/gui-plugins/src/terminal/touch-selection-machine.test.ts b/packages/gui-plugins/src/terminal/touch-selection-machine.test.ts
+new file mode 100644
+index 00000000..b731db26
+--- /dev/null
++++ b/packages/gui-plugins/src/terminal/touch-selection-machine.test.ts
+@@ -0,0 +1,76 @@
++import { describe, expect, test } from "bun:test"
++import {
++  createTouchSelectionState,
++  TERMINAL_TOUCH_LONG_PRESS_MS,
++  transitionTouchSelection,
++  type TouchSelectionEvent,
++} from "./touch-selection-machine"
++import { touchSelectionRange } from "./touch-selection"
++
++const replay = (events: readonly TouchSelectionEvent[]) => {
++  let state = createTouchSelectionState()
++  const effects = []
++
++  for (const event of events) {
++    const next = transitionTouchSelection(state, event)
++    state = next.state
++    effects.push(...next.effects.map((effect) => effect.type))
++  }
++
++  return { state, effects }
++}
++
++describe("terminal touch selection", () => {
++  test("a stationary long press starts selection", () => {
++    const result = replay([
++      { type: "pointer.down", pointerId: 1, x: 10, y: 10 },
++      { type: "longpress.fired", attempt: 1 },
++    ])
++
++    expect(result.state.status).toBe("selecting")
++    expect(result.effects).toEqual(["schedule-longpress", "start-selection"])
++  })
++
++  test("moving before the long press cancels it", () => {
++    const result = replay([
++      { type: "pointer.down", pointerId: 1, x: 10, y: 10 },
++      { type: "pointer.moved", pointerId: 1, x: 30, y: 10 },
++      { type: "longpress.fired", attempt: 1 },
++    ])
++
++    expect(result.state.status).toBe("idle")
++    expect(result.effects).toEqual(["schedule-longpress", "cancel-longpress"])
++  })
++
++  test("movement while selecting updates, and release finishes without clearing", () => {
++    const result = replay([
++      { type: "pointer.down", pointerId: 1, x: 10, y: 10 },
++      { type: "longpress.fired", attempt: 1 },
++      { type: "pointer.moved", pointerId: 1, x: 80, y: 30 },
++      { type: "pointer.ended", pointerId: 1 },
++    ])
++
++    expect(result.state.status).toBe("idle")
++    expect(result.effects).toEqual(["schedule-longpress", "start-selection", "update-selection", "end-selection"])
++  })
++
++  test("a stale long press cannot start after release", () => {
++    const result = replay([
++      { type: "pointer.down", pointerId: 1, x: 10, y: 10 },
++      { type: "pointer.ended", pointerId: 1 },
++      { type: "longpress.fired", attempt: 1 },
++    ])
++
++    expect(result.state.status).toBe("idle")
++    expect(result.effects).toEqual(["schedule-longpress", "cancel-longpress"])
++  })
++
++  test("the long press delay stays below the platform context menu", () => {
++    expect(TERMINAL_TOUCH_LONG_PRESS_MS).toBeLessThan(500)
++  })
++
++  test("touch ranges are linear across rows and ordered in either direction", () => {
++    expect(touchSelectionRange(10, { col: 8, row: 1 }, { col: 2, row: 3 })).toEqual({ col: 8, row: 1, length: 15 })
++    expect(touchSelectionRange(10, { col: 2, row: 3 }, { col: 8, row: 1 })).toEqual({ col: 8, row: 1, length: 15 })
++  })
++})
+diff --git a/packages/gui-plugins/src/terminal/touch-selection-machine.ts b/packages/gui-plugins/src/terminal/touch-selection-machine.ts
+new file mode 100644
+index 00000000..c4b9331d
+--- /dev/null
++++ b/packages/gui-plugins/src/terminal/touch-selection-machine.ts
+@@ -0,0 +1,101 @@
++export const TERMINAL_TOUCH_LONG_PRESS_MS = 350
++export const TERMINAL_TOUCH_CANCEL_DISTANCE = 12
++
++type Shared = { readonly issued: number }
++
++export type TouchSelectionState =
++  | (Shared & { readonly status: "idle" })
++  | (Shared & {
++      readonly status: "pressing"
++      readonly pointerId: number
++      readonly x: number
++      readonly y: number
++      readonly attempt: number
++    })
++  | (Shared & {
++      readonly status: "selecting"
++      readonly pointerId: number
++      readonly anchorX: number
++      readonly anchorY: number
++    })
++  | { readonly status: "disposed" }
++
++export type TouchSelectionEvent =
++  | { readonly type: "pointer.down"; readonly pointerId: number; readonly x: number; readonly y: number }
++  | { readonly type: "pointer.moved"; readonly pointerId: number; readonly x: number; readonly y: number }
++  | { readonly type: "pointer.ended"; readonly pointerId: number }
++  | { readonly type: "longpress.fired"; readonly attempt: number }
++  | { readonly type: "disposed" }
++
++export type TouchSelectionEffect =
++  | { readonly type: "schedule-longpress"; readonly attempt: number; readonly delayMs: number }
++  | { readonly type: "cancel-longpress" }
++  | { readonly type: "start-selection" }
++  | { readonly type: "update-selection"; readonly x: number; readonly y: number }
++  | { readonly type: "end-selection" }
++
++const NONE: readonly never[] = []
++
++export function createTouchSelectionState(): TouchSelectionState {
++  return { status: "idle", issued: 0 }
++}
++
++export function transitionTouchSelection(
++  state: TouchSelectionState,
++  event: TouchSelectionEvent,
++): { readonly state: TouchSelectionState; readonly effects: readonly TouchSelectionEffect[] } {
++  if (state.status === "disposed") return { state, effects: NONE }
++
++  if (event.type === "disposed") {
++    return {
++      state: { status: "disposed" },
++      effects: state.status === "pressing" ? [{ type: "cancel-longpress" }] : NONE,
++    }
++  }
++
++  if (event.type === "pointer.down") {
++    if (state.status !== "idle") return { state, effects: NONE }
++    const attempt = state.issued + 1
++
++    return {
++      state: { status: "pressing", issued: attempt, pointerId: event.pointerId, x: event.x, y: event.y, attempt },
++      effects: [{ type: "schedule-longpress", attempt, delayMs: TERMINAL_TOUCH_LONG_PRESS_MS }],
++    }
++  }
++
++  if (event.type === "longpress.fired") {
++    if (state.status !== "pressing" || state.attempt !== event.attempt) return { state, effects: NONE }
++
++    return {
++      state: { status: "selecting", issued: state.issued, pointerId: state.pointerId, anchorX: state.x, anchorY: state.y },
++      effects: [{ type: "start-selection" }],
++    }
++  }
++
++  if (event.type === "pointer.moved") {
++    if (state.status === "pressing" && state.pointerId === event.pointerId) {
++      const dx = event.x - state.x
++      const dy = event.y - state.y
++
++      if (dx * dx + dy * dy < TERMINAL_TOUCH_CANCEL_DISTANCE ** 2) return { state, effects: NONE }
++
++      return { state: { status: "idle", issued: state.issued }, effects: [{ type: "cancel-longpress" }] }
++    }
++
++    if (state.status !== "selecting" || state.pointerId !== event.pointerId) return { state, effects: NONE }
++
++    return { state, effects: [{ type: "update-selection", x: event.x, y: event.y }] }
++  }
++
++  if (event.type === "pointer.ended") {
++    if (state.status === "pressing" && state.pointerId === event.pointerId) {
++      return { state: { status: "idle", issued: state.issued }, effects: [{ type: "cancel-longpress" }] }
++    }
++
++    if (state.status !== "selecting" || state.pointerId !== event.pointerId) return { state, effects: NONE }
++
++    return { state: { status: "idle", issued: state.issued }, effects: [{ type: "end-selection" }] }
++  }
++
++  return { state, effects: NONE }
++}
+diff --git a/packages/gui-plugins/src/terminal/touch-selection.ts b/packages/gui-plugins/src/terminal/touch-selection.ts
+new file mode 100644
+index 00000000..c575fb8c
+--- /dev/null
++++ b/packages/gui-plugins/src/terminal/touch-selection.ts
+@@ -0,0 +1,135 @@
++import type { Terminal as Term } from "ghostty-web"
++import {
++  createTouchSelectionState,
++  transitionTouchSelection,
++  type TouchSelectionEffect,
++  type TouchSelectionEvent,
++  type TouchSelectionState,
++} from "./touch-selection-machine"
++
++export type TerminalTouchCell = { readonly col: number; readonly row: number }
++
++/** A linear cell range in the terminal grid, ordered the way `Terminal.select` expects it. */
++export function touchSelectionRange(cols: number, anchor: TerminalTouchCell, target: TerminalTouchCell) {
++  const first = anchor.row * cols + anchor.col
++  const last = target.row * cols + target.col
++  const start = Math.min(first, last)
++  const end = Math.max(first, last)
++
++  return {
++    col: start % cols,
++    row: Math.floor(start / cols),
++    length: end - start + 1,
++  }
++}
++
++/**
++ * ghostty-web implements mouse selection only. This driver turns a stationary touch long-press into a terminal-grid
++ * selection and keeps that gesture out of the host's swipe handlers while it is active.
++ */
++export function createTerminalTouchSelection(input: { term: Term; canvas: HTMLCanvasElement }) {
++  let state: TouchSelectionState = createTouchSelectionState()
++  let timer: ReturnType<typeof setTimeout> | undefined
++
++  const cell = (x: number, y: number): TerminalTouchCell => {
++    const rect = input.canvas.getBoundingClientRect()
++    const metrics = input.term.renderer?.getMetrics()
++    const width = metrics?.width || 1
++    const height = metrics?.height || 1
++
++    return {
++      col: Math.max(0, Math.min(Math.floor((x - rect.left) / width), input.term.cols - 1)),
++      row: Math.max(0, Math.min(Math.floor((y - rect.top) / height), input.term.rows - 1)),
++    }
++  }
++
++  const update = (x: number, y: number) => {
++    if (state.status !== "selecting") return
++    const range = touchSelectionRange(input.term.cols, cell(state.anchorX, state.anchorY), cell(x, y))
++    input.term.select(range.col, range.row, range.length)
++  }
++
++  const run = (effect: TouchSelectionEffect) => {
++    if (effect.type === "schedule-longpress") {
++      clearTimeout(timer)
++      timer = setTimeout(() => {
++        timer = undefined
++        dispatch({ type: "longpress.fired", attempt: effect.attempt })
++      }, effect.delayMs)
++
++      return
++    }
++
++    if (effect.type === "cancel-longpress") {
++      clearTimeout(timer)
++      timer = undefined
++
++      return
++    }
++
++    if (effect.type === "start-selection") {
++      if (state.status !== "selecting") return
++      input.canvas.setPointerCapture(state.pointerId)
++      const start = cell(state.anchorX, state.anchorY)
++      input.term.clearSelection()
++      input.term.select(start.col, start.row, 1)
++
++      return
++    }
++
++    if (effect.type === "update-selection") return update(effect.x, effect.y)
++  }
++
++  const dispatch = (event: TouchSelectionEvent) => {
++    const next = transitionTouchSelection(state, event)
++    state = next.state
++    next.effects.forEach(run)
++  }
++
++  const down = (event: PointerEvent) => {
++    if (event.pointerType !== "touch" || !event.isPrimary || event.button !== 0) return
++    dispatch({ type: "pointer.down", pointerId: event.pointerId, x: event.clientX, y: event.clientY })
++  }
++
++  const move = (event: PointerEvent) => {
++    if (event.pointerType !== "touch" || !event.isPrimary) return
++
++    if (state.status === "selecting" && state.pointerId === event.pointerId) {
++      event.preventDefault()
++      event.stopPropagation()
++    }
++
++    dispatch({ type: "pointer.moved", pointerId: event.pointerId, x: event.clientX, y: event.clientY })
++  }
++
++  const end = (event: PointerEvent) => {
++    if (event.pointerType !== "touch" || !event.isPrimary) return
++
++    if (state.status === "selecting" && state.pointerId === event.pointerId) {
++      event.preventDefault()
++      event.stopPropagation()
++    }
++
++    dispatch({ type: "pointer.ended", pointerId: event.pointerId })
++  }
++
++  const contextmenu = (event: MouseEvent) => {
++    if (state.status === "pressing" || state.status === "selecting") event.preventDefault()
++  }
++
++  input.canvas.addEventListener("pointerdown", down)
++  input.canvas.addEventListener("pointermove", move, { passive: false })
++  input.canvas.addEventListener("pointerup", end, { passive: false })
++  input.canvas.addEventListener("pointercancel", end, { passive: false })
++  input.canvas.addEventListener("contextmenu", contextmenu)
++
++  return () => {
++    dispatch({ type: "disposed" })
++    clearTimeout(timer)
++    input.canvas.removeEventListener("pointerdown", down)
++    input.canvas.removeEventListener("pointermove", move)
++    input.canvas.removeEventListener("pointerup", end)
++    input.canvas.removeEventListener("pointercancel", end)
++    input.canvas.removeEventListener("contextmenu", contextmenu)
++  }
++}

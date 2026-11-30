@@ -1,7 +1,7 @@
 import fs from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { execFileSync, spawn } from "node:child_process"
+import { execFileSync, spawn, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { applyAndroidSources } from "./sources.mjs"
 
@@ -49,7 +49,9 @@ if (process.platform === "win32") await run("git", ["config", "--local", "core.l
 // Tailwind scans available source, including packages added during an audit.
 // Fix the input scope on every build so cached and fresh checkouts agree.
 await run("git", ["sparse-checkout", "set", "patches", ...workspaces.map(name => `packages/${name}`), "packages/desktop/icons"])
-await run("git", ["fetch", "--filter=blob:none", "--depth", "1", "origin", pin.commit])
+// Reuse objects already present in disposable checkouts; GitHub is not needed for every rebuild.
+if (spawnSync("git", ["cat-file", "-e", `${pin.commit}^{commit}`], { cwd: checkout, stdio: "ignore" }).status !== 0)
+  await run("git", ["fetch", "--filter=blob:none", "--depth", "1", "origin", pin.commit])
 await run("git", ["checkout", "--force", "--detach", pin.commit])
 // An older checkout can retain CRLF files in Git's stat cache. Remove only
 // files whose LF blobs were converted, then restore their original bytes.

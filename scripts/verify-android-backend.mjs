@@ -430,7 +430,7 @@ function startBackend({ record = () => {} } = {}) {
     // message is paged: the app reads `cursor.next`, so the envelope must carry a
     // cursor object even when there are no messages.
     else if (/message$/.test(p)) {
-      send({ data: [], cursor: {} })
+      send({ data: state.messages ?? [], cursor: {} })
     } else if (/\/(inbox|context)$/.test(p)) {
       send({ data: [] })
     } else if (/todo$/.test(p)) {
