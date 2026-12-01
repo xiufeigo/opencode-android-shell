@@ -31,6 +31,10 @@ const installStyle = () => {
     .oc-terminal-frame .xterm{padding:0;line-height:normal;touch-action:none;}
     .oc-terminal-frame .xterm-screen{touch-action:none;}
     .oc-terminal-frame .xterm-helper-textarea{font-size:16px;}
+    .oc-terminal-menu{position:fixed;z-index:1000;min-width:176px;padding:4px;border-radius:10px;background:var(--v2-background-bg-layer-01,#242424);box-shadow:0 10px 32px rgba(0,0,0,.35),0 0 0 .5px rgba(255,255,255,.12);color:var(--v2-text-text-base,#eee);font:13px/20px var(--font-family-sans,system-ui);user-select:none;}
+    .oc-terminal-menu button{display:flex;width:100%;min-height:36px;align-items:center;border:0;border-radius:6px;background:transparent;color:inherit;padding:6px 10px;font:inherit;text-align:left;}
+    .oc-terminal-menu button:active,.oc-terminal-menu button:hover{background:rgba(255,255,255,.08);}
+    .oc-terminal-menu button:disabled{opacity:.42;}
     @media (max-width: 767px) {
       .oc-terminal-frame .xterm .xterm-scrollable-element > .scrollbar.vertical > .slider {
         width: ${MOBILE_SCROLLBAR_THUMB_WIDTH}px !important;
@@ -208,12 +212,95 @@ export class Terminal extends Xterm {
       event.preventDefault()
       event.stopImmediatePropagation()
     }
+    const closeMenu = () => {
+      this.actionMenu?.remove()
+      this.actionMenu = undefined
+    }
+    const nativeClipboard = () => window.__ocAndroidClipboard
+    const writeClipboard = async (text) => {
+      const bridge = nativeClipboard()
+      if (bridge) return bridge.write(text)
+      if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text)
+    }
+    const readClipboard = async () => {
+      const bridge = nativeClipboard()
+      if (bridge) return bridge.read()
+      return navigator.clipboard?.readText?.() ?? ""
+    }
+    const cellAt = (x, y) => {
+      const screen = this.element?.querySelector(".xterm-screen")
+      const rect = screen?.getBoundingClientRect()
+      const width = rect?.width || 1
+      const cellWidth = width / this.cols
+      const cellHeight = this.cellHeight()
+      const col = Math.floor((x - (rect?.left ?? 0)) / cellWidth)
+      const row = Math.floor((y - (rect?.top ?? 0)) / cellHeight)
+      return {
+        col: Math.max(0, Math.min(this.cols - 1, col)),
+        row: Math.max(0, Math.min(this.rows - 1, row)),
+      }
+    }
+    const selectionRange = (anchor, target) => {
+      const first = anchor.row * this.cols + anchor.col
+      const last = target.row * this.cols + target.col
+      const start = Math.min(first, last)
+      const end = Math.max(first, last)
+      return { col: start % this.cols, row: Math.floor(start / this.cols), length: end - start + 1 }
+    }
+    const selectBetween = (anchor, target) => {
+      const range = selectionRange(anchor, target)
+      this.select(range.col, range.row, range.length)
+    }
+    const menuLabels = () => navigator.language?.toLowerCase().startsWith("zh")
+      ? { copy: "复制", paste: "粘贴", selectAll: "全选", quote: "引用", clear: "清除选择" }
+      : { copy: "Copy", paste: "Paste", selectAll: "Select all", quote: "Quote", clear: "Clear selection" }
+    const showMenu = (x, y) => {
+      closeMenu()
+      const labels = menuLabels()
+      const menu = document.createElement("div")
+      menu.className = "oc-terminal-menu"
+      menu.setAttribute("role", "menu")
+      menu.addEventListener("pointerdown", (event) => event.stopPropagation())
+      const item = (label, enabled, action) => {
+        const button = document.createElement("button")
+        button.type = "button"
+        button.textContent = label
+        button.disabled = !enabled
+        button.addEventListener("click", () => {
+          closeMenu()
+          action()
+        })
+        menu.appendChild(button)
+      }
+      item(labels.copy, this.hasSelection(), () => void writeClipboard(this.getSelection()))
+      item(labels.paste, true, () => void readClipboard().then((text) => text && this.paste(text)))
+      item(labels.selectAll, true, () => this.selectAll())
+      const quote = () => document.querySelector('[data-component="terminal-quote"] button:not([disabled])')
+      item(labels.quote, !!quote(), () => quote()?.click())
+      item(labels.clear, this.hasSelection(), () => this.clearSelection())
+      document.body.appendChild(menu)
+      const bounds = menu.getBoundingClientRect()
+      menu.style.left = Math.max(8, Math.min(x, window.innerWidth - bounds.width - 8)) + "px"
+      menu.style.top = Math.max(8, Math.min(y, window.innerHeight - bounds.height - 8)) + "px"
+      this.actionMenu = menu
+    }
+    listen(document, "pointerdown", (event) => {
+      if (!(event.target instanceof Node) || !this.actionMenu?.contains(event.target)) closeMenu()
+    }, true)
+    listen(window, "blur", closeMenu)
     const end = (event, canceled) => {
       const gesture = this.gesture
       if (!gesture || gesture.id !== event.pointerId) return
       stop(event)
+      clearTimeout(gesture.menuTimer)
+      clearTimeout(gesture.selectionTimer)
       this.gesture = undefined
       if (container.hasPointerCapture(event.pointerId)) container.releasePointerCapture(event.pointerId)
+      if (gesture.selecting) {
+        this.suppressClickUntil = performance.now() + 500
+        if (this.hasSelection()) showMenu(event.clientX, event.clientY - 12)
+        return
+      }
       if (gesture.dragging) {
         this.suppressClickUntil = performance.now() + 500
         gesture.samples.push({ time: event.timeStamp, y: event.clientY })
@@ -249,6 +336,20 @@ export class Terminal extends Xterm {
       const hadFocus = container.contains(document.activeElement)
       this.scrollRemainder = 0
       this.gesture = { id: event.pointerId, startX: event.clientX, startY: event.clientY, lastY: event.clientY, dragging: false, hadFocus, samples: [{ time: event.timeStamp, y: event.clientY }] }
+      if (this.hasSelection()) {
+        this.gesture.menuTimer = setTimeout(() => {
+          if (this.gesture?.id === event.pointerId && !this.gesture.dragging) showMenu(event.clientX, event.clientY - 12)
+        }, 520)
+      } else {
+        this.gesture.selectionTimer = setTimeout(() => {
+          const current = this.gesture
+          if (current?.id !== event.pointerId || current.dragging) return
+          current.selecting = true
+          current.anchor = cellAt(event.clientX, event.clientY)
+          this.clearSelection()
+          this.select(current.anchor.col, current.anchor.row, 1)
+        }, 350)
+      }
       container.setPointerCapture(event.pointerId)
     }, { capture: true, passive: false })
     listen(container, "pointermove", (event) => {
@@ -257,6 +358,13 @@ export class Terminal extends Xterm {
       stop(event)
       if (!gesture.dragging && Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) < 6) return
       gesture.dragging = true
+      clearTimeout(gesture.menuTimer)
+      clearTimeout(gesture.selectionTimer)
+      closeMenu()
+      if (gesture.selecting) {
+        selectBetween(gesture.anchor, cellAt(event.clientX, event.clientY))
+        return
+      }
       this.scrollPixels(gesture.lastY - event.clientY)
       gesture.lastY = event.clientY
       gesture.samples.push({ time: event.timeStamp, y: event.clientY })
@@ -270,6 +378,10 @@ export class Terminal extends Xterm {
     }, true)
     listen(container, "touchstart", (event) => {
       if (event.touches.length > 1) {
+        if (this.gesture) {
+          clearTimeout(this.gesture.menuTimer)
+          clearTimeout(this.gesture.selectionTimer)
+        }
         this.gesture = undefined
         this.stopFling()
       }
@@ -440,6 +552,8 @@ export class Terminal extends Xterm {
 
   dispose() {
     this.mobileDisposed = true
+    this.actionMenu?.remove()
+    this.actionMenu = undefined
     this.clearResizeAnchor()
     this.stopFling()
     cancelAnimationFrame(this.fitFrame)

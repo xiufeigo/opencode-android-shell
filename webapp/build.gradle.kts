@@ -60,9 +60,10 @@ android {
         // 74 官方 UI 升到 2.4.3，重放 Android 补丁并补齐 77 条新中文。
         // 75 手机 Home 改为常驻项目导航，项目内联展开会话并修复左上角重叠。
         // 76 修复 Shell 行内退出码在窄宽度被压缩成竖排的问题。
-        versionCode = 76
+        // 77 修复终端 Ctrl+C、终端长按选择菜单、Android 输入框回车换行、新建会话服务器选择及输入区滑动误触侧栏。
+        versionCode = 77
         // 保持正式包名和原 CI 签名，允许从 v2.0.8 原地升级。
-        versionName = "2.0.48"
+        versionName = "2.0.49"
     }
 
     signingConfigs {

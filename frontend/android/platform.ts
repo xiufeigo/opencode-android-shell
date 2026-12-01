@@ -12,6 +12,7 @@ type NativeChannel = {
 declare global {
   interface Window {
     __ocPlatform?: NativeChannel
+    __ocAndroidClipboard?: { read(): Promise<string>; write(text: string): Promise<unknown> }
   }
 }
 
@@ -21,6 +22,10 @@ export function createAndroidPlatform(web: Extract<Platform, { platform: "web" }
   const events = new EventTarget()
   native.onmessage = event => events.dispatchEvent(new MessageEvent("message", { data: event.data }))
   const request = createNativeRpc(native, events)
+  window.__ocAndroidClipboard = {
+    read: () => request<string>("readClipboardText"),
+    write: (text) => request("writeClipboardText", { text }),
+  }
   const fonts = createSystemFonts(() => request("listSystemFonts"), document.fonts, FontFace, indexedDB)
   return {
     ...web,
