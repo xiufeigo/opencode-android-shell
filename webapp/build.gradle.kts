@@ -61,9 +61,11 @@ android {
         // 75 手机 Home 改为常驻项目导航，项目内联展开会话并修复左上角重叠。
         // 76 修复 Shell 行内退出码在窄宽度被压缩成竖排的问题。
         // 77 修复终端 Ctrl+C、终端长按选择菜单、Android 输入框回车换行、新建会话服务器选择及输入区滑动误触侧栏。
-        versionCode = 77
+        // 78 v2.0.49 的发布构建失败：ui.patch 重复改了 upstream.patch 已改过的 terminal convertEol。
+        //    convertEol 只留在 upstream.patch，ui.patch 在其后仍能套上官方 v2.4.3。
+        versionCode = 78
         // 保持正式包名和原 CI 签名，允许从 v2.0.8 原地升级。
-        versionName = "2.0.49"
+        versionName = "2.0.50"
     }
 
     signingConfigs {
