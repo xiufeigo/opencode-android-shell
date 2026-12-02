@@ -4489,7 +4489,7 @@ index b540b90da5cc5c9368df5579ce3a278320a5786a..61bdc0cfa29672fcf0ad2f03a3e7af98
            layout.hide(key(id), target.session)
  
 diff --git a/packages/gui-plugins/src/terminal/terminal.tsx b/packages/gui-plugins/src/terminal/terminal.tsx
-index bfeb606b9a9693a717b2bd2c0892a11c017884f1..66cf6640c186ce64ea39e4df462a61eb776a5feb 100644
+index 247862a9bfe437c13962330e996fc742b99d9285..66cf6640c186ce64ea39e4df462a61eb776a5feb 100644
 --- a/packages/gui-plugins/src/terminal/terminal.tsx
 +++ b/packages/gui-plugins/src/terminal/terminal.tsx
 @@ -23,6 +23,7 @@ import type { TerminalProps } from "./props"
@@ -4500,15 +4500,6 @@ index bfeb606b9a9693a717b2bd2c0892a11c017884f1..66cf6640c186ce64ea39e4df462a61eb
  import { TerminalQuote } from "./quote"
  
  type TerminalColors = {
-@@ -456,7 +457,7 @@ export const Terminal = (props: TerminalProps) => {
-       fontSize: 14,
-       fontFamily: appearance.font("mono"),
-       allowTransparency: false,
--      convertEol: false,
-+      convertEol: true,
-       theme: terminalColors(),
-       scrollback: 10_000,
-       ghostty: loaded.ghostty,
 @@ -465,9 +466,22 @@ export const Terminal = (props: TerminalProps) => {
      handles.cleanups.push(() => t.dispose())
      setOptionIfSupported(t, "colorScheme", theme.mode() === "dark" ? "dark" : "light")
