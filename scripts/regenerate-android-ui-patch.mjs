@@ -18,13 +18,16 @@ function patchFiles(name) {
 }
 
 const files = [...new Set([...patchFiles("ui.patch"), ...extraFiles])]
+// upstream.patch also edits files that ui.patch does not. Materialize those paths
+// so the baseline apply has somewhere to land; only ui.patch paths are copied back.
+const baseline = [...new Set([...files, ...patchFiles("upstream.patch")])]
 const work = path.join(root, "_scratch_root/ui-patch-regeneration")
 fs.rmSync(work, { recursive: true, force: true })
 fs.mkdirSync(work, { recursive: true })
 
 const git = (args, cwd = work, options = {}) => execFileSync("git", args, { cwd, encoding: "utf8", ...options })
 
-for (const file of files) {
+for (const file of baseline) {
   let bytes
   try {
     bytes = execFileSync("git", ["-C", checkout, "show", `HEAD:${file}`], { encoding: null })
@@ -37,9 +40,16 @@ for (const file of files) {
   fs.writeFileSync(target, bytes)
 }
 
-git(["apply", path.join(root, "frontend/android/upstream.patch")])
+// Initialize first. `git apply` inside a subdirectory of this repository otherwise
+// resolves paths from the parent root and can skip the extracted tree entirely.
 git(["init", "-q"])
 git(["add", "-A"])
+git(["-c", "user.name=Devin", "-c", "user.email=devin@localhost", "commit", "-q", "-m", "clean upstream"])
+git(["apply", "--check", path.join(root, "frontend/android/upstream.patch")])
+git(["apply", path.join(root, "frontend/android/upstream.patch")])
+git(["add", "-A"])
+const applied = git(["diff", "--cached", "--stat"])
+assert.ok(applied.trim(), "upstream.patch did not change the UI patch baseline")
 git(["-c", "user.name=Devin", "-c", "user.email=devin@localhost", "commit", "-q", "-m", "upstream android base"])
 
 for (const file of files) {
