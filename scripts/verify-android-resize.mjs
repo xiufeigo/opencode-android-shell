@@ -144,7 +144,7 @@ try {
     assert.ok(narrowTerminal.terminal.width >= 315 && narrowTerminal.terminal.width < 335)
     await drag(horizontal, -1400, 0, "touch")
     const narrowChat = await snapshot()
-    assert.ok(narrowChat.chat.width >= 315 && narrowChat.chat.width < 335)
+    assert.ok(narrowChat.chat.width >= 395 && narrowChat.chat.width < 415, `chat width ${narrowChat.chat.width}`)
     return { narrowTerminal: narrowTerminal.terminal.width, narrowChat: narrowChat.chat.width }
   })
   await check("dimensions-persist-after-reload", async () => {

@@ -76,12 +76,12 @@ try {
   assert.equal(await page.evaluate(id => getComputedStyle(document.documentElement).getPropertyValue("--font-family-mono").includes(id), idB), true)
   const rightEdges = await page.evaluate(() => [
     "settings-color-scheme",
-    "settings-theme",
     "settings-ui-font",
     "settings-code-font",
     "settings-terminal-font",
   ].map(action => document.querySelector(`[data-action="${action}"] [data-component="select-v2"]`)?.getBoundingClientRect().right))
   assert.ok(rightEdges.every(value => value !== undefined) && Math.max(...rightEdges) - Math.min(...rightEdges) <= 1, JSON.stringify(rightEdges))
+  assert.equal(await page.locator('[data-action="settings-theme"][data-component="settings-theme-picker"]').count(), 1)
   const valueAlignments = await page.evaluate(() =>
     ["settings-ui-font", "settings-code-font", "settings-terminal-font"].map(action =>
       getComputedStyle(document.querySelector(`[data-action="${action}"] [data-slot="select-v2-value-text"]`)).textAlign,
