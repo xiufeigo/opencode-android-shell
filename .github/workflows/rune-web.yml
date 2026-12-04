@@ -1,0 +1,108 @@
+name: rune-web
+
+# Builds the pinned anomalyco/opencode-rune web bundle (upstream-rune.json is
+# the single authority for repo + commit + toolchain) and smoke-verifies it in
+# headless Chromium against an official @opencode/cli server. Heavier than the
+# APK pipeline (cold wasm32 release build), so it only runs when the pin or the
+# scripts change, on main, or on demand.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - upstream-rune.json
+      - scripts/rune-web/**
+      - .github/workflows/rune-web.yml
+  push:
+    branches: [main]
+    paths:
+      - upstream-rune.json
+      - scripts/rune-web/**
+      - .github/workflows/rune-web.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rune-web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-smoke:
+    # ubuntu-24.04: Playwright's supported LTS image (same pin as package.yml).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: scripts/rune-web/package-lock.json
+
+      # Rust 1.99.1 + wasm32 target, matching upstream-rune.json toolchain.
+      # The upstream checkout's rust-toolchain.toml resolves to the same
+      # channel when web.ps1 runs cargo inside it.
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install 1.99.1 --target wasm32-unknown-unknown
+          rustup default 1.99.1
+
+      # Caches, all restored before the first compile:
+      #   ~/.cargo            registry + git deps + cargo-installed binaries
+      #   ~/.rustup           the 1.99.1 toolchain itself
+      #   ~/.cache/seer       libghostty-vt build output AND the Zig
+      #                       toolchain + package cache it bootstraps
+      #                       (crates/terminal/build.rs; ~2.5 min cold)
+      #   _scratch/.../target the wasm32 release build cache
+      - name: Cache Rust and upstream build artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo
+            ~/.rustup
+            ~/.cache/seer
+            _scratch/rune-web/upstream/target
+          key: rune-web-${{ runner.os }}-${{ hashFiles('upstream-rune.json') }}
+          restore-keys: |
+            rune-web-${{ runner.os }}-
+
+      # wasm-bindgen-cli at the pinned version; --locked mirrors upstream CI.
+      - name: wasm-bindgen-cli
+        run: |
+          WBV=$(node -p "require('./upstream-rune.json').web.toolchain.wasmBindgen")
+          cargo install wasm-bindgen-cli --version "$WBV" --locked
+
+      - name: npm ci (verifier deps)
+        working-directory: scripts/rune-web
+        run: npm ci
+
+      - name: Playwright Chromium
+        working-directory: scripts/rune-web
+        run: npx playwright install --with-deps chromium
+
+      - name: Build pinned web bundle
+        run: node scripts/rune-web/build.mjs
+
+      - name: Unit tests
+        run: node --test scripts/rune-web/build.test.mjs
+
+      # Smoke lane: static-serve the staged bundle, spawn `opencode serve`
+      # (pinned @opencode/cli), drive headless Chromium to first frame.
+      - name: Verify first frame against official server
+        run: |
+          node scripts/rune-web/verify.mjs \
+            --evidence .devin/plans/evidence/RUNE-1/release-server.json \
+            --screenshot .devin/plans/evidence/RUNE-1/webgpu-frame.png
+
+      - name: Upload smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rune-web-smoke-${{ github.sha }}
+          path: .devin/plans/evidence/RUNE-1/
+          if-no-files-found: warn
+          retention-days: 14
