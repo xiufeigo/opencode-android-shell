@@ -106,7 +106,7 @@ class DirectConnectAuthBoundaryTest {
         assertTrue("StartupNavigationHost 必须执行 loadUrl", body.contains("loadUrl(url)"))
         assertTrue("Activity 必须把 launch 委托给 StartupNavigationHost", activitySrc.contains("startupNavigation.launch(uiOrigin)"))
         assertTrue("启动类型必须显式传给 Web UI", body.contains("ocStartup=") && body.contains("startupKindProvider()"))
-        assertTrue("通知启动必须分类为 notification", activitySrc.contains("isNotificationLaunch(intent) -> \"notification\""))
+        assertFalse("通知启动分类已随通知删除", activitySrc.contains("isNotificationLaunch"))
         assertFalse(
             "launch() 里不允许再出现回环代理（代理已删）",
             body.contains("LoopbackProxy"),
@@ -216,10 +216,10 @@ class DirectConnectAuthBoundaryTest {
     // ---- 3) 保留面回归：桥与默认地址仍在 -------------------------------------
 
     @Test
-    fun bridgeStillExposesSecretStoreBackendUrlForNotificationRoutes() {
-        assertTrue(
-            "通知点击回会话仍需要 KEY_BACKEND_URL（NotifierHost 路由由它推导）",
-            bridgeSrc.contains("SecretStore.KEY_BACKEND_URL"),
+    fun bridgeDoesNotReadTheServerUrl() {
+        assertFalse(
+            "通知路由已删除，桥不再读取后端地址",
+            bridgeSrc.contains("SecretStore.KEY_BACKEND_URL") || bridgeSrc.contains("NotifierHost"),
         )
     }
 

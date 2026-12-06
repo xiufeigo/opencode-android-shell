@@ -3,32 +3,6 @@
   "purpose": "Machine-checked contract inventory for host literals that cross a file or process boundary. Changing any value requires changing the producers, consumers, tests, and this inventory in the same reviewed unit.",
   "contracts": [
     {
-      "id": "notification-session-extra",
-      "kind": "intent-extra",
-      "value": "oc_session_id",
-      "owner": "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/NotifierHost.kt",
-      "participants": [
-        {
-          "path": "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/NotificationLaunchHost.kt",
-          "token": "NotifierHost.EXTRA_SESSION_ID"
-        }
-      ],
-      "notes": "Notification click intent carries the target session id verbatim."
-    },
-    {
-      "id": "notification-marker-extra",
-      "kind": "intent-extra",
-      "value": "oc_from_notification",
-      "owner": "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/NotifierHost.kt",
-      "participants": [
-        {
-          "path": "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/NotificationLaunchHost.kt",
-          "token": "NotifierHost.EXTRA_FROM_NOTIFICATION"
-        }
-      ],
-      "notes": "One-shot marker consumed and removed by the notification launch host."
-    },
-    {
       "id": "debug-eval-extra",
       "kind": "intent-extra",
       "value": "oc_debug_eval",

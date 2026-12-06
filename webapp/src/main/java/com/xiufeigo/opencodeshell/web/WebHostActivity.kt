@@ -2,23 +2,22 @@ package com.xiufeigo.opencodeshell.web
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
+import android.content.IntentFilter
 import android.content.res.Configuration
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.util.Log
 import android.view.KeyEvent
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import android.webkit.WebView
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
-import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.xiufeigo.opencodeshell.web.host.CameraPermissionHost
 import com.xiufeigo.opencodeshell.web.host.FileChooserHost
@@ -29,18 +28,13 @@ import com.xiufeigo.opencodeshell.web.host.BackgroundLifecycleHost
 import com.xiufeigo.opencodeshell.web.host.LegacyBridgeChannel
 import com.xiufeigo.opencodeshell.web.host.HostWebChromeClient
 import com.xiufeigo.opencodeshell.web.host.HostWebViewClient
-import com.xiufeigo.opencodeshell.web.host.ImeMode
 import com.xiufeigo.opencodeshell.web.host.InsetsHost
 import com.xiufeigo.opencodeshell.web.host.LocalUiOriginServer
-import com.xiufeigo.opencodeshell.web.host.NotifierHost
-import com.xiufeigo.opencodeshell.web.host.NotificationLaunchHost
-import com.xiufeigo.opencodeshell.web.host.NotificationPermissionHost
 import com.xiufeigo.opencodeshell.web.host.PerfMarks
 import com.xiufeigo.opencodeshell.web.host.RenderProcessRecoveryHost
-import com.xiufeigo.opencodeshell.web.host.RoundActivityTracker
+import com.xiufeigo.opencodeshell.web.host.RuneDiagnostic
 import com.xiufeigo.opencodeshell.web.host.StartupNavigationHost
 import com.xiufeigo.opencodeshell.web.host.StartupRecoveryHost
-import com.xiufeigo.opencodeshell.web.host.SurfaceColor
 import com.xiufeigo.opencodeshell.web.host.SystemUiThemeHost
 import com.xiufeigo.opencodeshell.web.host.SystemFontCatalog
 import com.xiufeigo.opencodeshell.web.host.WebHostBridge
@@ -50,15 +44,7 @@ import com.xiufeigo.opencodeshell.web.host.WebViewViewportFactory
 import com.xiufeigo.opencodeshell.web.host.WebHostEscapePolicy
 import com.xiufeigo.opencodeshell.web.host.WebOrigins
 import com.xiufeigo.opencodeshell.web.host.WebViewPreflight
-import org.json.JSONObject
 
-/**
- * APK 内的官方 UI 由 [LocalUiOriginServer] 提供，API 和终端直连用户选择的 OpenCode。
- * [WebViewAssetLoader] 仅提供启动失败时的诊断页。
- * - 边到边 + insets 交给 [InsetsHost] → CSS 变量 / JS 事件。
- * - 返回：页面关闭浮层、退出子页面或回首页；首页交回 Android 的默认返回行为。
- * 服务器凭据由官方 UI 管理。
- */
 class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
 
     companion object {
@@ -135,22 +121,14 @@ class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
     private val webViewBootstrap = WebViewBootstrapHost(
         legacyChannel = { legacyChannel },
         assetHost = ASSET_DOMAIN,
-        onFirstContent = { kind, atMs -> startupRecovery.onFirstContent(kind, atMs) },
     )
 
-    /** 供 [WebHostBridge.setKeepScreenOn] 在 JS 桥线程上访问的跟踪器。 */
-    override fun roundActivityTracker(): RoundActivityTracker = backgroundLifecycle.roundTracker
-
-    /** 页面桥读取的前台真值，由后台生命周期宿主统一维护。 */
-    override fun isForeground(): Boolean = backgroundLifecycle.isForeground()
-
-    /**
-     * D1：按当前"回合是否在进行"重新结算一次常亮 flag。
-     * 桥线程与主线程都会调它，自身保证切到主线程。
-     */
-    override fun applyKeepScreenOnState() {
-        backgroundLifecycle.applyKeepScreenOnState()
+    private val screenWatch = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (::backgroundLifecycle.isInitialized) backgroundLifecycle.applyKeepScreenOnState()
+        }
     }
+    private var screenWatchRegistered = false
 
     // ---- G1：WebView 版本前置检查 + 首屏看门狗 -----------------------------
     private val startupRecovery = StartupRecoveryHost(
@@ -164,11 +142,7 @@ class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
         startupRecovery = startupRecovery,
         restoredUrlProvider = { restoredUrlOrNull },
         startupKindProvider = {
-            when {
-                notificationLaunchHost.isNotificationLaunch(intent) -> "notification"
-                intent?.action == Intent.ACTION_VIEW -> "deepLink"
-                else -> "launcher"
-            }
+            if (intent?.action == Intent.ACTION_VIEW) "deepLink" else "launcher"
         },
         loadUrl = { url -> webView.loadUrl(url) },
     )
@@ -186,31 +160,12 @@ class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
         launch(bootUrl())
     }
 
-    /** 桥从 `oc-preflight.js` 收到首屏内容信号 ⇒ 解除看门狗。 */
-    override fun onFirstContent(kind: String?, atMs: Long?) {
-        startupRecovery.onFirstContent(kind, atMs)
-    }
-
-    override val imeModeName: String
-        get() = (if (::insets.isInitialized) insets.imeMode else ImeMode.DEFAULT).name.lowercase()
-
-    // ---- 通知权限（必须在 Activity STARTED 之前注册 launcher） --------------
-    private val notificationPermissionHost: NotificationPermissionHost = NotificationPermissionHost(
-        context = this,
-        isForeground = { isForeground() },
-        requestRuntimePermission = { notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) },
-        evaluateJs = { js -> evaluateJs(js) },
-    )
-
-    private val notificationLaunchHost = NotificationLaunchHost(
-        webViewProvider = { if (::webView.isInitialized) webView else null },
-        bridgeProvider = { bridge },
-    )
-
-    private val notificationPermission: ActivityResultLauncher<String> = registerForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        notificationPermissionHost.onPermissionResult(granted)
+    override fun onRuneDiagnostic(diagnostic: RuneDiagnostic) {
+        when (diagnostic) {
+            is RuneDiagnostic.Present -> startupRecovery.onFirstContent(RuneDiagnostic.PRESENT, diagnostic.atMs)
+            is RuneDiagnostic.Stage -> Log.i(TAG, "rune stage name=${diagnostic.name} atMs=${diagnostic.atMs}")
+            is RuneDiagnostic.PageError -> Log.w(TAG, "rune page error name=${diagnostic.name}")
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -233,16 +188,12 @@ class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
             webViewProvider = { if (::webView.isInitialized) webView else null },
             evaluateJs = { js -> evaluateJs(js) },
             refreshInsets = { if (::insets.isInitialized) insets.refresh() },
+            screenInteractive = { screenIsInteractive() },
         )
+        watchScreen()
 
-        bridge = WebHostBridge(
-            context = this,
-            host = this,
-            assetHost = ASSET_DOMAIN,
-            notificationTarget = WebHostActivity::class.java,
-        )
+        bridge = WebHostBridge(host = this)
         fileChooser = FileChooserHost(this)
-        NotifierHost.ensureChannels(this)
         PerfMarks.mark("B.helpersReady")
 
         // UX11：官方前端由 App 自带（assets/www/ui），本机 http 静态来源只服务 UI 资源。
@@ -261,7 +212,6 @@ class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
         setupWebViewAndLoad()
 
         BackNavigationHost(this) { webView }.install()
-        consumeNotificationIntent(intent)
         consumeDebugEval(intent)
         PerfMarks.mark("G.onCreate.exit")
     }
@@ -280,7 +230,6 @@ class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
      * ⚠️ 这里**只**放「与 WebView 实例强绑定」的东西：
      * - `bridge` / `fileChooser` 是 Activity 级依赖，`localUiServer` 由进程统一持有。
      *   渲染重建时复用它们，所以它们不在本方法里。
-     *   这也保证了重建后 `window.__ocAndroid` 的桥名与注入通道与首次启动完全一致。
      * - `BackNavigationHost.install()` 只在 [onCreate] 调一次：它注册的是
      *   `onBackPressedDispatcher` 回调（注册两次会多挂一个 callback），而回调体
      *   读的是 `webView` **字段**，重建后自动指向新实例。
@@ -304,7 +253,7 @@ class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
             platformHost.install(webView)
         }
         PerfMarks.mark("D.settingsConfigured")
-        webViewBootstrap.installDocumentStartScripts(webView)
+        webViewBootstrap.installDocumentStartScripts(webView, runeBootstrapSource())
         PerfMarks.mark("E.facadeInstalled")
         // G1：版本读数必须在 [launch] 之前拿到 —— 前置检查要靠它决定加载官方 UI 还是诊断页。
         startupRecovery.readWebViewVersion()
@@ -324,7 +273,7 @@ class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
         webView.setDownloadListener { url, _, _, _, _ -> openExternalLink(url) }
 
         // insets 绑在实例上（InsetsHost 持 WebView 引用），所以重建时必须重挂一个。
-        insets = InsetsHost(window, webView) { payload -> pushInsets(payload) }
+        insets = InsetsHost(window, webView) { systemUiTheme.applySystemBarTheme() }
         PerfMarks.mark("F.insetsReady")
 
         if (diagnostic == null) launch(bootUrl()) else startupRecovery.showDiagnostic(diagnostic.first, diagnostic.second)
@@ -370,16 +319,7 @@ class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
      * v2.0.25 真机（Android 平板 + 物理键盘）：终端里按 ESC 退不出 Vim 的插入模式，
      * 反而整页跳回首页。原因是部分 OEM 键盘把 ESC 报成 `KEYCODE_BACK`，而
      * `ComponentActivity.dispatchKeyEvent` 会把 `KEYCODE_BACK` 交给
-     * `onBackPressedDispatcher` ⇒ 命中 [BackNavigationHost] ⇒
-     * `window.__ocAndroid.onBack()` ⇒ `frontend/android/back.ts` 的 `navigate("/")`。
-     *
-     * 三条路互不干扰：
-     * 1. **真 ESC**（`KEYCODE_ESCAPE`）：原样 `super.dispatchKeyEvent` 交给
-     *    WebView（xterm / Vim / OpenCode 自己的快捷键）。宿主**不消费**、不 finish。
-     * 2. **被报成 BACK 的物理 ESC**：来源是键盘、且不是系统合成的虚拟硬键 ⇒
-     *    还原成 `KEYCODE_ESCAPE` 再交给 WebView（见 [WebHostEscapePolicy]）。
-     * 3. **导航栏 / 手势返回**：不是虚拟硬键就是压根不是 KeyEvent ⇒ 继续走
-     *    [BackNavigationHost] → `__ocAndroid.onBack()` 的老路，行为不变。
+     * `onBackPressedDispatcher`。
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // 1) 真 ESC：交给 WebView，宿主不消费。
@@ -397,44 +337,10 @@ class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
         return super.dispatchKeyEvent(event)
     }
 
-    // ---- insets → 页面 ----------------------------------------------------
-    private fun pushInsets(payload: JSONObject) {
-        val json = payload.toString()
-        evaluateJs("window.__ocAndroid && window.__ocAndroid.applyInsets($json);")
-        systemUiTheme.applySystemBarTheme()
-    }
-
-    /** 系统栏图标明暗跟随页面 `data-color-scheme`（页面用 reportTheme 报上来）。 */
-    override fun applyPageTheme(dark: Boolean) {
-        systemUiTheme.applyPageTheme(dark)
-    }
-
-    /** 页面报上来的表面底色 → 视口压矮后露出的条带（见 InsetsHost.setSurfaceColor）。 */
-    override fun applySurfaceColor(css: String?) {
-        if (!::insets.isInitialized) return
-        val color = SurfaceColor.parse(css) ?: return
-        insets.setSurfaceColor(color)
-    }
-
-    override fun setImeMode(mode: ImeMode) {
-        if (!::insets.isInitialized) return
-        insets.setImeMode(mode)
-    }
-
-    // ---- 通知 ------------------------------------------------------------
-    override fun requestNotificationPermission() {
-        notificationPermissionHost.requestNotificationPermission()
-    }
-
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        consumeNotificationIntent(intent)
         consumeDebugEval(intent)
-    }
-
-    private fun consumeNotificationIntent(intent: Intent?) {
-        notificationLaunchHost.consume(intent)
     }
 
     // ---- BR1 验收用调试注入（仅 DEBUG 构建） ------------------------------
@@ -451,7 +357,7 @@ class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
         runOnUiThread { action() }
     }
 
-    override fun evaluateJs(js: String) {
+    private fun evaluateJs(js: String) {
         if (!::webView.isInitialized) return
         runCatching { webView.evaluateJavascript(js, null) }
             .onFailure { Log.w(TAG, "evaluateJavascript failed", it) }
@@ -464,29 +370,6 @@ class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
         }
     }
 
-    /**
-     * UX4 · 深浅色配置变更（`uiMode` 在 manifest 的 configChanges 里 ⇒ Activity 不重建，
-     * 配置直接投递到这里）。
-     *
-     * 改前**没有这个 override**：系统切深/浅色后宿主侧所有派生状态
-     * （`--oc-scheme` / `colorScheme` CSS 变量、系统栏图标明暗兜底）都停留在
-     * 旧值 —— [InsetsHost.publish] 只在 payload 变化时通知，而 insets 读数本身
-     * 没变（状态栏高度不会因为深浅色变化），所以 scheme 翻转**不会**触发重发；
-     * 页面主题本身靠 WebView 的 `prefers-color-scheme` 自动跟随（上游
-     * `context.tsx` 监听其 change 事件），但宿主自己手里这份"系统深浅色"
-     * 不复查就一直 stale。
-     *
-     * 这里做三件事：
-     *  1. `super` 交给 AppCompat 走 DayNight 主题的标准处理；
-     *  2. `insets.refresh()` 重推一次 payload —— `dark`/`scheme` 字段已翻转，
-     *     去重比较会通过，页面侧 `applyInsets` 拿到新 `--oc-scheme`；
-     *  3. 清掉 `pageReportedDark`：它是**页面某次**上报的快照，深浅色切换后
-     *     必须让 SystemUiThemeHost 的兜底重新读当前 `uiMode`，
-     *     等页面下一次 reportTheme 再精确跟随（页面若不再上报，兜底也正确）。
-     *
-     * 安全的重入性：`onResume` 本来就会 `insets.refresh()`，重复 refresh
-     * 只会被 payload 去重挡掉，不会重复打扰页面。
-     */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         systemUiTheme.onConfigurationChanged()
@@ -495,28 +378,6 @@ class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
     override fun onPause() {
         super.onPause()
         backgroundLifecycle.onPause()
-    }
-
-    /**
-     * P7 · **首次观测到回合开始且在前台时，主动申请 `POST_NOTIFICATIONS`**。
-     *
-     * ## 为什么必须由宿主主动做（P6 判定的 D1 死锁）
-     *
-     * 上游唯一的申请点是 notify 闸门里的 `Notification.requestPermission()`
-     * （`index-D2r3WEwY.js` 原文见报告 §0.3），而闸门**只挂终态帧**；终态帧要靠
-     * 事件流活着才能到；事件流活着又需要权限先 granted 才能在后台投出通知 ——
-     * 三者互相等待。P7 用 1a 打断了"终帧必丢"，再用这里打断"闸门从不评估"，
-     * **死锁双向拆解**。
-     *
-     * 为什么选「用户刚发消息」这个时机：弹窗落在**用户刚发起一次交互**的上下文里，
-     * 比"启动即弹"合理得多（后者既突兀又与用户心智无关）。
-     *
-     * 复用既有链：[requestNotificationPermission] → 同一个 `notificationPermission`
-     * launcher（:238）→ 同一个结果回调（打日志 + 派 `oc:notifyPerm`）。**没有新造申请链。**
-     * 上游闸门里那条 `requestPermission()` 路径保持不变（shim 会短路成 granted）。
-     */
-    override fun requestNotificationPermissionOnRoundStart() {
-        notificationPermissionHost.requestNotificationPermissionOnRoundStart()
     }
 
     override fun onResume() {
@@ -530,7 +391,6 @@ class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
         if (::platformHost.isInitialized) platformHost.close()
         if (!::webView.isInitialized) return
         startupRecovery.cancel()
-        backgroundLifecycle.onWebViewDisposed()
         webView.removeJavascriptInterface(WebHostBridge.INJECT_NAME)
         (webView.parent as? ViewGroup)?.removeView(webView)
         webView.destroy()
@@ -538,9 +398,11 @@ class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
 
     override fun onDestroy() {
         if (::fileChooser.isInitialized) fileChooser.close()
-        // P6：销毁时也清一次（窗口虽马上就没了，但 flag 泄漏会在 `onSaveInstanceState`
-        // 重建路径上被观察到；清掉是零成本的）。
-        backgroundLifecycle.onDestroy()
+        if (screenWatchRegistered) {
+            unregisterReceiver(screenWatch)
+            screenWatchRegistered = false
+        }
+        if (::backgroundLifecycle.isInitialized) backgroundLifecycle.onDestroy()
         disposeWebView()
         super.onDestroy()
     }
@@ -552,8 +414,6 @@ class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
             insets.replay()
             Log.i(TAG, "insets replayed after page finish: $url")
         }
-        // 页面每次加载完成都会重装 Notification 垫片，必须按宿主真值重推权限。
-        notificationPermissionHost.pushNotificationPermission()
         val dark = (view.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
         if (dark) {
@@ -585,6 +445,26 @@ class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
      */
     private fun isTrustedWebOrigin(origin: String): Boolean {
         return localUiServer.boundPort != null && WebOrigins.sameOrigin(LocalUiOriginServer.origin(), origin)
+    }
+
+    private fun runeBootstrapSource(): String =
+        assets.open("rune-bootstrap.js").bufferedReader().use { it.readText() }
+
+    private fun screenIsInteractive(): Boolean {
+        val power = getSystemService(PowerManager::class.java) ?: return true
+        return power.isInteractive
+    }
+
+    private fun watchScreen() {
+        val filter = IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(screenWatch, filter, RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(screenWatch, filter)
+        }
+        screenWatchRegistered = true
     }
 
 }

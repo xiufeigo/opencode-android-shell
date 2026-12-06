@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- 通知：运行时申请（Android 13+）+ 回合完成后的 postMessage -->
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-
     <!--
       WebView 加载后端 http 地址、收 SSE/EventSource、跑 WebSocket（终端）
       都需要 INTERNET。注意这**只**开网络能力，明文范围仍由
