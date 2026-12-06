@@ -133,9 +133,9 @@ class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
     )
 
     private val webViewBootstrap = WebViewBootstrapHost(
-        context = this,
         legacyChannel = { legacyChannel },
         assetHost = ASSET_DOMAIN,
+        onFirstContent = { kind, atMs -> startupRecovery.onFirstContent(kind, atMs) },
     )
 
     /** 供 [WebHostBridge.setKeepScreenOn] 在 JS 桥线程上访问的跟踪器。 */
