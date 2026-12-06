@@ -14,7 +14,7 @@ Android 壳迁移到 rune web 形态后，APK 内嵌的 UI 不再是对官方 Op
 
 ## 决策
 
-1. `upstream-rune.json` 是 rune web 上游的唯一权威来源：仓库地址、dev commit（当前 `89fc19b5`）、web 构建脚本、必需文件清单、哈希文件清单与工具链期望（Node、Rust 1.99.1、wasm32 target、wasm-bindgen 0.2.129）。schema 严格校验，字段不认不收。
+1. `upstream-rune.json` 是 rune web 上游的唯一权威来源。仓库地址、commit、构建脚本、必需文件、哈希文件和工具链都在该文件里。schema 严格校验，字段不认不收。文档不复制这些会变的值。
 2. APK 内嵌 rune web 静态包（`apps/web` 构建产物），不内嵌服务端；用户在壳内填写并连接自己的 OpenCode v2 服务地址。
 3. 与官方 `@opencode/cli` **v2.4.3** 的兼容是硬门槛：`scripts/rune-web/verify.mjs` 用官方二进制起真实 `opencode serve`，在无头 Chromium 中打开内嵌包并要求出现第一帧（`runepresent` / `web.first.presented`），任何 pageerror 或 console error 即失败。
 4. 上游以 commit 精确钉死；本地缓存 checkout 脏或缺 commit 一律拒绝，绝不自动清理覆盖。每次构建产物写 `opencode-build.json`（逐文件字节数 + SHA-256 + 总字节），verify 先重算哈希再开浏览器，篡改即拒。
