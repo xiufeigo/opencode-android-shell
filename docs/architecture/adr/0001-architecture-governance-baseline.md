@@ -4,7 +4,7 @@
 
 ## 状态
 
-已接受，作为本轮治理的工作约束。
+部分被 [ADR 0002](0002-rune-web-upstream.md) 取代。下面第 2、3 条以 ADR 0002 为准。其余约束仍然有效。
 
 ## 背景
 
@@ -13,8 +13,8 @@
 ## 决策
 
 1. 以当前真实产品形态为重构目标，不恢复旧原生壳、旧 gateway 或 Ghostty 终端路线。
-2. `frontend/android/upstream.json` 是上游 UI 版本唯一权威来源；`webapp/build.gradle.kts` 是 Android 版本和包名唯一权威来源。
-3. `webapp/src/main/assets/www/ui/` 与 `oc-terminal.js` 是生成产物。生成产物可以提交，但必须能由唯一源码重建并被 CI 校验。
+2. UI pin 的权威来源已改为 `upstream-rune.json`。见 ADR 0002。`webapp/build.gradle.kts` 仍是 Android 版本和包名的权威来源。
+3. `webapp/src/main/assets/www/ui/` 是 rune web 生成产物。它可以提交，并由 `scripts/rune-web/build.mjs` 重建。`oc-terminal.js` 已删除。
 4. Android 宿主入口层可以编排能力模块；能力模块不得反向依赖入口具体类。
 5. 删除死代码优先于增加兼容层。只有在存在真实调用方、外部契约或明确产品兼容承诺时才保留兼容实现。
 6. 行为验证优先于源码字符串绊线。确实不能行为化的资产约束可以保留，但必须集中、命名清晰并不阻碍死代码删除。
@@ -23,7 +23,7 @@
 
 - 不改变 APK applicationId、签名证书、versionCode/versionName 的发布语义。
 - 不改变 OpenCode v2 服务协议、服务器浏览器 RPC 的外部兼容语义或用户本地存储数据含义。
-- 不手改上游 UI 生成产物；上游行为变化只能通过 pin、patch、覆盖源码和构建脚本。
+- 不手改 rune web 生成产物。上游行为变化通过更新 `upstream-rune.json` 并重建静态包完成。
 - 本机签名按 `AGENTS.md` 使用用户指定密钥，凭据只传给本次构建进程。
 
 ## 后果

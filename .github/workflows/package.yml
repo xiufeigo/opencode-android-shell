@@ -20,19 +20,11 @@ jobs:
       - name: Check architecture boundaries
         run: node scripts/check-architecture.mjs
 
-      # The web app loads `assets/www/oc-terminal.js`, a bundle of
-      # frontend/terminal/terminal.js. Build it from the lockfile below and
-      # prove the committed bundle is in sync, so a source-only change can
-      # never ship a stale terminal.
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: frontend/terminal/package-lock.json
-
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.4.4"
+          cache-dependency-path: plugins/server-browser/package-lock.json
 
       - uses: actions/setup-java@v4
         with:
@@ -70,14 +62,8 @@ jobs:
           keytool -list -v -keystore .ci-debug.keystore \
             -storepass "$ANDROID_DEBUG_STORE_PASSWORD" 2>/dev/null | grep -E "Alias name|SHA256" || true
 
-      # Locked install (npm ci, never `npm install`) + build of the mobile
-      # terminal bundle from source.
-      - name: Build embedded UI assets
-        working-directory: frontend/terminal
-        run: |
-          npm ci
-          npm test
-          npm run build
+      - name: Test the rune bundle contract
+        run: node --test scripts/rune-web/build.test.mjs scripts/package-workflow.test.mjs
 
       - name: Test and build the server browser plugin
         working-directory: plugins/server-browser
@@ -88,32 +74,11 @@ jobs:
           npm run typecheck
           npm run build
 
-      - name: Build pinned official OpenCode UI
+      - name: Stage rune web and server plugin distributions
+        run: node scripts/stage-distribution.mjs
+
+      - name: Zip staged distributions
         run: |
-          node --test frontend/android/*.test.mjs
-          node frontend/android/build.mjs
-
-      # Guard: the committed bundle must be byte-identical to what the source
-      # produces. A developer who edits terminal.js but forgets to rebuild
-      # ships the old terminal, and the unit tests below would still pass
-      # against the stale file.
-      - name: Verify committed UI assets match the source
-        run: |
-          git ls-files --error-unmatch -- webapp/src/main/assets/www/oc-terminal.js
-          git diff --exit-code --stat -- webapp/src/main/assets/www/oc-terminal.js
-          git diff --exit-code --stat -- webapp/src/main/assets/www/ui
-          test -z "$(git ls-files --others --exclude-standard -- webapp/src/main/assets/www/ui)"
-
-      - name: Verify Android Back with packaged phone and tablet UI
-        run: node scripts/verify-android-back.mjs
-
-      - name: Verify provider icons in the packaged UI
-        run: node scripts/verify-provider-icons.mjs
-
-      - name: Build shared Web client and stage plugin distributions
-        run: |
-          node frontend/android/build.mjs --web
-          node scripts/stage-distribution.mjs
           for folder in dist/stage/*; do
             archive="$GITHUB_WORKSPACE/dist/$(basename "$folder").zip"
             (cd "$folder" && zip -rq "$archive" .)
@@ -180,7 +145,7 @@ jobs:
 
       # Release is the distribution store. Avoid duplicating the same packages
       # in Actions storage, whose quota can block an otherwise verified release.
-      - name: Publish APK, server plugin and Web client to GitHub Release
+      - name: Publish APK, rune web and server plugin to GitHub Release
         if: inputs.publish
         uses: softprops/action-gh-release@v2
         with:
@@ -190,5 +155,9 @@ jobs:
             dist/SHA256SUMS
           name: OpenCode ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
+          body: |
+            The APK bundles the rune web UI pinned by upstream-rune.json at this tag.
+            The rune web zip is that same static folder. The server plugin zip stays a server-side tool.
+            Signing uses the existing release certificate.
           draft: false
           prerelease: false

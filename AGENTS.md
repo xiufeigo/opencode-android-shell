@@ -1,3 +1,7 @@
+# UI 权威
+
+`upstream-rune.json` 是 APK 内 rune web 的唯一权威来源。仓库、commit 和工具链以该文件为准。README 和文档不复制这些会变的值。
+
 # 本地 Android 签名
 
 用户指定本机打包使用以下文件：
