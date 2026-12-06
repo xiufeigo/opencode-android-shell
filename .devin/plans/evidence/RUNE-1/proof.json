@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "task": "RUNE-1",
+  "codeHead": "b42a23f93ecd2a08a6ca73ac5206f2bd2fa07db8",
+  "base": "852912d4d10ef3231c77781f7f9341a31ecff7de",
+  "pin": {
+    "repository": "https://github.com/anomalyco/opencode-rune",
+    "commit": "89fc19b52c2587c901cc310f6d86aa3f0e45eebc",
+    "devTip": "d6e239a9c3238263fa2a1f62b988817499c9a004",
+    "devAheadBy": 105,
+    "moved": false
+  },
+  "host": "ubuntu-24.04 x86_64, 4 cores, Bun removed from PATH for every rune-web command",
+  "steps": [
+    {
+      "step": 1,
+      "command": "node --test scripts/rune-web/build.test.mjs",
+      "exit": 0,
+      "result": "9 tests, 9 pass: missing pin, dirty checkout, non-git dir, missing pinned commit, staging without app_bg.wasm, SHA-256 recomputed against opencode-build.json",
+      "artifact": "/opt/cursor/artifacts/rune-1/step1-unit-tests.log"
+    },
+    {
+      "step": 2,
+      "command": "apt-get install powershell; toolchain version probe",
+      "exit": 0,
+      "result": "node v22.23.4, pwsh 7.7.0, rustc 1.99.1 + wasm32-unknown-unknown, wasm-bindgen 0.2.129 (matches Cargo.lock), Zig 0.17.0 bootstrapped by crates/terminal/build.rs, opencode v2.4.3, playwright 1.65.1 chromium 159.0.8154.6",
+      "artifact": "/opt/cursor/artifacts/rune-1/step2-toolchain.log"
+    },
+    {
+      "step": 3,
+      "command": "node scripts/rune-web/build.mjs",
+      "exit": 0,
+      "result": "cold: clone + cargo release + wasm-bindgen + web steps in 506 s (04:13:12Z to 04:21:38Z)",
+      "appBgWasmBytes": 44078577,
+      "appBgWasmSha256": "f8dae83747277b32316c0a5aef008e29dbe04d25a0b6d501853e34a3def2b68f",
+      "manifestFiles": 224,
+      "manifestBytes": 77029817,
+      "stagingDuSb": 77064773,
+      "artifact": "/opt/cursor/artifacts/rune-1/step3-build-cold.log"
+    },
+    {
+      "step": 4,
+      "command": "npm ci (scripts/rune-web) && node scripts/rune-web/verify.mjs --evidence .devin/plans/evidence/RUNE-1/release-server.json",
+      "exit": 0,
+      "result": "official @opencode/cli 2.4.3 spawned, /api/info 200 version 2.4.3, web.first.presented at 711.5 ms, 0 page or console errors",
+      "firstRunAtBase": "exit 1, page.evaluate: Target crashed. chromium-headless-shell 159 segfaults in the page's wasm warming workers; full Chromium 159 and Chrome 157 present. Fixed in 676deef5 by launching Playwright channel chromium.",
+      "evidence": ".devin/plans/evidence/RUNE-1/release-server.json",
+      "artifact": "/opt/cursor/artifacts/rune-1/step4-verify.log"
+    },
+    {
+      "step": 5,
+      "command": "node scripts/rune-web/build.mjs (x3, warm cache)",
+      "exit": 0,
+      "wallSeconds": [103.0, 102.3, 101.6],
+      "medianSeconds": 102.3,
+      "stagingDuSb": 77064773,
+      "gates": { "stagingMaxBytes": 90000000, "warmMedianMaxSeconds": 900, "pass": true },
+      "limiter": "single-core Brotli quality 11 in upstream web.ps1: about 95 s of each run, 74.5 s of it on app_bg.wasm alone; cargo, wasm-bindgen and warming finish in 6.4 s",
+      "artifact": "/opt/cursor/artifacts/rune-1/step5-build-warm-{1,2,3}.log, step5-limiter-brotli.log"
+    },
+    {
+      "step": 6,
+      "command": "node frontend/android/build.mjs (main 6445f110, x3 warm) && du -sb webapp/src/main/assets/www/ui",
+      "exit": 0,
+      "wallSeconds": [15.5, 15.7, 15.1],
+      "medianSeconds": 15.5,
+      "assetsDuSb": 92255967,
+      "result": "rebuild reproduces the committed assets byte for byte (git status clean). The plan figure 87665220 matches none of the last 40 commits that touched the folder.",
+      "artifact": "/opt/cursor/artifacts/rune-1/step6-baseline-{cold,warm-1,warm-2,warm-3}.log, step6-baseline-assets-committed.log"
+    },
+    {
+      "step": 7,
+      "command": "flip byte 1000000 of app_bg.wasm; node scripts/rune-web/verify.mjs; restore",
+      "exit": 1,
+      "result": "manifest mismatch: app_bg.wasm sha256 expected=f8dae837... actual=0483c629...; restored file has 0 mismatches",
+      "artifact": "/opt/cursor/artifacts/rune-1/step7-corrupt-wasm.log"
+    },
+    {
+      "step": 8,
+      "command": "node scripts/rune-web/verify.mjs --cpu-first --evidence .devin/plans/evidence/RUNE-1/cpu-first.json",
+      "exit": 0,
+      "result": "web.first.presented exists at 738.7 ms, no web.gpu marks, 0 errors",
+      "evidence": ".devin/plans/evidence/RUNE-1/cpu-first.json",
+      "artifact": "/opt/cursor/artifacts/rune-1/step8-verify-cpu-first.log"
+    },
+    {
+      "step": 9,
+      "command": ".github/workflows/rune-web.yml windows-build job",
+      "result": "added; BLOCKED until a Windows build log exists"
+    }
+  ],
+  "notRun": [
+    "Windows build: no Windows host here; the windows-build CI job is the lane",
+    "GPU-backed WebGPU first frame: no GPU; the default run fell back to the CPU canvas (web.gpu.failed)",
+    "Android emulator and device lanes: not RUNE-1"
+  ]
+}
