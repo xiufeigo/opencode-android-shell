@@ -64,9 +64,10 @@ android {
         // 78 v2.0.49 的发布构建失败：ui.patch 重复改了 upstream.patch 已改过的 terminal convertEol。
         //    convertEol 只留在 upstream.patch，ui.patch 在其后仍能套上官方 v2.4.3。
         // 79 官方 UI 升到 2.4.4，重放 Android 补丁并补齐 161 条新中文。
-        versionCode = 79
+        // 80 内置官方 rune web 包（upstream-rune.json 钉的提交），WebView 下限升到 137（JSPI）。
+        versionCode = 80
         // 保持正式包名和原 CI 签名，允许从 v2.0.8 原地升级。
-        versionName = "2.0.51"
+        versionName = "3.0.0"
     }
 
     signingConfigs {
