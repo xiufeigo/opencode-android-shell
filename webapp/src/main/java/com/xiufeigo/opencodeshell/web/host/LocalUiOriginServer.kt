@@ -69,7 +69,7 @@ class LocalUiOriginServer(
          */
         const val DEFAULT_PORT = 4173
 
-        /** assets 内的根目录（官方前端产物由 `_upstream/packages/app` 的 `vite build` 产出）。 */
+        /** assets 内的根目录（`scripts/rune-web/build.mjs --stage-android` 写入的官方 rune web 产物）。 */
         const val ASSET_ROOT = "www/ui"
 
         /** 页面来源。宿主启动链加载它。 */
@@ -89,7 +89,7 @@ class LocalUiOriginServer(
             }
         }
 
-        private fun contentTypeOf(path: String): String = when {
+        internal fun contentTypeOf(path: String): String = when {
             path.endsWith(".html") -> "text/html; charset=utf-8"
             path.endsWith(".js") || path.endsWith(".mjs") -> "text/javascript; charset=utf-8"
             path.endsWith(".css") -> "text/css; charset=utf-8"
@@ -101,7 +101,10 @@ class LocalUiOriginServer(
             path.endsWith(".woff2") -> "font/woff2"
             path.endsWith(".woff") -> "font/woff"
             path.endsWith(".ttf") -> "font/ttf"
+            path.endsWith(".otf") -> "font/otf"
+            // WebAssembly.compileStreaming rejects any other type, parameters included.
             path.endsWith(".wasm") -> "application/wasm"
+            path.endsWith(".aff") || path.endsWith(".dic") -> "application/octet-stream"
             path.endsWith(".txt") -> "text/plain; charset=utf-8"
             path.endsWith(".xml") -> "application/xml; charset=utf-8"
             else -> "application/octet-stream"
@@ -224,11 +227,6 @@ class LocalUiOriginServer(
      */
     private fun readAsset(path: String): Hit? {
         val normalized = LocalUiRoutePolicy.normalize(path)
-        // The pinned source imports the Android terminal by this stable URL.
-        if (normalized == "/oc-terminal.js") {
-            val bytes = assets.open("www/oc-terminal.js").use { it.readBytes() }
-            return Hit("/oc-terminal.js", bytes)
-        }
         val clean = LocalUiRoutePolicy.toDiskPath(normalized)
         val resolved = if (clean == "/") "/index.html" else clean
         val assetPath = "$ASSET_ROOT/${resolved.removePrefix("/")}"

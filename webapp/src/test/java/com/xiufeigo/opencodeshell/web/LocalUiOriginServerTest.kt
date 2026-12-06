@@ -22,7 +22,7 @@ import java.net.Socket
  *
  * ## 形态
  *
- * 官方前端由 `_upstream/packages/app` 的 `vite build` 产出后打进
+ * 官方 rune web 包由 `scripts/rune-web/build.mjs --stage-android` 打进
  * `webapp/src/main/assets/www/ui/`，由 [com.xiufeigo.opencodeshell.web.host.LocalUiOriginServer]
  * 从 `http://127.0.0.1:4173` 提供。页面协议恒为 `http:` ⇒ 上游
  * `servers/connect/browser.ts:4` 的混合内容短路生效 ⇒ 同一页可同时添加
@@ -36,50 +36,21 @@ class LocalUiOriginServerTest {
     private val activitySrc: String
         get() = TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/WebHostActivity.kt")
 
-    private val indexHtml: String
-        get() = TestSource.read("src/main/assets/www/ui/index.html")
-
-    // ---- 1) 官方前端确实被"自带"进来了 ---------------------------------------
+    // ---- 1) 官方 rune 包确实被"自带"进来，并按正确类型提供 ---------------------
 
     @Test
-    fun officialFrontendIsBundledInAssets() {
-        val uiRoot = File("src/main/assets/www/ui")
-        assertTrue("官方前端必须打进 assets/www/ui/（自带，不是由某台服务器提供）", uiRoot.isDirectory)
-
-        // 官方前端入口：vite 产物的 index.html。
-        assertTrue("官方前端标题缺失", Regex("<title\\b[^>]*>OpenCode</title>").containsMatchIn(indexHtml))
-        assertTrue("官方前端入口脚本缺失", indexHtml.contains("src=\"/_assets/"))
-
-        // SPA 的 JS 产物目录必须一起进来，否则页面起来是空白。
-        // ⚠️ 磁盘目录名是 `oa/` 而不是官方的 `_assets/`：AGP 资源合并会丢弃下划线开头的
-        // 目录（实测 890 个 chunk 全被过滤），端点把 `/_assets/x` 映射到 `/oa/x`，
-        // **官方产物内容与页面 URL 一字未改**（见 LocalUiRoutePolicy.toDiskPath）。
-        val assets = File("src/main/assets/www/ui/oa")
-        assertTrue("官方前端 JS 产物目录缺失：oa/（= 官方产物的 _assets/）", assets.isDirectory)
-        val jsCount = assets.listFiles()?.count { it.isFile && it.name.endsWith(".js") } ?: 0
-        assertTrue("自带 JS 产物过少（$jsCount 个）⇒ 页面起不来", jsCount >= 50)
-
-        // 主题预载脚本：官方 UI 的浅/深色首屏就靠它（UX4 已验收项的依赖）。
-        assertTrue(
-            "主题预载脚本缺失：oc-theme-preload.js（会破坏浅/深/跟随主题）",
-            File("src/main/assets/www/ui/oc-theme-preload.js").isFile,
-        )
-    }
-
-    @Test
-    fun bundledIndexUsesRootRelativeAssetUrls() {
-        // 官方前端用 `/xxx` 根相对路径取资源。静态来源把 assets/www/ui 当根 ⇒ 必须成立。
-        val html = indexHtml
-        assertTrue(
-            "官方前端应使用根相对资源路径（静态来源以 ui/ 为根提供）",
-            html.contains("href=\"/icons/") || html.contains("src=\"/_assets/") ||
-                html.contains("href=\"/site.webmanifest\""),
-        )
-        // 主题预载必须被内联进 index.html，否则首帧会闪白。
-        assertTrue(
-            "主题预载脚本必须内联进自带 index.html（官方 vite 插件产物）",
-            html.contains("oc-theme-preload-script"),
-        )
+    fun runeFilesAreServedWithTheirMimeTypes() {
+        mapOf(
+            "index.html" to "text/html; charset=utf-8",
+            "app.js" to "text/javascript; charset=utf-8",
+            "app_bg.wasm" to "application/wasm",
+            "fonts/CommitMono-400-Regular.otf" to "font/otf",
+            "spell/en-US.aff" to "application/octet-stream",
+            "spell/en-US.dic" to "application/octet-stream",
+        ).forEach { (file, type) ->
+            assertTrue("rune 包缺少 $file", File("src/main/assets/www/ui/$file").isFile)
+            assertEquals(file, type, LocalUiOriginServer.contentTypeOf("/$file"))
+        }
     }
 
     // ---- 2) 端点只服务 UI 静态资源 -------------------------------------------
@@ -107,16 +78,6 @@ class LocalUiOriginServerTest {
             "端点必须委托纯路由策略做磁盘映射",
             serverSrc.contains("LocalUiRoutePolicy.toDiskPath(normalized)"),
         )
-    }
-
-    @Test
-    fun terminalChunkUsesPackagedMobileAdapter() {
-        assertTrue(serverSrc.contains("normalized == \"/oc-terminal.js\""))
-        assertTrue(serverSrc.contains("assets.open(\"www/oc-terminal.js\")"))
-        assertTrue(File("src/main/assets/www/oc-terminal.js").length() > 100_000)
-        val adapter = TestSource.read("../frontend/terminal/terminal.js")
-        assertTrue(adapter.contains("from \"@xterm/xterm\""))
-        assertTrue(adapter.contains("SerializeAddon"))
     }
 
     @Test
