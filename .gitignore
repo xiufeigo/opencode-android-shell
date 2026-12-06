@@ -46,9 +46,6 @@ selftest-embedded-ui.json
 
 research/_raw/opencode-src/
 
-# Upstream reference checkout (own git repo, disposable)
-_upstream/
-
 
 # --- Research evidence bulk (keep reports/scripts; screenshots & dumps are reproducible on disk) ---
 research/**/*.png
@@ -64,13 +61,10 @@ research/_scratch*/
 
 v36proj*/
 
-# Reproducible mobile terminal dependencies
-frontend/terminal/node_modules/
-frontend/remote-browser/node_modules/
+# Reproducible dependencies and build output
 plugins/server-browser/node_modules/
 plugins/server-browser/dist/
 plugins/server-browser/*.tgz
-frontend/web/dist/
 dist/
 browser-companion/node_modules/
 browser-companion/dist/

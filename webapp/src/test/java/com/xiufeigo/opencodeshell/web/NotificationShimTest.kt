@@ -1,7 +1,6 @@
 package com.xiufeigo.opencodeshell.web
 
 import com.xiufeigo.opencodeshell.web.testutil.TestSource
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -27,21 +26,16 @@ import org.junit.Test
  * （P8 探针里的 `oc is not defined` 是探针自身作用域看不到 IIFE 闭包的**观测假象**，
  *   不是垫片运行时错误，不要再沿这条线走。）
  *
- * ## 本文件钉的是"状态闭环"的两半
+ * ## 本文件钉的是"状态闭环"的宿主侧
  *
- *  - 页面侧：`requestPermission()` 查完宿主真值后**同步回写静态属性**；
- *  - 宿主侧：`POST_NOTIFICATIONS` launcher 回调经 `evaluateJavascript` 派发
- *    `oc:notifyPerm` 事件，页面侧监听后刷新该属性。
+ * `POST_NOTIFICATIONS` launcher 回调经 `evaluateJavascript` 派发 `oc:notifyPerm` 事件。
  *
  * ## 反向验证
  *
- * 备份后 `git show bc87e72:webapp/src/main/assets/www/oc-host.js > ...`（Kotlin 同理），
- * 对应用例必然变红；恢复后全绿。原文见 `research/web/UX13_P9_NOTIFY_PERMISSION_FIX.md`。
+ * 备份后回退对应 Kotlin（`git show bc87e72:...`），对应用例必然变红；恢复后全绿。
+ * 原文见 `research/web/UX13_P9_NOTIFY_PERMISSION_FIX.md`。
  */
 class NotificationShimTest {
-
-    private val hostJs: String
-        get() = TestSource.read("src/main/assets/www/oc-host.js")
 
     private val activitySrc: String
         get() = TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/WebHostActivity.kt")
@@ -55,79 +49,7 @@ class NotificationShimTest {
     private val webviewClientSrc: String
         get() = TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/host/HostWebViewClient.kt")
 
-    // ---- 断言①：requestPermission 回写静态 permission ---------------------
-
-    @Test
-    fun requestPermissionWritesBackStaticPermission() {
-        val src = hostJs
-        assertTrue(
-            "oc-host.js 的 requestPermission() 必须把宿主真值同步回写进静态属性 —— " +
-                "只改 resolve() 的返回值不够：上游闸门若先读 `Notification.permission`，" +
-                "硬编码的 \"default\" 会让它永远不放行（P8 实测 0 条通知的根因）",
-            src.contains(
-                "ShimNotification.permission = has === 1 ? \"granted\" : (has < 0 ? \"denied\" : \"default\");",
-            ),
-        )
-    }
-
-    @Test
-    fun writeBackHappensBeforeResolving() {
-        val src = hostJs
-        val body = src.substringAfter("ShimNotification.requestPermission = function () {")
-        val has = body.indexOf("var has = oc.hasNotificationPermission();")
-        val writeBack = body.indexOf(
-            "ShimNotification.permission = has === 1 ? \"granted\" : (has < 0 ? \"denied\" : \"default\");",
-        )
-        val resolve = body.indexOf("if (has === 1) return Promise.resolve(\"granted\");")
-        assertTrue("未找到 `var has = oc.hasNotificationPermission();`", has >= 0)
-        assertTrue("未找到回写赋值语句", writeBack >= 0)
-        assertTrue("未找到原有 granted 返回分支", resolve >= 0)
-        assertTrue(
-            "回写必须发生在查询宿主真值之后、返回 Promise 之前，否则读到的还是旧值",
-            has < writeBack && writeBack < resolve,
-        )
-    }
-
-    // ---- 断言②：oc:notifyPerm 事件闭环（页面侧监听） ----------------------
-
-    @Test
-    fun pageSideListensForNotifyPermEvent() {
-        val src = hostJs
-        assertTrue(
-            "oc-host.js 必须在垫片安装处监听宿主推送的 `oc:notifyPerm` 事件 —— " +
-                "Android 授权回调无法被页面异步观察到，只能由宿主主动派发",
-            src.contains("window.addEventListener(\"oc:notifyPerm\""),
-        )
-        assertTrue(
-            "监听器必须用事件 detail 刷新静态属性",
-            src.contains("ShimNotification.permission = detail;"),
-        )
-        assertTrue(
-            "监听器必须校验 detail 取值，避免把非法值写进 permission",
-            src.contains("if (detail === \"granted\" || detail === \"denied\") {"),
-        )
-    }
-
-    @Test
-    fun listenerIsInstalledAtTheShimInstallSite() {
-        val src = hostJs
-        val install = src.indexOf("window.Notification = ShimNotification")
-        val listen = src.indexOf("window.addEventListener(\"oc:notifyPerm\"")
-        assertTrue("未找到垫片安装点", install >= 0)
-        assertTrue("未找到 oc:notifyPerm 监听器", listen >= 0)
-        assertTrue(
-            "监听器必须与 `window.Notification = ShimNotification` 在同一垫片安装块内",
-            listen > install,
-        )
-        // 垫片安装块在其后遇到 DOMContentLoaded 安装块即结束。
-        val compat = src.indexOf("if (document.readyState === \"loading\")", install)
-        assertTrue(
-            "监听器跑到垫片安装块之外了（应在 DOMContentLoaded 安装块之前）",
-            compat >= 0 && listen < compat,
-        )
-    }
-
-    // ---- 断言②：oc:notifyPerm 事件闭环（宿主侧派发） ----------------------
+    // ---- oc:notifyPerm 事件闭环（宿主侧派发） ------------------------------
 
     @Test
     fun hostDispatchesNotifyPermFromPermissionCallback() {
@@ -167,122 +89,7 @@ class NotificationShimTest {
         )
     }
 
-    // ---- 防回归：原始缺陷形态不得复活 -------------------------------------
-
-    @Test
-    fun permissionIsNotOnlyAHardcodedDefault() {
-        val src = hostJs
-        assertTrue(
-            "静态初值声明本身应保留（尚未授权时只能是 \"default\"）",
-            src.contains("ShimNotification.permission = \"default\";"),
-        )
-        val staticAssignments = Regex("ShimNotification\\.permission\\s*=")
-            .findAll(src)
-            .count()
-        assertTrue(
-            "ShimNotification.permission 至少要有 3 处赋值（初值 / requestPermission 回写 / " +
-                "事件监听刷新），实际只有 $staticAssignments 处 —— 状态闭环断了",
-            staticAssignments >= 3,
-        )
-    }
-
-    // ---- P10 · 后台"未聚焦"页面状态 shim ---------------------------------
-
-    @Test
-    fun hostJsDefinesBackgroundStateShim() {
-        val src = hostJs
-        assertTrue(
-            "oc-host.js 必须暴露 window.__ocSetBackground —— 宿主靠它切后台/回前台读数",
-            src.contains("window.__ocSetBackground = function (v)"),
-        )
-        assertTrue(
-            "shim 必须用 Object.defineProperty 覆盖 document.visibilityState 的**读数**" +
-                "（这是上游闸门 `document.visibilityState === 'visible'` 唯一认的东西）",
-            src.contains("Object.defineProperty(document, \"visibilityState\""),
-        )
-        assertTrue(
-            "getter 必须按后台标志返回 hidden / visible 两个值",
-            src.contains("ocBackgrounded ? \"hidden\" : \"visible\""),
-        )
-        assertTrue(
-            "document.hasFocus 必须被覆盖（闸门的第二个条件）——覆盖成什么见 " +
-                "hasFocusOverrideDelegatesToNativeWhenForegrounded",
-            src.contains("document.hasFocus = function ()"),
-        )
-        assertTrue(
-            "ocBackgrounded 变量必须存在（shim 状态源）",
-            src.contains("var ocBackgrounded = false;"),
-        )
-    }
-
-    /**
-     * UX15-P1 · hasFocus 覆盖**必须委托原生**，不得在前台硬编码 true。
-     *
-     * 原实现 `document.hasFocus = function () { return !ocBackgrounded; }` 把"前台"
-     * 一律答成 true —— 等于替 WebView 撒了一个谎：只要宿主认为在前台，系统弹窗
-     * （权限/选择器）遮挡、多窗口/分屏、系统面板拉起这些**页面确实没有焦点**的时刻，
-     * 上游闸门仍读到 `hasFocus() === true`，与原生语义偏差。
-     *
-     * 现在的语义是"只叠加宿主**确知**的那一个事实（我进了后台）"：
-     *   - 后台 ⇒ 强制 false（闸门得以在后台放行通知，这是 P9/P10 的既有收益）；
-     *   - 前台 ⇒ 委托原生 `document.hasFocus`，还原真实焦点语义。
-     */
-    @Test
-    fun hasFocusOverrideDelegatesToNativeWhenForegrounded() {
-        val src = hostJs
-        assertTrue(
-            "必须先把原生 hasFocus 绑定留一份引用（ocOrigHasFocus）再覆盖 —— " +
-                "否则前台无法还原原生焦点语义",
-            src.contains("var ocOrigHasFocus = document.hasFocus.bind(document);"),
-        )
-        assertTrue(
-            "覆盖后的 hasFocus 必须是 '后台 false / 前台委托原函数' 的两分支形态",
-            src.contains("return ocBackgrounded ? false : ocOrigHasFocus();"),
-        )
-        // 🔴 反向：前台硬编码 true 的原实现不得复活。
-        assertFalse(
-            "hasFocus 覆盖里不得再出现 `return !ocBackgrounded;`（那把前台硬编码成 true，" +
-                "系统弹窗/多窗口场景下与原生语义偏差）",
-            src.contains("return !ocBackgrounded;"),
-        )
-        // 原生引用必须在覆盖**之前**取，否则委托的是自己（自调用死循环/恒 false）。
-        val grab = src.indexOf("var ocOrigHasFocus = document.hasFocus.bind(document);")
-        val cover = src.indexOf("document.hasFocus = function ()")
-        assertTrue("未找到原生 hasFocus 引用绑定", grab >= 0)
-        assertTrue("未找到 hasFocus 覆盖点", cover >= 0)
-        assertTrue(
-            "必须先取原生引用再覆盖（顺序反了会把 shim 自身当成'原生'委托）",
-            grab < cover,
-        )
-    }
-
-    @Test
-    fun shimMustNotDispatchVisibilityOrFocusEvents() {
-        val src = hostJs
-        // 🔴 核心防回归：shim **只覆盖属性/方法，不得派发事件**。
-        // 派 visibilitychange 会让上游 pageLifecycle 走 resync → abort，
-        // 把保活路径下的 SSE 掐死，"终态帧必丢"的 P6 死锁原样复活。
-        assertTrue(
-            "oc-host.js 绝不允许出现 `dispatchEvent(new Event(\"visibilitychange\")` —— " +
-                "会触发上游 resync→abort，掐死保活 SSE（P7 已证）。实际内容含该串",
-            !src.contains("dispatchEvent(new Event(\"visibilitychange\")"),
-        )
-        assertTrue(
-            "oc-host.js 绝不允许出现单引号形态的 visibilitychange 派发",
-            !src.contains("dispatchEvent(new Event('visibilitychange')"),
-        )
-        assertTrue(
-            "shim 附近不得派发 focus/blur —— 事件面由 WebHostActivity 的 " +
-                "dispatchPageLifecycleEvent 独占，页面侧再派一次就是重复且会动 SSE 状态机",
-            !Regex("dispatchEvent\\(\\s*new (Event|CustomEvent)\\(\\s*['\\\"](focus|blur)['\\\"]")
-                .containsMatchIn(src),
-        )
-        // 反向：确认这条约束是**有意为之的注释**，不是漏写。
-        assertTrue(
-            "shim 处应留有\"只覆盖属性/方法、不派发事件\"的注释，把 P7 约束钉在源码里",
-            src.contains("绝不派发 visibilitychange"),
-        )
-    }
+    // ---- P10 · 后台"未聚焦"页面状态（宿主侧切换） ------------------------
 
     @Test
     fun hostTogglesBackgroundStateInPauseAndResume() {

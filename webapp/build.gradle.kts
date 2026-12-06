@@ -191,8 +191,6 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     listOf(
         "src/main/AndroidManifest.xml",
         "build.gradle.kts",
-        "../frontend/terminal/terminal.js",
-        "../frontend/android/upstream.patch",
     ).forEach { rel ->
         inputs.file(layout.projectDirectory.file(rel))
             .withPropertyName("contractFile_$rel")

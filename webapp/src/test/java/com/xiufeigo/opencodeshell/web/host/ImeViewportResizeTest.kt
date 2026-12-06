@@ -28,8 +28,7 @@ import org.junit.Test
  * ### 两层断言
  * 1. **几何层**（[ImeResize] 纯函数）：用真机读数 + 平台僵死读数做固定输入。
  * 2. **契约层**：宿主源码必须压"WebView 的父（content 层）"而不是往下找 `android.R.id.content`
- *    （旧实现恒为 null ⇒ 从来没生效）；注入层必须把页面侧抬升**只在 vars 模式**生效
- *    （resize 下再垫一次 = 双倍留白，composer 会飘到半空）。
+ *    （旧实现恒为 null ⇒ 从来没生效）。
  */
 class ImeViewportResizeTest {
 
@@ -175,39 +174,5 @@ class ImeViewportResizeTest {
             "不得再把平台 isVisible 直接当成键盘可见",
             src.contains("val imeVisible = insets.isVisible("),
         )
-    }
-
-    // ---- 3. 注入层契约层（防"双倍留白"） -----------------------------------
-
-    private fun facade(): String = TestSource.read("src/main/assets/www/oc-host.js")
-
-    @Test
-    fun `页面侧抬升只在 vars 模式生效 避免双倍留白`() {
-        val src = facade()
-        assertTrue(
-            "必须把 imeMode 透成 html 属性供 CSS 判据用",
-            src.contains("setAttribute(\"data-oc-ime-mode\"") && src.contains("d.imeMode"),
-        )
-        // 每条会让位的 CSS 规则前面都必须有 resize 闸门。
-        // （JS 源码里引号是转义过的，所以只看闸门前缀，别去匹配带引号的整串。）
-        val gate = "data-oc-ime-mode="
-        assertTrue(
-            "至少要有闸门（实测 ${Regex(Regex.escape(gate)).findAll(src).count()} 处）",
-            Regex(Regex.escape(gate)).findAll(src).count() >= 2,
-        )
-        Regex(Regex.escape("form:has(")).findAll(src).forEach { m ->
-            val before = src.substring(maxOf(0, m.range.first - 90), m.range.first)
-            assertTrue(
-                "composer 的 form:has(...) 规则必须带 resize 闸门（resize 下会再垫一次 IME ⇒ composer 飘到半空）",
-                before.contains(gate),
-            )
-        }
-        val lift = src.indexOf("[data-oc-ime-lift]{")
-        assertTrue("兜底规则必须还在", lift > 0)
-        assertTrue(
-            "兜底的 [data-oc-ime-lift] 规则也必须带 resize 闸门",
-            src.substring(maxOf(0, lift - 90), lift).contains(gate),
-        )
-        assertTrue("抬升仍由宿主实测值驱动", src.contains("var(--oc-ime-bottom"))
     }
 }

@@ -231,11 +231,11 @@
         ? ok("YES — https + /assets/www/ 路径")
         : bad("NO — protocol=" + location.protocol + " path=" + location.pathname));
 
-      fetch("./oc-host.js", { cache: "no-store" })
+      fetch("./index.html", { cache: "no-store" })
         .then(function (r) { return r.text().then(function (t) { return { ok: r.ok, len: t.length }; }); })
         .then(function (r) {
           set("fetch", r.ok
-            ? ok("YES — 同源 fetch ./oc-host.js = " + r.len + " bytes")
+            ? ok("YES — 同源 fetch ./index.html = " + r.len + " bytes")
             : bad("HTTP " + r.ok));
         })
         .catch(function (e) { set("fetch", bad("FAIL — " + e.message)); });
