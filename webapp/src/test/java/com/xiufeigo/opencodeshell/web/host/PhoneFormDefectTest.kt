@@ -37,11 +37,12 @@ class PhoneFormDefectTest {
     fun `系统返回由当前界面消费并在首页交还 Android 不回放关闭会话的历史`() {
         val src = code("src/main/java/com/xiufeigo/opencodeshell/web/WebHostActivity.kt")
         val host = code("src/main/java/com/xiufeigo/opencodeshell/web/host/BackNavigationHost.kt")
-        assertTrue(host.contains("window.__ocAndroid.onBack"))
+        assertTrue(host.contains("webView.goBack()"))
+        assertTrue(host.contains("webView.canGoBack()"))
         assertTrue(host.contains("onBackPressedDispatcher.onBackPressed()"))
         assertTrue(host.contains("isEnabled = false"))
-        assertFalse(src.contains("webView.goBack()") || host.contains("webView.goBack()"))
-        assertFalse(src.contains("webView.canGoBack()") || host.contains("webView.canGoBack()"))
+        assertFalse(host.contains("__ocAndroid"))
+        assertFalse(src.contains("__ocAndroid.onBack"))
     }
 
     @Test

@@ -50,12 +50,15 @@ class Ux4ThemeTripwireTest {
         )
         assertTrue(
             "SystemUiThemeHost 必须重推 insets（把新 scheme 发给页面）",
-            Regex("""insets\.refresh\(\)""").containsMatchIn(themeHost),
+            themeHost.contains("insetsProvider()?.refresh()"),
         )
         assertTrue(
-            "SystemUiThemeHost 必须清掉 pageReportedDark（让系统栏明暗兜底" +
-                "重新读当前 uiMode，而不是停留在页面旧上报值）",
-            themeHost.contains("pageReportedDark = null"),
+            "系统栏明暗跟平台夜间模式走",
+            themeHost.contains("val dark = systemDark()"),
+        )
+        assertFalse(
+            "rune 页面不通过宿主上报主题，pageReportedDark 不应再留着",
+            themeHost.contains("pageReportedDark"),
         )
     }
 

@@ -154,7 +154,16 @@ android {
     androidResources {
         noCompress += listOf("woff", "woff2", "wasm")
     }
+
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/rune-host"))
 }
+
+val stageRuneBootstrap = tasks.register<Copy>("stageRuneBootstrap") {
+    from(rootProject.file("frontend/rune-host/rune-bootstrap.js"))
+    into(layout.buildDirectory.dir("generated/rune-host"))
+}
+
+tasks.named("preBuild").configure { dependsOn(stageRuneBootstrap) }
 
 dependencies {
     // 全部与 :app 同版本 → 已在本地 Gradle 缓存里，不引入新的下载依赖。
@@ -191,8 +200,10 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     listOf(
         "src/main/AndroidManifest.xml",
         "build.gradle.kts",
+        "frontend/rune-host/rune-bootstrap.js",
     ).forEach { rel ->
-        inputs.file(layout.projectDirectory.file(rel))
+        val contractFile: Any = if (rel.startsWith("frontend/")) rootProject.file(rel) else layout.projectDirectory.file(rel)
+        inputs.file(contractFile)
             .withPropertyName("contractFile_$rel")
             .withPathSensitivity(org.gradle.api.tasks.PathSensitivity.RELATIVE)
     }

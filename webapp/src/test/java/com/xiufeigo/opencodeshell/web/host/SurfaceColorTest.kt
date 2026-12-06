@@ -2,6 +2,7 @@ package com.xiufeigo.opencodeshell.web.host
 
 import com.xiufeigo.opencodeshell.web.testutil.TestSource
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -52,20 +53,15 @@ class SurfaceColorTest {
     private val insetsHost: String by lazy { TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/host/InsetsHost.kt") }
     private val resizeHost: String by lazy { TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/host/ImeViewportResizeHost.kt") }
     private val bridge: String by lazy { TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/host/WebHostBridge.kt") }
-    private val activity: String by lazy { TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/WebHostActivity.kt") }
 
     @Test
-    fun `页面表面色经桥接到露出层`() {
-        assertTrue(
-            "桥必须暴露 reportSurfaceColor",
-            bridge.contains("fun reportSurfaceColor(cssColor: String?)"),
+    fun `页面表面色不再走通用桥，露出层仍由 resize owner 上色`() {
+        assertFalse(
+            "rune 页面没有 reportSurfaceColor 这条通用桥",
+            bridge.contains("fun reportSurfaceColor"),
         )
         assertTrue(
-            "Activity 必须解析 CSS 颜色并交给 InsetsHost",
-            activity.contains("SurfaceColor.parse(css)") && activity.contains("insets.setSurfaceColor(color)"),
-        )
-        assertTrue(
-            "InsetsHost 必须把表面色委托给 resize owner",
+            "InsetsHost 仍把表面色委托给 resize owner",
             insetsHost.contains("viewportResize.setSurfaceColor(color)"),
         )
         assertTrue(

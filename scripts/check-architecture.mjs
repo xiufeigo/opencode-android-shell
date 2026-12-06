@@ -259,13 +259,19 @@ if (read("webapp/src/main/java/com/xiufeigo/opencodeshell/web/WebHostActivity.kt
   for (const needle of ["fun applyKeepScreenOn(", "private val keepScreenOnBackstop", "fun clearKeepScreenOnOnBackground(", "WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON"]) {
     if (lifecycle.includes(needle)) failures.push(`${lifecyclePath}: keep-screen-on effect machinery leaked back into lifecycle orchestration: ${needle}`)
   }
-  for (const needle of ["keepScreenOn.applyState()", "keepScreenOn.onBackground()", "keepScreenOn.onForeground()", "keepScreenOn.onWebViewDisposed()", "keepScreenOn.onDestroy()"]) {
+  for (const needle of ["keepScreenOn.applyState()", "keepScreenOn.onBackground()", "keepScreenOn.onForeground()", "keepScreenOn.onDestroy()"]) {
     if (!lifecycle.includes(needle)) failures.push(`${lifecyclePath}: must delegate keep-screen-on lifecycle boundary to KeepScreenOnHost: missing ${needle}`)
+  }
+  if (lifecycle.includes("RoundActivityTracker") || lifecycle.includes("backgroundKeepAlive")) {
+    failures.push(`${lifecyclePath}: round-power keepalive returned`)
   }
   if (fs.existsSync(keepPath)) {
     const keep = read(keepPath)
-    for (const needle of ["PowerPolicy.shouldKeepScreenOn", "postDelayed(keepScreenOnBackstop", "removeCallbacks(keepScreenOnBackstop)", "clearFlags(PowerPolicy.FLAG_KEEP_SCREEN_ON_BIT)", ".addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)"]) {
+    for (const needle of ["PowerPolicy.shouldKeepScreenOn", "screenInteractive", "clearFlags(PowerPolicy.FLAG_KEEP_SCREEN_ON_BIT)", ".addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)"]) {
       if (!keep.includes(needle)) failures.push(`${keepPath}: keep-screen-on owner lost required boundary behavior: ${needle}`)
+    }
+    for (const needle of ["keepScreenOnBackstop", "RoundActivityTracker"]) {
+      if (keep.includes(needle)) failures.push(`${keepPath}: round-power backstop returned: ${needle}`)
     }
     if (keep.includes("AppCompatActivity")) failures.push(`${keepPath}: must depend on Window/runOnUiThread capabilities rather than the whole Activity`)
     for (const needle of ["private val window: Window", "private val runOnUiThread: (Runnable) -> Unit"]) {
@@ -313,9 +319,23 @@ if (read("webapp/src/main/java/com/xiufeigo/opencodeshell/web/WebHostActivity.kt
 
 
 {
-  const tracker = read("webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/RoundActivityTracker.kt")
-  for (const needle of ["RoundStreamSignal", "classifyRoundStream", "onRoundStreamSignal", "containsRoundEndMarker", "containsSubstantivePayload", "isRoundStartRequest", "ROUND_STATUS_MARKER", "SUBSTANTIVE_MARKER"]) {
-    if (tracker.includes(needle)) failures.push(`RoundActivityTracker reintroduced the dead loopback-proxy traffic classifier: ${needle}`)
+  for (const path of [
+    "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/NotifierHost.kt",
+    "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/NotificationLaunchHost.kt",
+    "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/NotificationPermissionHost.kt",
+    "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/RoundActivityTracker.kt",
+  ]) {
+    if (fs.existsSync(path)) failures.push(`${path}: notification and round-power host must stay deleted`)
+  }
+  if (read("webapp/src/main/AndroidManifest.xml").includes("POST_NOTIFICATIONS")) {
+    failures.push("AndroidManifest.xml reintroduced POST_NOTIFICATIONS")
+  }
+  const bridge = read("webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/WebHostBridge.kt")
+  const legacy = read("webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/LegacyBridgeChannel.kt")
+  for (const needle of ["setKeepScreenOn", "postMessage", "hasNotificationPermission", "requestNotificationPermission"]) {
+    if (bridge.includes(needle) || legacy.includes(needle)) {
+      failures.push(`notification or round-power bridge method returned: ${needle}`)
+    }
   }
 }
 

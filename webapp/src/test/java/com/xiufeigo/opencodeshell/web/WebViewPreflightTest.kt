@@ -274,13 +274,12 @@ class WebViewPreflightTest {
         val src = activitySource()
         assertTrue(
             "G1: 宿主没有把 runepresent 首屏信号接到看门狗",
-            src.contains("webViewBootstrap.installDocumentStartScripts(webView)") &&
-                src.contains("startupRecovery.onFirstContent(kind, atMs)") &&
-                bootstrapSrc().contains("onFirstContent(RUNE_PRESENT_EVENT"),
+            src.contains("webViewBootstrap.installDocumentStartScripts(webView, runeBootstrapSource())") &&
+                src.contains("startupRecovery.onFirstContent(RuneDiagnostic.PRESENT, diagnostic.atMs)"),
         )
         assertTrue(
-            "G1: 宿主没有接收探针回报（onFirstContent）",
-            bridgeSource().contains("fun onFirstContent"),
+            "G1: 首屏信号走有界 runeDiagnostic，而不是旧 facade",
+            TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/host/LegacyBridgeChannel.kt").contains("\"runeDiagnostic\""),
         )
         // 渲染进程崩溃：reason 与诊断页文案必须就位（宿主侧 override 本轮未接线，
         // 根因未核对 —— 见 WEBVIEW_PREFLIGHT.md §7 未闭环 6）。

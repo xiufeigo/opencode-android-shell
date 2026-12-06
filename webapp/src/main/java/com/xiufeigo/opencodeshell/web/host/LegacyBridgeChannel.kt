@@ -7,45 +7,41 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
 
-/** Java interfaces reach every frame. A capability given only to our main document confines the legacy sync API. */
+/** The Javascript interface is visible to every frame. A per-document token limits who can call it. */
 class LegacyBridgeChannel(private val bridge: WebHostBridge) {
     private fun capability() = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
     private val token = capability()
     private val diagnosticToken = capability()
     private val diagnosticMethods = setOf("retry")
     @Volatile private var active = true
-    private val methods = mapOf<String, (JSONArray) -> Any?>(
-        "hostInfo" to { bridge.hostInfo() },
-        "hasNotificationPermission" to { bridge.hasNotificationPermission() },
-        "requestNotificationPermission" to { bridge.requestNotificationPermission(); null },
-        "postMessage" to { args -> bridge.postMessage(args.text(0), args.text(1), args.text(2)) },
-        "setKeepScreenOn" to { args -> bridge.setKeepScreenOn(args.getBoolean(0)); null },
-        "setImeMode" to { args -> bridge.setImeMode(args.text(0)); null },
-        "getImeMode" to { bridge.getImeMode() },
-        "reportTheme" to { args -> bridge.reportTheme(args.getBoolean(0)); null },
-        "reportSurfaceColor" to { args -> bridge.reportSurfaceColor(args.text(0)); null },
-        "onFirstContent" to { args -> bridge.onFirstContent(args.text(0), if (args.isNull(1)) null else args.getLong(1)); null },
-        "retry" to { bridge.retry(); null },
-    )
 
     @JavascriptInterface
     fun invoke(capability: String, method: String, arguments: String): String {
         val diagnostic = MessageDigest.isEqual(diagnosticToken.toByteArray(), capability.toByteArray())
-        check(active && (diagnostic || MessageDigest.isEqual(token.toByteArray(), capability.toByteArray()))) { "Untrusted native bridge caller" }
-        require(!diagnostic || method in diagnosticMethods) { "Diagnostic pages can only retry startup" }
-        val operation = methods[method] ?: throw IllegalArgumentException("Unknown legacy bridge method: $method")
-        val value = operation(JSONArray(arguments))
-        return JSONObject().put("value", value ?: JSONObject.NULL).toString()
+        val main = MessageDigest.isEqual(token.toByteArray(), capability.toByteArray())
+        check(active && (diagnostic || main)) { "Untrusted native bridge caller" }
+        if (diagnostic) {
+            require(method in diagnosticMethods) { "Diagnostic pages can only retry startup" }
+            bridge.retry()
+        } else {
+            require(method == "runeDiagnostic") { "Unknown bridge method: $method" }
+            RuneDiagnostic.parse(arguments)?.let(bridge::reportRune)
+        }
+        return JSONObject().put("value", JSONObject.NULL).toString()
     }
 
+    fun runeDocumentStart(bootstrapSource: String, origin: String): String =
+        RuneBootstrapScript.documentStart(bootstrapSource, token, origin)
+
     fun script(origins: Set<String>, diagnostic: Boolean = false): String {
+        check(diagnostic) { "The rune document does not receive a host facade" }
         return """
             (() => {
               if (window !== window.top || !${JSONArray(origins.toList())}.includes(location.origin)) return;
               const raw = window.${WebHostBridge.INJECT_NAME};
-              const token = ${JSONObject.quote(if (diagnostic) diagnosticToken else token)};
+              const token = ${JSONObject.quote(diagnosticToken)};
               const facade = {};
-              for (const method of ${JSONArray((if (diagnostic) diagnosticMethods else methods.keys).toList())}) {
+              for (const method of ${JSONArray(diagnosticMethods.toList())}) {
                 facade[method] = (...args) => JSON.parse(raw.invoke(token, method, JSON.stringify(args))).value;
               }
               window.${WebHostBridge.INJECT_NAME} = Object.freeze(facade);
@@ -54,5 +50,4 @@ class LegacyBridgeChannel(private val bridge: WebHostBridge) {
     }
 
     fun close() { active = false }
-    private fun JSONArray.text(index: Int): String? = if (isNull(index)) null else getString(index)
 }

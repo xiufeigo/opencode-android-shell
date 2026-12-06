@@ -180,7 +180,8 @@ class WebHostEscapePassThroughTest {
         val host = TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/host/BackNavigationHost.kt")
         assertTrue("入口必须把 Android Back 交给 BackNavigationHost", src.contains("BackNavigationHost(this) { webView }.install()"))
         assertTrue("返回回调仍然注册在 onBackPressedDispatcher 上", host.contains("onBackPressedDispatcher.addCallback"))
-        assertTrue("返回仍然问页面 __ocAndroid.onBack", host.contains("__ocAndroid.onBack"))
+        assertTrue("有历史时走 WebView.goBack", host.contains("webView.goBack()"))
+        assertFalse("返回不再调用 __ocAndroid.onBack", host.contains("__ocAndroid.onBack"))
     }
 }
 
