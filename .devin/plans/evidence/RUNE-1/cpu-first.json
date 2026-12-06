@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "verifiedAt": "2026-12-06T04:34:02.648Z",
+  "stage": {
+    "dir": "/agent/repos/opencode-android-shell/_scratch/rune-web/staging",
+    "upstream": {
+      "repository": "https://github.com/anomalyco/opencode-rune",
+      "commit": "89fc19b52c2587c901cc310f6d86aa3f0e45eebc"
+    },
+    "builtAt": "2026-12-06T04:30:27.818Z",
+    "totalBytes": 77029817,
+    "fileCount": 224
+  },
+  "server": {
+    "mode": "spawned",
+    "url": "http://127.0.0.1:35173",
+    "cliVersion": "2.4.3",
+    "apiInfo": {
+      "httpStatus": 200,
+      "version": "2.4.3"
+    }
+  },
+  "browser": {
+    "engine": "chromium",
+    "executablePath": "playwright-chromium",
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "cpuFirst": true
+  },
+  "result": {
+    "presented": true,
+    "firstPresentedMs": 738.7,
+    "marks": [
+      {
+        "name": "web.started",
+        "startTime": 451.9
+      },
+      {
+        "name": "web.first.presented",
+        "startTime": 738.7
+      }
+    ],
+    "errors": []
+  },
+  "screenshot": "/opt/cursor/artifacts/rune-1/cpu-first-frame.png"
+}
