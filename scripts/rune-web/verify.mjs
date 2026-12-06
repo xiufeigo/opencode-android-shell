@@ -306,8 +306,11 @@ const PRESENTED_FN = () =>
 export async function runBrowserCheck({ staticOrigin, serverUrl, password, cpuFirst, timeoutMs, screenshotPath }) {
   const { chromium } = await import("playwright")
   const executablePath = process.env.RUNE_CHROMIUM || process.env.CHROMIUM_PATH || undefined
+  // chromium-headless-shell 159 kills the renderer when the page's warming workers trap;
+  // the full Chromium build runs them like Chrome does.
   const browser = await chromium.launch({
     headless: true,
+    channel: executablePath ? undefined : "chromium",
     executablePath,
     args: ["--enable-unsafe-webgpu", "--enable-unsafe-swiftshader"],
   })
@@ -345,7 +348,7 @@ export async function runBrowserCheck({ staticOrigin, serverUrl, password, cpuFi
       mkdirSync(dirname(resolve(screenshotPath)), { recursive: true })
       await page.screenshot({ path: screenshotPath })
     }
-    return { presented, marks, userAgent, errors, executablePath: executablePath || "playwright-default" }
+    return { presented, marks, userAgent, errors, executablePath: executablePath || "playwright-chromium" }
   } finally {
     await browser.close().catch(() => {})
   }
