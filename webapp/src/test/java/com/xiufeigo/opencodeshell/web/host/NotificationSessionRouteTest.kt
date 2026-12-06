@@ -18,7 +18,7 @@ import org.junit.Test
  * N1 把双层 JSON 编码修掉了，页面 `e.detail.sessionId` 拿到了**裸 id**，看着像通了。
  * 但那只证明"信号送达了页面"，**没有**证明"页面切了会话"。
  * 实际上上游 SPA 里**没有任何一处**监听 `oc:openSession`：
- *  `_upstream/packages/app` 全文没有 `oc:openSession` / `__ocAndroid` /
+ *  上游 `packages/app` 全文没有 `oc:openSession` / `__ocAndroid` /
  *  `setOpenSessionHandler`（连上游自己的 `opencode:deep-link` 都无人监听）。
  * 上游唯一支持的入口是**路由**：
  *  `/server/<base64url(serverKey)>/session/<sessionId>`
@@ -36,7 +36,6 @@ import org.junit.Test
  * - `missingBackendUrlOrSessionYieldsNoRoute` —— 去掉 null 守卫 ⇒ 红（硬造必然失败的路径）。
  * - `pathSegmentIsPercentEncoded` —— 不编码 ⇒ 红（id 里带 `/`、`#` 会截断路由）。
  * - `deliverOpenSessionNavigatesByRoute` —— 生产代码不调 sessionRoutePath ⇒ **红**（防纯函数摆设）。
- * - `facadeNavigatesInsteadOfOnlyDispatching` —— facade 只派发不导航 ⇒ **红**（本轮真根因）。
  */
 class NotificationSessionRouteTest {
 
@@ -45,8 +44,6 @@ class NotificationSessionRouteTest {
 
     private val bridgeSource: String get() =
         TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/host/WebHostBridge.kt")
-
-    private val facadeSource: String get() = TestSource.read("src/main/assets/www/oc-host.js")
 
     // ---- 1. serverKey 的编码口径必须与上游逐字一致 -------------------------
 
@@ -101,7 +98,7 @@ class NotificationSessionRouteTest {
 
     @Test
     fun routeShapeMatchesUpstreamOwnExample() {
-        // 直接拿上游自己的单测样例当判据（_upstream/packages/app/src/shell/routes/session.test.ts:10）：
+        // 直接拿上游自己的单测样例当判据（上游 packages/app/src/shell/routes/session.test.ts:10）：
         //   sessionHref("https://example.com:4096", "session-1")
         //     === "/server/aHR0cHM6Ly9leGFtcGxlLmNvbTo0MDk2/session/session-1"
         assertEquals(
@@ -191,22 +188,5 @@ class NotificationSessionRouteTest {
             "N2: 造不出路由时不许硬造一条必然失败的路径（route == null 即不发导航）。",
             src.contains("route == null"),
         )
-    }
-
-    @Test
-    fun facadeNavigatesInsteadOfOnlyDispatching() {
-        val src = facadeSource
-        assertTrue(
-            "N2: facade 里没有 __openSessionByRoute —— 宿主没有可调用的导航入口。" +
-                "（本轮真根因：facade 只 dispatchEvent('oc:openSession')，" +
-                "而上游 SPA 没有任何一处监听它 ⇒ 点了通知页面永远不切会话。" +
-                "真机证据：research/web/NOTIFICATION_CLICK_ROOTCAUSE.md）",
-            src.contains("__openSessionByRoute"),
-        )
-        assertTrue(
-            "N2: facade 必须真的导航（location.assign），不能只派发事件。",
-            Regex("""__openSessionByRoute[\s\S]{0,900}?location\.assign\(""").containsMatchIn(src),
-        )
-        // oc:openSession 事件入口已删：上游 SPA 从无监听者，属死代码清理的一部分。
     }
 }

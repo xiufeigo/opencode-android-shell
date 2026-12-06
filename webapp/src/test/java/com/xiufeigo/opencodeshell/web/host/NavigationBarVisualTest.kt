@@ -115,7 +115,6 @@ class NavigationBarVisualTest {
 
     private val insetsHost: String by lazy { TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/host/InsetsHost.kt") }
     private val resizeHost: String by lazy { TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/host/ImeViewportResizeHost.kt") }
-    private val facade: String by lazy { TestSource.read("src/main/assets/www/oc-host.js").replace("\r\n", "\n") }
 
     @Test
     fun `InsetsHost 用可视让位量喂 safeBottom 与视口压矮`() {
@@ -157,16 +156,10 @@ class NavigationBarVisualTest {
             "不得再给页面发 gestureHandle：那是 2.0.33 用来改官方 pb-3 的通道",
             insetsHost.contains("gestureHandle"),
         )
-        assertFalse(
-            "oc-host.js 不得按手势导航改 session-composer-dock（官方 pb-3 必须保留）",
-            facade.contains("session-composer-dock"),
-        )
-        assertFalse("不得再安装 dock 底内边距覆盖", facade.contains("installBottomInsetStyle"))
-        assertFalse("不得再写 data-oc-gesture-handle", facade.contains("data-oc-gesture-handle"))
     }
 
     @Test
-    fun `根节点高度钉 WebView 实高 不靠要点击才更新的 100dvh`() {
+    fun `视口高度变化时宿主补发 viewHeight`() {
         assertTrue(
             "padding 落地后 resize owner 必须通知高度变化",
             resizeHost.contains("root.post { onViewportHeightChanged() }"),
@@ -180,26 +173,6 @@ class NavigationBarVisualTest {
             insetsHost.contains("private fun pushViewHeight()"),
         )
         assertTrue("payload 必须带 viewHeight", insetsHost.contains("put(\"viewHeight\""))
-        assertTrue(
-            "页面必须用 --oc-view-height 盖过官方 h-dvh",
-            facade.contains("height:var(--oc-view-height,100%);"),
-        )
-        assertTrue("必须写入 CSS 变量 --oc-view-height", facade.contains("\"--oc-view-height\""))
-        assertTrue("必须给 #root 写内联高度，避免官方样式后到把 dvh 盖回来", facade.contains("rootNode.style.setProperty(\"height\", nextH)"))
-        assertTrue("viewHeight 变化时要派 resize，让会话 flex 子项跟上", facade.contains("dispatchEvent(new Event(\"resize\"))"))
-        assertTrue(
-            "resize 模式下必须把官方 --safe-area-inset-bottom 钉成 0（WebView env 是整条导航带）",
-            facade.contains("--safe-area-inset-bottom:0px"),
-        )
-        assertTrue(
-            "必须盖掉官方 <main> 按 env() 垫的 32px 底内边距",
-            facade.contains("resize\\\"] main{") &&
-                facade.contains("padding-bottom:0px !important;"),
-        )
-        assertTrue(
-            "同样钉死 --shell-safe-area-bottom，否则 <main> 仍会垫 32px",
-            facade.contains("--shell-safe-area-bottom:0px"),
-        )
     }
 
     @Test

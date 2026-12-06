@@ -22,7 +22,7 @@ import java.io.File
  * > **宿主不持有、不注入、不转发任何口令；宿主不存在"替用户完成认证决策"的
  * > 代码路径。认证完全由官方 UI（`ConnectServerScreen` / 「设置 → 服务器」）
  * > 与后端之间协商**（官方前端把密码以 Basic `opencode:<password>` 直接发给
- * > 后端，存页面自己的 localStorage，见 `_upstream/packages/app/src/runtime/server/api.ts:5-7`）。
+ * > 后端，存页面自己的 localStorage，见上游 `packages/app/src/runtime/server/api.ts:5-7`）。
  *
  * 这条性质由**结构**保障而不是运行时闸门：回环代理整个删掉了，宿主想注入
  * 凭据都没有注入点。能静态断言的就把它钉死 —— 任何"顺手把口令接回来"的

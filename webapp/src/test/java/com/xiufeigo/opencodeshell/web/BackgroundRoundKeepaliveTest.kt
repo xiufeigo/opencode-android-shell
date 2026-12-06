@@ -40,8 +40,8 @@ import org.junit.Test
  *
  * ## 反向验证
  *
- * 备份后回退 `WebHostActivity.kt`（`git show bc87e72:...`）与 `oc-host.js`
- * （git 对象）⇒ 本文件里的用例真红；恢复 ⇒ 全绿。原文见 P7 报告 §1d.3。
+ * 备份后回退 `WebHostActivity.kt`（`git show bc87e72:...`）⇒ 本文件里的用例真红；
+ * 恢复 ⇒ 全绿。原文见 P7 报告 §1d.3。
  */
 class BackgroundRoundKeepaliveTest {
 
@@ -56,9 +56,6 @@ class BackgroundRoundKeepaliveTest {
             .map { line -> val i = line.indexOf("//"); if (i >= 0) line.substring(0, i) else line }
             .joinToString("\n")
     }
-
-    private val js: String
-        get() = TestSource.read("src/main/assets/www/oc-host.js")
 
     private val activitySrc: String
         get() = TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/WebHostActivity.kt")
@@ -247,66 +244,6 @@ class BackgroundRoundKeepaliveTest {
         assertTrue(
             "入口 Activity 的 UI 派发实现必须真正走 runOnUiThread",
             activitySrc.contains("override fun dispatchToUiThread") && activitySrc.contains("runOnUiThread { action() }"),
-        )
-    }
-
-    // ---- 刀 3：传感器日志补 origin/status（消灭 P5/P6 误读面） --------------
-
-    @Test
-    fun eventStreamLogCarriesOriginAndStatus() {
-        val body = bodyOf(js, "function teeEventStream(resp, path, absUrl)")
-        assertTrue(
-            "OPEN 日志必须带 origin 与 status（P6 §B.4：缺这两项时 404 空转与真实流无法区分）",
-            body.contains("event stream OPEN #") &&
-                body.contains("origin") &&
-                body.contains("status=") &&
-                body.contains("originOf("),
-        )
-        assertTrue(
-            "CLOSE 日志必须带 origin（否则前后两半日志对不上是哪条流）",
-            body.contains("event stream CLOSE #") && body.contains("origin"),
-        )
-    }
-
-    @Test
-    fun non2xxEventStreamsAreLoggedSeparately() {
-        val body = bodyOf(js, "function teeEventStream(resp, path, absUrl)")
-        assertTrue(
-            "EVENT_PATH_RE 命中但非 2xx 时必须单独打一行 NON2XX",
-            body.contains("event stream NON2XX #"),
-        )
-        assertTrue(
-            "NON2XX 判定必须是 2xx 区间（不得把 undefined/0 也算进来）",
-            body.contains("status < 200") && body.contains("status >= 300"),
-        )
-    }
-
-    @Test
-    fun teeStaysByteTransparent() {
-        // 行为红线：日志增强**不得**改变 tee 的透传语义 —— 一个字节不截留。
-        val wrapper = bodyOf(js, "window.fetch = function")
-        assertTrue(
-            "fetch 包装必须仍然原样返回 resp",
-            wrapper.contains("return resp;"),
-        )
-        assertTrue(
-            "tee 仍走 pipeThrough 透明流",
-            js.contains("pipeThrough"),
-        )
-        val tee = bodyOf(js, "function teeEventStream(resp, path, absUrl)")
-        assertFalse(
-            "tee 内不得对 body 做读取/替换（会截留字节）",
-            tee.contains("resp.text()") || tee.contains("resp.json()"),
-        )
-    }
-
-    @Test
-    fun fetchWrapperPassesAbsoluteUrlToTee() {
-        // origin 必须从绝对 URL 推导；EVENT_PATH_RE 匹配的 `path` 只是 pathname。
-        val wrapper = bodyOf(js, "window.fetch = function")
-        assertTrue(
-            "fetch 包装必须把绝对 url 传给 tee（否则 origin 只能退化成页面 origin）",
-            wrapper.contains("teeEventStream(resp, path, url)"),
         )
     }
 }

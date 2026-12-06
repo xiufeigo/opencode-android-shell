@@ -22,85 +22,20 @@ import java.io.File
  *     `oc.postMessage` 的唯一调用者是自检页
  *     `webapp/src/main/assets/www/index.html:284`。
  *
- * 所以本文件钉的是**接线**，不是策略：
- *  - 页面侧必须存在 `window.Notification` 垫片，且它**只做转发**；
- *  - 宿主侧必须**保持"不判断策略"**（去重/静音/焦点判断一旦出现在宿主，
- *    就等于把上游已经实现过的策略复制一份 ⇒ 两处漂移）。
+ * 所以本文件钉的是**接线**，不是策略：宿主侧必须**保持"不判断策略"**
+ * （去重/静音/焦点判断一旦出现在宿主，就等于把上游已经实现过的策略复制一份 ⇒ 两处漂移）。
  *
  * ## 反向验证
  *
- * 撤掉垫片、或让宿主长出自造策略（见 `research/web/N1N2_UPSTREAM_N5.md` §3），
+ * 让宿主长出自造策略（见 `research/web/N1N2_UPSTREAM_N5.md` §3），
  * 对应用例必然**变红**。
  */
 class NotificationPolicyBridgeTest {
 
-    private val hostJs: String
-        get() = TestSource.read("src/main/assets/www/oc-host.js")
-
     private val notifierSrc: String
         get() = TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/host/NotifierHost.kt")
 
-    // ---- 接线点 1：页面侧必须有 Notification 垫片 -------------------------
-
-    @Test
-    fun hostJsDefinesNotificationShim() {
-        val src = hostJs
-        assertTrue(
-            "oc-host.js 未定义 window.Notification 垫片 —— 上游会在 " +
-                "web.ts:22 `if (!(\"Notification\" in window)) return` 早退，本宿主一条系统通知都不会发",
-            src.contains("if (!(\"Notification\" in window)) {"),
-        )
-        assertTrue(
-            "垫片必须真的挂到 window.Notification 上，不能只是定义了个局部构造函数",
-            src.contains("window.Notification = ShimNotification"),
-        )
-    }
-
-    @Test
-    fun shimOnlyInstallsWhenTheRealApiIsMissing() {
-        // 反向断言：若去掉 `!(\"Notification\" in window)` 这层判断，
-        // 垫片会在已有真实现的浏览器里覆盖官方 API ⇒ 用例变红。
-        val src = hostJs
-        assertTrue(
-            "垫片必须以 `!(\"Notification\" in window)` 为前提，否则会覆盖真实浏览器里的官方 Notification",
-            src.contains("if (!(\"Notification\" in window)) {"),
-        )
-    }
-
-    @Test
-    fun shimForwardsToHostDelivery() {
-        val src = hostJs
-        assertTrue(
-            "垫片必须把通知转发给宿主投递口 oc.postMessage，否则系统通知仍然出不来",
-            src.contains("oc.postMessage(String(title == null ? \"\" : title)"),
-        )
-    }
-
-    @Test
-    fun shimMapsHostPermissionState() {
-        val src = hostJs
-        assertTrue(
-            "垫片的 requestPermission 必须接宿主授权态，否则上游的权限门控（web.ts:24-28）永远判 denied",
-            src.contains("ShimNotification.requestPermission = function () {"),
-        )
-        assertTrue(
-            "requestPermission 未接宿主 hasNotificationPermission()",
-            src.contains("oc.hasNotificationPermission()"),
-        )
-    }
-
-    @Test
-    fun shimDerivesSessionIdFromUpstreamRoute() {
-        // 上游 notify(title, description, onClick) 不带 sessionId；
-        // 而 notification.tsx:240 只在该会话**有打开 tab** 时才发 ⇒ 当前路由就是目标会话。
-        val src = hostJs
-        assertTrue(
-            "垫片必须从当前路由解析 sessionId（/server/<key>/session/<id>），否则点通知回不到会话",
-            src.contains("/\\/server\\/[^/]+\\/session\\/([^/?#]+)/"),
-        )
-    }
-
-    // ---- 接线点 2：宿主侧必须"不判断策略" --------------------------------
+    // ---- 宿主侧必须"不判断策略" ------------------------------------------
 
     @Test
     fun hostNotifierStaysPolicyFree() {
@@ -132,7 +67,7 @@ class NotificationPolicyBridgeTest {
         )
     }
 
-    // ---- F3：投递口**只允许**垫片一个调用者 ------------------------------
+    // ---- F3：页面资源不得直接调宿主投递口 --------------------------------
     //
     // 上游通知种类是**封闭 union**（origin/v2 notification.tsx:26-29 =
     // turn-complete | error），而通知路径上的每一道门控
@@ -145,14 +80,12 @@ class NotificationPolicyBridgeTest {
     // （也是生产路径上唯一的一个）。本用例把它钉死。
 
     @Test
-    fun onlyTheShimMayCallTheHostDeliveryMouth() {
+    fun noPageAssetCallsTheHostDeliveryMouth() {
         val offenders = mutableListOf<String>()
         val root = File("src/main/assets/www")
         require(root.isDirectory) { "找不到资源目录 ${root.absolutePath}" }
         root.walkTopDown().filter { it.isFile && it.extension in setOf("js", "html") }.forEach { f ->
             val rel = f.relativeTo(root).path.replace('\\', '/')
-            // 垫片自己的那一行转发是**应该存在**的（oc-host.js:391）。
-            if (rel == "oc-host.js") return@forEach
             f.readLines(Charsets.UTF_8).forEachIndexed { i, line ->
                 if (Regex("""\boc\.postMessage\s*\(""").containsMatchIn(line)) {
                     offenders += "$rel:${i + 1}: ${line.trim()}"
@@ -160,7 +93,7 @@ class NotificationPolicyBridgeTest {
             }
         }
         assertTrue(
-            "只有 oc-host.js 的 Notification 垫片可以调 oc.postMessage；以下调用者绕过了上游全部门控" +
+            "页面资源不得直接调 oc.postMessage；以下调用者绕过了上游全部门控" +
                 "（web.ts:24-29 / coordinator.ts:62,73-93 / notification.tsx:240）:\n" +
                 offenders.joinToString("\n"),
             offenders.isEmpty(),
