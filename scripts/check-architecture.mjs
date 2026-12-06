@@ -1,108 +1,46 @@
 #!/usr/bin/env node
 import fs from "node:fs"
+import { MANIFEST_NAME, listFilesRecursive, loadPin, manifestMismatches, readBuildManifest } from "./rune-web/build.mjs"
 
 const failures = []
 const read = (path) => fs.readFileSync(path, "utf8")
-const requireAbsent = (text, needle, label) => {
-  if (text.includes(needle)) failures.push(`${label}: forbidden legacy implementation is present: ${needle}`)
-}
-const requirePresent = (text, needle, label) => {
-  if (!text.includes(needle)) failures.push(`${label}: required canonical implementation is missing: ${needle}`)
-}
 
-const hostAssemblyPath = "frontend/host-runtime/assembly.json"
-const hostAssembly = JSON.parse(read(hostAssemblyPath))
-if (!Array.isArray(hostAssembly.copies) || !Array.isArray(hostAssembly.hostPieces) || !hostAssembly.hostPieces.length) {
-  failures.push(`${hostAssemblyPath}: copies and hostPieces must be non-empty arrays`)
-}
-for (const [key, list] of [["copies", hostAssembly.copies || []], ["hostPieces", hostAssembly.hostPieces || []]]) {
-  if (new Set(list).size !== list.length) failures.push(`${hostAssemblyPath}: ${key} contains duplicate entries`)
-  for (const file of list) {
-    if (!fs.existsSync(`frontend/host-runtime/${file}`)) failures.push(`${hostAssemblyPath}: ${key} entry is missing: ${file}`)
-  }
-}
-const copies = Array.isArray(hostAssembly.copies) ? hostAssembly.copies : []
-const hostPieces = Array.isArray(hostAssembly.hostPieces) ? hostAssembly.hostPieces : []
-const hostBuild = read("frontend/host-runtime/build.mjs")
-if (!hostBuild.includes("assembly.json")) failures.push("frontend/host-runtime/build.mjs must read assembly order from assembly.json")
-if (hostBuild.includes("facade-bootstrap.js") || hostBuild.includes("terminal-settings.js")) failures.push("frontend/host-runtime/build.mjs duplicates host piece ordering instead of reading assembly.json")
-
-if (fs.existsSync("frontend/host-runtime/oc-host.js")) failures.push("frontend/host-runtime/oc-host.js must not reappear; edit the named runtime pieces instead")
-const host = hostPieces.map(file => read(`frontend/host-runtime/${file}`)).join("")
-for (const needle of ["__ocAndroidShell", "__ocAndroidEscapePassThrough", "oc:ready"]) {
-  if (host.includes(needle)) failures.push(`dead page-surface contract reintroduced without a consumer: ${needle}`)
-}
-
-for (const needle of [
-  "installTerminalFontScale",
-  "installTerminalTouchScroll",
-  "ocTerminalRenderScale",
-  "ocRawMeasureText",
-  "ocScaleFontPx",
-  "OC-TERM-TOUCH",
-  "proto.measureText = function",
-]) requireAbsent(host, needle, "oc-host terminal boundary")
-
-
-for (const file of copies) {
-  const sourcePath = `frontend/host-runtime/${file}`
-  const outputPath = `webapp/src/main/assets/www/${file}`
-  if (!fs.existsSync(outputPath)) {
-    failures.push(`${outputPath}: generated host-runtime artifact is missing`)
-    continue
-  }
-  if (!fs.readFileSync(sourcePath).equals(fs.readFileSync(outputPath))) {
-    failures.push(`${outputPath}: generated artifact differs from authoritative source ${sourcePath}; run node frontend/host-runtime/build.mjs`)
-  }
+let pin = null
+try {
+  pin = loadPin()
+} catch (error) {
+  failures.push(`upstream-rune.json: ${error.message}`)
 }
 
 {
-  const outputPath = "webapp/src/main/assets/www/oc-host.js"
-  if (!fs.existsSync(outputPath)) {
-    failures.push(`${outputPath}: generated host facade artifact is missing`)
-  } else if (!Buffer.from(host, "utf8").equals(fs.readFileSync(outputPath))) {
-    failures.push(`${outputPath}: generated artifact differs from frontend/host-runtime pieces; run node frontend/host-runtime/build.mjs`)
+  const uiDir = "webapp/src/main/assets/www/ui"
+  const manifestLabel = `${uiDir}/${MANIFEST_NAME}`
+  let manifest = null
+  try {
+    manifest = readBuildManifest(uiDir)
+  } catch (error) {
+    failures.push(`${manifestLabel}: ${error.message}`)
   }
-}
-
-{
-  const sourcePath = "plugins/server-browser/src/rpc.ts"
-  const outputPath = "frontend/remote-browser/rpc.ts"
-  if (!fs.existsSync(outputPath)) {
-    failures.push(`${outputPath}: generated RPC client contract is missing; run node frontend/remote-browser/sync-rpc.mjs`)
-  } else if (!fs.readFileSync(sourcePath).equals(fs.readFileSync(outputPath))) {
-    failures.push(`${outputPath}: generated RPC client contract differs from ${sourcePath}; run node frontend/remote-browser/sync-rpc.mjs`)
+  if (manifest) {
+    const recorded = new Set(manifest.files.map((entry) => entry.path))
+    if (pin) {
+      for (const key of ["repository", "commit"]) {
+        if (manifest.upstream?.[key] !== pin[key]) failures.push(`${manifestLabel}: upstream.${key} is ${manifest.upstream?.[key]}, upstream-rune.json pins ${pin[key]}`)
+      }
+      for (const rel of new Set([...pin.web.requiredFiles, ...pin.web.hashedFiles])) {
+        if (!recorded.has(rel)) failures.push(`${manifestLabel}: file pinned by upstream-rune.json is not recorded: ${rel}`)
+      }
+    }
+    for (const mismatch of manifestMismatches(uiDir)) {
+      failures.push(`${uiDir}/${mismatch.path}: sha256 ${mismatch.actual ?? "missing"} does not match ${MANIFEST_NAME} ${mismatch.expected}`)
+    }
+    for (const rel of listFilesRecursive(uiDir)) {
+      if (rel !== MANIFEST_NAME && !recorded.has(rel)) failures.push(`${uiDir}/${rel}: shipped file is not recorded in ${MANIFEST_NAME}`)
+    }
   }
+  if (fs.existsSync(`${uiDir}/oa`)) failures.push(`${uiDir}/oa: the old vite chunk directory must not ship beside the rune bundle`)
 }
 
-const terminal = read("frontend/terminal/terminal.js")
-for (const needle of [
-  "oc.settings.terminalFontScale",
-  "pointerdown",
-  "pointermove",
-  "fling(velocity)",
-  "class FitAddon",
-]) requirePresent(terminal, needle, "xterm terminal adapter")
-
-for (const path of [
-  "webapp/src/test/java/com/xiufeigo/opencodeshell/web/TerminalFontScaleTest.kt",
-  "webapp/src/test/java/com/xiufeigo/opencodeshell/web/TerminalTouchScrollTest.kt",
-]) {
-  if (fs.existsSync(path)) failures.push(`obsolete Ghostty fallback test still exists: ${path}`)
-}
-
-
-for (const name of fs.readdirSync("webapp/src/main/java/com/xiufeigo/opencodeshell/web/host")) {
-  if (!name.endsWith(".kt")) continue
-  const path = `webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/${name}`
-  const source = read(path)
-  if (source.includes("import com.xiufeigo.opencodeshell.web.WebHostActivity")) {
-    failures.push(`${path}: host capability module imports the entry Activity`)
-  }
-}
-
-
-const upstream = JSON.parse(read("frontend/android/upstream.json"))
 const gradle = read("webapp/build.gradle.kts")
 const readme = read("README.md")
 const versionCode = /versionCode\s*=\s*(\d+)/.exec(gradle)?.[1]
@@ -117,46 +55,16 @@ const hasStandaloneFact = (text, value) => {
   }
   return false
 }
-for (const value of [upstream.version, upstream.commit, upstream.bun, versionCode, versionName].filter(Boolean)) {
+for (const value of [pin?.commit, versionCode, versionName].filter(Boolean)) {
   if (hasStandaloneFact(readme, value)) failures.push(`README.md duplicates mutable version fact from its authority: ${value}`)
 }
-if (/当前 UI 基准为官方 v|Bun 必须为 \d/.test(read("frontend/android/README.md"))) {
-  failures.push("frontend/android/README.md duplicates the current upstream/Bun authority")
-}
 
-
-
-{
-  const uiDir = "webapp/src/main/assets/www/ui"
-  const manifestPath = `${uiDir}/opencode-build.json`
-  if (!fs.existsSync(manifestPath)) {
-    failures.push(`${manifestPath}: generated upstream UI build manifest is missing`)
-  } else {
-    const manifest = JSON.parse(read(manifestPath))
-    for (const key of ["repository", "commit", "version", "bun"]) {
-      if (manifest[key] !== upstream[key]) {
-        failures.push(`${manifestPath}: ${key}=${manifest[key]} does not match frontend/android/upstream.json ${upstream[key]}`)
-      }
-    }
-    if (manifest.platform !== "android") failures.push(`${manifestPath}: platform must be android`)
-  }
-  if (fs.existsSync(`${uiDir}/_assets`)) {
-    failures.push(`${uiDir}/_assets must not exist in packaged Android assets; vite logical URLs are mapped to ui/oa`)
-  }
-  if (!fs.existsSync(`${uiDir}/oa`)) {
-    failures.push(`${uiDir}/oa: packaged Android chunk directory is missing`)
-  }
-  const uiIndexPath = `${uiDir}/index.html`
-  if (!fs.existsSync(uiIndexPath)) {
-    failures.push(`${uiIndexPath}: generated upstream UI entry is missing`)
-  } else {
-    const uiIndex = read(uiIndexPath)
-    if (uiIndex.includes("/oa/")) failures.push(`${uiIndexPath}: generated HTML must keep logical /_assets URLs; LocalUiOriginServer owns the disk mapping`)
-    const refs = [...uiIndex.matchAll(/(?:src|href)="\/_assets\/([^"]+)"/g)].map(match => match[1])
-    if (!refs.length) failures.push(`${uiIndexPath}: no logical /_assets bundle references found`)
-    for (const ref of new Set(refs)) {
-      if (!fs.existsSync(`${uiDir}/oa/${ref}`)) failures.push(`${uiIndexPath}: referenced bundle chunk is missing from ui/oa: ${ref}`)
-    }
+for (const name of fs.readdirSync("webapp/src/main/java/com/xiufeigo/opencodeshell/web/host")) {
+  if (!name.endsWith(".kt")) continue
+  const path = `webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/${name}`
+  const source = read(path)
+  if (source.includes("import com.xiufeigo.opencodeshell.web.WebHostActivity")) {
+    failures.push(`${path}: host capability module imports the entry Activity`)
   }
 }
 
@@ -228,7 +136,6 @@ for (const needle of ["notificationPermissionRequested", "notificationPermission
   if (activitySource.includes(needle)) failures.push(`WebHostActivity owns notification permission state that belongs to NotificationPermissionHost: ${needle}`)
 }
 
-
 {
   const contractPath = "docs/architecture/host-bridge-contract.json"
   const contract = JSON.parse(read(contractPath))
@@ -260,33 +167,6 @@ for (const needle of ["notificationPermissionRequested", "notificationPermission
   }
 }
 
-
-{
-  const releaseRunner = read("scripts/verify-android-terminal-release.mjs")
-  for (const needle of ["function nativeBridgeSource", "function seedScript", "function ocHostLoaderSource", "const base64url", "function startUiServer", "function listen(server)", "function closeServer(server)", "function startBackend", "class MockPtySocket", "function wsAccept"]) {
-    if (releaseRunner.includes(needle)) failures.push(`verify-android-terminal-release owns shared pure helper that belongs to a shared Android verify module: ${needle}`)
-  }
-  if (!releaseRunner.includes("resolveTerminalModule()")) failures.push("verify-android-terminal-release must consume the shared terminal module resolution")
-  if (releaseRunner.includes("process.env.VERIFY_TERMINAL_MODULE")) failures.push("verify-android-terminal-release duplicates VERIFY_TERMINAL_MODULE resolution instead of verify-android-ui-server")
-  const uiServer = read("scripts/verify-android-ui-server.mjs")
-  if (!uiServer.includes("function resolveTerminalModule")) failures.push("verify-android-ui-server must own terminal module override resolution")
-  if (uiServer.includes("Ghostty replacement slot")) failures.push("verify-android-ui-server contains stale Ghostty terminology")
-  for (const name of fs.readdirSync("scripts")) {
-    if (!name.startsWith("verify-android-") || !name.endsWith(".mjs")) continue
-    const path = `scripts/${name}`
-    if (read(path).includes("Ghostty replacement")) failures.push(`${path}: stale Ghostty replacement terminology; xterm is the single terminal implementation`)
-  }
-  for (const name of fs.readdirSync("scripts")) {
-    if (!name.endsWith(".mjs") || ["verify-android-terminal-release.mjs", "verify-android-common.mjs"].includes(name)) continue
-    const path = `scripts/${name}`
-    const source = read(path)
-    if (/from ["']\.\/verify-android-terminal-release\.mjs["']/.test(source) && /(nativeBridgeSource|ocHostLoaderSource|seedScript|base64url|startUiServer|startBackend)/.test(source.split("\n").find(line => line.includes("verify-android-terminal-release.mjs")) || "")) {
-      failures.push(`${path}: imports shared verification infrastructure from the terminal release runner instead of its canonical module`)
-    }
-  }
-}
-
-
 {
   const testSourcePath = "webapp/src/test/java/com/xiufeigo/opencodeshell/web/testutil/TestSource.kt"
   if (!fs.existsSync(testSourcePath)) failures.push(`${testSourcePath}: canonical test source reader is missing`)
@@ -305,23 +185,9 @@ for (const needle of ["notificationPermissionRequested", "notificationPermission
   visit(testRoot)
 }
 
-
-{
-  const mainHostDir = "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host"
-  if (!fs.existsSync(`${mainHostDir}/ImeResize.kt`)) failures.push(`${mainHostDir}/ImeResize.kt: production IME resize policy owner is missing`)
-  for (const forbidden of ["ImeOcclusion.kt", "PhoneFormDefect.kt"]) {
-    if (fs.existsSync(`${mainHostDir}/${forbidden}`)) failures.push(`${mainHostDir}/${forbidden}: test-only geometry must not live in production source`)
-  }
-  for (const name of fs.readdirSync(mainHostDir)) {
-    if (!name.endsWith(".kt")) continue
-    const path = `${mainHostDir}/${name}`
-    const source = read(path)
-    for (const needle of ["object ImeOcclusion", "object PhoneFormDefect", "object PhoneFormGeometry", "object ImeOcclusionGeometry"]) {
-      if (source.includes(needle)) failures.push(`${path}: test oracle geometry leaked into production source: ${needle}`)
-    }
-  }
+if (!fs.existsSync("webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/ImeResize.kt")) {
+  failures.push("webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/ImeResize.kt: production IME resize policy owner is missing")
 }
-
 
 {
   const insetsHost = read("webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/InsetsHost.kt")
@@ -357,7 +223,6 @@ for (const needle of ["notificationPermissionRequested", "notificationPermission
 if (!read("webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/InsetsHost.kt").includes("var imeMode: ImeMode = ImeMode.DEFAULT")) failures.push("InsetsHost must use ImeMode.DEFAULT as the single default IME mode")
 if (read("webapp/src/main/java/com/xiufeigo/opencodeshell/web/WebHostActivity.kt").includes("else \"vars\"")) failures.push("WebHostActivity duplicates a divergent IME mode fallback instead of ImeMode.DEFAULT")
 
-
 {
   const serverPath = "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/LocalUiOriginServer.kt"
   const policyPath = "webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/LocalUiRoutePolicy.kt"
@@ -372,12 +237,11 @@ if (read("webapp/src/main/java/com/xiufeigo/opencodeshell/web/WebHostActivity.kt
   if (server.includes("readAsset(LocalUiRoutePolicy.normalize(path))")) failures.push(`${serverPath}: double-normalizes request paths; readAsset owns the single normalization boundary`)
   if (fs.existsSync(policyPath)) {
     const policy = read(policyPath)
-    for (const needle of ['const val URL_BUNDLE_PREFIX = "/_assets/"', 'const val BUNDLE_DIR = "oa"', "fun refuseApiPath", "fun normalize", "fun toDiskPath"]) {
+    for (const needle of ["fun refuseApiPath", "fun normalize", "fun toDiskPath"]) {
       if (!policy.includes(needle)) failures.push(`${policyPath}: missing route policy contract: ${needle}`)
     }
   }
 }
-
 
 {
   const powerPolicy = read("webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/PowerPolicy.kt")
@@ -415,7 +279,7 @@ if (read("webapp/src/main/java/com/xiufeigo/opencodeshell/web/WebHostActivity.kt
   for (const tree of ["src/main/java", "src/main/res", "src/main/assets/www"]) {
     if (!gradle.includes(`"${tree}"`)) failures.push(`webapp/build.gradle.kts: test contract input tree is missing: ${tree}`)
   }
-  for (const file of ["src/main/AndroidManifest.xml", "build.gradle.kts", "../frontend/terminal/terminal.js", "../frontend/android/upstream.patch"]) {
+  for (const file of ["src/main/AndroidManifest.xml", "build.gradle.kts"]) {
     if (!gradle.includes(`"${file}"`)) failures.push(`webapp/build.gradle.kts: test contract input file is missing: ${file}`)
   }
   if (/"src\/main\/(?:java|res|assets\/www)\/[^"]+"/.test(gradle)) {
@@ -459,15 +323,11 @@ if (read("webapp/src/main/java/com/xiufeigo/opencodeshell/web/WebHostActivity.kt
 {
   const bridge = read("webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/WebHostBridge.kt")
   const legacy = read("webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/LegacyBridgeChannel.kt")
-  const facade = read("frontend/host-runtime/android-facade.js")
   for (const needle of ["fun getSecret(key", "fun setSecret(key"]) {
     if (bridge.includes(needle)) failures.push(`WebHostBridge reintroduced the speculative generic secret API: ${needle}`)
   }
   for (const needle of ['"getSecret" to', '"setSecret" to']) {
     if (legacy.includes(needle)) failures.push(`LegacyBridgeChannel reintroduced generic secret forwarding: ${needle}`)
-  }
-  for (const needle of ["getSecret: function", "setSecret: function"]) {
-    if (facade.includes(needle)) failures.push(`android-facade reintroduced the speculative generic secret API: ${needle}`)
   }
 }
 
