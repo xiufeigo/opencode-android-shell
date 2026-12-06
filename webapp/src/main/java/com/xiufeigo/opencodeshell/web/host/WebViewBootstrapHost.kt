@@ -1,13 +1,9 @@
 package com.xiufeigo.opencodeshell.web.host
 
-import android.content.Context
-import android.content.res.Configuration
-import android.util.Log
 import android.webkit.WebSettings
 import android.webkit.WebView
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
-import org.json.JSONObject
 
 /**
  * WebView bootstrap policy: settings plus document-start script installation.
@@ -17,9 +13,9 @@ import org.json.JSONObject
  * must be registered before page scripts execute.
  */
 class WebViewBootstrapHost(
-    private val context: Context,
     private val legacyChannel: () -> LegacyBridgeChannel,
     private val assetHost: String,
+    private val onFirstContent: (kind: String?, atMs: Long?) -> Unit,
 ) {
     fun configureSettings(settings: WebSettings) = with(settings) {
         javaScriptEnabled = true
@@ -41,80 +37,41 @@ class WebViewBootstrapHost(
     }
 
     fun installDocumentStartScripts(webView: WebView) {
-        installFacade(webView)
-        installPerfProbe(webView)
-        installPreflightProbe(webView)
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
+        installRunePresentSignal(webView)
+        installDiagnosticRetry(webView)
     }
 
     /**
-     * Register the Android facade before any page script can observe a missing bridge.
-     *
-     * `onPageFinished` injection would be too late: first-screen page code has already
-     * run without `window.__ocAndroid`. The initial scheme is prepended because the
-     * bundled UI reads `prefers-color-scheme` during preload, and WebView can still
-     * hold a stale media-query value on cold start.
+     * The bundled rune page dispatches `runepresent` on `document` once its first frame is on
+     * screen. Forwarding it disarms [StartupRecoveryHost]'s first-content watchdog; the listener
+     * object the page sees can carry nothing else.
      */
-    private fun installFacade(webView: WebView) {
+    private fun installRunePresentSignal(webView: WebView) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
         val origins = setOf(LocalUiOriginServer.origin())
-        val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
-        val initialScheme = "window.__ocHostSchemeInitial=" + JSONObject.quote(if (night) "dark" else "light") + ";"
-        val script = initialScheme + legacyChannel().script(origins) + runCatching {
-            context.assets.open("www/oc-host.js").bufferedReader().use { it.readText() }
-        }.getOrElse {
-            Log.e(TAG, "cannot read www/oc-host.js", it)
-            return
+        WebViewCompat.addWebMessageListener(webView, RUNE_PRESENT_LISTENER, origins) { _, message, _, isMainFrame, _ ->
+            if (isMainFrame) onFirstContent(RUNE_PRESENT_EVENT, message.data?.toLongOrNull())
         }
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            WebViewCompat.addDocumentStartJavaScript(webView, script, origins)
-            val diagnosticOrigins = setOf("https://$assetHost")
-            WebViewCompat.addDocumentStartJavaScript(webView, legacyChannel().script(diagnosticOrigins, diagnostic = true), diagnosticOrigins)
-            Log.i(TAG, "facade registered as document-start script")
-        }
+        WebViewCompat.addDocumentStartJavaScript(webView, RUNE_PRESENT_SCRIPT, origins)
     }
 
-    /**
-     * Performance probes are diagnostic-only: missing/broken probe assets must not
-     * break the shell. Registration failure is therefore logged and swallowed.
-     */
-    private fun installPerfProbe(webView: WebView) {
-        val script = runCatching {
-            context.assets.open("www/oc-perf.js").bufferedReader().use { it.readText() }
-        }.getOrElse {
-            Log.w(TAG, "oc-perf.js missing, skipping probe")
-            return
-        }
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            runCatching { WebViewCompat.addDocumentStartJavaScript(webView, script, setOf("*")) }
-                .onSuccess { PerfMarks.mark("E2.perfProbeRegistered") }
-                .onFailure { Log.w(TAG, "perf probe register failed", it) }
-        } else {
-            Log.w(TAG, "DOCUMENT_START_SCRIPT unsupported -> perf probe skipped")
-        }
+    /** The diagnostic page's retry button: its capability is limited to `retry`. */
+    private fun installDiagnosticRetry(webView: WebView) {
+        val origins = setOf("https://$assetHost")
+        WebViewCompat.addDocumentStartJavaScript(webView, legacyChannel().script(origins, diagnostic = true), origins)
     }
 
-    /**
-     * First-content preflight probe used by StartupRecoveryHost. Old WebViews fall
-     * back to the later page-start path, but the preflight gate normally stops them
-     * before this installer matters.
-     */
-    private fun installPreflightProbe(webView: WebView) {
-        val script = runCatching {
-            context.assets.open("www/oc-preflight.js").bufferedReader().use { it.readText() }
-        }.getOrElse {
-            Log.w(TAG, "oc-preflight.js missing, first-content signal unavailable", it)
-            return
-        }
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            runCatching { WebViewCompat.addDocumentStartJavaScript(webView, script, setOf("*")) }
-                .onSuccess { PerfMarks.mark("E3.g1ProbeRegistered") }
-                .onFailure { Log.w(TAG, "g1 probe register failed", it) }
-        } else {
-            Log.w(TAG, "DOCUMENT_START_SCRIPT unsupported -> g1 probe falls back to onPageStarted")
-        }
-    }
-
-    private companion object {
-        const val TAG = "OcWebHost"
+    internal companion object {
+        const val RUNE_PRESENT_EVENT = "runepresent"
+        const val RUNE_PRESENT_LISTENER = "__ocRunePresent"
+        val RUNE_PRESENT_SCRIPT = """
+            (() => {
+              if (window !== window.top) return;
+              document.addEventListener("$RUNE_PRESENT_EVENT", () => {
+                window.$RUNE_PRESENT_LISTENER?.postMessage(String(Math.round(performance.now())));
+              }, { once: true });
+            })();
+        """.trimIndent()
     }
 }
