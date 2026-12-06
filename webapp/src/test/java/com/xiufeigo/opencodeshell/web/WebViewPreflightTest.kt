@@ -60,14 +60,14 @@ class WebViewPreflightTest {
         assertEquals("G1 ①: 主版本应解析成 83", 83, blocked.major)
         assertTrue("G1 ①: ShowDiagnostic 必须让调用方不加载官方 UI", v.showsDiagnosticPage)
 
-        // 阈值边界：104 拦，105 放。
+        // 阈值边界：136 拦，137 放（JSPI 从 137 起默认开启）。
         assertTrue(
-            "G1 ①: 104 低于阈值 ${WebViewPreflight.MIN_MAJOR}，应拦",
-            WebViewPreflight.preflight("104.0.0.0").showsDiagnosticPage,
+            "G1 ①: 136 没有 JSPI，低于阈值 ${WebViewPreflight.MIN_MAJOR}，应拦",
+            WebViewPreflight.preflight("136.0.7103.125").showsDiagnosticPage,
         )
         assertFalse(
-            "G1 ①: 105 等于阈值，应放行（`:has()` 从 105 起支持）",
-            WebViewPreflight.preflight("105.0.0.0").showsDiagnosticPage,
+            "G1 ①: 137 等于阈值，应放行（JSPI 从 137 起默认开启）",
+            WebViewPreflight.preflight("137.0.7151.61").showsDiagnosticPage,
         )
 
         // 宿主侧真的把判定接到了 loadUrl 之前（接线不能只存在于纯逻辑里）。
@@ -133,6 +133,11 @@ class WebViewPreflightTest {
         }
         // 阈值也必须来自参数（阈值是会被复审改的数）。
         assertTrue("G1 ②: 诊断页没有把阈值渲染出来", html.contains("""q["min"]"""))
+        val versionCopy = html.substring(html.indexOf("version: {"), html.indexOf("loaderror: {"))
+        assertTrue(
+            "G1 ②: 过旧文案必须写明 JSPI 和参数里的所需版本",
+            versionCopy.contains("JSPI") && versionCopy.contains("+ min +"),
+        )
     }
 
     // ================= 绊线 ③：诊断页控件 ≥ 48dp =============================
@@ -184,18 +189,17 @@ class WebViewPreflightTest {
 
     @Test
     fun aSupportedWebviewIsNeverSentToTheDiagnosticPage() {
-        // 本机实测能正常渲染官方 UI 的三个版本，一个都不能被挡在门外。
-        for (good in listOf("124.0.6367.219", "149.0.7827.5")) {
+        for (good in listOf("137.0.0.0", "149.0.7827.5")) {
             val v = WebViewPreflight.preflight(good)
             assertFalse(
-                "G1 ④: WebView $good 是**实测正常**的版本（官方 UI 正常渲染），" +
+                "G1 ④: WebView $good 已有 JSPI，" +
                     "却被判成 ${v::class.simpleName} ⇒ 把能跑的设备挡在门外。",
                 v.showsDiagnosticPage,
             )
         }
-        assertFalse(
-            "G1 ④: 刚够阈值的 105 被拦了（`:has()` 从 105 起支持）",
-            WebViewPreflight.preflight("105.0.0.0").showsDiagnosticPage,
+        assertTrue(
+            "G1 ④: 124 没有 JSPI，rune 界面起不来，必须进诊断页",
+            WebViewPreflight.preflight("124.0.6367.219").showsDiagnosticPage,
         )
         // 读不到版本时**必须放行**：getCurrentWebViewPackage() 理论上可能返回 null，
         // 此刻没有任何证据说它不能跑 ⇒ 宁可多挂一层看门狗，也不许拦。

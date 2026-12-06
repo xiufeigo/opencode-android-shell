@@ -151,13 +151,15 @@
 
         var r = q["r"];
         if (!r) return; // 没有 reason 参数 ⇒ 保持 C1 的默认兜底文案，诊断区隐藏
+        var min = esc(q["min"] || "?");
         var COPY = {
           version: {
             title: "这个 WebView 太旧，打不开 OpenCode",
-            what: "系统里的 WebView 版本 <b>低于本壳要求</b>，官方前端用的现代 ESM 它解析不了。" +
-                  "这种失败**不会**报网络错误：页面照样加载完，只是<b>一片空白</b>。" +
+            what: "OpenCode 界面运行在 WebAssembly 上，需要 <b>JSPI</b>（JavaScript Promise Integration，" +
+                  "<code>WebAssembly.Suspending</code>），也就是 <b>WebView " + min + " 及以上</b>。" +
+                  "系统里的 WebView 版本低于这个要求，界面起不来，" +
                   "所以本壳在加载前就拦下来，直接显示这一页。",
-            fix: "① 更新 <b>Android System WebView</b> 或 <b>Chrome</b>（应用商店里搜 " +
+            fix: "① 把 <b>Android System WebView</b> 或 <b>Chrome</b> 更新到 <b>" + min + "</b> 及以上（应用商店里搜 " +
                  "<i>Android System WebView</i> 就能更新，它决定 WebView 内核版本）；" +
                  "② 更新完回到本页点「重新加载」即可；" +
                  "③ 若这台设备的 WebView 停更在旧版本上（部分定制 ROM / 老旧平板），" +
