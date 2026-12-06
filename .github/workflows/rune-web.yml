@@ -87,6 +87,13 @@ jobs:
       - name: Build pinned web bundle
         run: node scripts/rune-web/build.mjs
 
+      - name: Upload staged file list
+        uses: actions/upload-artifact@v4
+        with:
+          name: rune-web-files-${{ runner.os }}-${{ github.sha }}
+          path: _scratch/rune-web/staging/opencode-build.json
+          retention-days: 14
+
       - name: Unit tests
         run: node --test scripts/rune-web/build.test.mjs
 
@@ -105,4 +112,56 @@ jobs:
           name: rune-web-smoke-${{ github.sha }}
           path: .devin/plans/evidence/RUNE-1/
           if-no-files-found: warn
+          retention-days: 14
+
+  # Its opencode-build.json is for comparison with the Linux job's.
+  windows-build:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: git config --global core.longpaths true
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install 1.99.1 --target wasm32-unknown-unknown
+          rustup default 1.99.1
+
+      # ~/AppData/Local/seer is where crates/terminal/build.rs keeps
+      # libghostty-vt and its Zig on Windows (~/.cache/seer elsewhere).
+      - name: Cache Rust and upstream build artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo
+            ~/.rustup
+            ~/AppData/Local/seer
+            _scratch/rune-web/upstream/target
+          key: rune-web-${{ runner.os }}-${{ hashFiles('upstream-rune.json') }}
+          restore-keys: |
+            rune-web-${{ runner.os }}-
+
+      - name: wasm-bindgen-cli
+        run: |
+          WBV=$(node -p "require('./upstream-rune.json').web.toolchain.wasmBindgen")
+          cargo install wasm-bindgen-cli --version "$WBV" --locked
+
+      - name: Build pinned web bundle
+        run: node scripts/rune-web/build.mjs
+
+      - name: Upload staged file list
+        uses: actions/upload-artifact@v4
+        with:
+          name: rune-web-files-${{ runner.os }}-${{ github.sha }}
+          path: _scratch/rune-web/staging/opencode-build.json
           retention-days: 14
