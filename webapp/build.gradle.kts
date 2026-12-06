@@ -67,7 +67,7 @@ android {
         // 80 内置官方 rune web 包（upstream-rune.json 钉的提交），WebView 下限升到 137（JSPI）。
         versionCode = 80
         // 保持正式包名和原 CI 签名，允许从 v2.0.8 原地升级。
-        versionName = "3.0.0"
+        versionName = "3.0.0-rune"
     }
 
     signingConfigs {

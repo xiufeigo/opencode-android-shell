@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs"
 
 const root = new URL("..", import.meta.url)
 const workflow = readFileSync(new URL(".github/workflows/package.yml", root), "utf8")
+const release = readFileSync(new URL(".github/workflows/build.yml", root), "utf8")
+const gradle = readFileSync(new URL("webapp/build.gradle.kts", root), "utf8")
 const stage = readFileSync(new URL("scripts/stage-distribution.mjs", root), "utf8")
 
 test("package workflow ships the committed rune bundle and does not call the old UI build", () => {
@@ -22,6 +24,15 @@ test("package workflow ships the committed rune bundle and does not call the old
   ]) {
     assert.equal(workflow.includes(removed), false, removed)
   }
+})
+
+test("rune branch releases with the same rule as main and a -rune version", () => {
+  assert.match(release, /branches: \[rune\]/)
+  assert.match(release, /tags: \['\*'\]/)
+  assert.match(release, /pull_request:\n\s+branches: \[rune\]/)
+  assert.match(release, /workflow_dispatch:/)
+  assert.match(release, /publish: true/)
+  assert.match(gradle, /versionName = "3\.0\.0-rune"/)
 })
 
 test("distribution stages the rune web folder and the server plugin", () => {
