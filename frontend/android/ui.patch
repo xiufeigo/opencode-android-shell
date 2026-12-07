@@ -14,7 +14,7 @@ index 7543bbef0479885b9a0de97d1ac14ca5e1c8d10d..a6bdc934518ae203fea103331dd40116
        await expect(root.getByTestId("timeline-controls")).toHaveAttribute("data-pinned", "false")
      }
 diff --git a/packages/app/e2e/regression/settings.spec.ts b/packages/app/e2e/regression/settings.spec.ts
-index dd02280424ef95e21ede7036228014a9a045b802..ed02cbf3abc0ee9f2efa39d3b58c52ce19b86989 100644
+index 912262c9383121b5ea493c517d20ae8dbf32b370..3eeecb1648cb9eeae1a80a77aaa78f4c85e73285 100644
 --- a/packages/app/e2e/regression/settings.spec.ts
 +++ b/packages/app/e2e/regression/settings.spec.ts
 @@ -378,6 +378,8 @@ for (const [locale, dict] of [
@@ -149,10 +149,10 @@ index 4a7f11e082fdd32b92a06f79f0de5dc514582ac1..7a559283ae66838e33371123cd406b90
        await expect(trigger).toHaveAttribute("aria-expanded", "true")
        await expect(working).toBeVisible()
 diff --git a/packages/app/src/composer/editor/editor.tsx b/packages/app/src/composer/editor/editor.tsx
-index 5821dd0281496d8469172f08579e51e62fd52afa..9a4a2f08115a749bcc95a92b0afe3bb6852ca4fb 100644
+index c32cecc6d0a76fbc43ba5d76a41edccf73d41a5c..7d932b404a27156260c5039cc2545d330831e0ce 100644
 --- a/packages/app/src/composer/editor/editor.tsx
 +++ b/packages/app/src/composer/editor/editor.tsx
-@@ -118,10 +118,11 @@ export function ComposerEditor(props: ComposerEditorProps) {
+@@ -130,10 +130,11 @@ export function ComposerEditor(props: ComposerEditorProps) {
    const [overflow, setOverflow] = createStore({ start: false, end: false })
    // A history preview holds the composer at the height it had when the list opened.
    const historyHeight = createMemo(() => composerHistoryPreviewHeight(state))
@@ -168,7 +168,7 @@ index 5821dd0281496d8469172f08579e51e62fd52afa..9a4a2f08115a749bcc95a92b0afe3bb6
    // The shell's slot at the bottom of the screen; without one (a page), the touch bar stays under the composer.
    const [dock, setDock] = createSignal<HTMLElement>()
  
-@@ -260,6 +261,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
+@@ -273,6 +274,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
        <form
          ref={composer}
          data-component="composer"
@@ -176,7 +176,7 @@ index 5821dd0281496d8469172f08579e51e62fd52afa..9a4a2f08115a749bcc95a92b0afe3bb6
          data-dock-border-underlay={props.borderUnderlay ? "true" : undefined}
          class="group/composer relative w-full overflow-clip rounded-xl bg-v2-background-bg-base"
          style={{ height: historyHeight() === undefined ? undefined : `${historyHeight()}px` }}
-@@ -330,7 +332,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
+@@ -353,7 +355,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
                contenteditable={!props.disabled && !props.readOnly}
                autocapitalize={mode() === "normal" ? "sentences" : "off"}
                autocorrect={mode() === "normal" ? "on" : "off"}
@@ -185,7 +185,7 @@ index 5821dd0281496d8469172f08579e51e62fd52afa..9a4a2f08115a749bcc95a92b0afe3bb6
                spellcheck={mode() === "normal"}
                // @ts-expect-error
                autocomplete="off"
-@@ -372,6 +374,22 @@ export function ComposerEditor(props: ComposerEditorProps) {
+@@ -395,6 +397,22 @@ export function ComposerEditor(props: ComposerEditorProps) {
                  // Cmd+Return sends there.
                  if (touch() && event.key === "Enter" && !event.metaKey && !event.ctrlKey) return
  
@@ -209,7 +209,7 @@ index 5821dd0281496d8469172f08579e51e62fd52afa..9a4a2f08115a749bcc95a92b0afe3bb6
                  const height =
                    !isComposerPopoverOpen(state) && event.shiftKey && event.key === "ArrowUp"
 diff --git a/packages/app/src/home/projects/region.tsx b/packages/app/src/home/projects/region.tsx
-index 06a7089e213a1d3425406da5055181f008d57946..d040beb7cafffc2bbf1e96e06def7d385ec98fca 100644
+index e7c916d84d612b7107d53cdf139003ce4812f05a..4738a162d79364811e1531354bd32c010af1a4e4 100644
 --- a/packages/app/src/home/projects/region.tsx
 +++ b/packages/app/src/home/projects/region.tsx
 @@ -2,6 +2,7 @@ import type { HomeProjectsController } from "./controller"
@@ -235,7 +235,7 @@ index 06a7089e213a1d3425406da5055181f008d57946..d040beb7cafffc2bbf1e96e06def7d38
        scope={props.scope}
 +      mobile={props.mobile}
 +      sessionExpansion={props.sessionExpansion}
-       serverScope={settings.appearance.navigationPrototype()}
+       serverScope={settings.appearance.homeSearch()}
        language={props.projects.copy.language}
        servers={props.projects.server.list()}
 diff --git a/packages/app/src/home/projects/view.tsx b/packages/app/src/home/projects/view.tsx
@@ -371,7 +371,7 @@ index 7fc8f63001765b084841260a69e1b0c5695235a1..afc8de31eb6f8e6faa36d8c30dd5da4c
        <div
          data-slot="home-row-actions"
 diff --git a/packages/app/src/home/route.tsx b/packages/app/src/home/route.tsx
-index f3f2ad51e36d7a5d853540b0f0028f7c556ffce9..eb9e5a80abd935199c1b9f924573548b92fa4ede 100644
+index 7d81049b62f9cfa5482f41576d620e4fda0546df..6757a54775561293c40558d09d1c83a010a35b4d 100644
 --- a/packages/app/src/home/route.tsx
 +++ b/packages/app/src/home/route.tsx
 @@ -81,6 +81,28 @@ export function HomeView(props: {
@@ -659,7 +659,7 @@ index da11f7d646ab50ddaa5281ecbeeaec3131719577..74f4c2b3ebfe5d1c94d3585195e9c93f
      >
        <div class={HOME_SECTION_LABEL} style={{ opacity: props.titleOpacity }}>
 diff --git a/packages/app/src/index.css b/packages/app/src/index.css
-index 03ce8f538e3bd0044fed33137e889352718ac6d5..df6732702a85e4b2cd305186018a89b673fdc8e2 100644
+index 2ee43e8c8e898b28fe34736b3d4ea79cd2e7daf0..b4b18b7f2a22a2420d4e75af7aae78e7275ea5ca 100644
 --- a/packages/app/src/index.css
 +++ b/packages/app/src/index.css
 @@ -252,8 +252,8 @@
@@ -756,11 +756,10 @@ index 11418fc2c3a51b104ccd61897250dbeacc2291d7..e33091174bd601153c6ad9190bc005d2
              placement="top"
              openDelay={800}
 diff --git a/packages/app/src/providers/models/provider-group.tsx b/packages/app/src/providers/models/provider-group.tsx
-index 16af374871534aaa57da637990dd6b4ed65914c3..60c9f834bc96457131e0ed3ee27769a0ceb0ee11 100644
+index 828ecf4bfbe2aea89ef349f96d3808c38324c8fd..4511aa0503bc7b97dfbb9c768bdad5ac456059ff 100644
 --- a/packages/app/src/providers/models/provider-group.tsx
 +++ b/packages/app/src/providers/models/provider-group.tsx
-@@ -1,9 +1,8 @@
- import { Badge } from "@opencode/ui/badge"
+@@ -1,8 +1,7 @@
  import { Icon } from "@opencode/ui/icon"
  import { IconButton } from "@opencode/ui/icon-button"
 -import { iconNames, type IconName } from "@opencode/ui/icons/provider"
@@ -769,8 +768,8 @@ index 16af374871534aaa57da637990dd6b4ed65914c3..60c9f834bc96457131e0ed3ee27769a0
 +import { ProviderIcon, resolveProviderIcon } from "@opencode/ui/provider-icon"
  import type { JSX } from "solid-js"
  import { createMemo, For, Match, Show, Switch } from "solid-js"
- import { consoleProviderGroup, consoleProviderName } from "@/providers/catalog/console"
-@@ -26,13 +25,7 @@ function CustomManagedProviderIcon(props: { class?: string }) {
+ import { OpenCodeLogo } from "@/providers/opencode-logo"
+@@ -22,13 +21,7 @@ function CustomManagedProviderIcon(props: { class?: string }) {
  }
  
  export function ProviderModelIcon(props: { provider: ModelProvider; class?: string }) {
@@ -786,10 +785,10 @@ index 16af374871534aaa57da637990dd6b4ed65914c3..60c9f834bc96457131e0ed3ee27769a0
    return (
      <Switch>
 diff --git a/packages/app/src/runtime/i18n/en.ts b/packages/app/src/runtime/i18n/en.ts
-index 04eb3fc7049a918498e83e6decbcecb178834be5..f3722499e2406f5d8a0769e649b58d86be171ad2 100644
+index ff993fb1e7ce6afc2d538b835ae61dcb34e158d5..dba1a7a1c6502a6d7b75525c1c6ecc0c28caf731 100644
 --- a/packages/app/src/runtime/i18n/en.ts
 +++ b/packages/app/src/runtime/i18n/en.ts
-@@ -928,6 +928,7 @@ export const dict = {
+@@ -934,6 +934,7 @@ export const dict = {
    "sidebar.settings": "Settings",
    "sidebar.help": "Help",
    "sidebar.inbox.empty": "Sessions you work on will appear here",
@@ -797,7 +796,7 @@ index 04eb3fc7049a918498e83e6decbcecb178834be5..f3722499e2406f5d8a0769e649b58d86
    "sidebar.inbox.section.needsAttention": "Needs attention",
    "sidebar.inbox.showMore": "Show more",
    "sidebar.inbox.showLess": "Show less",
-@@ -1429,6 +1430,8 @@ export const dict = {
+@@ -1463,6 +1464,8 @@ export const dict = {
    "settings.general.row.terminalFont.description": "Customise the font used in the terminal",
    "settings.general.row.uiFont.title": "UI Font",
    "settings.general.row.uiFont.description": "Customise the font used throughout the interface",
@@ -1842,10 +1841,10 @@ index ae881e482d4a5acfd648e69c68a816be19d12e97..bf3ef8c37629fa73140ba9b9d2cf2ad6
              <label
                data-slot="interface-mode-option"
 diff --git a/packages/app/src/settings/model.tsx b/packages/app/src/settings/model.tsx
-index 94cac31722b0454263cb300dfb259b43d5c2fda7..1ee2670cdf9fa9f9d883aab5393ba181519f05dc 100644
+index 4379f22e6adc2376d8568d027fe95be47a0145cc..a987b55a40da394fec08298e0b1fe6277ab3ec6b 100644
 --- a/packages/app/src/settings/model.tsx
 +++ b/packages/app/src/settings/model.tsx
-@@ -393,7 +393,7 @@ function withFallback<T>(read: () => T | undefined, fallback: T) {
+@@ -392,7 +392,7 @@ function withFallback<T>(read: () => T | undefined, fallback: T) {
  }
  
  /** Only local/dev desktop builds offer the Recent side-tab organization. */
@@ -1854,7 +1853,7 @@ index 94cac31722b0454263cb300dfb259b43d5c2fda7..1ee2670cdf9fa9f9d883aab5393ba181
    return platform === "desktop" && (channel === "local" || channel === "dev")
  }
  
-@@ -492,8 +492,19 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
+@@ -483,8 +483,19 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
        void document.fonts?.load(`440 13px ${mono}`).catch(() => undefined)
      })
  
@@ -1874,7 +1873,7 @@ index 94cac31722b0454263cb300dfb259b43d5c2fda7..1ee2670cdf9fa9f9d883aab5393ba181
  
      // Motion styles key off this attribute instead of the media query so the setting can override the system.
      createEffect(() => {
-@@ -647,6 +658,7 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
+@@ -633,6 +644,7 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
            }
  
            if (prototype && (store.appearance?.navigation === "list" || stored === "inbox")) return "vertical"
@@ -2354,7 +2353,7 @@ index c4d17deb66756f35d9476fcb59d87a3cc5ec55cb..202c8d0e1ee7cf432fcbee30bd9c3fbc
      /** From the first open on, for contents that stay mounted once closed. */
      mounted: createMemo(() => selectPanelMounted(motionState())),
 diff --git a/packages/app/src/shell/shell.tsx b/packages/app/src/shell/shell.tsx
-index f51f178cf9252aa792003b57de69b75556b8d2fc..3a2bbcea335916af4b4786ebbabbfe514480ad31 100644
+index 9949f9dc7cee28a8191f141db8d7113504fe57bc..2336aad41b56de435e933c82e48308099ce3f1bf 100644
 --- a/packages/app/src/shell/shell.tsx
 +++ b/packages/app/src/shell/shell.tsx
 @@ -1,12 +1,15 @@
@@ -2375,7 +2374,7 @@ index f51f178cf9252aa792003b57de69b75556b8d2fc..3a2bbcea335916af4b4786ebbabbfe51
  import { ToastRegion } from "@/shell/notifications/toast"
  import { createTipToasts } from "@/tips/model"
  import { useDeepLinks } from "@/shell/deep-links/deep-links"
-@@ -17,21 +20,38 @@ import { PluginServerCover } from "@/runtime/plugin/server-shell"
+@@ -17,22 +20,38 @@ import { PluginServerCover } from "@/runtime/plugin/server-shell"
  import { PluginSlot } from "@/runtime/plugin/render"
  import { COMMAND_SEARCH_ID, useCommand } from "@/shell/commands/command"
  import { useLanguage } from "@/runtime/i18n/language"
@@ -2401,6 +2400,7 @@ index f51f178cf9252aa792003b57de69b75556b8d2fc..3a2bbcea335916af4b4786ebbabbfe51
 +import { mobileUtilityDrag } from "@/shell/mobile-utility-motion"
 +import { useCurrentRoute, useLayout } from "@/shell/state/layout"
  import { windowDragEnabled } from "@/session/header/drag-area"
+-import { useLayout } from "@/shell/state/layout"
 +// Injected by the Android build (frontend/android/sources.mjs); a no-op on every other platform.
 +import { installAndroidBack } from "@/runtime/platform/android-back"
 +import { uuid } from "@opencode/util/uuid"
@@ -2415,10 +2415,11 @@ index f51f178cf9252aa792003b57de69b75556b8d2fc..3a2bbcea335916af4b4786ebbabbfe51
    const platform = usePlatform()
  
    if (platform.settingsWindow) return <SettingsWindowShell>{props.children}</SettingsWindowShell>
-@@ -135,7 +155,12 @@ function MainShell(props: ParentProps) {
+@@ -136,8 +155,12 @@ function MainShell(props: ParentProps) {
    const command = useCommand()
    const language = useLanguage()
    const dialog = useDialog()
+-  const layout = useLayout()
 +  const global = useGlobal()
 +  const tabs = useTabs()
 +  const projectStart = useProjectStart()
@@ -2428,7 +2429,7 @@ index f51f178cf9252aa792003b57de69b75556b8d2fc..3a2bbcea335916af4b4786ebbabbfe51
  
    createTipToasts()
  
-@@ -153,16 +178,69 @@ function MainShell(props: ParentProps) {
+@@ -153,16 +176,69 @@ function MainShell(props: ParentProps) {
      tabsPanel: undefined,
    })
  
@@ -2440,7 +2441,7 @@ index f51f178cf9252aa792003b57de69b75556b8d2fc..3a2bbcea335916af4b4786ebbabbfe51
  
 -  const toggleSidebar = () => preferences.appearance.setSidebarOpen(!preferences.appearance.sidebarOpen())
 +  const sidebarOpen = () => (mobile() ? layout.mobileSurface() === "navigation" : preferences.appearance.sidebarOpen())
-+  const sidebarWidth = () => (mobile() ? Math.min(344, window.innerWidth * 0.88) : state.tabsWidth)
++  const sidebarWidth = () => (mobile() ? Math.min(344, window.innerWidth * 0.88) : layout.tabsSidebar.width())
 +  const closeMobileSurfaces = () => layout.setMobileSurface("conversation")
 +  onCleanup(
 +    registerAndroidEditingNavigation(() => {
@@ -2501,7 +2502,7 @@ index f51f178cf9252aa792003b57de69b75556b8d2fc..3a2bbcea335916af4b4786ebbabbfe51
      peek: undefined,
    }
  
-@@ -207,29 +285,29 @@ function MainShell(props: ParentProps) {
+@@ -207,30 +283,29 @@ function MainShell(props: ParentProps) {
    }
  
    const sidebarMotion = createPanelMotion({
@@ -2512,7 +2513,7 @@ index f51f178cf9252aa792003b57de69b75556b8d2fc..3a2bbcea335916af4b4786ebbabbfe51
        sidebar.closed = closed
        const aside = state.tabsAside
  
--      if (aside) aside.style.width = `${state.tabsWidth * (1 - closed)}px`
+-      if (aside) aside.style.width = `${layout.tabsSidebar.width() * (1 - closed)}px`
 +      if (aside) aside.style.width = `${sidebarWidth() * (1 - closed)}px`
  
        // Dims the contents, background included, as they leave and brightens them as they arrive.
@@ -2520,11 +2521,12 @@ index f51f178cf9252aa792003b57de69b75556b8d2fc..3a2bbcea335916af4b4786ebbabbfe51
        paintCollapsedSlots(closed)
      },
      // The contents slide by their own width, which a peek widens past the docked sidebar's.
--    measure: () => measureSidebarToggles((state.tabsMount?.offsetWidth ?? state.tabsWidth) * sidebarHidden()),
+-    measure: () =>
+-      measureSidebarToggles((state.tabsMount?.offsetWidth ?? layout.tabsSidebar.width()) * sidebarHidden()),
 +    measure: () => measureSidebarToggles((state.tabsMount?.offsetWidth ?? sidebarWidth()) * sidebarHidden()),
      // A dock from a peek already shows the sidebar, so reduced motion has nothing to fade in.
      element: () => (peek.handedOff() ? undefined : state.tabsPanel),
--    distance: () => state.tabsWidth,
+-    distance: () => layout.tabsSidebar.width(),
 +    distance: () => sidebarWidth(),
    })
  
@@ -2538,7 +2540,7 @@ index f51f178cf9252aa792003b57de69b75556b8d2fc..3a2bbcea335916af4b4786ebbabbfe51
      aside: () => state.tabsAside,
      panel: () => state.tabsPanel,
      paint: (shown) => {
-@@ -241,7 +319,7 @@ function MainShell(props: ParentProps) {
+@@ -242,7 +317,7 @@ function MainShell(props: ParentProps) {
  
    guardClosingFocus({
      root: () => state.tabsAside,
@@ -2547,7 +2549,7 @@ index f51f178cf9252aa792003b57de69b75556b8d2fc..3a2bbcea335916af4b4786ebbabbfe51
      // The toggle that reopens the sidebar, outside it.
      target: () =>
        [...document.querySelectorAll<HTMLElement>('button[aria-controls="vertical-tabs-sidebar"]')].find(
-@@ -287,6 +365,295 @@ function MainShell(props: ParentProps) {
+@@ -288,6 +363,295 @@ function MainShell(props: ParentProps) {
    const bottomTitlebar = () => mobile() && preferences.general.mobileTitlebarPosition() === "bottom"
    const dragInset = () => windowDragEnabled(platform) && !mobile()
  
@@ -2843,7 +2845,7 @@ index f51f178cf9252aa792003b57de69b75556b8d2fc..3a2bbcea335916af4b4786ebbabbfe51
    return (
      <div
        class="relative bg-v2-background-bg-deep flex-1 min-h-0 min-w-0 flex flex-col select-none [&_input]:select-text [&_textarea]:select-text [&_[contenteditable]]:select-text"
-@@ -310,7 +677,15 @@ function MainShell(props: ParentProps) {
+@@ -311,7 +675,15 @@ function MainShell(props: ParentProps) {
            : "max(0px, calc(8px - var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))))",
        }}
      >
@@ -2860,7 +2862,7 @@ index f51f178cf9252aa792003b57de69b75556b8d2fc..3a2bbcea335916af4b4786ebbabbfe51
        <div class="relative flex flex-1 min-h-0 min-w-0 flex-row">
          {/* The empty inset above the panels moves the window, as the titlebar does. */}
          <Show when={dragInset()}>
-@@ -321,27 +696,82 @@ function MainShell(props: ParentProps) {
+@@ -322,27 +694,82 @@ function MainShell(props: ParentProps) {
              data-tauri-drag-region
            />
          </Show>
@@ -2925,8 +2927,8 @@ index f51f178cf9252aa792003b57de69b75556b8d2fc..3a2bbcea335916af4b4786ebbabbfe51
 +            tabIndex={mobile() && sidebarOpen() ? -1 : undefined}
              style={{
                "--sidebar-peek-width": peek.shown()
-                 ? `calc(${state.tabsWidth}px + var(--shell-inline-inset, 8px))`
--                : `${state.tabsWidth}px`,
+                 ? `calc(${layout.tabsSidebar.width()}px + var(--shell-inline-inset, 8px))`
+-                : `${layout.tabsSidebar.width()}px`,
 +                : `${sidebarWidth()}px`,
              }}
              ref={(element) => setState("tabsAside", element)}
@@ -2947,7 +2949,7 @@ index f51f178cf9252aa792003b57de69b75556b8d2fc..3a2bbcea335916af4b4786ebbabbfe51
                class="absolute inset-0 overflow-clip [contain:layout_style_paint] [overflow-clip-margin:var(--sidebar-divider-bleed,0px)]"
                classList={{
                  "z-20": organizedSidebar(),
-@@ -370,9 +800,9 @@ function MainShell(props: ParentProps) {
+@@ -371,9 +798,9 @@ function MainShell(props: ParentProps) {
              {/* Takes the pointer while the sidebar closes, without restyling its contents. */}
              <div
                class="absolute inset-0 z-20"
@@ -2958,8 +2960,8 @@ index f51f178cf9252aa792003b57de69b75556b8d2fc..3a2bbcea335916af4b4786ebbabbfe51
 +            <Show when={sidebarOpen() && !mobile()}>
                <ResizeHandle
                  direction="horizontal"
-                 size={state.tabsWidth}
-@@ -387,6 +817,7 @@ function MainShell(props: ParentProps) {
+                 size={layout.tabsSidebar.width()}
+@@ -388,6 +815,7 @@ function MainShell(props: ParentProps) {
          {/* Size containment collapses percentage-height descendants in WebKit. */}
          <main
            class="flex-1 min-h-0 min-w-0 overflow-x-hidden flex flex-col items-start contain-content"
@@ -3061,7 +3063,7 @@ index c0eceaf546c4d761aeaed691d4fcaba2777e5bcd..03114690968a8d318374f2abed3d1549
      width: () =>
        mac()
 diff --git a/packages/app/src/shell/state/layout.tsx b/packages/app/src/shell/state/layout.tsx
-index 243b859027ae240d1641f3cdebadacae3bbfcc52..94a7fa208e881849efb5c629fdc073f5edb9e919 100644
+index aa4bc2b44a61c6cb5b864ae43cfaa612e54f5d9c..60e307ac8f6f2087ec131a9e8bf7ed397b95a0b2 100644
 --- a/packages/app/src/shell/state/layout.tsx
 +++ b/packages/app/src/shell/state/layout.tsx
 @@ -36,6 +36,12 @@ import {
@@ -3077,7 +3079,7 @@ index 243b859027ae240d1641f3cdebadacae3bbfcc52..94a7fa208e881849efb5c629fdc073f5
  import {
    canPruneSessions,
    INITIAL_SCOPED_SESSION_STATE,
-@@ -523,9 +529,17 @@ export const { use: useLayout, provider: LayoutProvider } = createSimpleContext(
+@@ -528,9 +534,17 @@ export const { use: useLayout, provider: LayoutProvider } = createSimpleContext(
        })
      })
  
@@ -3784,10 +3786,10 @@ index d7fe0b67db6f2adac1011b7c24c166bf4e892da4..8f4b43b4e2b27bf8cbd2c665605dc0f9
  
                      if (rail) {
 diff --git a/packages/app/src/shell/titlebar/titlebar.tsx b/packages/app/src/shell/titlebar/titlebar.tsx
-index e48fd1b33e7ac63e3aa7d1a522ac8cf98a57dc29..f85b9d3e1668e766c46ba8bf8a64e10243d3d112 100644
+index 9160104bf85e206fa3c3accfd30bec28e26d786e..61437dc0c887edeed01b47e848703c6e5a37bac7 100644
 --- a/packages/app/src/shell/titlebar/titlebar.tsx
 +++ b/packages/app/src/shell/titlebar/titlebar.tsx
-@@ -117,7 +117,7 @@ function SidebarAction(props: {
+@@ -122,7 +122,7 @@ function SidebarAction(props: {
    )
  }
  
@@ -3796,7 +3798,7 @@ index e48fd1b33e7ac63e3aa7d1a522ac8cf98a57dc29..f85b9d3e1668e766c46ba8bf8a64e102
    const platform = usePlatform()
    const command = useCommand()
    const language = useLanguage()
-@@ -128,7 +128,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+@@ -133,7 +133,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
    const location = useLocation()
    const mobile = createMediaQuery("(max-width: 767px)")
    const bottom = createMemo(() => mobile() && settings.general.mobileTitlebarPosition() === "bottom")
@@ -3805,7 +3807,7 @@ index e48fd1b33e7ac63e3aa7d1a522ac8cf98a57dc29..f85b9d3e1668e766c46ba8bf8a64e102
  
    const mac = createMemo(() => platform.platform === "desktop" && platform.os === "macos")
    const windows = createMemo(() => platform.platform === "desktop" && platform.os === "windows")
-@@ -225,11 +225,12 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+@@ -230,11 +230,12 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
        hidden={hideVerticalTitlebar()}
        classList={{
          "shrink-0 relative flex flex-row h-9 bg-v2-background-bg-deep overflow-visible": true,
@@ -3819,7 +3821,7 @@ index e48fd1b33e7ac63e3aa7d1a522ac8cf98a57dc29..f85b9d3e1668e766c46ba8bf8a64e102
              ? bottom()
                ? "calc(28px + max(8px, var(--shell-safe-area-bottom, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))))"
                : mobileTop()
-@@ -374,9 +375,19 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+@@ -379,9 +380,19 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                }
              }
  
@@ -3841,7 +3843,7 @@ index e48fd1b33e7ac63e3aa7d1a522ac8cf98a57dc29..f85b9d3e1668e766c46ba8bf8a64e102
  
              const verticalTabStrip = (
                highlightActive?: () => boolean,
-@@ -396,6 +407,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+@@ -401,6 +412,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                  currentTab={currentTab()}
                  onNavigate={(tab, el) => {
                    onNavigate?.()
@@ -3849,7 +3851,7 @@ index e48fd1b33e7ac63e3aa7d1a522ac8cf98a57dc29..f85b9d3e1668e766c46ba8bf8a64e102
                    tabs.select(tab)
                    el?.scrollIntoView({ behavior: "instant", block: "nearest" })
                  }}
-@@ -485,7 +497,10 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+@@ -495,7 +507,10 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                    icon="magnifying-glass"
                    label={language.t("command.session.search")}
                    keybind={command.keybindParts("sessions.search")}
@@ -3861,7 +3863,7 @@ index e48fd1b33e7ac63e3aa7d1a522ac8cf98a57dc29..f85b9d3e1668e766c46ba8bf8a64e102
                  />
                </Show>
              )
-@@ -504,7 +519,10 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+@@ -514,7 +529,10 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                    label={language.t("sidebar.settings")}
                    keybind={command.keybindParts("settings.open")}
                    current={layout.route().type === "settings"}
@@ -3873,7 +3875,7 @@ index e48fd1b33e7ac63e3aa7d1a522ac8cf98a57dc29..f85b9d3e1668e766c46ba8bf8a64e102
                  />
                )
              }
-@@ -767,6 +785,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+@@ -783,6 +801,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                          tabs={tabs.visible}
                          currentTab={currentTab()}
                          onNavigate={(tab, el) => {
@@ -3881,7 +3883,7 @@ index e48fd1b33e7ac63e3aa7d1a522ac8cf98a57dc29..f85b9d3e1668e766c46ba8bf8a64e102
                            tabs.select(tab)
                            el?.scrollIntoView({ behavior: "instant", block: "nearest" })
                          }}
-@@ -787,7 +806,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+@@ -803,7 +822,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                          <TitlebarTabStrip
                            orientation="vertical"
                            sections={verticalSections()}
@@ -3890,7 +3892,7 @@ index e48fd1b33e7ac63e3aa7d1a522ac8cf98a57dc29..f85b9d3e1668e766c46ba8bf8a64e102
                            tabContextMenu={
                              tabGroups.effectiveMode() === "none"
                                ? (tab) => <TabAddToGroupMenuItems tab={tab} />
-@@ -796,6 +815,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+@@ -812,6 +831,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                            tabs={tabs.visible}
                            currentTab={currentTab()}
                            onNavigate={(tab, el) => {
@@ -3898,10 +3900,10 @@ index e48fd1b33e7ac63e3aa7d1a522ac8cf98a57dc29..f85b9d3e1668e766c46ba8bf8a64e102
                              tabs.select(tab)
                              el?.scrollIntoView({ behavior: "instant", block: "nearest" })
                            }}
-@@ -821,8 +841,17 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
-                           "ps-3.5": windows() && !props.verticalTabs,
-                         }}
-                       >
+@@ -840,8 +860,17 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                         <Show when={navigationWindow()}>
+                           {(navigation) => <NavigationAnnouncer navigation={navigation()} />}
+                         </Show>
 -                        <Show when={(windows() || linux()) && !hideVerticalTitlebar()}>
 -                          <WindowsAppMenu command={command} platform={platform} />
 +                        <Show
@@ -3918,7 +3920,7 @@ index e48fd1b33e7ac63e3aa7d1a522ac8cf98a57dc29..f85b9d3e1668e766c46ba8bf8a64e102
                          </Show>
                          <Show when={windows() && props.verticalTabs}>
                            <SidebarToggle />
-@@ -840,7 +869,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+@@ -859,7 +888,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                            when={!mobile()}
                            fallback={
                              <MobileDrawer
@@ -3927,7 +3929,7 @@ index e48fd1b33e7ac63e3aa7d1a522ac8cf98a57dc29..f85b9d3e1668e766c46ba8bf8a64e102
                                onOpenChange={(open) => dispatchMobileTabs({ type: "drawer.changed", open })}
                                onContentPresentChange={(present) =>
                                  dispatchMobileTabs({ type: "content.present", present })
-@@ -850,6 +879,9 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+@@ -869,6 +898,9 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                  data-slot="mobile-tabs-trigger"
                                  class="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-[6px] px-2 text-[13px] leading-4 text-v2-text-text-base focus-visible:-outline-offset-2 [app-region:no-drag]"
                                  aria-label={language.t("titlebar.tabs")}
@@ -3937,7 +3939,7 @@ index e48fd1b33e7ac63e3aa7d1a522ac8cf98a57dc29..f85b9d3e1668e766c46ba8bf8a64e102
                                >
                                  <Show when={currentTab()} fallback={<Icon name="sessions-stack" class="shrink-0" />}>
                                    {(tab) => (
-@@ -970,9 +1002,8 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+@@ -989,9 +1021,8 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                              </MobileDrawer>
                            }
                          >
@@ -3949,7 +3951,7 @@ index e48fd1b33e7ac63e3aa7d1a522ac8cf98a57dc29..f85b9d3e1668e766c46ba8bf8a64e102
                                <>
                                  <Show
                                    when={!newNavigation()}
-@@ -1017,10 +1048,12 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+@@ -1036,10 +1067,12 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                    }
                                  />
                                </>
@@ -3965,7 +3967,7 @@ index e48fd1b33e7ac63e3aa7d1a522ac8cf98a57dc29..f85b9d3e1668e766c46ba8bf8a64e102
                                  {(mount) => (
                                    <Portal
                                      mount={mount}
-@@ -1064,6 +1097,14 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+@@ -1083,6 +1116,14 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                          >
                                            <div class="min-w-0 flex-1">{firstSidebarAction()}</div>
                                          </Show>
@@ -3980,7 +3982,7 @@ index e48fd1b33e7ac63e3aa7d1a522ac8cf98a57dc29..f85b9d3e1668e766c46ba8bf8a64e102
                                          <SidebarToggle handoff="out" />
                                        </div>
                                      </Show>
-@@ -1150,7 +1191,6 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+@@ -1171,7 +1212,6 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                  )}
                                </Show>
                              )}
@@ -4241,7 +4243,7 @@ index 1117a3b8386e4fd2002552efae56622c023e70b3..032666715490c7ac3e37d568b32eded4
        </div>
      </div>
 diff --git a/packages/gui-plugins/src/file/renderer.tsx b/packages/gui-plugins/src/file/renderer.tsx
-index 61f30ead903e47340d6ae638844bffcfe33f8ec6..c77fb0f06b36bcffae1efa188594b35ab07bdbaa 100644
+index 28f5c2a6c49b9871fc748742d7723e6da3201346..957e6e8f1ac49cbc68fde0a2e57ef45422c227d1 100644
 --- a/packages/gui-plugins/src/file/renderer.tsx
 +++ b/packages/gui-plugins/src/file/renderer.tsx
 @@ -332,15 +332,13 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
@@ -4299,7 +4301,7 @@ index 61f30ead903e47340d6ae638844bffcfe33f8ec6..c77fb0f06b36bcffae1efa188594b35a
  
        focused.set(input.screen, input.tab.id)
        void input.screen.file.sync(fileTabPath(input.screen.file, input.tab.id), { silent: true })
-@@ -937,9 +929,6 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
+@@ -942,9 +934,6 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
      batch(() => {
        applySelection(routed, screen.file, effect.path, effect.selection)
        layout.open(key(screen.file, effect.path), routed, { background: effect.background })
