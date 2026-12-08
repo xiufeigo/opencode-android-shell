@@ -31,6 +31,8 @@ import com.xiufeigo.opencodeshell.web.host.HostWebViewClient
 import com.xiufeigo.opencodeshell.web.host.InsetsHost
 import com.xiufeigo.opencodeshell.web.host.LocalUiOriginServer
 import com.xiufeigo.opencodeshell.web.host.PerfMarks
+import com.xiufeigo.opencodeshell.web.host.ProcessExitDiagnostics
+import com.xiufeigo.opencodeshell.web.host.ProcessExitPrompt
 import com.xiufeigo.opencodeshell.web.host.RenderProcessRecoveryHost
 import com.xiufeigo.opencodeshell.web.host.RuneDiagnostic
 import com.xiufeigo.opencodeshell.web.host.StartupNavigationHost
@@ -116,6 +118,9 @@ class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
         showCrashDiagnostic = { detail ->
             setupWebViewAndLoad(WebViewPreflight.Reason.RENDER_CRASH to detail)
         },
+        recordIncident = { kind, detail ->
+            ProcessExitDiagnostics.recordIncident(applicationContext, kind, detail)
+        },
     )
 
     private val webViewBootstrap = WebViewBootstrapHost(
@@ -164,7 +169,14 @@ class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
         when (diagnostic) {
             is RuneDiagnostic.Present -> startupRecovery.onFirstContent(RuneDiagnostic.PRESENT, diagnostic.atMs)
             is RuneDiagnostic.Stage -> Log.i(TAG, "rune stage name=${diagnostic.name} atMs=${diagnostic.atMs}")
-            is RuneDiagnostic.PageError -> Log.w(TAG, "rune page error name=${diagnostic.name}")
+            is RuneDiagnostic.PageError -> {
+                Log.w(TAG, "rune page error name=${diagnostic.name}")
+                ProcessExitDiagnostics.recordIncident(
+                    applicationContext,
+                    "page-error",
+                    "${diagnostic.name}: ${diagnostic.message}",
+                )
+            }
         }
     }
 
@@ -213,7 +225,24 @@ class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
 
         BackNavigationHost(this) { webView }.install()
         consumeDebugEval(intent)
+        reportPreviousExit()
         PerfMarks.mark("G.onCreate.exit")
+    }
+
+    /**
+     * 上一次进程意外退出（闪退、ANR、前台被系统结束）还没告诉过用户时，启动后问一次。
+     * 报告由 [ProcessExitPrompt] 呈现，判据在 [com.xiufeigo.opencodeshell.web.host.ExitReport]；
+     * 这里只负责提供版本信息。诊断失败只记日志，不能挡住启动。
+     */
+    private fun reportPreviousExit() {
+        runCatching {
+            ProcessExitPrompt(this).showIfNeeded(
+                "OpenCode ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · " +
+                    "WebView ${startupRecovery.versionName ?: "未知"} · " +
+                    "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · " +
+                    "${Build.MANUFACTURER} ${Build.MODEL} · ${Build.FINGERPRINT}",
+            )
+        }.onFailure { Log.w(TAG, "exit prompt failed", it) }
     }
 
     /**
