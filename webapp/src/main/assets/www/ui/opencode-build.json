@@ -2,10 +2,10 @@
   "schema": 1,
   "upstream": {
     "repository": "https://github.com/anomalyco/opencode-rune",
-    "commit": "89fc19b52c2587c901cc310f6d86aa3f0e45eebc"
+    "commit": "cfc007628064dfc4d9d7035a7a112bf34f060544"
   },
-  "builtAt": "2026-12-06T05:06:36.083Z",
-  "totalBytes": 77029817,
+  "builtAt": "2026-12-08T17:07:38.051Z",
+  "totalBytes": 82603947,
   "files": [
     {
       "path": "LICENSE",
@@ -20,27 +20,27 @@
     {
       "path": "app.d.ts",
       "bytes": 8617,
-      "sha256": "8d1b58eda626263e9b83252eb7b1cba42a94fa1f9700ebeb9bc899006508bf09"
+      "sha256": "6e1c34e2fb4b5f235124160f914ddbf18f94437761555d131e5ea6ad07a61185"
     },
     {
       "path": "app.js",
-      "bytes": 178147,
-      "sha256": "9494982ba68d04fd6b1330dce7e21bb701817ddd0726530f9745691c74c4bddc"
+      "bytes": 179222,
+      "sha256": "cc01e9ad7b99f6941e7d78e7265c297e42e394473833388eab404dee2954b7a8"
     },
     {
       "path": "app_bg.wasm",
-      "bytes": 44078577,
-      "sha256": "f8dae83747277b32316c0a5aef008e29dbe04d25a0b6d501853e34a3def2b68f"
+      "bytes": 48412816,
+      "sha256": "727e297099804005715d0f911274b57f9096f262dbc6cb30123b2c0b820b5810"
     },
     {
       "path": "app_bg.wasm.br",
-      "bytes": 10526755,
-      "sha256": "a87eeacf471a78f70750de71d960540185c3305c9e01b66f75bddc27e72ca900"
+      "bytes": 11747082,
+      "sha256": "289d6b273dc5331d99304d34f8e981dbf5cf27c8d739f8461bcd25d01e2f4906"
     },
     {
       "path": "app_bg.wasm.d.ts",
       "bytes": 7219,
-      "sha256": "3914a561f80f755e5cf32a53548aaa3dec69829369f5d9d80ad0f382b90c85a6"
+      "sha256": "d5ac7647784c982f180f819574f0ae7629ddab116cbd7bc273de8b5ecc30a41d"
     },
     {
       "path": "check.js",
@@ -279,13 +279,13 @@
     },
     {
       "path": "i18n/es.json",
-      "bytes": 222491,
-      "sha256": "2b00b4bfae8a7fd9e2eaa79376ff959bbb55f4dc5da41fb22e8b8a8446eb4698"
+      "bytes": 222101,
+      "sha256": "05355cff0443f93db692f027ac6793991aa20bd82e316dab6e283edda51b6c6d"
     },
     {
       "path": "i18n/es.json.br",
-      "bytes": 44539,
-      "sha256": "8d56c799d7776d48119be26ec756b9752ae250c2541db060dde916b2dce57425"
+      "bytes": 44449,
+      "sha256": "6d042ae9390b84575c8e841e14cc990845910d67cfe42c68baff661791a9f048"
     },
     {
       "path": "i18n/et.json",
@@ -449,13 +449,13 @@
     },
     {
       "path": "i18n/ko.json",
-      "bytes": 167828,
-      "sha256": "5823b8f26f09a6e2d2f32738a9946a81f5c37868e829ec398efdf3cda6ac653d"
+      "bytes": 167743,
+      "sha256": "8a3a7ec20e60879e4a61e501649188fb5b5d70b233ffc075294a8bb9d6cacc15"
     },
     {
       "path": "i18n/ko.json.br",
-      "bytes": 34999,
-      "sha256": "5f426f98b31fb37b44bdce120c9fbcd54f43c0969ea3c188c449a72c3a6f2b3e"
+      "bytes": 34977,
+      "sha256": "c5c7e92f739796d64656d5ec4fd9c5655285ac69fb7615a6513742561f36f9bf"
     },
     {
       "path": "i18n/lo.json",
@@ -795,7 +795,7 @@
     {
       "path": "index.html",
       "bytes": 40012,
-      "sha256": "5f69208466df5587752fd3c2626427190f22e69c0452cff26ab538a5f436713e"
+      "sha256": "b78a79f68b29913177365cb606f5533e2e6ba182e76c73da135094c73929e86e"
     },
     {
       "path": "manifest.webmanifest",
@@ -808,14 +808,19 @@
       "sha256": "b97f8ae82903dec62335a806d154debae1dd0b209e40be110f4ddd667880b94c"
     },
     {
+      "path": "snippets/opencode-kit-1381225e0224fb36/inline0.js",
+      "bytes": 99,
+      "sha256": "a89d8183bb26aa0450e2a5a8492115804b6c82ed4a46c37c1139159df9e7adfa"
+    },
+    {
       "path": "snippets/opencode-web-394183289b1a235e/inline0.js",
       "bytes": 1570,
       "sha256": "905ca2924931c5a8fe2b9b0fb93f4db9d93dc74e2353665b3ec7756d1bdebb80"
     },
     {
       "path": "snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js",
-      "bytes": 188819,
-      "sha256": "b8e3fde1f695a7b335b8af9c3bee097a86eee19a94e3a01e67272439f096f470"
+      "bytes": 206663,
+      "sha256": "7c8dc5a603e31676ca30921637d1749c9fb4c1394b50306d5120757b37c8fe0b"
     },
     {
       "path": "snippets/rune-bcdf3621eaa7cec8/src/platform/web/cpu_canvas.js",
@@ -824,8 +829,8 @@
     },
     {
       "path": "snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js",
-      "bytes": 5195,
-      "sha256": "c9b125f6ad6ca0fdf868a72ce3f13858566a238c4776135abec3eae7882c95a3"
+      "bytes": 5984,
+      "sha256": "d1cf10319fc23b6a8c1ccb74fe6e68592eb158cf2af972efe995c7b9eddc49fa"
     },
     {
       "path": "snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js",
@@ -841,6 +846,11 @@
       "path": "snippets/rune-image-290a1f3643548f35/src/from_url.js",
       "bytes": 8075,
       "sha256": "38b0eedd6d922c2834ff977813248245b66dced023d69cc0b997a1c6e83cf992"
+    },
+    {
+      "path": "snippets/rune-spell-b55301a9d71ab36f/src/web.js",
+      "bytes": 231,
+      "sha256": "635f08a57a6a25c0d0e63742a3a3e0e92efeea1e95a7309a388422f2156030ca"
     },
     {
       "path": "snippets/rune-text-3b942e9dab7e9790/src/fonts/platform_text.js",
@@ -1124,8 +1134,8 @@
     },
     {
       "path": "sw.js",
-      "bytes": 4093,
-      "sha256": "df8492f5cc9aba381ed1ed5e1b83f380e5a0c62bf56c36ac69289a67d35a68b9"
+      "bytes": 4206,
+      "sha256": "1b1205bef1c8d705d627febfce886e516b23924036e4c1c5ea2bd8ca1ade9a3d"
     }
   ]
 }
