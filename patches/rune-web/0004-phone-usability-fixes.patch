@@ -1,0 +1,494 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 8d9fef3b..b348cdc1 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -3297,6 +3297,7 @@ dependencies = [
+  "rune-theme-opencode",
+  "serde_json",
+  "session-view",
++ "wasm-bindgen-futures",
+ ]
+ 
+ [[package]]
+diff --git a/apps/desktop/src/shell/narrow.rs b/apps/desktop/src/shell/narrow.rs
+index 44fe8c58..f6b89ddd 100644
+--- a/apps/desktop/src/shell/narrow.rs
++++ b/apps/desktop/src/shell/narrow.rs
+@@ -29,9 +29,9 @@ impl NarrowHost for App {
+     }
+ 
+     fn layout_has_sidebar(&self) -> bool {
+-        // A narrow window supports only the sidebar-bearing layouts: horizontal tabs become
+-        // vertical tabs there, while the user's Inbox choice remains the Inbox.
+-        narrow(self) || self.tab_layout().has_sidebar()
++        // Narrow presentation never overrides the user's layout choice: Top tabs have no
++        // sidebar, while Side tabs and Inbox use the same overlay drawer.
++        self.tab_layout().has_sidebar()
+     }
+ 
+     fn settings_open(&self) -> bool {
+@@ -218,15 +218,10 @@ impl App {
+         narrow(self)
+     }
+ 
+-    /// The navigation layout the shell presents. Phones support only the sidebar-bearing
+-    /// layouts: a saved Horizontal choice is presented as Vertical while narrow; Inbox stays Inbox.
++    /// The navigation layout the shell presents. Every Settings choice keeps its own meaning
++    /// on phones; only the presentation and sidebar docking change with the available width.
+     pub(crate) fn shell_layout(&self) -> crate::layout_state::TabLayout {
+-        let layout = self.tab_layout();
+-        if narrow(self) && layout == crate::layout_state::TabLayout::Horizontal {
+-            crate::layout_state::TabLayout::Vertical
+-        } else {
+-            layout
+-        }
++        self.tab_layout()
+     }
+ 
+     pub fn shows_sidebar(&self) -> bool {
+@@ -239,12 +234,12 @@ impl App {
+ 
+     /// Whether the desktop sidebar is currently peeking over the narrow panel.
+     pub fn mobile_sidebar_open(&self) -> bool {
+-        narrow(self) && self.peek_state().open()
++        narrow(self) && self.shows_sidebar() && self.peek_state().open()
+     }
+ 
+     /// Opens the desktop sidebar as the narrow window's left overlay.
+     pub fn open_mobile_sidebar(&mut self, tx: &mut Tx) {
+-        if narrow(self) && !self.peek_state().open() {
++        if narrow(self) && self.shows_sidebar() && !self.peek_state().open() {
+             self.peek_event(crate::layout_state::PeekEvent::TouchOpen, *self.clock);
+             tx.animated();
+         }
+diff --git a/apps/desktop/src/shell/view/composer/touch.rs b/apps/desktop/src/shell/view/composer/touch.rs
+index 25da8f58..28f3dda9 100644
+--- a/apps/desktop/src/shell/view/composer/touch.rs
++++ b/apps/desktop/src/shell/view/composer/touch.rs
+@@ -12,7 +12,10 @@ pub(super) fn mounted(s: &App) -> bool {
+     // Phones and tablets in the web app only (`packages/app/src/composer/editor/editor.tsx:121-124`):
+     // native desktop never mounts the touch composer dock, even over remote desktop or on
+     // touch-capable 2-in-1s and pen displays that report coarse/no-hover pointers.
++    // The Android phone shell keeps Send and the add actions inside the composer card rather
++    // than duplicating them in a separate bar below the window.
+     if !cfg!(target_arch = "wasm32")
++        || s.narrow()
+         || !session_view::style::touch_controls()
+         || s.settings_open()
+         || s.fixture_run.stage.is_some()
+diff --git a/apps/desktop/src/shell/view/home.rs b/apps/desktop/src/shell/view/home.rs
+index 738cfa7f..309b5c22 100644
+--- a/apps/desktop/src/shell/view/home.rs
++++ b/apps/desktop/src/shell/view/home.rs
+@@ -107,7 +107,10 @@ pub(crate) fn home(s: &App, p: &Pal, [panel_w, panel_h]: [f32; 2], window: [f32;
+     let grid_max = if scope { SCOPED_MAX } else { GRID_MAX };
+     let grid_w = panel.min(grid_max) - 2.0 * pad;
+     let column_w = if tier == Tier::Wide && !scope { (grid_w - PROJECTS_W - GRID_GAP).min(SESSIONS_MAX) } else { grid_w };
+-    let sessions = sessions_column(s, p, selected, tier, scope, column_w, window_h);
++    if tier == Tier::Narrow && !project_scope {
++        return mobile_home(s, p, selected, column_w, window_h);
++    }
++    let sessions = sessions_column(s, p, selected, tier, scope, column_w, window_h, false);
+     let grid = match tier {
+         _ if scope => col().key("home-grid").w_full().max_w(SCOPED_MAX).px(pad).child(sessions),
+         Tier::Wide => row().key("home-grid").w_full().max_w(GRID_MAX).px(pad).gap(GRID_GAP).child(projects::column(s, p, selected, true, panel_h)).child(sessions),
+@@ -133,13 +136,28 @@ pub(crate) fn home(s: &App, p: &Pal, [panel_w, panel_h]: [f32; 2], window: [f32;
+     }
+     // The scroller takes what the dropdown and the foot leave; the provider tip floats over its foot (#64885).
+     page = page.child(col().key("home-body").w_full().grow(1.0).shrink().min_h(0.0).child(scroller).children(tip::tip(s, p)));
+-    if tier == Tier::Medium && !project_scope {
+-        // `hidden shrink-0 px-3 py-2 md:block lg:hidden`: a row, Settings and Help at its ends.
++    if tier != Tier::Wide && !project_scope {
++        // Tablet and phone Home both keep Automations, Settings and Help reachable at the foot.
+         page = page.child(projects::utility(p, false).key("home-utility-foot").px(12.0).py(8.0));
+     }
+     page
+ }
+ 
++/// Mobile Home follows `main`'s static navigation rather than a desktop project dropdown:
++/// vertical utility rows, then projects with the selected one's sessions expanded inline.
++fn mobile_home(s: &App, p: &Pal, selected: Option<&model::Project>, width: f32, window_h: f32) -> El {
++    let list = projects::mobile_list(s, p, selected, width, |project| {
++        sessions_column(s, p, Some(project), Tier::Narrow, false, width, window_h, true)
++    });
++    let viewport = col().w_full().shrink().min_h(0.0).clip_soft(0.0);
++    col()
++        .key("home-mobile-navigation")
++        .w_full()
++        .grow(1.0)
++        .child(projects::utility(p, true).key("home-mobile-utility").px(12.0).pt(10.0))
++        .child(session_view::scroller::scroller("home").build::<App>(p, viewport, list).grow(1.0))
++}
++
+ /// How far in from the page's end the sessions column's gutter ends: the grid is centred at most
+ /// `grid_max` wide, the column ends `pad` in from it, and its 12 pt track lies past the column
+ /// (`-mr-3`).
+@@ -148,7 +166,7 @@ fn gutter_end(panel: f32, grid_max: f32, pad: f32) -> f32 {
+ }
+ 
+ /// `HomeSessionsView`: the sticky search header, then the sessions grouped by day.
+-fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Tier, scoped: bool, width: f32, window_h: f32) -> El {
++fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Tier, scoped: bool, width: f32, window_h: f32, inline: bool) -> El {
+     let show_project = selected.is_none();
+     let can_create = selected.is_some() || !s.used_projects().is_empty();
+     let open = s.kernel.slots.get(&crate::restore::RESTORE).inbox.home_automations;
+@@ -168,7 +186,9 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
+     let home_main = crate::plugin_host::home_main_slots(s, p);
+     let show_new_btn = !groups.is_empty() && can_create;
+     header = header.child(search::field(s, p, selected, width, window_h, tier == Tier::Narrow, scoped));
+-    if show_new_btn && home_main.is_empty() {
++    if inline {
++        header = el();
++    } else if show_new_btn && home_main.is_empty() {
+         // `absolute right-0 top-[108px] z-20`: on the first group's line, staying while the list
+         // scrolls, under the search's results (`z-30`), and after the search in Tab order, as in
+         // Desktop's DOM. `right-0` is physical, so it stays on the right right to left as well.
+@@ -274,7 +294,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
+     } else {
+         list
+     };
+-    let column = col().key("home-column").grow(1.0).shrink().min_w(0.0);
++    let column = if inline { col().key("home-column").w_full() } else { col().key("home-column").grow(1.0).shrink().min_w(0.0) };
+     let column = if tier == Tier::Wide { column.max_w(SESSIONS_MAX) } else { column };
+     column
+         .child(header)
+diff --git a/apps/desktop/src/shell/view/home/projects.rs b/apps/desktop/src/shell/view/home/projects.rs
+index ec310b0a..41ece5a3 100644
+--- a/apps/desktop/src/shell/view/home/projects.rs
++++ b/apps/desktop/src/shell/view/home/projects.rs
+@@ -68,6 +68,26 @@ pub(super) fn column(s: &App, p: &Pal, selected: Option<&model::Project>, wide:
+     c.mt(56.0).pt(52.0).sticky_top(56.0).child(utility(p, true).mt(16.0).mb(32.0))
+ }
+ 
++/// Static mobile project navigation. The selected project keeps its sessions directly below it,
++/// as `main`'s `sessionExpansion` does; no desktop dropdown or second project page is involved.
++pub(super) fn mobile_list(s: &App, p: &Pal, selected: Option<&model::Project>, width: f32, expand: impl Fn(&model::Project) -> El) -> El {
++    let used = s.used_projects();
++    if used.is_empty() {
++        let add = nav_row(p, "home-mobile-add-project", &ic::FOLDER_ADD_LEFT, t!("home.project.add")).w_full();
++        return col().key("home-mobile-projects").w_full().px(12.0).pt(12.0).child(add.on_press_tx(|s: &mut App, tx: &mut Tx| add_project(s, tx)));
++    }
++    let server = crate::servers::runtime::active(s);
++    let mut rows = col().key("home-mobile-projects").w_full().px(12.0).pt(12.0).gap(4.0);
++    for proj in used {
++        let active = selected.is_some_and(|sel| sel.id == proj.id && sel.directory == proj.directory);
++        rows = rows.child(project_row(s, p, server, proj, active, width - 24.0));
++        if active {
++            rows = rows.child(expand(proj));
++        }
++    }
++    rows.child(nav_row(p, "home-mobile-add-project", &ic::FOLDER_ADD_LEFT, t!("home.project.add")).on_press_tx(|s: &mut App, tx: &mut Tx| add_project(s, tx)))
++}
++
+ /// `HomeUtilityNav`: Automations, Settings and Help. Under the projects (`lg:flex-col lg:pr-3`, full-width
+ /// rows `gap-1`), or along Home's foot, one at each end.
+ pub(super) fn utility(p: &Pal, stacked: bool) -> El {
+diff --git a/apps/desktop/src/shell/view/mobile_edges.rs b/apps/desktop/src/shell/view/mobile_edges.rs
+index e74e9c29..6d501542 100644
+--- a/apps/desktop/src/shell/view/mobile_edges.rs
++++ b/apps/desktop/src/shell/view/mobile_edges.rs
+@@ -10,13 +10,24 @@ use crate::narrow::{Edge, EdgeSwipeEvent};
+ 
+ /// The touch strip's width. It stays narrow enough not to steal ordinary taps, while matching
+ /// the reach Android users expect from an edge drawer gesture.
+-const EDGE_W: f32 = 22.0;
++const EDGE_W: f32 = 32.0;
+ 
+ pub(crate) fn zones(s: &App, p: &Pal) -> Vec<El> {
+     if !s.narrow() {
+         return Vec::new();
+     }
+-    let mut out = vec![zone(Edge::Left), zone(Edge::Right)];
++    let mut out = vec![zone(Edge::Right)];
++    if s.shows_sidebar() {
++        out.insert(0, zone(Edge::Left));
++        // Keep a visible, fixed drawer trigger on every narrow page. The desktop shell's
++        // titlebar/sidebar slots vary by route, so they cannot be the only phone entry point.
++        out.push(
++            crate::shell::view::sidebar::toggle_button(s, p, s.mobile_sidebar_open())
++                .key("mobile-sidebar-button")
++                .pin(Some(4.0), Some(4.0), None, None)
++                .raise(),
++        );
++    }
+     if s.mobile_sidebar_open() {
+         let w = crate::shell::view::sidebar::overlay_width(s);
+         // The drawer leaves the session visible. Pressing that visible remainder dismisses it,
+diff --git a/apps/desktop/src/shell/view/mod.rs b/apps/desktop/src/shell/view/mod.rs
+index 4cc62d1a..41a04918 100644
+--- a/apps/desktop/src/shell/view/mod.rs
++++ b/apps/desktop/src/shell/view/mod.rs
+@@ -517,7 +517,9 @@ fn shell(s: &App, cx: &mut Cx<App>) -> El {
+         root = root.child(handle);
+     }
+     // Without a titlebar row, the toggle rides the sidebar header's line (`sidebar-toggle.tsx`).
+-    if side_tabs && chrome().sidebar_header() && !s.narrow() {
++    // Phones get a visible drawer button as well as the edge swipe, so opening the sidebar
++    // never depends on winning Android's system back gesture at the physical screen edge.
++    if side_tabs && chrome().sidebar_header() {
+         root = root.child(sidebar_toggle(s, p, open || s.mobile_sidebar_open(), w));
+     }
+     // Its own ground runs under the insets; its controls stay clear of them.
+diff --git a/apps/desktop/src/shell/view/sidebar.rs b/apps/desktop/src/shell/view/sidebar.rs
+index 0a6108f3..05ac0ad3 100644
+--- a/apps/desktop/src/shell/view/sidebar.rs
++++ b/apps/desktop/src/shell/view/sidebar.rs
+@@ -122,7 +122,7 @@ pub(crate) fn overlay_width(s: &App) -> f32 {
+     if narrow_w <= 0.0 {
+         return w;
+     }
+-    w.min((narrow_w - 56.0).max(180.0))
++    (narrow_w * 0.88).clamp(180.0, 344.0)
+ }
+ 
+ pub(crate) fn sidebar(s: &App, p: &Pal) -> El {
+diff --git a/apps/desktop/src/surfaces/terminal/mod.rs b/apps/desktop/src/surfaces/terminal/mod.rs
+index d060293f..fbb97ce0 100644
+--- a/apps/desktop/src/surfaces/terminal/mod.rs
++++ b/apps/desktop/src/surfaces/terminal/mod.rs
+@@ -250,7 +250,15 @@ impl TerminalSurfaceHost for App {
+ 
+     fn focused_pane_shown_tab(&self) -> Option<String> {
+         let pane = self.kernel.slots.get(&crate::panels::SIDE).active_pane_focus;
+-        let visible = if pane == SessionPane::Bottom { self.bottom_open() } else { self.side_open() };
++        // `side_open()` is deliberately false while the narrow Terminal view replaces the
++        // desktop side region. The terminal is nevertheless visible and must receive IME/keys.
++        let visible = if self.narrow() {
++            self.narrow_view() == "terminal:main"
++        } else if pane == SessionPane::Bottom {
++            self.bottom_open()
++        } else {
++            self.side_open()
++        };
+         visible.then(|| self.pane_shown_tab(pane)).flatten()
+     }
+ 
+diff --git a/features/composer-input/Cargo.toml b/features/composer-input/Cargo.toml
+index 131d5a7f..51bcdd6f 100644
+--- a/features/composer-input/Cargo.toml
++++ b/features/composer-input/Cargo.toml
+@@ -21,5 +21,8 @@ rune-theme-opencode.workspace = true
+ serde_json.workspace = true
+ session-view = { path = "../../crates/session-view" }
+ 
++[target.'cfg(target_arch = "wasm32")'.dependencies]
++wasm-bindgen-futures = "0.4"
++
+ [lints]
+ workspace = true
+diff --git a/features/composer-input/src/attachments/mod.rs b/features/composer-input/src/attachments/mod.rs
+index 4205470e..c4d37d84 100644
+--- a/features/composer-input/src/attachments/mod.rs
++++ b/features/composer-input/src/attachments/mod.rs
+@@ -236,6 +236,13 @@ const PROGRESS_EVERY: std::time::Duration = std::time::Duration::from_millis(50)
+ pub enum Copied {
+     Progress(Attempt, u64),
+     Done(Attempt, Result<PathAttachment, Option<Failed>>),
++    /// A browser document read finishes before its byte-backed upload starts.
++    HandleRead {
++        server: Server,
++        name: String,
++        mime: String,
++        result: Result<Vec<u8>, String>,
++    },
+ }
+ 
+ /// An upload that didn't reach the server, and why.
+@@ -374,10 +381,67 @@ pub fn attach_path(host: &mut dyn AttachmentsHost, path: &Path) {
+         );
+         return;
+     };
++    let path = path.to_owned();
++    upload_attachment(host, server, name, mime, size as u64, move || {
++        std::fs::File::open(path).map(|file| Box::new(file) as Box<dyn std::io::Read + Send>)
++    });
++}
++
++/// Uploads a pathless browser/Android document handle. The platform picker owns access to the
++/// document, so no local path or app-cache copy is needed.
++fn attach_file_handle(host: &mut dyn AttachmentsHost, handle: rune::FileHandle) {
++    let name = handle.name().to_owned();
++    let mime = native_mime(Path::new(&name))
++        .map(str::to_owned)
++        .or_else(|| handle.mime().map(str::to_owned))
++        .unwrap_or_else(|| "application/octet-stream".to_owned());
++    let Some(server) = host.live_server() else {
++        host.toast_fail(
++            opencode_i18n::t!("rune.attach.failed").into(),
++            format!("{name}: {}", opencode_i18n::t!("common.requestFailed")),
++        );
++        return;
++    };
++    #[cfg(target_arch = "wasm32")]
++    {
++        let (out, wake) = {
++            let a = host.attach_mut();
++            (a.runner.uploads_tx.clone(), a.store.waker.clone())
++        };
++        // Browser Files require their async API outside JSPI task work. The byte-backed upload
++        // starts when poll_uploads receives this answer on the next application frame.
++        wasm_bindgen_futures::spawn_local(async move {
++            let result = handle.read().await.map_err(|e| e.to_string());
++            out.send(Copied::HandleRead { server, name, mime, result }).ok();
++            if let Some(w) = &wake {
++                w();
++            }
++        });
++    }
++    #[cfg(not(target_arch = "wasm32"))]
++    {
++        let Some(size) = handle.size() else {
++            host.toast_fail(
++                opencode_i18n::t!("rune.attach.failed").into(),
++                format!("{name}: {}", opencode_i18n::t!("common.requestFailed")),
++            );
++            return;
++        };
++        upload_attachment(host, server, name, mime, size, move || handle.reader());
++    }
++}
++
++fn upload_attachment(
++    host: &mut dyn AttachmentsHost,
++    server: Server,
++    name: String,
++    mime: String,
++    size: u64,
++    open: impl FnOnce() -> std::io::Result<Box<dyn std::io::Read + Send>> + Send + 'static,
++) {
+     // Each upload is its own (`attachments.ts:132`, a fresh id), so the same file twice
+     // copies twice and lands once (`add_path` keeps one per path).
+     let id = opencode_kit::client::message_id();
+-    let size = size as u64;
+     let attempt = {
+         let a = host.attach_mut();
+         uploads::step(
+@@ -404,7 +468,6 @@ pub fn attach_path(host: &mut dyn AttachmentsHost, path: &Path) {
+         a.runner.runs.insert(attempt, (stop.clone(), draft));
+         (a.runner.uploads_tx.clone(), a.store.waker.clone())
+     };
+-    let path = path.to_owned();
+     rune::task::spawn("attachment-upload", move || {
+         let woke = || {
+             if let Some(w) = &wake {
+@@ -422,9 +485,9 @@ pub fn attach_path(host: &mut dyn AttachmentsHost, path: &Path) {
+             }
+             !stop.load(Ordering::Relaxed)
+         };
+-        let copied = std::fs::File::open(&path)
++        let copied = open()
+             .map_err(|e| UploadError::Failed(format!("{name}: {e}")))
+-            .and_then(|mut file| server.upload(&directory, &name, &mut file, size, &mut sent));
++            .and_then(|mut file| server.upload(&directory, &name, file.as_mut(), size, &mut sent));
+         let done = match copied {
+             Ok(at) => Ok(PathAttachment { name, mime, path: at, mentions: Vec::new() }),
+             Err(UploadError::Aborted) => Err(None),
+@@ -464,6 +527,22 @@ pub fn poll_uploads(host: &mut dyn AttachmentsHost, tx: &mut Tx) -> bool {
+                 };
+                 (event, Some(done))
+             }
++            Copied::HandleRead { server, name, mime, result } => {
++                match result {
++                    Ok(bytes) => {
++                        let size = bytes.len() as u64;
++                        upload_attachment(host, server, name, mime, size, move || {
++                            Ok(Box::new(std::io::Cursor::new(bytes)) as Box<dyn std::io::Read + Send>)
++                        });
++                    }
++                    Err(error) => host.toast_fail(
++                        opencode_i18n::t!("rune.attach.failed").into(),
++                        format!("{name}: {}", opencode_ui::toast::plain(&error)),
++                    ),
++                }
++                changed = true;
++                continue;
++            }
+         };
+         let (effects, step_changed) = {
+             let a = host.attach_mut();
+@@ -552,12 +631,16 @@ pub fn pick_attachment_options(host: &dyn AttachmentsHost) -> rune::FileDialogOp
+ }
+ 
+ /// Handles the result of the system file picker opened by [`pick_attachment`].
+-pub fn handle_picked_attachment(host: &mut dyn AttachmentsHost, result: Result<Option<PathBuf>, String>, tx: &mut Tx) {
++pub fn handle_picked_attachment(host: &mut dyn AttachmentsHost, result: Result<Option<rune::FileHandle>, String>, tx: &mut Tx) {
+     match result {
+-        Ok(Some(path)) => {
++        Ok(Some(handle)) => {
+             tx.instant();
+             tx.follow_edge();
+-            attach_path(host, &path);
++            if let Some(path) = handle.path().map(Path::to_owned) {
++                attach_path(host, &path);
++            } else {
++                attach_file_handle(host, handle);
++            }
+             if host.auto_focus_composer(tx) {
+                 host.focus_composer();
+             }
+@@ -567,10 +650,11 @@ pub fn handle_picked_attachment(host: &mut dyn AttachmentsHost, result: Result<O
+     }
+ }
+ 
+-/// ⌘U and the + menu's first item: the system's file picker, then the file.
++/// ⌘U and the + menu's first item: the system's file picker, then the file. Handle-based picking
++/// uses the browser file input on web and a document provider on Android instead of requiring paths.
+ pub fn pick_attachment<H: AttachmentsHost + 'static>(host: &mut H, tx: &mut Tx) {
+     let options = pick_attachment_options(host);
+-    tx.open_file(options, |s: &mut H, result, tx: &mut Tx| {
++    tx.pick_file(options, |s: &mut H, result, tx: &mut Tx| {
+         handle_picked_attachment(s, result.map_err(|e| e.to_string()), tx);
+     });
+ }
+diff --git a/features/narrow/src/machine.rs b/features/narrow/src/machine.rs
+index ffdbbe91..bc748fd6 100644
+--- a/features/narrow/src/machine.rs
++++ b/features/narrow/src/machine.rs
+@@ -311,7 +311,7 @@ pub enum EdgeSwipeEffect {
+ 
+ /// Horizontal travel that commits an edge swipe. Desktop has no equivalent machine; this is
+ /// the mobile shell's gesture recognizer, deliberately above Rune's own drag slop.
+-pub const EDGE_SWIPE_COMMIT: f32 = 28.0;
++pub const EDGE_SWIPE_COMMIT: f32 = 20.0;
+ 
+ impl EdgeSwipe {
+     pub fn step(self, event: EdgeSwipeEvent) -> (EdgeSwipe, Option<EdgeSwipeEffect>) {
+diff --git a/features/projects/src/remote_picker/mod.rs b/features/projects/src/remote_picker/mod.rs
+index 8428b729..05ff108a 100644
+--- a/features/projects/src/remote_picker/mod.rs
++++ b/features/projects/src/remote_picker/mod.rs
+@@ -151,7 +151,11 @@ pub fn pick(host: &mut dyn ProjectsHost, server: &ServerKey, title: String, tx:
+ pub fn pick_settling(host: &mut dyn ProjectsHost, server: &ServerKey, title: String, tx: &mut Tx, on_pick: OnPick, on_cancel: Option<OnCancel>) {
+     let entry = host.listed_servers().into_iter().find(|e| e.key() == *server);
+     let own = host.own_server_base();
+-    let local = !host.is_live() || entry.as_ref().map_or_else(|| server.is_sidecar(), |e| e.conn.local(own.as_deref()));
++    // Browsers have no local filesystem paths, and Android uses SAF document handles rather
++    // than path dialogs. In both cases the server's own directory browser is the only picker
++    // that can return a usable project path, including for the loopback/sidecar server.
++    let native_paths = !cfg!(target_arch = "wasm32") && !cfg!(target_os = "android");
++    let local = !host.is_live() || (native_paths && entry.as_ref().map_or_else(|| server.is_sidecar(), |e| e.conn.local(own.as_deref())));
+     tx.instant();
+     if local {
+         let options = FileDialogOptions { title, ..Default::default() };
+diff --git a/features/settings/src/interface_mode.rs b/features/settings/src/interface_mode.rs
+index 52a5fb0a..36272b30 100644
+--- a/features/settings/src/interface_mode.rs
++++ b/features/settings/src/interface_mode.rs
+@@ -13,7 +13,7 @@ use crate::types::TabLayout;
+ 
+ /// The row's control: the three cards, 10pt apart.
+ pub(crate) fn control<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
+-    let current = if s.narrow() && s.tab_layout() == TabLayout::Horizontal { TabLayout::Vertical } else { s.tab_layout() };
++    let current = s.tab_layout();
+     let group = row()
+         .key("interface-mode")
+         .role("radiogroup")
+@@ -23,7 +23,7 @@ pub(crate) fn control<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
+         .shrink()
+         .min_w(0.0);
+     let group = if crate::rows_wrap() { group.w_full().max_w(3.0 * 120.0 + 2.0 * GAP) } else { group };
+-    TabLayout::ALL.into_iter().filter(|layout| !s.narrow() || *layout != TabLayout::Horizontal).fold(group, |r, layout| {
++    TabLayout::ALL.into_iter().fold(group, |r, layout| {
+         let (key, sketch) = match layout {
+             TabLayout::Horizontal => ("interface-mode-top", Sketch::Top),
+             TabLayout::Vertical => ("interface-mode-side", Sketch::Side),

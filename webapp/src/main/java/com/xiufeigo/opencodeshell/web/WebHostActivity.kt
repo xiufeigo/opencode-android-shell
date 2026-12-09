@@ -301,6 +301,8 @@ class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
         webView.webChromeClient = HostWebChromeClient(
             fileChooser = fileChooser,
             cameraPermissionHost = cameraPermissionHost,
+            onExternalPickerLaunch = backgroundLifecycle::onExternalPickerLaunch,
+            onExternalPickerLaunchFailed = backgroundLifecycle::onExternalPickerLaunchFailed,
         )
         webView.setDownloadListener { url, _, _, _, _ -> openExternalLink(url) }
 

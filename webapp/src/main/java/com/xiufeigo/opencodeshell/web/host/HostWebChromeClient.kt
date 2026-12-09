@@ -16,6 +16,8 @@ import android.webkit.WebView
 class HostWebChromeClient(
     private val fileChooser: FileChooserHost,
     private val cameraPermissionHost: CameraPermissionHost,
+    private val onExternalPickerLaunch: () -> Unit,
+    private val onExternalPickerLaunchFailed: () -> Unit,
 ) : WebChromeClient() {
     override fun onShowFileChooser(
         webView: WebView,
@@ -31,9 +33,11 @@ class HostWebChromeClient(
                 }
             }
         }
-        fileChooser.launchOpen(intent) { uris ->
+        onExternalPickerLaunch()
+        val launched = fileChooser.launchOpen(intent) { uris ->
             callback.onReceiveValue(if (uris.isEmpty()) null else uris.toTypedArray())
         }
+        if (!launched) onExternalPickerLaunchFailed()
         return true
     }
 
