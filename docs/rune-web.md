@@ -28,6 +28,12 @@ node scripts/check-architecture.mjs
 
 用户连接自己的 OpenCode 服务器。兼容门槛是 `scripts/rune-web/verify.mjs`。它启动 `scripts/rune-web/package.json` 里钉住的官方 `@opencode/cli`，打开静态包，并要求出现第一帧。页面异常或控制台异常会使它失败。
 
+## 闪退诊断
+
+Android 11 起，系统会记录每个进程的退出原因（`ApplicationExitInfo`），原生崩溃还带 tombstone。宿主在启动时读取它：上一次是崩溃、ANR，或应用正在屏幕上被系统结束时，弹一次对话框，可以把退出原因和现场复制出来。渲染进程消失、页面异常和未捕获异常另外记在应用私有目录的 `oc-incidents.log`，一并进报告。停在后台被回收、被用户强制停止不问。
+
+判据和报告格式在 `webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/ExitReport.kt`，只在 JVM 上测。接了电脑时，同样的信息可以直接看：`adb shell dumpsys activity exit-info <包名>`。
+
 ## 设备车道
 
 手机车道是 `Pixel_10`。平板车道是 `Pixel_Tablet_API35`。两条都需要带 KVM 的模拟器。没有 KVM 的环境不能把这些车道当作证据。

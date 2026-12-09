@@ -29,7 +29,7 @@ test("package workflow ships the committed rune bundle and does not call the old
 test("rune branch releases with the same rule as main and a -rune version", () => {
   assert.match(release, /branches: \[rune\]/)
   assert.match(release, /tags: \['\*'\]/)
-  assert.match(release, /pull_request:\n\s+branches: \[rune\]/)
+  assert.match(release, /pull_request:\r?\n\s+branches: \[rune\]/)
   assert.match(release, /workflow_dispatch:/)
   assert.match(release, /publish: true/)
   assert.match(gradle, /versionName = "3\.0\.1-rune"/)

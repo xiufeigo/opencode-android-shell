@@ -17,6 +17,7 @@ class RenderProcessRecoveryHost(
     private val disposeWebView: () -> Unit,
     private val rebuildWebView: () -> Unit,
     private val showCrashDiagnostic: (String) -> Unit,
+    private val recordIncident: (kind: String, detail: String) -> Unit = { _, _ -> },
 ) {
     private val throttle = RenderCrashThrottle(RENDER_CRASH_RELOAD_WINDOW_MS)
 
@@ -45,6 +46,12 @@ class RenderProcessRecoveryHost(
         )
 
         val crashesInWindow = throttle.record(now)
+        // 留给下次启动时的退出诊断（ProcessExitDiagnostics）：渲染进程消失时应用进程通常没死，
+        // 系统不会替我们记这一笔，而用户看到的同样是"页面突然没了"。
+        recordIncident(
+            "render-gone",
+            "didCrash=${detail.didCrash()} priorityAtExit=${detail.rendererPriorityAtExit()} crashes=$crashesInWindow",
+        )
         if (crashesInWindow >= 2) {
             Log.w(TAG, "UX14 render crash loop count=$crashesInWindow within=${RENDER_CRASH_RELOAD_WINDOW_MS}ms")
             disposeWebView()
