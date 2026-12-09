@@ -171,7 +171,8 @@ export function patchFiles(dir = PATCH_DIR) {
 function reversePatchSeries(dir, applied) {
   const failures = []
   for (const patch of [...applied].reverse()) {
-    const result = spawnSync("git", ["-C", dir, "apply", "-R", patch], { encoding: "utf8" })
+    const whitespace = process.platform === "win32" ? ["--ignore-whitespace"] : []
+    const result = spawnSync("git", ["-C", dir, "apply", "-R", ...whitespace, patch], { encoding: "utf8" })
     if (result.status !== 0) failures.push(`${patch}: ${(result.stderr || result.stdout || "").trim()}`)
   }
   if (failures.length) throw new Error(`failed to restore pristine upstream checkout after patching: ${failures.join("; ")}`)
@@ -181,8 +182,9 @@ export function applyPatchSeries(dir, patches = patchFiles()) {
   const applied = []
   try {
     for (const patch of patches) {
-      runGit(["-C", dir, "apply", "--check", patch])
-      runGit(["-C", dir, "apply", patch])
+      const whitespace = process.platform === "win32" ? ["--ignore-whitespace"] : []
+      runGit(["-C", dir, "apply", "--check", ...whitespace, patch])
+      runGit(["-C", dir, "apply", ...whitespace, patch])
       applied.push(patch)
     }
   } catch (error) {
