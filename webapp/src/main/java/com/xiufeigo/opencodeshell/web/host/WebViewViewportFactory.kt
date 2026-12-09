@@ -2,6 +2,8 @@ package com.xiufeigo.opencodeshell.web.host
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Rect
+import android.os.Build
 import android.util.Log
 import android.view.MotionEvent
 import android.view.ViewGroup
@@ -68,9 +70,31 @@ class WebViewViewportFactory(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
-            setBackgroundColor(0xFF080808.toInt())
         }
         root.addView(webView)
+
+        // Android gesture navigation otherwise consumes the horizontal edge swipes before
+        // they reach the page. The system honors at most roughly 200 dp of exclusion per
+        // edge, so exclude a centred strip rather than pretending the whole edge is ours.
+        // Compact/phone widths are where the Rune shell exposes its two edge drawers; the
+        // strip is harmless on wide tablets because the web shell simply never hit-tests it.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val updateExclusion = {
+                val density = context.resources.displayMetrics.density
+                val edge = (22f * density).toInt().coerceAtLeast(1)
+                val maxRun = (200f * density).toInt().coerceAtLeast(1)
+                val height = webView.height.coerceAtMost(maxRun)
+                if (webView.width > 0 && height > 0) {
+                    val top = ((webView.height - height) / 2).coerceAtLeast(0)
+                    webView.systemGestureExclusionRects = listOf(
+                        Rect(0, top, edge, top + height),
+                        Rect((webView.width - edge).coerceAtLeast(0), top, webView.width, top + height),
+                    )
+                }
+            }
+            webView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateExclusion() }
+            webView.post { updateExclusion() }
+        }
 
         // WebView's first real paint is the end of the startup blank-screen interval.
         webView.viewTreeObserver.addOnDrawListener(

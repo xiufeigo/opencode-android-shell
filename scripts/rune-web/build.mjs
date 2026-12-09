@@ -32,6 +32,7 @@ export const REPO_ROOT = resolve(SCRIPT_DIR, "..", "..")
 export const DEFAULT_PIN_PATH = join(REPO_ROOT, "upstream-rune.json")
 export const DEFAULT_CACHE_DIR = join(REPO_ROOT, "_scratch", "rune-web", "upstream")
 export const DEFAULT_STAGING_DIR = join(REPO_ROOT, "_scratch", "rune-web", "staging")
+export const PATCH_DIR = join(REPO_ROOT, "patches", "rune-web")
 export const MANIFEST_NAME = "opencode-build.json"
 
 const SAFE_PATH = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/
@@ -159,6 +160,38 @@ export function ensurePinnedCheckout({ dir, cloneUrl, commit }) {
   return dir
 }
 
+export function patchFiles(dir = PATCH_DIR) {
+  if (!existsSync(dir)) return []
+  return readdirSync(dir)
+    .filter((name) => name.endsWith(".patch"))
+    .sort((a, b) => a.localeCompare(b))
+    .map((name) => join(dir, name))
+}
+
+function reversePatchSeries(dir, applied) {
+  const failures = []
+  for (const patch of [...applied].reverse()) {
+    const result = spawnSync("git", ["-C", dir, "apply", "-R", patch], { encoding: "utf8" })
+    if (result.status !== 0) failures.push(`${patch}: ${(result.stderr || result.stdout || "").trim()}`)
+  }
+  if (failures.length) throw new Error(`failed to restore pristine upstream checkout after patching: ${failures.join("; ")}`)
+}
+
+export function applyPatchSeries(dir, patches = patchFiles()) {
+  const applied = []
+  try {
+    for (const patch of patches) {
+      runGit(["-C", dir, "apply", "--check", patch])
+      runGit(["-C", dir, "apply", patch])
+      applied.push(patch)
+    }
+  } catch (error) {
+    reversePatchSeries(dir, applied)
+    throw error
+  }
+  return applied
+}
+
 export function listFilesRecursive(dir, base = dir) {
   const out = []
   for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -274,6 +307,30 @@ function copyStagingToAndroidAssets(stagingDir) {
   console.log(`staged android assets: ${target}`)
 }
 
+function rustLlvmAr() {
+  if (process.env.AR) return null
+  const rustc = spawnSync("rustc", ["--print", "sysroot"], { encoding: "utf8" })
+  if (rustc.status !== 0) return null
+  const rustlib = join(rustc.stdout.trim(), "lib", "rustlib")
+  if (!existsSync(rustlib)) return null
+  const name = process.platform === "win32" ? "llvm-ar.exe" : "llvm-ar"
+  for (const target of readdirSync(rustlib)) {
+    const candidate = join(rustlib, target, "bin", name)
+    if (existsSync(candidate)) return candidate
+  }
+  return null
+}
+
+function buildEnvironment() {
+  const env = { ...process.env }
+  // The Codex/Windows sandbox cannot write MSVC lib.exe's scratch response file in the normal
+  // temp directory. llvm-ar (rustup's llvm-tools component) archives the same objects without
+  // that scratch file; use it only when the caller has not chosen an archiver.
+  const ar = rustLlvmAr()
+  if (ar) env.AR = ar
+  return env
+}
+
 function main() {
   const opts = parseArgs(process.argv.slice(2))
   if (opts.help) {
@@ -297,9 +354,18 @@ function main() {
   const args = [buildScript, "-NoServe", "-Out", stagingDir]
   if (opts.dev) args.push("-Dev")
   mkdirSync(dirname(stagingDir), { recursive: true })
-  const built = spawnSync(pwsh, args, { cwd: cacheDir, stdio: "inherit", env: process.env })
-  if (built.error) throw new Error(`failed to start pwsh: ${built.error.message}`)
-  if (built.status !== 0) throw new Error(`upstream web build failed (${built.status})`)
+  const patches = patchFiles()
+  let applied = []
+  let built
+  try {
+    applied = applyPatchSeries(cacheDir, patches)
+    if (applied.length) console.log(`applied ${applied.length} rune-web patch(es) from ${PATCH_DIR}`)
+    built = spawnSync(pwsh, args, { cwd: cacheDir, stdio: "inherit", env: buildEnvironment() })
+  } finally {
+    reversePatchSeries(cacheDir, applied)
+  }
+  if (built?.error) throw new Error(`failed to start pwsh: ${built.error.message}`)
+  if (built?.status !== 0) throw new Error(`upstream web build failed (${built?.status ?? "not started"})`)
 
   const missing = missingRequiredFiles(stagingDir, pin.web.requiredFiles)
   if (missing.length) {

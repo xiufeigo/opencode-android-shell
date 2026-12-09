@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>OpenCode (Rune)</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; }
+  html { background: #fafafa; }
+  @media (prefers-color-scheme: dark) { html { background: #080808; } }
+  body { font: 13px/18px system-ui, sans-serif; color: CanvasText; }
+  #connect { display: block; box-sizing: border-box; width: 100%; height: 100%; padding: max(36px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); border: 0; background: Canvas; overflow: auto; }
+  #connect[hidden], #connect [hidden] { display: none !important; }
+  .pair-wrap { box-sizing: border-box; width: min(100%, 480px); min-height: calc(100dvh - 64px); margin: 0 auto; display: flex; flex-direction: column; justify-content: flex-end; gap: 17px; padding-bottom: max(18px, env(safe-area-inset-bottom)); }
+  .mark-field { position: relative; width: min(62vw, 280px); aspect-ratio: 1; margin: auto auto 8px; display: grid; place-items: center; overflow: hidden; }
+  .mark-field::before { content: ""; position: absolute; inset: -18%; background-image: radial-gradient(circle, color-mix(in srgb, CanvasText 28%, transparent) 0 1px, transparent 1.45px); background-size: 7px 7px; -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 68%); mask-image: radial-gradient(circle, #000 0%, transparent 68%); opacity: 0.9; }
+  .pair-mark { position: relative; width: 58px; height: 58px; margin: 0; border-radius: 15px; box-shadow: 0 8px 24px color-mix(in srgb, #ff6a00 26%, transparent); }
+  #connect h1 { margin: 0; font-size: 24px; line-height: 30px; font-weight: 650; text-align: center; letter-spacing: -0.02em; }
+  .segments { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: 176px; margin: 0 auto; padding: 3px; border: 1px solid color-mix(in srgb, CanvasText 10%, transparent); border-radius: 9px; background: color-mix(in srgb, CanvasText 5%, transparent); }
+  .segments button { height: 30px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: color-mix(in srgb, CanvasText 62%, transparent); font-weight: 520; }
+  .segments button[aria-pressed="true"] { background: Canvas; color: CanvasText; box-shadow: 0 1px 3px color-mix(in srgb, CanvasText 14%, transparent); }
+  .steps { width: max-content; max-width: 100%; margin: 0 auto; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 12px; font-size: 15px; line-height: 22px; }
+  .steps li { counter-increment: step; display: flex; align-items: flex-start; min-height: 22px; color: color-mix(in srgb, CanvasText 78%, transparent); }
+  .steps li::before { content: counter(step); flex: 0 0 25px; width: 25px; height: 22px; color: color-mix(in srgb, CanvasText 48%, transparent); font: 500 11.5px/22px ui-monospace, monospace; }
+  .cli-run { min-width: 0; display: grid; gap: 5px; }
+  .command { display: flex; align-items: center; min-width: 0; flex: 1; height: 36px; padding: 0 6px 0 12px; border: 1px solid color-mix(in srgb, CanvasText 12%, transparent); border-radius: 7px; background: color-mix(in srgb, CanvasText 3%, transparent); font: 12px/16px ui-monospace, monospace; }
+  .command code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .command button { flex: 0 0 auto; height: 26px; padding: 0 8px; font-size: 11px; }
+  .pair-actions { display: grid; gap: 2px; margin-top: 16px; }
+  #scan-code { min-height: 50px; border-radius: 8px; border-color: CanvasText; background: CanvasText; color: Canvas; font-weight: 650; }
+  #add-manually { min-height: 44px; border: 0; background: transparent; color: color-mix(in srgb, CanvasText 62%, transparent); font-weight: 500; }
+  button { height: 32px; padding: 0 14px; font: inherit; border: 1px solid #ff6a00; border-radius: 7px; background: #ff6a00; color: #fff; cursor: pointer; }
+  button:disabled { cursor: default; opacity: 0.55; }
+  button.quiet { border-color: color-mix(in srgb, CanvasText 20%, transparent); background: Canvas; color: CanvasText; }
+  button.textual { border: 0; background: transparent; color: CanvasText; font-weight: 560; }
+  .primary-action { height: 44px; font-size: 15px; font-weight: 620; }
+  .error { display: none; margin: 0; color: #e5484d; line-height: 20px; overflow-wrap: anywhere; text-align: center; }
+  .error:not(:empty) { display: block; }
+  .limits { margin: 0; color: color-mix(in srgb, CanvasText 52%, transparent); font-size: 11px; line-height: 17px; text-align: center; }
+  .scan-wrap { width: min(100%, 520px); min-height: calc(100vh - 56px); margin: 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+  .scan-frame { position: relative; overflow: hidden; aspect-ratio: 1; border-radius: 18px; background: #111; }
+  .scan-frame video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .scan-frame::after { content: ""; position: absolute; inset: 17%; border: 2px solid rgb(255 255 255 / 86%); border-radius: 14px; box-shadow: 0 0 0 999px rgb(0 0 0 / 24%); pointer-events: none; }
+  .scan-title { margin: 0; font-size: 19px; line-height: 25px; font-weight: 640; text-align: center; }
+  .scan-actions { display: flex; justify-content: center; gap: 10px; }
+  .sheet { position: fixed; inset: auto 0 0 0; z-index: 20; box-sizing: border-box; max-height: calc(100% - env(safe-area-inset-top) - 18px); overflow: auto; padding: 7px 20px max(12px, env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; border-top: 1px solid var(--hair); background: var(--sheet); color: var(--fg); box-shadow: 0 -12px 40px rgb(0 0 0 / 18%); --sheet: #f2f2f4; --fg: #111113; --fg2: rgb(17 17 19 / 62%); --fg3: rgb(17 17 19 / 38%); --hair: rgb(0 0 0 / 16%); --sep: rgb(0 0 0 / 8%); --track: rgb(118 118 128 / 14%); --group: #fff; --cta: #111113; --ctafg: #fff; }
+  @media (prefers-color-scheme: dark) {
+    .sheet { --sheet: #1c1c1e; --fg: #f7f7f8; --fg2: rgb(235 235 245 / 62%); --fg3: rgb(235 235 245 / 38%); --hair: rgb(255 255 255 / 14%); --sep: rgb(255 255 255 / 8%); --track: rgb(118 118 128 / 22%); --group: rgb(118 118 128 / 18%); --cta: #fff; --ctafg: #0a0a0c; }
+  }
+  #connect:has(#manual-view:not([hidden]))::before { content: ""; position: fixed; inset: 0; z-index: 15; background: rgb(0 0 0 / 22%); pointer-events: none; }
+  #connect:has(#manual-view:not([hidden])) .pair-wrap, #connect:has(#manual-view:not([hidden])) .scan-wrap { pointer-events: none; }
+  .sheet::before { content: ""; display: block; width: 36px; height: 4px; margin: 0 auto 3px; border-radius: 2px; background: var(--fg3); }
+  .sheet-inner { width: 100%; margin: 0 auto; display: grid; }
+  .sheet-head { position: relative; min-height: 48px; display: grid; align-items: center; }
+  .sheet-head h2 { margin: 0; font-size: 15px; line-height: 20px; font-weight: 650; text-align: center; }
+  .sheet-head button { position: absolute; left: -10px; top: 5px; height: 38px; padding: 0 10px; border: 0; background: transparent; color: var(--fg); font-weight: 500; }
+  .field-group { display: grid; gap: 8px; margin-top: 16px; }
+  #link-group, #address-group { margin-top: 8px; }
+  .field-group label, .headers-title { padding: 0 14px; font-size: 12px; font-weight: 500; line-height: 22px; color: var(--fg3); }
+  #connect input { box-sizing: border-box; width: 100%; height: 48px; padding: 0 14px; font: 15px/20px system-ui, sans-serif; border: 1px solid var(--sep); border-radius: 10px; background: var(--group); color: var(--fg); outline: none; }
+  #pair-link, #server, .header-row input { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+  #connect input:focus { border-color: var(--fg2); box-shadow: none; }
+  #connect input::placeholder { color: var(--fg3); opacity: 1; }
+  .input-shell { position: relative; }
+  .input-shell input { padding-right: 62px; }
+  .input-shell .inset-action { position: absolute; right: 7px; top: 50%; transform: translateY(-50%); height: 30px; min-width: 38px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--track); color: var(--fg); font-size: 12px; display: grid; place-items: center; }
+  .input-shell .icon-action { padding: 0; width: 38px; background: transparent; color: var(--fg2); }
+  .input-shell svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .hint { margin: 0; padding: 0 14px; color: var(--fg3); font-size: 11px; line-height: 17px; overflow-wrap: anywhere; }
+  .hint code { font-weight: 600; color: var(--fg2); }
+  .headers-section { display: grid; }
+  .headers-title { margin-top: 16px; }
+  .headers-section:not(.has-rows) .headers-title, .headers-section:not(.has-rows) .headers-hint { display: none; }
+  #header-rows { display: grid; gap: 8px; margin-top: 8px; }
+  .header-row { display: grid; grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr) 38px; align-items: center; min-height: 48px; border: 1px solid var(--sep); border-radius: 10px; background: var(--group); padding-right: 4px; }
+  .header-row input { min-width: 0; height: 46px; padding: 0 10px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  .header-divider { width: 1px; height: 24px; background: var(--sep); }
+  .header-remove { width: 34px; height: 34px; padding: 0; border: 0; background: transparent; color: var(--fg3); font-size: 20px; line-height: 1; }
+  .add-header { justify-self: start; min-height: 40px; margin: 2px 0 0 4px; padding: 0 6px; border: 0; background: transparent; color: var(--fg2); font-size: 12px; font-weight: 650; }
+  .headers-hint { margin-top: 0; }
+  #manual-connect { min-height: 50px; margin: 28px 4px 0; border-radius: 8px; border-color: var(--cta); background: var(--cta); color: var(--ctafg); font-size: 15px; font-weight: 650; }
+  .switch-method { min-height: 44px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--fg3); }
+  .switch-method button { height: 40px; padding: 0 4px; border: 0; background: transparent; color: var(--fg); font-size: 12px; font-weight: 650; }
+  @media (min-width: 700px) {
+    .sheet { left: 50%; right: auto; bottom: 28px; width: min(520px, calc(100% - 40px)); transform: translateX(-50%); border: 1px solid color-mix(in srgb, CanvasText 14%, transparent); border-radius: 18px; }
+  }
+  @media (pointer: coarse) {
+    .pair-actions button, #manual-connect { min-height: 48px; font-size: 16px; }
+    #connect input { min-height: 48px; font-size: 16px; }
+    .scan-actions button { min-height: 44px; padding: 0 18px; }
+  }
+  .manage-bar { display: flex; justify-content: flex-end; }
+  .saved-servers { display: grid; gap: 8px; }
+  .saved-server { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid color-mix(in srgb, CanvasText 14%, transparent); border-radius: 10px; background: color-mix(in srgb, CanvasText 3%, transparent); }
+  .saved-server[data-active="true"] { border-color: #ff6a00; }
+  .saved-meta { min-width: 0; flex: 1; display: grid; gap: 2px; }
+  .saved-title { font-size: 13.5px; font-weight: 620; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .saved-url { font: 11.5px/15px ui-monospace, monospace; color: color-mix(in srgb, CanvasText 56%, transparent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .saved-btns { display: flex; gap: 6px; flex: 0 0 auto; }
+  .saved-btns button { height: 30px; padding: 0 10px; font-size: 12px; border-radius: 6px; }
+</style>
+<form id="connect" method="post" action="#" novalidate>
+  <div class="pair-wrap" id="pair-home">
+    <div class="mark-field"><img class="pair-mark" src="icons/icon-192.png" alt=""></div>
+    <h1 data-say="rune.web.pair.title"></h1>
+    <div class="segments" role="group" aria-label="OpenCode runs on">
+      <button type="button" id="mode-desktop" aria-pressed="true" data-say="rune.web.pair.desktop"></button>
+      <button type="button" id="mode-cli" aria-pressed="false" data-say="rune.web.pair.cli"></button>
+    </div>
+    <ol class="steps" id="desktop-steps">
+      <li data-say="rune.web.pair.desktopStepOpen"></li>
+      <li data-say="rune.web.pair.desktopStepSettings"></li>
+      <li data-say="rune.web.pair.desktopStepPair"></li>
+    </ol>
+    <ol class="steps" id="cli-steps" hidden>
+      <li><div class="cli-run"><span data-say="rune.web.pair.cliStepRun"></span><div class="command"><code>opencode pair --remote</code><button type="button" class="quiet" id="copy-command" data-say="rune.web.pair.copy"></button></div></div></li>
+      <li data-say="rune.web.pair.cliStepScan"></li>
+    </ol>
+    <div class="manage-bar" id="manage-bar" hidden><button type="button" class="quiet" id="manage-done">Done</button></div>
+    <div class="saved-servers" id="saved-servers" hidden></div>
+    <p class="error" id="connect-error" role="alert"></p>
+    <div class="pair-actions">
+      <button type="button" class="primary-action" id="scan-code" data-say="rune.web.pair.scan"></button>
+      <button type="button" class="quiet primary-action" id="add-manually" data-say="rune.web.pair.manual"></button>
+    </div>
+    <p class="limits" data-say="rune.web.limits"></p>
+  </div>
+
+  <div class="scan-wrap" id="scan-view" hidden>
+    <h2 class="scan-title" data-say="rune.web.pair.scanTitle"></h2>
+    <div class="scan-frame"><video id="scan-video" playsinline muted></video></div>
+    <p class="hint" id="scan-message" data-say="rune.web.pair.scanHint"></p>
+    <p class="error" id="scan-error" role="alert"></p>
+    <div class="scan-actions">
+      <button type="button" class="quiet" id="scan-cancel" data-say="common.cancel"></button>
+      <button type="button" id="scan-paste" data-say="rune.web.pair.pasteLink"></button>
+    </div>
+  </div>
+
+  <div class="sheet" id="manual-view" hidden>
+    <div class="sheet-inner">
+      <div class="sheet-head">
+        <button type="button" class="textual" id="manual-cancel" data-say="common.cancel"></button>
+        <h2 data-say="rune.web.pair.addServer"></h2>
+      </div>
+      <div class="field-group" id="link-group">
+        <label for="pair-link" data-say="rune.web.pair.link"></label>
+        <div class="input-shell"><input id="pair-link" type="url" inputmode="url" autocomplete="off" placeholder="https://…/auth/connect/…"><button type="button" class="inset-action" id="paste-link" data-say="rune.web.pair.paste"></button></div>
+        <p class="hint" data-say="rune.web.pair.linkHint"></p>
+      </div>
+      <div class="field-group" id="address-group" hidden>
+        <label for="server" data-say="rune.web.connect.server"></label>
+        <input id="server" name="url" type="url" autocomplete="url" placeholder="http://192.168.1.20:4096">
+      </div>
+      <div class="field-group" id="username-group" hidden>
+        <label for="username" data-say="rune.web.pair.username"></label>
+        <input id="username" name="username" autocomplete="username" placeholder="opencode">
+      </div>
+      <div class="field-group" id="password-group" hidden>
+        <label for="password" data-say="rune.web.connect.password"></label>
+        <div class="input-shell"><input id="password" name="password" type="password" autocomplete="current-password" data-placeholder="rune.web.connect.password"><button type="button" class="inset-action icon-action" id="toggle-password" aria-label="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.8"/></svg></button></div>
+        <p class="hint" data-say="rune.web.pair.passwordHint"></p>
+      </div>
+      <div class="field-group">
+        <label for="server-name" data-say="rune.web.pair.name"></label>
+        <input id="server-name" autocomplete="off" data-placeholder="rune.web.pair.namePlaceholder">
+      </div>
+      <div class="headers-section" id="headers-group" hidden>
+        <div class="headers-title" data-say="rune.web.pair.headers"></div>
+        <div id="header-rows"></div>
+        <button type="button" class="add-header" id="add-header">＋ <span data-say="rune.web.pair.addHeader"></span></button>
+        <p class="hint headers-hint" data-say="rune.web.pair.headersHint"></p>
+      </div>
+      <p class="error" id="manual-error" role="alert"></p>
+      <button type="submit" class="primary-action" id="manual-connect" data-say="common.connect"></button>
+      <div class="switch-method"><span id="method-hint"></span><button type="button" id="method-switch"></button></div>
+    </div>
+  </div>
+</form>
+<script id="page" type="application/json">{"build":"35377a8d21c8","shared":["common.connect","common.cancel","common.ok"],"locales":[["en","en"],["zh","zh-Hans"],["zht","zh-Hant"],["ko","ko"],["de","de"],["es","es"],["fr","fr"],["da","da"],["ja","ja"],["pl","pl"],["ru","ru"],["uk","uk"],["bs","bs"],["ar","ar",1],["he","he-IL",1],["no","nb-NO"],["br","pt-BR"],["th","th"],["tr","tr"],["hi","hi-IN"],["nl","nl-NL"],["id","id-ID"],["vi","vi-VN"],["it","it-IT"],["ur","ur-PK",1],["pa","pa-Arab-PK",1],["az","az-Latn-AZ"],["fi","fi-FI"],["sv","sv-SE"],["am","am-ET"],["bg","bg-BG"],["bn","bn-BD"],["ca","ca-AD"],["cs","cs-CZ"],["dv","dv-MV",1],["dz","dz-BT"],["el","el-GR"],["et","et-EE"],["fa","fa-IR",1],["fo","fo-FO"],["hr","hr-HR"],["hu","hu-HU"],["hy","hy-AM"],["is","is-IS"],["ka","ka-GE"],["km","km-KH"],["lo","lo-LA"],["lt","lt-LT"],["lv","lv-LV"],["mk","mk-MK"],["mn","mn-MN"],["ms","ms-MY"],["my","my-MM"],["ne","ne-NP"],["ro","ro-RO"],["si","si-LK"],["sk","sk-SK"],["sl","sl-SI"],["sq","sq-AL"],["sr","sr-Cyrl-RS"],["tg","tg-Cyrl-TJ"],["tk","tk-Latn-TM"],["uz","uz-Latn-UZ"]],"en":{"common.cancel":"Cancel","common.connect":"Connect","common.ok":"OK","rune.web.connect.insecure":"This page is on https, and the browser won't let it reach a server on plain http. Use the server's https address.","rune.web.connect.needsPassword":"This server needs its password.","rune.web.connect.notServer":"That address answers, but it isn't an OpenCode server: check the address.","rune.web.connect.password":"Password (if it has one)","rune.web.connect.refused":"That password didn't work: {{host}} turned down the {{count}}-character password it was sent.","rune.web.connect.server":"Server URL","rune.web.connect.title":"Connect to an OpenCode server","rune.web.connect.unreachable":"Couldn't reach that server: check the address, and that the server is running.","rune.web.limits":"Connect directly to a remote OpenCode server over HTTPS or your LAN/Tailscale network.","rune.web.pair.title":"Pair with your computer","rune.web.pair.desktop":"Desktop","rune.web.pair.cli":"CLI","rune.web.pair.desktopStepOpen":"Open OpenCode on your computer","rune.web.pair.desktopStepSettings":"Open Settings → Pairing","rune.web.pair.desktopStepPair":"Tap Pair Device, then scan the code","rune.web.pair.cliStepRun":"Run this on your computer","rune.web.pair.cliStepScan":"Scan the code or paste the printed link","rune.web.pair.copy":"Copy","rune.web.pair.scan":"Scan code","rune.web.pair.manual":"Add server manually","rune.web.pair.scanTitle":"Scan pairing code","rune.web.pair.scanHint":"Point the camera at the code on your computer.","rune.web.pair.pasteLink":"Paste link","rune.web.pair.addServer":"Add server","rune.web.pair.link":"Pairing link","rune.web.pair.paste":"Paste","rune.web.pair.pasted":"Pasted","rune.web.pair.linkHint":"Copy it from Settings → Pairing on desktop, or run `opencode pair --remote`.","rune.web.pair.username":"Username","rune.web.pair.passwordHint":"On the server's computer, run `opencode service get password` to see it.","rune.web.pair.name":"Server name (optional)","rune.web.pair.namePlaceholder":"Home server","rune.web.pair.connecting":"Connecting…","rune.web.pair.pair":"Pair","rune.web.pair.useAddress":"Use server URL","rune.web.pair.useLink":"Use pairing link","rune.web.pair.invalidAddress":"Enter a valid server address.","rune.web.pair.invalidLink":"Paste a valid pairing link.","rune.web.pair.invalidQr":"That code is not an OpenCode pairing code.","rune.web.pair.expired":"That pairing link expired. Create a new one and try again.","rune.web.pair.pairUnreachable":"Couldn't reach a server in the pairing link.","rune.web.pair.redeemed":"The pairing link worked, but the server did not connect:","rune.web.pair.cameraDenied":"Camera access is off. Allow it to scan the code, or paste the link.","rune.web.pair.cameraUnavailable":"The camera isn't available. Paste the link instead.","rune.web.pair.unsupportedScanner":"This browser can't scan codes. Paste the link instead.","rune.web.pair.noClipboard":"Couldn't read the clipboard.","rune.web.pair.headers":"Request headers","rune.web.pair.addHeader":"Add header","rune.web.pair.headersHint":"Sent with every request, for a proxy in front of the server (such as Cloudflare Access).","rune.web.pair.headerName":"Header name","rune.web.pair.headerValue":"Header value","rune.web.pair.removeHeader":"Remove header","rune.web.pair.invalidHeader":"Enter valid header names and values.","rune.web.pair.noPairingLink":"No pairing link?","rune.web.pair.havePairingLink":"Have a pairing link?"}}</script>
+<script type="module">
+  const PAGE = JSON.parse(document.querySelector('#page').textContent);
+  let messages = PAGE.en ?? {};
+  const say = (key, vars = {}) => (messages[key] ?? PAGE.en?.[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, name) => vars[name] ?? '');
+  const hostBridge = window.OpenCodeNativePairing;
+
+  function localeId() {
+    const tags = PAGE.locales ?? [];
+    const known = id => typeof id === 'string' && (id === 'en' || tags.some(([k]) => k === id));
+    for (const wanted of navigator.languages ?? [navigator.language]) {
+      const w = (wanted || '').toLowerCase();
+      const exact = tags.find(([, tag]) => tag.toLowerCase() === w);
+      if (exact) return exact[0];
+      if (w.startsWith('zh')) return /hant|-tw|-hk|-mo/.test(w) ? 'zht' : 'zh';
+      const base = tags.find(([id, tag]) => tag.toLowerCase() === w.split('-')[0] || id === w.split('-')[0]);
+      if (base) return base[0];
+    }
+    return 'en';
+  }
+
+  const messagesReady = (async () => {
+    const id = localeId();
+    const meta = (PAGE.locales ?? []).find(([k]) => k === id);
+    document.documentElement.lang = meta?.[1] ?? id;
+    document.documentElement.dir = meta?.[2] ? 'rtl' : 'ltr';
+    if (id !== 'en') {
+      try {
+        const response = await fetch(`i18n/${id}.json`);
+        if (response.ok) {
+          messages = JSON.parse(await response.text());
+        }
+      } catch {}
+    }
+    for (const el of document.querySelectorAll('[data-say]')) el.textContent = say(el.dataset.say);
+    for (const el of document.querySelectorAll('[data-placeholder]')) el.placeholder = say(el.dataset.placeholder);
+  })();
+
+  const pendingHttp = new Map();
+  let nextReqId = 1;
+  window.__ocNativeHttpResult = (reqId, result) => {
+    const resolve = pendingHttp.get(reqId);
+    if (!resolve) return;
+    pendingHttp.delete(reqId);
+    resolve(result);
+  };
+
+  function nativeHttpGet(url, headers = {}) {
+    if (!hostBridge?.httpGet) {
+      return Promise.resolve({ ok: false, status: 0, error: 'bridge unavailable', body: '', hasWwwAuth: false });
+    }
+    return new Promise((resolve) => {
+      const reqId = nextReqId++;
+      pendingHttp.set(reqId, resolve);
+      try {
+        hostBridge.httpGet(reqId, url, JSON.stringify(headers));
+      } catch (err) {
+        pendingHttp.delete(reqId);
+        resolve({ ok: false, status: 0, error: String(err), body: '', hasWwwAuth: false });
+      }
+    });
+  }
+
+  async function readClipboardText() {
+    if (hostBridge?.readClipboard) {
+      return hostBridge.readClipboard() || '';
+    }
+    return (await navigator.clipboard?.readText()) || '';
+  }
+
+  function copyClipboardText(text) {
+    if (hostBridge?.copyText) {
+      hostBridge.copyText(text);
+      return;
+    }
+    navigator.clipboard?.writeText(text).catch(() => {});
+  }
+
+  let authUser = 'opencode';
+  const basic = pw => `Basic ${btoa(String.fromCharCode(...new TextEncoder().encode(`${authUser}:${pw.trim()}`)))}`;
+  const hostOf = at => at.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+  const tidy = pw => pw.replace(/\u2014/g, '--').replace(/[\u2010-\u2013\u2212]/g, '-').replace(/[\s\u00A0\u200B-\u200D\u2060\uFEFF]/g, '').replace(/^["'\u2018\u2019\u201C\u201D`]+|["'\u2018\u2019\u201C\u201D`]+$/g, '');
+
+  const pairState = { mode: 'desktop', method: 'link', connecting: false, stream: null, scanTimer: 0 };
+  const pairEl = id => document.querySelector(id);
+  const pairError = text => { pairEl('#manual-error').textContent = text || ''; };
+  const homeError = text => { pairEl('#connect-error').textContent = text || ''; };
+  const scanError = text => { pairEl('#scan-error').textContent = text || ''; };
+
+  const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+  const HEADER_NEWLINES = /[\n\r\u000b\f\u0085\u2028\u2029]/;
+  const HEADER_PROTECTED = /^(authorization|proxy-authorization|cookie|host|content-length|transfer-encoding|connection|proxy-connection|x-opencode-)/i;
+  function validHeader({ name, value }) { return HEADER_NAME.test(name) && !HEADER_NEWLINES.test(value); }
+  function usableHeaders(rows) {
+    return rows.filter(row => row.name.trim()).map(row => ({ name: row.name.trim(), value: row.value.trim() }))
+      .filter(row => validHeader(row) && !HEADER_PROTECTED.test(row.name));
+  }
+  function collectHeaders() {
+    const rows = [...document.querySelectorAll('.header-row')].map(row => ({
+      name: row.querySelector('.header-name').value,
+      value: row.querySelector('.header-value').value,
+    }));
+    const named = rows.filter(row => row.name.trim());
+    if (named.some(row => !validHeader({ name: row.name.trim(), value: row.value }))) throw new Error('invalidHeader');
+    return usableHeaders(rows);
+  }
+
+  function addHeaderRow(name = '', value = '') {
+    const row = document.createElement('div');
+    row.className = 'header-row';
+    const nameInput = document.createElement('input');
+    nameInput.className = 'header-name';
+    nameInput.autocomplete = 'off';
+    nameInput.placeholder = say('rune.web.pair.headerName');
+    nameInput.value = name;
+    const valueInput = document.createElement('input');
+    valueInput.className = 'header-value';
+    valueInput.autocomplete = 'off';
+    valueInput.placeholder = say('rune.web.pair.headerValue');
+    valueInput.value = value;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'header-remove';
+    remove.textContent = '⊖';
+    remove.setAttribute('aria-label', say('rune.web.pair.removeHeader'));
+    remove.onclick = () => {
+      row.remove();
+      if (!pairEl('#header-rows').children.length) pairEl('#headers-group').classList.remove('has-rows');
+    };
+    const divider = document.createElement('div');
+    divider.className = 'header-divider';
+    row.append(nameInput, divider, valueInput, remove);
+    pairEl('#header-rows').append(row);
+    pairEl('#headers-group').classList.add('has-rows');
+    return row;
+  }
+
+  function replaceHeaderRows(rows) {
+    pairEl('#header-rows').textContent = '';
+    pairEl('#headers-group').classList.toggle('has-rows', rows.length > 0);
+    for (const row of rows) addHeaderRow(row.name, row.value);
+  }
+
+  async function knock(server, pw, customHeaders = []) {
+    const base = server.trim().replace(/\/+$/, '');
+    const reqHeaders = {};
+    for (const row of usableHeaders(customHeaders)) {
+      reqHeaders[row.name] = row.value;
+    }
+    if (pw?.trim()) {
+      reqHeaders.Authorization = basic(pw);
+    }
+    const resp = await nativeHttpGet(`${base}/api/info`, reqHeaders);
+    if (!resp.status) return 'unreachable';
+    if (resp.status === 401) return 'password';
+    if (resp.status === 502 || resp.status === 503 || resp.status === 504) return 'unreachable';
+    if (resp.status < 200 || resp.status >= 300) return 'notServer';
+    try {
+      const info = JSON.parse(resp.body || 'null');
+      return typeof info?.version === 'string' ? 'ok' : 'notServer';
+    } catch {
+      return 'notServer';
+    }
+  }
+
+  async function knockAny(server, pw, customHeaders = []) {
+    const first = await knock(server, pw, customHeaders);
+    if (first !== 'password' || !pw) return { answer: first, pw };
+    if (tidy(pw) !== pw.trim() && await knock(server, tidy(pw), customHeaders) === 'ok') {
+      return { answer: 'ok', pw: tidy(pw) };
+    }
+    if (await knock(server, null, customHeaders) === 'ok') {
+      return { answer: 'ok', pw: null };
+    }
+    return { answer: first, pw };
+  }
+
+  const problem = answer => say({ unreachable: 'rune.web.connect.unreachable', notServer: 'rune.web.connect.notServer', insecure: 'rune.web.connect.insecure' }[answer]);
+  const refused = (server, pw) => say('rune.web.connect.refused', { host: hostOf(server), count: String([...pw.trim()].length) });
+
+  function validCode(code) { return /^[A-Za-z0-9_-]{16,128}$/.test(code ?? ''); }
+  function normalizeServerAddress(raw) {
+    const text = (raw ?? '').trim();
+    if (!text || /[\s"'<>]/.test(text)) throw new Error('invalid');
+    const withScheme = /^https?:\/\//i.test(text) ? text : `http://${text}`;
+    let url;
+    try { url = new URL(withScheme); } catch { throw new Error('invalid'); }
+    if (!/^https?:$/.test(url.protocol) || !url.hostname || url.username || url.password || url.search || url.hash) throw new Error('invalid');
+    return url.href.replace(/\/+$/, '');
+  }
+  function decodeBase64Url(value) {
+    const text = value.replace(/-/g, '+').replace(/_/g, '/');
+    const bytes = Uint8Array.from(atob(text + '='.repeat((4 - text.length % 4) % 4)), c => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  function payloadParts(payload) {
+    const urls = Array.isArray(payload.urls) ? payload.urls.filter(u => typeof u === 'string') : [];
+    if (!validCode(payload.code) || !urls.length) return null;
+    const out = [];
+    for (const item of urls) {
+      try { out.push(normalizeServerAddress(item)); } catch {}
+    }
+    return out.length ? { code: payload.code, urls: [...new Set(out)], name: typeof payload.name === 'string' ? payload.name : '' } : null;
+  }
+  function parsePairingText(raw) {
+    const text = (raw ?? '').trim();
+    if (!text) return null;
+    let payload = null;
+    if (text.startsWith('{')) {
+      try { payload = JSON.parse(text); } catch {}
+    }
+    if (!payload && /^https:\/\/opencode\.ai\/pair#/i.test(text)) {
+      try { payload = decodeBase64Url(new URL(text).hash.slice(1)); } catch {}
+    }
+    if (!payload && /^(opencode|opencode-desktop):\/\//i.test(text)) {
+      try {
+        const url = new URL(text);
+        payload = { code: url.searchParams.get('code'), urls: url.searchParams.getAll('url'), name: url.searchParams.get('name') };
+      } catch {}
+    }
+    if (!payload) {
+      const match = text.match(/https?:\/\/[^\s"'<>]+\/auth\/connect\/([A-Za-z0-9_-]{16,128})/i);
+      if (match) {
+        try {
+          const url = new URL(match[0].replace(/[)\].,;!?]+$/, ''));
+          const base = url.href.slice(0, url.href.indexOf('/auth/connect/'));
+          payload = { code: match[1], urls: [base] };
+        } catch {}
+      }
+    }
+    return payload ? payloadParts(payload) : null;
+  }
+
+  async function redeemPairing(link) {
+    let expired = false;
+    for (const serverUrl of link.urls) {
+      const resp = await nativeHttpGet(`${serverUrl}/auth/connect/${encodeURIComponent(link.code)}`, { Accept: 'application/json' });
+      if (resp.status === 401) { expired = true; continue; }
+      if (resp.status < 200 || resp.status >= 300) continue;
+      try {
+        const body = JSON.parse(resp.body || 'null');
+        if (typeof body?.token === 'string' && body.token) return { server: serverUrl, password: body.token };
+      } catch {}
+    }
+    throw new Error(expired ? 'expired' : 'pairUnreachable');
+  }
+
+  function setPairingBusy(on) {
+    pairState.connecting = on;
+    pairEl('#manual-connect').disabled = on;
+    pairEl('#manual-connect').textContent = on ? say('rune.web.pair.connecting') : say(pairState.method === 'link' ? 'rune.web.pair.pair' : 'common.connect');
+  }
+
+  function finishPairing(serverUrl, password, name, headers) {
+    hostBridge.completePairing(JSON.stringify({
+      url: serverUrl,
+      username: authUser || 'opencode',
+      password: password || '',
+      name: name || '',
+      headers: headers || [],
+    }));
+  }
+
+  function showHome() {
+    stopScanner();
+    pairEl('#scan-view').hidden = true;
+    pairEl('#manual-view').hidden = true;
+    pairEl('#pair-home').hidden = false;
+  }
+
+  function setPairMode(mode) {
+    pairState.mode = mode;
+    pairEl('#mode-desktop').setAttribute('aria-pressed', String(mode === 'desktop'));
+    pairEl('#mode-cli').setAttribute('aria-pressed', String(mode === 'cli'));
+    pairEl('#desktop-steps').hidden = mode !== 'desktop';
+    pairEl('#cli-steps').hidden = mode !== 'cli';
+  }
+
+  function setPairMethod(method) {
+    pairState.method = method;
+    pairEl('#link-group').hidden = method !== 'link';
+    pairEl('#address-group').hidden = method !== 'address';
+    pairEl('#username-group').hidden = method !== 'address';
+    pairEl('#password-group').hidden = method !== 'address';
+    pairEl('#headers-group').hidden = method !== 'address';
+    pairEl('#method-hint').textContent = say(method === 'link' ? 'rune.web.pair.noPairingLink' : 'rune.web.pair.havePairingLink');
+    pairEl('#method-switch').textContent = say(method === 'link' ? 'rune.web.pair.useAddress' : 'rune.web.pair.useLink');
+    pairEl('#manual-connect').textContent = say('common.connect');
+  }
+
+  function showManual(method = pairState.method) {
+    stopScanner();
+    homeError('');
+    pairError('');
+    pairEl('#scan-view').hidden = true;
+    pairEl('#pair-home').hidden = false;
+    pairEl('#manual-view').hidden = false;
+    setPairMethod(method);
+    (method === 'link' ? pairEl('#pair-link') : pairEl('#server')).focus();
+  }
+
+  async function submitManual() {
+    if (pairState.connecting) return;
+    pairError(''); homeError(''); scanError('');
+    setPairingBusy(true);
+    try {
+      let next, typed = null;
+      let headers = [];
+      if (pairState.method === 'link') {
+        const raw = pairEl('#pair-link').value;
+        const link = parsePairingText(raw);
+        if (!link) throw new Error('invalidLink');
+        const redeemed = await redeemPairing(link);
+        next = redeemed.server;
+        typed = redeemed.password;
+        authUser = 'opencode';
+        if (link.name && !pairEl('#server-name').value) pairEl('#server-name').value = link.name;
+      } else {
+        next = normalizeServerAddress(pairEl('#server').value);
+        typed = pairEl('#password').value || null;
+        authUser = pairEl('#username').value.trim() || 'opencode';
+        headers = collectHeaders();
+      }
+      const result = await knockAny(next, typed, headers);
+      if (result.answer !== 'ok') {
+        const message = result.answer !== 'password' ? problem(result.answer) : typed ? refused(next, typed) : say('rune.web.connect.needsPassword');
+        pairError(pairState.method === 'link' ? `${say('rune.web.pair.redeemed')} ${message}` : message);
+        (result.answer === 'password' ? pairEl('#password') : pairState.method === 'link' ? pairEl('#pair-link') : pairEl('#server')).focus();
+        return;
+      }
+      finishPairing(next, result.pw, pairEl('#server-name').value.trim(), headers);
+    } catch (error) {
+      const key = {
+        invalid: 'rune.web.pair.invalidAddress',
+        invalidLink: 'rune.web.pair.invalidLink',
+        invalidHeader: 'rune.web.pair.invalidHeader',
+        expired: 'rune.web.pair.expired',
+        pairUnreachable: 'rune.web.pair.pairUnreachable',
+      }[error?.message] ?? 'rune.web.connect.unreachable';
+      pairError(say(key));
+    } finally {
+      if (document.querySelector('#manual-connect')) setPairingBusy(false);
+    }
+  }
+
+  function stopScanner() {
+    if (pairState.scanTimer) cancelAnimationFrame(pairState.scanTimer);
+    pairState.scanTimer = 0;
+    if (pairState.stream) for (const track of pairState.stream.getTracks()) track.stop();
+    pairState.stream = null;
+    const video = pairEl('#scan-video');
+    if (video) video.srcObject = null;
+  }
+
+  async function completeScannedText(text) {
+    const link = parsePairingText(text);
+    showManual('link');
+    if (!link) {
+      pairError(say('rune.web.pair.invalidQr'));
+      return;
+    }
+    pairEl('#pair-link').value = text.trim();
+    await submitManual();
+  }
+
+  function validPairCandidate(value) { return !!parsePairingText(value ?? ''); }
+  async function scanLoop(video, detector) {
+    if (!pairState.stream) return;
+    try {
+      const codes = await detector.detect(video);
+      const value = codes.find(code => validPairCandidate(code.rawValue))?.rawValue ?? codes[0]?.rawValue;
+      if (value) { stopScanner(); await completeScannedText(value); return; }
+    } catch {}
+    pairState.scanTimer = requestAnimationFrame(() => scanLoop(video, detector));
+  }
+
+  async function startScanner() {
+    homeError(''); scanError('');
+    pairEl('#pair-home').hidden = true;
+    pairEl('#manual-view').hidden = true;
+    pairEl('#scan-view').hidden = false;
+    if (!navigator.mediaDevices?.getUserMedia || typeof BarcodeDetector !== 'function') {
+      scanError(say(typeof BarcodeDetector === 'function' ? 'rune.web.pair.cameraUnavailable' : 'rune.web.pair.unsupportedScanner'));
+      return;
+    }
+    try {
+      const formats = typeof BarcodeDetector.getSupportedFormats === 'function' ? await BarcodeDetector.getSupportedFormats().catch(() => ['qr_code']) : ['qr_code'];
+      if (formats && !formats.includes('qr_code')) { scanError(say('rune.web.pair.unsupportedScanner')); return; }
+      const detector = new BarcodeDetector({ formats: ['qr_code'] });
+      pairState.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      const video = pairEl('#scan-video');
+      video.srcObject = pairState.stream;
+      await video.play();
+      scanLoop(video, detector);
+    } catch (error) {
+      scanError(say(error?.name === 'NotAllowedError' || error?.name === 'SecurityError' ? 'rune.web.pair.cameraDenied' : 'rune.web.pair.cameraUnavailable'));
+    }
+  }
+
+  function wirePairing(form) {
+    if (form.dataset.wired) return;
+    form.dataset.wired = '1';
+    pairEl('#mode-desktop').onclick = () => setPairMode('desktop');
+    pairEl('#mode-cli').onclick = () => setPairMode('cli');
+    pairEl('#copy-command').onclick = () => copyClipboardText('opencode pair --remote');
+    pairEl('#scan-code').onclick = () => startScanner();
+    pairEl('#scan-cancel').onclick = () => showHome();
+    pairEl('#add-manually').onclick = () => showManual('link');
+    pairEl('#manual-cancel').onclick = () => showHome();
+    pairEl('#method-switch').onclick = () => setPairMethod(pairState.method === 'link' ? 'address' : 'link');
+    pairEl('#scan-paste').onclick = async () => {
+      try {
+        const text = await readClipboardText();
+        if (!text) throw new Error('empty');
+        await completeScannedText(text);
+      } catch { scanError(say('rune.web.pair.noClipboard')); }
+    };
+    pairEl('#paste-link').onclick = async () => {
+      try {
+        const text = await readClipboardText();
+        if (text) {
+          pairEl('#pair-link').value = text.trim();
+          const button = pairEl('#paste-link');
+          button.textContent = say('rune.web.pair.pasted');
+          setTimeout(() => { if (document.querySelector('#paste-link')) button.textContent = say('rune.web.pair.paste'); }, 1400);
+        }
+      } catch { pairError(say('rune.web.pair.noClipboard')); }
+    };
+    pairEl('#toggle-password').onclick = () => {
+      const input = pairEl('#password');
+      input.type = input.type === 'password' ? 'text' : 'password';
+    };
+    pairEl('#add-header').onclick = () => addHeaderRow().querySelector('.header-name').focus();
+    form.addEventListener('click', event => {
+      if (pairEl('#manual-view').hidden || event.target.closest('#manual-view') || event.target.closest('#add-manually')) return;
+      showHome();
+    });
+    form.onsubmit = event => { event.preventDefault(); submitManual(); };
+  }
+
+  window.__ocHandleBack = () => {
+    if (!pairEl('#scan-view').hidden || !pairEl('#manual-view').hidden) {
+      showHome();
+      return true;
+    }
+    return false;
+  };
+
+  (async function init() {
+    await messagesReady;
+    const form = document.querySelector('#connect');
+    wirePairing(form);
+    setPairMode('desktop');
+    setPairMethod('link');
+    showHome();
+
+    let state = null;
+    try {
+      state = JSON.parse(hostBridge?.initialStateJson?.() || 'null');
+    } catch {}
+    const manageBar = pairEl('#manage-bar');
+    if (manageBar) {
+      manageBar.hidden = !state?.manageMode;
+      pairEl('#manage-done').onclick = () => hostBridge?.closeManager?.();
+    }
+    const renderSavedServers = () => {
+      const box = pairEl('#saved-servers');
+      if (!box) return;
+      box.textContent = '';
+      let list = [];
+      try { list = JSON.parse(hostBridge?.savedServersJson?.() || '[]'); } catch {}
+      box.hidden = !Array.isArray(list) || !list.length;
+      if (box.hidden) return;
+      for (const item of list) {
+        const card = document.createElement('div');
+        card.className = 'saved-server';
+        card.dataset.active = String(Boolean(item.active));
+        const meta = document.createElement('div');
+        meta.className = 'saved-meta';
+        const title = document.createElement('div');
+        title.className = 'saved-title';
+        title.textContent = item.displayName || hostOf(item.url);
+        const urlEl = document.createElement('div');
+        urlEl.className = 'saved-url';
+        urlEl.textContent = item.url;
+        meta.append(title, urlEl);
+        const btns = document.createElement('div');
+        btns.className = 'saved-btns';
+        const openEdit = () => {
+          pairEl('#server').value = item.url || '';
+          pairEl('#username').value = item.username && item.username !== 'opencode' ? item.username : '';
+          pairEl('#server-name').value = item.displayName || '';
+          replaceHeaderRows(Array.isArray(item.headers) ? item.headers : []);
+          showManual('address');
+          pairEl('#password').focus();
+        };
+        const useBtn = document.createElement('button');
+        useBtn.type = 'button';
+        useBtn.textContent = say('common.connect');
+        useBtn.onclick = async () => {
+          if (item.hasPassword || await knock(item.url, null, item.headers || []) === 'ok') {
+            hostBridge?.selectSavedServer?.(item.url);
+          } else {
+            openEdit();
+            pairError(say('rune.web.connect.needsPassword'));
+          }
+        };
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'quiet';
+        editBtn.textContent = 'Edit';
+        editBtn.onclick = openEdit;
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'quiet';
+        delBtn.textContent = '×';
+        delBtn.onclick = () => {
+          hostBridge?.deleteSavedServer?.(item.url);
+          renderSavedServers();
+        };
+        btns.append(useBtn, editBtn, delBtn);
+        card.append(meta, btns);
+        box.append(card);
+      }
+    };
+    renderSavedServers();
+    if (state?.server) {
+      pairEl('#server').value = state.server;
+      pairEl('#username').value = state.username && state.username !== 'opencode' ? state.username : '';
+      pairEl('#server-name').value = state.name || '';
+      replaceHeaderRows(Array.isArray(state.headers) ? state.headers : []);
+      if (state.reason === 'signedOut') {
+        showManual('address');
+        pairError(say('rune.web.connect.needsPassword'));
+        pairEl('#password').focus();
+      }
+    }
+  })();
+</script>
+</html>

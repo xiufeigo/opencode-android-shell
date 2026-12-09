@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "upstream": {
+    "repository": "https://github.com/anomalyco/opencode-rune",
+    "tag": "v0.0.0-dev-561",
+    "version": "0.0.0-dev-561",
+    "commitsAhead": 45,
+    "commit": "3ce880f4db24ef60c40e4fdced1c5a33afdc1a16"
+  },
+  "versionName": "0.0.0-dev-561+45.g3ce880f4",
+  "versionCode": 56145,
+  "profile": "release-android",
+  "builtAt": "2026-12-09T06:24:44.418Z",
+  "soundsCount": 45,
+  "abis": {
+    "arm64-v8a": {
+      "target": "aarch64-linux-android",
+      "bytes": 81841456,
+      "sha256": "ae55d146374e62f657ff94e352248f0461748987ed343a28d94d1618f0d741a6",
+      "needed": [
+        "libdl.so",
+        "liblog.so",
+        "libandroid.so",
+        "libm.so",
+        "libc.so"
+      ]
+    }
+  }
+}

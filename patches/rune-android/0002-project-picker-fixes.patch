@@ -1,0 +1,132 @@
+diff --git a/apps/desktop/src/shell/tabs/actions.rs b/apps/desktop/src/shell/tabs/actions.rs
+index 24efef21c5ff204e3455668442c966ba53704614..3eb5ba3a2e4360b8223bce5e2a277af8e5de193c 100644
+--- a/apps/desktop/src/shell/tabs/actions.rs
++++ b/apps/desktop/src/shell/tabs/actions.rs
+@@ -286,36 +286,6 @@ impl App {
+         *self.default_dir = dir;
+     }
+ 
+-    /// Switches the open draft tab (and active server runtime) to `key`, choosing that server's
+-    /// latest project directory as the draft destination.
+-    pub fn set_draft_server(&mut self, key: opencode_kit::servers::ServerKey, tx: &mut Tx) {
+-        let Route::Draft(draft_id) = (*self.route).clone() else { return };
+-        let same_tab_server = self
+-            .tabs
+-            .iter()
+-            .find(|t| t.is_draft() && t.id == draft_id)
+-            .is_some_and(|t| t.server == key);
+-        if same_tab_server && *crate::servers::runtime::active(self) == key {
+-            return;
+-        }
+-        crate::servers::runtime::switch(self, &key);
+-        let next_dir = self
+-            .used_projects()
+-            .first()
+-            .map(|p| p.directory.clone())
+-            .or_else(|| self.projects.first().map(|p| p.directory.clone()))
+-            .unwrap_or_default();
+-        if let Some(tab) = self.tabs.iter_mut().find(|t| t.is_draft() && t.id == draft_id) {
+-            tab.server = key;
+-            tab.directory = next_dir.clone();
+-        }
+-        *self.default_dir = next_dir;
+-        self.forget_new_worktree();
+-        self.apply_default_destination();
+-        self.save_tabs();
+-        tx.instant();
+-    }
+-
+     /// Quotes workspace-relative `rel` as a `@file` pill into the active composer (`file:<rel>`).
+     pub fn mention_file_in_composer(&mut self, rel: &str, tx: &mut Tx) {
+         if !self.has_composer() {
+diff --git a/apps/desktop/src/shell/view/draft_location.rs b/apps/desktop/src/shell/view/draft_location.rs
+index f01fda488c0e787fa471198bb0ef50ac71c4ed58..5fed3c57cee882eaf924214f0cddefa3d6967e1f 100644
+--- a/apps/desktop/src/shell/view/draft_location.rs
++++ b/apps/desktop/src/shell/view/draft_location.rs
+@@ -78,64 +78,12 @@ pub(in crate::shell::view) fn location(s: &App, p: &Pal, width: f32) -> El {
+             .children(skeleton.then(|| el().key("branch-skeleton").size(48.0, 8.0).radius(4.0).fill(p.layer2).a11y_hidden()))
+             .children(onboarding.then(|| el().key("workspace-onboarding-dot").size(6.0, 6.0).radius(3.0).fill(p.accent)))
+     });
+-    let active_server = crate::servers::runtime::active(s);
+-    let visible_servers = crate::servers::registry::visible(s);
+-    let server_button = (cfg!(target_os = "android") || visible_servers.len() > 1).then(|| {
+-        let server_label = crate::servers::registry::label_of(s, active_server);
+-        let ind = crate::servers::health::indicator(active_server);
+-        let entries: Vec<(opencode_kit::servers::ServerKey, String, bool)> = visible_servers
+-            .iter()
+-            .map(|e| (e.key(), crate::servers::registry::label(&e.conn), e.key() == *active_server))
+-            .collect();
+-        trigger(p, "draft-server", &server_label)
+-            .max_w(180.0)
+-            .help(server_label.clone())
+-            .hover(p.hover)
+-            .press(p.pressed)
+-            .on_press_tx(move |s: &mut App, tx: &mut Tx| {
+-                tx.instant();
+-                let mut menu = crate::popup::Menu::new(t!("settings.tab.servers"));
+-                for (key, label, active) in &entries {
+-                    menu = menu.item(
+-                        crate::popup::Item::new(format!("srv:{}", key.as_str()), label.clone())
+-                            .radio(*active),
+-                    );
+-                }
+-                #[cfg(target_os = "android")]
+-                {
+-                    menu = menu
+-                        .separator()
+-                        .item(crate::popup::Item::new("manage", t!("settings.tab.servers")).icon(&ic::SETTINGS_GEAR));
+-                }
+-                crate::popup::open_drawn(s, menu, "draft-server", tx, |s, picked, tx| match picked {
+-                    Some("manage") => {
+-                        #[cfg(target_os = "android")]
+-                        {
+-                            crate::web_api::open_android_server_manager(None);
+-                        }
+-                        #[cfg(not(target_os = "android"))]
+-                        let _ = (s, tx);
+-                    }
+-                    Some(raw) => {
+-                        if let Some(key) = raw.strip_prefix("srv:") {
+-                            s.set_draft_server(opencode_kit::servers::ServerKey::new(key), tx);
+-                        }
+-                    }
+-                    None => {}
+-                });
+-            })
+-            .child(crate::servers::indicator::mark(p, ind))
+-            .child(text(server_label).font(UI).color(p.muted).group_color(p.text).truncate_fade())
+-            .child(icon(&ic::CHEVRON_DOWN, 16.0).color(p.icon_muted))
+-    });
+     let pickers = row()
+         .key("location-pickers")
+         .shrink()
+         .min_w(0.0)
+         .py(6.0)
+-        .gap(4.0)
+         .center_y()
+-        .children(server_button)
+         .child(button)
+         .children(branch);
+     row()
+diff --git a/crates/opencode-kit/src/servers/fs.rs b/crates/opencode-kit/src/servers/fs.rs
+index ed8ba6b6d1c9b3c82b89b04109377048374533ca..9cfaa2aa1b544b4525da702e8dff48adbe9980a6 100644
+--- a/crates/opencode-kit/src/servers/fs.rs
++++ b/crates/opencode-kit/src/servers/fs.rs
+@@ -141,7 +141,7 @@ fn is_drive(v: &str) -> bool {
+ fn trim(input: &str) -> String {
+     let value = normalize_drive(input);
+     let b = value.as_bytes();
+-    if value == "/" || value == "//" || (b.len() == 3 && is_drive(&value[..2]) && b[2] == b'/') {
++    if value == "/" || value == "//" || (b.len() == 3 && b[2] == b'/' && is_drive(&value[..2])) {
+         return value;
+     }
+     value.trim_end_matches('/').to_owned()
+@@ -175,7 +175,7 @@ fn root(input: &str) -> String {
+         return "/".to_owned();
+     }
+     let b = value.as_bytes();
+-    if b.len() >= 3 && is_drive(&value[..2]) && b[2] == b'/' {
++    if b.len() >= 3 && b[2] == b'/' && is_drive(&value[..2]) {
+         return value[..3].to_owned();
+     }
+     String::new()

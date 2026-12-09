@@ -1,0 +1,26 @@
+diff --git a/apps/desktop/Cargo.toml b/apps/desktop/Cargo.toml
+index d7f9f395..35938567 100644
+--- a/apps/desktop/Cargo.toml
++++ b/apps/desktop/Cargo.toml
+@@ -126,7 +126,7 @@ rune-mac.workspace = true
+ # `std::alloc::System` backed by `SegmentHeap` (`apps/desktop/assets/windows/app.manifest`, #2685),
+ # and macOS uses `std::alloc::System` backed by `libmalloc` / `xzone_malloc` so Rust shares one
+ # 16 KiB-scavenging heap with AppKit/CoreText/Metal instead of pinning 64 KiB–4 MiB mimalloc slices.
+-[target.'cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))'.dependencies]
++[target.'cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos", target_os = "android"))))'.dependencies]
+ mimalloc = { version = "0.1", default-features = false }
+ 
+ # Browser (`wasm32`) equivalents used by desktop's own cross-target modules (ureq-web, audio
+diff --git a/apps/desktop/src/shell/perf/process.rs b/apps/desktop/src/shell/perf/process.rs
+index e1454664..a6d6de75 100644
+--- a/apps/desktop/src/shell/perf/process.rs
++++ b/apps/desktop/src/shell/perf/process.rs
+@@ -237,7 +237,7 @@ mod native {
+     /// rather than `mimalloc`, so arena stats are omitted (`plugins/perf/view.js` renders the
+     /// 2-segment `Heap live | Non-heap private` hairline automatically when
+     /// `allocatorCommittedBytes` is `None`).
+-    #[cfg(any(target_os = "windows", target_os = "macos"))]
++    #[cfg(any(target_os = "windows", target_os = "macos", target_os = "android"))]
+     fn sample_mimalloc_stats() -> Option<AllocatorStats> {
+         None
+     }

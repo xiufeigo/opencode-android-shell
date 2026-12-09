@@ -32,7 +32,8 @@ test("rune branch releases with the same rule as main and a -rune version", () =
   assert.match(release, /pull_request:\n\s+branches: \[rune\]/)
   assert.match(release, /workflow_dispatch:/)
   assert.match(release, /publish: true/)
-  assert.match(gradle, /versionName = "3\.0\.0-rune"/)
+  assert.match(gradle, /versionName = "3\.0\.1-rune"/)
+  assert.match(gradle, /applicationId = "com\.xiufeigo\.opencodeshell\.rune"/)
 })
 
 test("distribution stages the rune web folder and the server plugin", () => {

@@ -95,10 +95,9 @@ jobs:
           DEBUG_KEY_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEY_PASSWORD }}
         run: ./gradlew :webapp:testDebugUnitTest --no-daemon
 
-      # ONE shipping APK variant: release. Every variant carries the
-      # same product package id `com.xiufeigo.opencodeshell` (no `.debug`
-      # suffix anywhere), which is also what every previous GitHub release
-      # shipped — so this APK updates an installed GitHub build in place.
+      # ONE shipping APK variant: release. The Rune shell uses the distinct
+      # product package id `com.xiufeigo.opencodeshell.rune`, so it can be
+      # installed beside the main shell and still update earlier Rune builds.
       # debug / releaseR8 are local-only: three APKs with the same
       # applicationId + versionCode can never coexist on a device, so shipping
       # all of them only made the download page ambiguous. A debug APK is built
@@ -111,8 +110,8 @@ jobs:
           DEBUG_KEY_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEY_PASSWORD }}
         run: ./gradlew :webapp:assembleRelease --no-daemon
 
-      # Guard: the shipped APK must be the product identity — package id
-      # exactly `com.xiufeigo.opencodeshell` (a `.debug` suffix means the
+      # Guard: the shipped APK must be the Rune product identity — package id
+      # exactly `com.xiufeigo.opencodeshell.rune` (a `.debug` suffix means the
       # release buildType drifted), and must carry the shared cert
       # (760dc05f…). Fail loudly instead of publishing a wrong-identity file.
       - name: Verify APK identity and signature
@@ -125,7 +124,7 @@ jobs:
           CODE=$(sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p" /tmp/badging.txt)
           NAME=$(sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p" /tmp/badging.txt)
           echo "package=$PKG versionCode=$CODE versionName=$NAME"
-          test "$PKG" = "com.xiufeigo.opencodeshell"
+          test "$PKG" = "com.xiufeigo.opencodeshell.rune"
           EXPECTED_CODE=$(sed -n 's/^[[:space:]]*versionCode = \([0-9]*\).*/\1/p' webapp/build.gradle.kts)
           EXPECTED_NAME=$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' webapp/build.gradle.kts)
           test "$CODE" = "$EXPECTED_CODE"

@@ -163,7 +163,10 @@ class WebHostActivity : AppCompatActivity(), WebHostBridgeHost {
     override fun onRuneDiagnostic(diagnostic: RuneDiagnostic) {
         when (diagnostic) {
             is RuneDiagnostic.Present -> startupRecovery.onFirstContent(RuneDiagnostic.PRESENT, diagnostic.atMs)
-            is RuneDiagnostic.Stage -> Log.i(TAG, "rune stage name=${diagnostic.name} atMs=${diagnostic.atMs}")
+            is RuneDiagnostic.Stage -> {
+                Log.i(TAG, "rune stage name=${diagnostic.name} atMs=${diagnostic.atMs}")
+                if (diagnostic.name == "pairing.presented") startupRecovery.onFirstContent("pairing", diagnostic.atMs)
+            }
             is RuneDiagnostic.PageError -> Log.w(TAG, "rune page error name=${diagnostic.name}")
         }
     }

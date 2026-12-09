@@ -1,0 +1,22 @@
+diff --git a/crates/opencode-kit/src/servers/fs.rs b/crates/opencode-kit/src/servers/fs.rs
+index ed8ba6b6..9cfaa2aa 100644
+--- a/crates/opencode-kit/src/servers/fs.rs
++++ b/crates/opencode-kit/src/servers/fs.rs
+@@ -141,7 +141,7 @@ fn is_drive(v: &str) -> bool {
+ fn trim(input: &str) -> String {
+     let value = normalize_drive(input);
+     let b = value.as_bytes();
+-    if value == "/" || value == "//" || (b.len() == 3 && is_drive(&value[..2]) && b[2] == b'/') {
++    if value == "/" || value == "//" || (b.len() == 3 && b[2] == b'/' && is_drive(&value[..2])) {
+         return value;
+     }
+     value.trim_end_matches('/').to_owned()
+@@ -175,7 +175,7 @@ fn root(input: &str) -> String {
+         return "/".to_owned();
+     }
+     let b = value.as_bytes();
+-    if b.len() >= 3 && is_drive(&value[..2]) && b[2] == b'/' {
++    if b.len() >= 3 && b[2] == b'/' && is_drive(&value[..2]) {
+         return value[..3].to_owned();
+     }
+     String::new()

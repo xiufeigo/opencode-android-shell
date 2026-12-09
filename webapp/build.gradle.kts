@@ -24,7 +24,7 @@ android {
 
     defaultConfig {
         // 全变体共用这一个包名（= 历史发版包的包名）。
-        applicationId = "com.xiufeigo.opencodeshell"
+        applicationId = "com.xiufeigo.opencodeshell.rune"
         minSdk = 26
         targetSdk = 35
         // 27 原生壳版本线（1.4.0/26）续号；28 幻影 4173；29 弹层键盘；30 窄屏终端列数；
@@ -65,9 +65,9 @@ android {
         //    convertEol 只留在 upstream.patch，ui.patch 在其后仍能套上官方 v2.4.3。
         // 79 官方 UI 升到 2.4.4，重放 Android 补丁并补齐 161 条新中文。
         // 80 内置官方 rune web 包（upstream-rune.json 钉的提交），WebView 下限升到 137（JSPI）。
-        versionCode = 80
+        versionCode = 81
         // 保持正式包名和原 CI 签名，允许从 v2.0.8 原地升级。
-        versionName = "3.0.0-rune"
+        versionName = "3.0.1-rune"
     }
 
     signingConfigs {
