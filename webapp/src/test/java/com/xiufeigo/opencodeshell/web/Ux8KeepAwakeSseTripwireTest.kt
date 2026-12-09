@@ -86,8 +86,9 @@ class Ux8KeepAwakeSseTripwireTest {
         assertTrue("找不到 dispatchPageLifecycleEvent 实现", idx >= 0)
         val body = src.substring(idx, minOf(idx + 700, src.length))
         assertTrue(
-            "派发必须是 window.dispatchEvent(new Event(...))",
-            body.contains("window.dispatchEvent(new Event("),
+            "派发必须是带 persisted: true 的 window.dispatchEvent(new PageTransitionEvent(...))",
+            body.contains("window.dispatchEvent(new PageTransitionEvent(") &&
+                body.contains("persisted: true"),
         )
     }
 

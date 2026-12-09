@@ -70,7 +70,7 @@ class BackgroundLifecycleHost(
     private fun dispatchPageLifecycleEvent(name: String) {
         if (webViewOrNull() == null) return
         Log.i(TAG, "dispatch synthetic $name")
-        evaluateJs("window.dispatchEvent(new Event(\"$name\"))")
+        evaluateJs("window.dispatchEvent(new PageTransitionEvent(\"$name\", { persisted: true }))")
     }
 
     fun onDestroy() {
