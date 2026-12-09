@@ -1160,6 +1160,15 @@ const android = {
   "session.question.problem.min.other": "至少選擇 {{count}} 個答案",
   "session.question.problem.required": "回答這個問題後才能繼續",
   "workspace.status.unchecked": "專案資料夾缺失，因此 Git 無法檢查此工作樹的變更。其中的全部內容都將被刪除。",
+  "automations.action.running": "正在執行…",
+  "automations.status.running": "執行中",
+  "navigation.layout.lane.line3": "第 3 列",
+  "navigation.layout.moveTo.line3": "移到第 3 列",
+  "navigation.subagents.viewAll": "查看全部 {{count}}",
+  "navigation.view.sessions": "工作階段",
+  "navigation.view.show": "顯示",
+  "navigation.view.title": "清單選項",
+  "ui.promptInput.attachmentsSection": "附件",
 } satisfies Record<string, string>
 
 export const dict = { ...android, ...upstream }
