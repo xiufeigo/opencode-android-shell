@@ -32,8 +32,11 @@ test("rune branch releases with the native development version", () => {
   assert.match(release, /pull_request:\r?\n\s+branches: \[rune\]/)
   assert.match(release, /workflow_dispatch:/)
   assert.match(release, /publish: true/)
-  assert.match(gradle, /versionCode = 56145/)
-  assert.match(gradle, /versionName = "0\.0\.0-dev-561\+45\.g3ce880f4"/)
+  const codeMatch = gradle.match(/versionCode = (\d+)/)
+  const nameMatch = gradle.match(/versionName = "(0\.0\.0-dev-(\d+))"/)
+  assert.ok(codeMatch, "webapp/build.gradle.kts must set versionCode")
+  assert.ok(nameMatch, "webapp/build.gradle.kts versionName must follow 0.0.0-dev-<N>")
+  assert.equal(Number(codeMatch[1]), Number(nameMatch[2]) * 100, "versionCode must be N * 100")
   assert.match(gradle, /applicationId = "com\.xiufeigo\.opencodeshell\.rune"/)
 })
 
@@ -43,4 +46,18 @@ test("distribution stages the rune web folder and the server plugin", () => {
   assert.match(stage, /webapp\/src\/main\/assets\/www\/ui/)
   assert.equal(stage.includes("frontend/web"), false)
   assert.equal(stage.includes("opencode-web-"), false)
+})
+
+test("webapp APK compresses wasm and excludes web-only brotli assets", () => {
+  const noCompressMatch = gradle.match(/noCompress\s*\+=\s*listOf\(([^)]+)\)/)
+  assert.ok(noCompressMatch, "noCompress configuration must exist")
+  assert.match(noCompressMatch[1], /"woff"/)
+  assert.match(noCompressMatch[1], /"woff2"/)
+  assert.equal(noCompressMatch[1].includes("wasm"), false, "wasm must not be in noCompress")
+
+  const ignoreMatch = gradle.match(/ignoreAssetsPatterns\s*\+=\s*listOf\(([^)]+)\)/s)
+  assert.ok(ignoreMatch, "ignoreAssetsPatterns configuration must exist")
+  for (const required of ['"!.git"', '"!.ds_store"', '"<dir>_*"', '"!*.br"']) {
+    assert.ok(ignoreMatch[1].includes(required), `missing ignoreAssetsPatterns entry: ${required}`)
+  }
 })

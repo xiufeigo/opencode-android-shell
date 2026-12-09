@@ -2,6 +2,19 @@
 
 `upstream-rune.json` 是 APK 内 rune web 的唯一权威来源。仓库、commit 和工具链以该文件为准。README 和文档不复制这些会变的值。
 
+# APK 静态资源体积约定
+
+- `webapp/src/main/assets/www/ui/` 保留完整的 rune web 构建产物（含 `*.br` 与 `opencode-build.json`），以确保 `scripts/stage-distribution.mjs` 产出的 `opencode-rune-web-*.zip` 继续包含 Brotli 预压缩资源，同时 `scripts/check-architecture.mjs` 的清单校验不受影响。
+- `webapp/build.gradle.kts` 在 `androidResources` 中按 Android 端实际读取方式控制 APK 打包：
+  - `noCompress` 仅保留已压缩的字体格式（`woff`、`woff2`），不得包含 `wasm`；`LocalUiOriginServer` 通过 `assets.open()` 流式读取静态资源（不走 `openFd`/mmap），应允许 APK 对 `app_bg.wasm` 做 deflate 压缩。
+  - `ignoreAssetsPatterns` 通过 `!*.br` 在打包 APK 时排除仅用于独立 Web 部署的 `*.br` 副本；由于配置 `ignoreAssetsPatterns` 会覆盖 AGP/AAPT 默认过滤规则，必须显式保留所有默认忽略项（`!.svn`、`!.git`、`!.ds_store`、`!*.scc`、`.*`、`<dir>_*`、`!CVS`、`!thumbs.db`、`!picasa.ini`、`!*~`）。
+
+# 版本号与发版 Tag 规则
+
+- `:webapp` 发版版本号统一采用 `0.0.0-dev-<N>` 格式，每次发版将 `<N>` 递增 `1`。
+- `webapp/build.gradle.kts` 中的 `versionName` 填 `0.0.0-dev-<N>`，`versionCode` 按 `<N> * 100` 同步递增（保证 Android 原地升级）。
+- 发版 Git Tag 固定为 `v<versionName>`（即 `v0.0.0-dev-<N>`），与 `.github/workflows/package.yml` 的标签校验规则一致。
+
 # 本地 Android 签名
 
 用户指定本机打包使用以下文件：

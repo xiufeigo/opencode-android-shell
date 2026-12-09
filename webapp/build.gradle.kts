@@ -66,10 +66,10 @@ android {
         // 79 官方 UI 升到 2.4.4，重放 Android 补丁并补齐 161 条新中文。
         // 80 内置官方 rune web 包（upstream-rune.json 钉的提交），WebView 下限升到 137（JSPI）。
         // 81 rune web 包同步到上游最新提交；新增“上次意外退出”诊断，闪退后下次启动可复制退出原因。
-        // 56145 Web 与 native 统一使用 Rune 上游开发版本，不再沿用错误的 3.0.1 发版号。
-        versionCode = 56145
-        // 保持正式包名和原 CI 签名，允许从 v2.0.8 原地升级。
-        versionName = "0.0.0-dev-561+45.g3ce880f4"
+        // 56200 按 0.0.0-dev-<N>（versionCode = N * 100）递增发版；包含 APK 静态资源瘦身（压缩 wasm、排除 *.br）。
+        versionCode = 56200
+        // 保持正式包名和原 CI 签名，允许从旧版原地升级。
+        versionName = "0.0.0-dev-562"
     }
 
     signingConfigs {
@@ -151,10 +151,25 @@ android {
         buildConfig = true
     }
 
-    // 上游 `@opencode-ai/app` 的 dist 带 woff/woff2/wasm（xterm 等），
-    // 与 :app 同样不压缩，否则 asset 会被 deflate 两次。
+    // woff/woff2 已自带压缩，继续保持不压缩避免二次 deflate；
+    // wasm 由 LocalUiOriginServer 通过 assets.open() 流式读取，不走 openFd/mmap，允许 APK 正常 deflate 压缩。
+    // *.br 预压缩副本仅用于独立 web 分发包（opencode-rune-web-*.zip），Android 端不读取，打包 APK 时排除。
+    // 注意：设置 ignoreAssetsPatterns 会覆盖 AGP/AAPT 默认过滤规则，必须保留默认项。
     androidResources {
-        noCompress += listOf("woff", "woff2", "wasm")
+        noCompress += listOf("woff", "woff2")
+        ignoreAssetsPatterns += listOf(
+            "!.svn",
+            "!.git",
+            "!.ds_store",
+            "!*.scc",
+            ".*",
+            "<dir>_*",
+            "!CVS",
+            "!thumbs.db",
+            "!picasa.ini",
+            "!*~",
+            "!*.br",
+        )
     }
 
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/rune-host"))
