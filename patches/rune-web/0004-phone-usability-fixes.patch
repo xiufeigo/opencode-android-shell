@@ -184,15 +184,18 @@ index ec310b0a..41ece5a3 100644
  /// rows `gap-1`), or along Home's foot, one at each end.
  pub(super) fn utility(p: &Pal, stacked: bool) -> El {
 diff --git a/apps/desktop/src/shell/view/mobile_edges.rs b/apps/desktop/src/shell/view/mobile_edges.rs
-index e74e9c29..6d501542 100644
+index e74e9c29..c1dac303 100644
 --- a/apps/desktop/src/shell/view/mobile_edges.rs
 +++ b/apps/desktop/src/shell/view/mobile_edges.rs
-@@ -10,13 +10,24 @@ use crate::narrow::{Edge, EdgeSwipeEvent};
+@@ -10,13 +10,27 @@ use crate::narrow::{Edge, EdgeSwipeEvent};
  
  /// The touch strip's width. It stays narrow enough not to steal ordinary taps, while matching
  /// the reach Android users expect from an edge drawer gesture.
 -const EDGE_W: f32 = 22.0;
 +const EDGE_W: f32 = 32.0;
++
++/// Vertical room reserved by the narrow shell for the fixed drawer trigger (4 + 28 + 4).
++pub(crate) const SIDEBAR_TRIGGER_SPACE: f32 = 36.0;
  
  pub(crate) fn zones(s: &App, p: &Pal) -> Vec<El> {
      if !s.narrow() {
@@ -215,10 +218,22 @@ index e74e9c29..6d501542 100644
          let w = crate::shell::view::sidebar::overlay_width(s);
          // The drawer leaves the session visible. Pressing that visible remainder dismisses it,
 diff --git a/apps/desktop/src/shell/view/mod.rs b/apps/desktop/src/shell/view/mod.rs
-index 4cc62d1a..41a04918 100644
+index 4cc62d1a..5110adb4 100644
 --- a/apps/desktop/src/shell/view/mod.rs
 +++ b/apps/desktop/src/shell/view/mod.rs
-@@ -517,7 +517,9 @@ fn shell(s: &App, cx: &mut Cx<App>) -> El {
+@@ -161,6 +161,11 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
+         None if s.window.is_settings() => settings_window::shell(s, cx),
+         None => shell(s, cx),
+     };
++    // The fixed phone drawer trigger is pinned above the shell. Reserve its row in the shell
++    // itself so it never covers Home's first utility row or the session header.
++    if narrow && s.shows_sidebar() {
++        inner = inner.pt(mobile_edges::SIDEBAR_TRIGGER_SPACE);
++    }
+     inner = inner
+         .children(s.kernel.overlay_dispatcher.render_all(s, cx))
+         .children(crate::overlays::target::host_layers());
+@@ -517,7 +522,9 @@ fn shell(s: &App, cx: &mut Cx<App>) -> El {
          root = root.child(handle);
      }
      // Without a titlebar row, the toggle rides the sidebar header's line (`sidebar-toggle.tsx`).
