@@ -36,6 +36,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     env:
       ABIS: ${{ github.event.inputs.abis || 'arm64-v8a,x86_64' }}
       UNIVERSAL: ${{ github.event.inputs.universal || 'false' }}
@@ -139,8 +141,6 @@ jobs:
 
       - name: Publish native Android APKs to Release
         if: github.event.inputs.publish == 'true' && startsWith(github.ref, 'refs/tags/')
-        permissions:
-          contents: write
         uses: softprops/action-gh-release@v2
         with:
           files: |
