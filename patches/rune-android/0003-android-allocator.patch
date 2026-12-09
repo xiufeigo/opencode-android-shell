@@ -15,6 +15,16 @@ diff --git a/apps/desktop/src/shell/perf/process.rs b/apps/desktop/src/shell/per
 index e1454664..a6d6de75 100644
 --- a/apps/desktop/src/shell/perf/process.rs
 +++ b/apps/desktop/src/shell/perf/process.rs
+@@ -61,3 +61,3 @@ mod native {
+-    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
++    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "android")))]
+     mod mimalloc_stats {
+         use super::AllocatorStats;
+@@ -231,3 +231,3 @@ mod native {
+-    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
++    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "android")))]
+     fn sample_mimalloc_stats() -> Option<AllocatorStats> {
+         mimalloc_stats::sample()
 @@ -237,7 +237,7 @@ mod native {
      /// rather than `mimalloc`, so arena stats are omitted (`plugins/perf/view.js` renders the
      /// 2-segment `Heap live | Non-heap private` hairline automatically when
