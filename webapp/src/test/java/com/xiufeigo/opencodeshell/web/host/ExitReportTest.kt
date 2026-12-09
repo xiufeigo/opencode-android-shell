@@ -120,9 +120,9 @@ class ExitReportTest {
             picked = picked,
             earlier = listOf(record(ApplicationExitInfo.REASON_SIGNALED, diedAtMs = t1, importance = 100, status = 9)),
             incidents = listOf("2026-12-08 23:31:00 render-gone", "    didCrash=true"),
-            environment = "OpenCode 3.0.1-rune (81) · WebView 141.0.7390.122 · Android 14 (API 34)",
+            environment = "OpenCode 0.0.0-dev-561+45.g3ce880f4 (56145) · WebView 141.0.7390.122 · Android 14 (API 34)",
         )
-        assertTrue(text, text.startsWith("OpenCode 退出诊断\nOpenCode 3.0.1-rune (81)"))
+        assertTrue(text, text.startsWith("OpenCode 退出诊断\nOpenCode 0.0.0-dev-561+45.g3ce880f4 (56145)"))
         assertTrue(text, text.contains("系统描述：signal 11 (SIGSEGV)"))
         assertTrue(text, text.contains("status=11"))
         assertTrue(text, text.contains("进程 com.example.opencode"))
