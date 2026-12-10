@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs"
 
 const root = new URL("..", import.meta.url)
 const workflow = readFileSync(new URL(".github/workflows/package.yml", root), "utf8")
+const nativeWorkflow = readFileSync(new URL(".github/workflows/native-android.yml", root), "utf8")
 const release = readFileSync(new URL(".github/workflows/build.yml", root), "utf8")
 const gradle = readFileSync(new URL("webapp/build.gradle.kts", root), "utf8")
 const stage = readFileSync(new URL("scripts/stage-distribution.mjs", root), "utf8")
@@ -60,4 +61,15 @@ test("webapp APK compresses wasm and excludes web-only brotli assets", () => {
   for (const required of ['"!.git"', '"!.ds_store"', '"<dir>_*"', '"!*.br"']) {
     assert.ok(ignoreMatch[1].includes(required), `missing ignoreAssetsPatterns entry: ${required}`)
   }
+})
+
+test("native-android workflow auto-publishes on tag pushes without clobbering web checksums", () => {
+  assert.match(nativeWorkflow, /startsWith\(github\.ref,\s*'refs\/tags\/'\)/)
+  assert.match(nativeWorkflow, /github\.event_name == 'push'/)
+  assert.match(nativeWorkflow, /github\.event\.inputs\.publish == 'true'/)
+  assert.match(nativeWorkflow, /tee SHA256SUMS-native/)
+  assert.match(nativeWorkflow, /dist\/SHA256SUMS-native/)
+  assert.equal(nativeWorkflow.includes("dist/SHA256SUMS\n"), false)
+  assert.equal(nativeWorkflow.includes("dist/SHA256SUMS\r\n"), false)
+  assert.match(nativeWorkflow, /name:\s*OpenCode \$\{\{\s*github\.ref_name\s*\}\}/)
 })
