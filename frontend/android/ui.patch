@@ -14,7 +14,7 @@ index 7543bbef0479885b9a0de97d1ac14ca5e1c8d10d..a6bdc934518ae203fea103331dd40116
        await expect(root.getByTestId("timeline-controls")).toHaveAttribute("data-pinned", "false")
      }
 diff --git a/packages/app/e2e/regression/settings.spec.ts b/packages/app/e2e/regression/settings.spec.ts
-index 742996a45356adc41440afb78a485d64bc640551..2ac7d638be0cfbd056bc4f1f6b5140051355a0af 100644
+index 7ef52812c52de07cb64e7bbc152fe530bf7984ab..208adb0c5163d67c6dd84d097b19299be9e51227 100644
 --- a/packages/app/e2e/regression/settings.spec.ts
 +++ b/packages/app/e2e/regression/settings.spec.ts
 @@ -391,6 +391,8 @@ for (const [locale, dict] of [
@@ -115,7 +115,7 @@ index fe3929582afa2c6a1136128ac61a1cce72801008..bfd5c6e46059be4c5dce723bc7598085
  
  test("groups consecutive sent prompts under the last one's meta line, with each bubble's actions beside it", async ({
 diff --git a/packages/app/e2e/regression/timeline-stream.spec.ts b/packages/app/e2e/regression/timeline-stream.spec.ts
-index 5094271f28b7948ac3d5f69e859ef33c94d40ad2..ee4de93e38a2f859cbab4b650f66b8f1993280a3 100644
+index 9bee0997a7dd7227d6599406d427d624725dc27c..1ad05523461aac573d85a13439fc1a7c8562566c 100644
 --- a/packages/app/e2e/regression/timeline-stream.spec.ts
 +++ b/packages/app/e2e/regression/timeline-stream.spec.ts
 @@ -873,6 +873,8 @@ test.describe("Working", () => {
@@ -149,10 +149,10 @@ index 5094271f28b7948ac3d5f69e859ef33c94d40ad2..ee4de93e38a2f859cbab4b650f66b8f1
        await expect(trigger).toHaveAttribute("aria-expanded", "true")
        await expect(working).toBeVisible()
 diff --git a/packages/app/src/composer/editor/editor.tsx b/packages/app/src/composer/editor/editor.tsx
-index 04cd112aa550c87b85a3c50cca54aba71ffe2870..6714c7f62b055397e4c7bf1da90eae6d8150e860 100644
+index 87b2a9ff08ed5feeef31b6d9a45b2114b496d612..88b6eede32f5916d0e354d04250f95de966331f2 100644
 --- a/packages/app/src/composer/editor/editor.tsx
 +++ b/packages/app/src/composer/editor/editor.tsx
-@@ -131,10 +131,11 @@ export function ComposerEditor(props: ComposerEditorProps) {
+@@ -146,10 +146,11 @@ export function ComposerEditor(props: ComposerEditorProps) {
    const [overflow, setOverflow] = createStore({ start: false, end: false })
    // A history preview holds the composer at the height it had when the list opened.
    const historyHeight = createMemo(() => composerHistoryPreviewHeight(state))
@@ -167,8 +167,8 @@ index 04cd112aa550c87b85a3c50cca54aba71ffe2870..6714c7f62b055397e4c7bf1da90eae6d
 +  const android = () => platform.platform === "android"
    // The shell's slot at the bottom of the screen; without one (a page), the touch bar stays under the composer.
    const [dock, setDock] = createSignal<HTMLElement>()
- 
-@@ -284,6 +285,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
+   // The touch bar shows while the user is composing and hides when focus leaves the composer, so reading a reply with
+@@ -319,6 +320,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
        <form
          ref={composer}
          data-component="composer"
@@ -176,7 +176,7 @@ index 04cd112aa550c87b85a3c50cca54aba71ffe2870..6714c7f62b055397e4c7bf1da90eae6d
          data-dock-border-underlay={props.borderUnderlay ? "true" : undefined}
          class="group/composer relative w-full overflow-clip rounded-xl bg-v2-background-bg-base"
          style={{ height: historyHeight() === undefined ? undefined : `${historyHeight()}px` }}
-@@ -366,7 +368,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
+@@ -407,7 +409,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
                contenteditable={!props.disabled && !props.readOnly}
                autocapitalize={mode() === "normal" ? "sentences" : "off"}
                autocorrect={mode() === "normal" ? "on" : "off"}
@@ -185,7 +185,7 @@ index 04cd112aa550c87b85a3c50cca54aba71ffe2870..6714c7f62b055397e4c7bf1da90eae6d
                spellcheck={mode() === "normal"}
                // @ts-expect-error
                autocomplete="off"
-@@ -408,6 +410,22 @@ export function ComposerEditor(props: ComposerEditorProps) {
+@@ -449,6 +451,22 @@ export function ComposerEditor(props: ComposerEditorProps) {
                  // Cmd+Return sends there.
                  if (touch() && event.key === "Enter" && !event.metaKey && !event.ctrlKey) return
  
@@ -788,10 +788,10 @@ index 8fd225448e2d8d901286e8ac9628b47a8b6d0237..b09195d9e6341b9d13a22dd452091b9b
 +  return resolveProviderIcon(provider.id, provider.canonical)
  }
 diff --git a/packages/app/src/runtime/i18n/en.ts b/packages/app/src/runtime/i18n/en.ts
-index a4c38ee0f21cc8c20cdb150a3d6c01f7dd5ed014..e0804a307dfdf9487f4b514e29b185228be59769 100644
+index 1c029da6009aa561b568470430b45cf6a4c46ba5..8abbef1523ddfdff66760a475ec3d418a08efe20 100644
 --- a/packages/app/src/runtime/i18n/en.ts
 +++ b/packages/app/src/runtime/i18n/en.ts
-@@ -933,6 +933,7 @@ export const dict = {
+@@ -990,6 +990,7 @@ export const dict = {
    "sidebar.settings": "Settings",
    "sidebar.help": "Help",
    "sidebar.inbox.empty": "Sessions you work on will appear here",
@@ -799,7 +799,7 @@ index a4c38ee0f21cc8c20cdb150a3d6c01f7dd5ed014..e0804a307dfdf9487f4b514e29b18522
    "sidebar.inbox.section.needsAttention": "Needs attention",
    "sidebar.inbox.showMore": "Show more",
    "sidebar.inbox.showLess": "Show less",
-@@ -1463,6 +1464,8 @@ export const dict = {
+@@ -1544,6 +1545,8 @@ export const dict = {
    "settings.general.row.terminalFont.description": "Customise the font used in the terminal",
    "settings.general.row.uiFont.title": "UI Font",
    "settings.general.row.uiFont.description": "Customise the font used throughout the interface",
@@ -1565,10 +1565,10 @@ index 3b7205a2dfb356515a88a4c9ac2f201f1e07926d..04fe79a9fa823d39516783c511a2efa0
        const next = Math.round((entry.borderBoxSize[0]?.blockSize ?? 0) * dpr) / dpr
  
 diff --git a/packages/app/src/session/timeline/message-timeline.tsx b/packages/app/src/session/timeline/message-timeline.tsx
-index a88d36c209ccc7ce7c898b3bc006151e89826552..d164d87b018f936820e1315d77d81c1797cb175b 100644
+index 6e7cec93f706ae840b3d15dfea5d19abcfa420be..456b2781e656c313873d7ed8ed06f7a4d121b4c3 100644
 --- a/packages/app/src/session/timeline/message-timeline.tsx
 +++ b/packages/app/src/session/timeline/message-timeline.tsx
-@@ -552,8 +552,8 @@ function MessageTimelineView(
+@@ -565,8 +565,8 @@ function MessageTimelineView(
    )
  
    // The lane keeps its height while empty, so Working and the hint come and go without moving the rows around it.
@@ -1579,7 +1579,7 @@ index a88d36c209ccc7ce7c898b3bc006151e89826552..d164d87b018f936820e1315d77d81c17
    const activity = (live: () => boolean, inRow = false) => (
      <div
        classList={{
-@@ -564,7 +564,7 @@ function MessageTimelineView(
+@@ -577,7 +577,7 @@ function MessageTimelineView(
        <Show
          when={props.next}
          fallback={
@@ -1844,10 +1844,10 @@ index ae881e482d4a5acfd648e69c68a816be19d12e97..bf3ef8c37629fa73140ba9b9d2cf2ad6
              <label
                data-slot="interface-mode-option"
 diff --git a/packages/app/src/settings/model.tsx b/packages/app/src/settings/model.tsx
-index 6e08f9f29e2c28eb7e197fc448a3c88abdeaa182..4d832023b9569a08de3e5db91820e85f9aca969a 100644
+index 332f172831fdc2a853ec0ff60e857197d17b0ee7..92027545eb993c58c176b67d135695b9f4299c4d 100644
 --- a/packages/app/src/settings/model.tsx
 +++ b/packages/app/src/settings/model.tsx
-@@ -397,7 +397,7 @@ function withFallback<T>(read: () => T | undefined, fallback: T) {
+@@ -412,7 +412,7 @@ function withFallback<T>(read: () => T | undefined, fallback: T) {
  }
  
  /** Only local/dev desktop builds offer the Recent side-tab organization. */
@@ -1856,7 +1856,7 @@ index 6e08f9f29e2c28eb7e197fc448a3c88abdeaa182..4d832023b9569a08de3e5db91820e85f
    return platform === "desktop" && (channel === "local" || channel === "dev")
  }
  
-@@ -492,8 +492,19 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
+@@ -514,8 +514,19 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
        void document.fonts?.load(`440 13px ${mono}`).catch(() => undefined)
      })
  
@@ -1876,7 +1876,7 @@ index 6e08f9f29e2c28eb7e197fc448a3c88abdeaa182..4d832023b9569a08de3e5db91820e85f
  
      // Motion styles key off this attribute instead of the media query so the setting can override the system.
      createEffect(() => {
-@@ -642,6 +653,7 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
+@@ -677,6 +688,7 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
            }
  
            if (prototype && (store.appearance?.navigation === "list" || stored === "inbox")) return "vertical"
@@ -3170,7 +3170,7 @@ index 0000000000000000000000000000000000000000..02d9ed390e961cdd434bfc7cbc961006
 +  return state
 +}
 diff --git a/packages/app/src/shell/tabs/tabs.tsx b/packages/app/src/shell/tabs/tabs.tsx
-index cdfa4fb2b1aaae0ceaff1062c9c7d957b08280b6..e94c04d12f422ee17c014d2584cbc9d7781ca5cf 100644
+index 5999aad6c7fdd1a18580a4f567490fbb405ad783..0c13967d241638e27b6dde5931051005875f8a7c 100644
 --- a/packages/app/src/shell/tabs/tabs.tsx
 +++ b/packages/app/src/shell/tabs/tabs.tsx
 @@ -633,25 +633,21 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
@@ -3763,10 +3763,10 @@ index 113654dc9ee25e3e34088fd9f44f5a90c0c448e3..cf27f9c1a6f824702faf43d5ff877760
  
    const buckets = [...Map.groupBy(filtered, projectSeedOf)]
 diff --git a/packages/app/src/shell/titlebar/tab-strip.tsx b/packages/app/src/shell/titlebar/tab-strip.tsx
-index d7fe0b67db6f2adac1011b7c24c166bf4e892da4..8f4b43b4e2b27bf8cbd2c665605dc0f99cbc79c8 100644
+index 035b9029d7d16d2308e0c8e8b41c339140cbc862..2ff39ba9faebc4987431d3c1111c68b18171aca1 100644
 --- a/packages/app/src/shell/titlebar/tab-strip.tsx
 +++ b/packages/app/src/shell/titlebar/tab-strip.tsx
-@@ -649,6 +649,8 @@ export type TabStripSection = {
+@@ -622,6 +622,8 @@ export type TabStripSection = {
    hideAvatars?: boolean
    /** A divider before the section, setting it apart from the one before. */
    separator?: boolean
@@ -3775,7 +3775,7 @@ index d7fe0b67db6f2adac1011b7c24c166bf4e892da4..8f4b43b4e2b27bf8cbd2c665605dc0f9
    /** Optional browser-style tab group chrome for vertical and horizontal strips. */
    groupMeta?: {
      color: string
-@@ -1080,9 +1082,11 @@ export function TitlebarTabStrip(props: {
+@@ -941,9 +943,11 @@ export function TitlebarTabStrip(props: {
                      const dy = customDrag()?.groupTransformY(groupKey()) ?? 0
                      const rail = railAdj()
  
@@ -5296,10 +5296,10 @@ index bc21bd7613e34b09515ae671e267f26391b00acf..c8621f21fdfe7ba9c5f144eda26d07c7
    )
  }
 diff --git a/packages/ui/src/i18n/en.ts b/packages/ui/src/i18n/en.ts
-index 204fad563630ee8be5316253afa7b9c3d1391419..8505f27ea63cfab50b835b09d8730d7e75b55bea 100644
+index 9de58fdb3440d0a8b29c0aadfd02bb11ec46b380..9b39815fcb2234d1156fc6b868aa4c01c4b9d398 100644
 --- a/packages/ui/src/i18n/en.ts
 +++ b/packages/ui/src/i18n/en.ts
-@@ -277,6 +277,7 @@ const source = {
+@@ -278,6 +278,7 @@ const source = {
    "ui.textField.copied": "Copied",
  
    "ui.imagePreview.alt": "Image preview",
