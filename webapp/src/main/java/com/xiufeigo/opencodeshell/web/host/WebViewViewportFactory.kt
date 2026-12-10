@@ -30,7 +30,7 @@ class WebViewViewportFactory(
 ) {
     @SuppressLint("ClickableViewAccessibility")
     fun create(): WebViewViewport {
-        val webView = WebView(context).apply {
+        val webView: WebView = TerminalImeWebView(context).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,

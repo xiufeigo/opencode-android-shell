@@ -67,9 +67,10 @@ android {
         // 80 内置官方 rune web 包（upstream-rune.json 钉的提交），WebView 下限升到 137（JSPI）。
         // 81 rune web 包同步到上游最新提交；新增“上次意外退出”诊断，闪退后下次启动可复制退出原因。
         // 56200 按 0.0.0-dev-<N>（versionCode = N * 100）递增发版；包含 APK 静态资源瘦身（压缩 wasm、排除 *.br）。
-        versionCode = 56200
+        // 56300 修复手机端终端无法输入、Android Gboard 退格、断联横幅重连与 wasm 状态丢失，双端 E2E 验证通过。
+        versionCode = 56300
         // 保持正式包名和原 CI 签名，允许从旧版原地升级。
-        versionName = "0.0.0-dev-562"
+        versionName = "0.0.0-dev-563"
     }
 
     signingConfigs {

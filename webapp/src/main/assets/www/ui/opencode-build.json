@@ -4,8 +4,8 @@
     "repository": "https://github.com/anomalyco/opencode-rune",
     "commit": "3ce880f4db24ef60c40e4fdced1c5a33afdc1a16"
   },
-  "builtAt": "2026-12-09T14:10:19.818Z",
-  "totalBytes": 85333057,
+  "builtAt": "2026-12-10T02:27:01.542Z",
+  "totalBytes": 85341805,
   "files": [
     {
       "path": "LICENSE",
@@ -25,17 +25,17 @@
     {
       "path": "app.js",
       "bytes": 180738,
-      "sha256": "c37337d9ec162953080c843608dfbb83cf67e5ee2c9b82433e45706e5e03f0e2"
+      "sha256": "3a3f2ed554dbf1acae6db3ba87547183b9afaa278c59030eef6c1ace7a56f9d8"
     },
     {
       "path": "app_bg.wasm",
-      "bytes": 50329080,
-      "sha256": "6d8f2f45e6057701bec6693433b99efd5f5c6972b460cc9ce1eecfbf9bf830c1"
+      "bytes": 50336009,
+      "sha256": "76ae1bf2c36f8e76852a0fabf68098199174f2afcc6ad08cad78ef1f87125a68"
     },
     {
       "path": "app_bg.wasm.br",
-      "bytes": 12237231,
-      "sha256": "8f400c1ae5d4a7ec94a6b82b65bb6970b77031f16e65e1c030be60557efe712a"
+      "bytes": 12239050,
+      "sha256": "74b16f1d605489940062f38b7182a1c4f4b57724c4b7a6b14d8c60f9633b9ad9"
     },
     {
       "path": "app_bg.wasm.d.ts",
@@ -795,7 +795,7 @@
     {
       "path": "index.html",
       "bytes": 73783,
-      "sha256": "69ce9cf76345bff26c559567f3c5dc30899e9ddabba0886904f032b452c605b9"
+      "sha256": "e36da3fbfd7e7a32c36570d55251485f9c6155a7650f7fef3a580e205746136f"
     },
     {
       "path": "manifest.webmanifest",
@@ -1140,7 +1140,7 @@
     {
       "path": "sw.js",
       "bytes": 4269,
-      "sha256": "72122b5e60fe69c08666288176c6bed7682b07723b496d74d02195bf71d3d901"
+      "sha256": "2ed1af70975001bfa655968bfcc1980c1d9166fd20df5b2eec8bbff3a7998fbd"
     }
   ]
 }
