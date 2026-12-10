@@ -39,10 +39,10 @@ index f9a06a0f135efc9e5bda58525d3fa16310d5bd3c..233f6327b39439b8f905fa3fe2e04b45
              <AppInterface
                canonicalLocalServer={server ? ServerConnection.key(server) : undefined}
 diff --git a/packages/app/src/home/sessions/controller.tsx b/packages/app/src/home/sessions/controller.tsx
-index f2349ea8d9b978cabc7e1cc3f039039920160f9b..07971f4ad1553dda1fb52f1829e62bb4f31844e2 100644
+index c7f1266d117a13f20486e550190d197bb22b62bb..c0d2407fe1bddd744eed910af74b922ba6e6bf71 100644
 --- a/packages/app/src/home/sessions/controller.tsx
 +++ b/packages/app/src/home/sessions/controller.tsx
-@@ -271,7 +271,7 @@ export function createHomeSessionsController(home: HomeController) {
+@@ -288,7 +288,7 @@ export function createHomeSessionsController(home: HomeController) {
    }
  
    const syncLocations = (record?: HomeSessionRecord) => {
@@ -51,8 +51,8 @@ index f2349ea8d9b978cabc7e1cc3f039039920160f9b..07971f4ad1553dda1fb52f1829e62bb4
      const ctx = home.server.focusedContext()
  
      if (!ctx) return
-@@ -466,7 +466,7 @@ export function createHomeSessionsController(home: HomeController) {
-       searchRecords: allRecords,
+@@ -485,7 +485,7 @@ export function createHomeSessionsController(home: HomeController) {
+       searchDirectories: projectDirectories,
      },
      platform: {
 -      desktop: platform.platform === "desktop",
@@ -231,10 +231,10 @@ index dd764c992aa37aa2885038b4cbbb60015c0698ca..add40618fc306139561ab2fe4f9df737
    if (!window.isSecureContext) return "insecure"
  
 diff --git a/packages/app/src/settings/settings.css b/packages/app/src/settings/settings.css
-index c18eef57cc7a2991bdef1b670f58d7020f540a11..328baf6777ed7d036b333b9ca0c4ba0bd6eb79fd 100644
+index aecb15cb5d8e1df7d6386f9de545681bf42dbf9d..1ed7e3cd36686a6990593ec36c07d299a1476c0a 100644
 --- a/packages/app/src/settings/settings.css
 +++ b/packages/app/src/settings/settings.css
-@@ -218,6 +218,12 @@
+@@ -214,6 +214,12 @@
    background: var(--v2-background-bg-layer-03);
  }
  
@@ -397,22 +397,22 @@ index 68757400c7c0d08901c57045918edd30416ed694..8c595d275329d72057faaaeb26292acb
                ...entry,
                // A revision labels a cache entry; integrity rejects mixed deployments
 diff --git a/packages/gui-plugins/src/renderer.ts b/packages/gui-plugins/src/renderer.ts
-index 5c131e235d0ca1ef6cf981e0f908e03b4021b308..59b3734c575e2e7a6fce3f36a76f55e02150f74a 100644
+index db83556f3be4bb020cddf196b092a8722ce774a3..c7ae6478d6218a47db9132f54b23c76a21671137 100644
 --- a/packages/gui-plugins/src/renderer.ts
 +++ b/packages/gui-plugins/src/renderer.ts
-@@ -29,6 +29,8 @@ import sources from "./sources"
- import sourcesRenderer from "./sources/renderer"
- import goal from "./goal"
+@@ -31,6 +31,8 @@ import goal from "./goal"
+ import mcpApp from "./mcp-app"
  import goalRenderer from "./goal/renderer"
+ import mcpAppRenderer from "./mcp-app/renderer"
 +import serverBrowser from "./remote-browser"
 +import serverBrowserRenderer from "./remote-browser/renderer"
  
  // The window renders once every built-in is active, so the small renderer entries load with the app, like the
  // features they replaced. Heavy UI stays behind `lazy()` inside them.
-@@ -52,4 +54,5 @@ export const builtins = compose({
-   "microsoft-office": { ...microsoftOffice, windowEntry: eager(microsoftOfficeRenderer) },
+@@ -55,4 +57,5 @@ export const builtins = compose({
    sources: { ...sources, windowEntry: eager(sourcesRenderer) },
    goal: { ...goal, windowEntry: eager(goalRenderer) },
+   "mcp-app": { ...mcpApp, windowEntry: eager(mcpAppRenderer) },
 +  "server-browser": { ...serverBrowser, windowEntry: eager(serverBrowserRenderer) },
  })
 diff --git a/packages/gui-plugins/src/terminal/model.ts b/packages/gui-plugins/src/terminal/model.ts
