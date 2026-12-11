@@ -1,0 +1,1781 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 1df67fc5..b5be6e2e 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -3367,6 +3367,7 @@ dependencies = [
+  "rune-theme-opencode",
+  "serde_json",
+  "session-view",
++ "wasm-bindgen-futures",
+ ]
+ 
+ [[package]]
+diff --git a/apps/desktop/src/shell/narrow.rs b/apps/desktop/src/shell/narrow.rs
+index b6df0d44..dc449d39 100644
+--- a/apps/desktop/src/shell/narrow.rs
++++ b/apps/desktop/src/shell/narrow.rs
+@@ -29,9 +29,9 @@ impl NarrowHost for App {
+     }
+ 
+     fn layout_has_sidebar(&self) -> bool {
+-        // A narrow window supports only the sidebar-bearing layouts: horizontal tabs become
+-        // vertical tabs there, while the user's Inbox choice remains the Inbox.
+-        narrow(self) || self.tab_layout().has_sidebar()
++        // Narrow presentation never overrides the user's layout choice: Top tabs have no
++        // sidebar, while Side tabs and Inbox use the same overlay drawer.
++        self.tab_layout().has_sidebar()
+     }
+ 
+     fn settings_open(&self) -> bool {
+@@ -177,6 +177,15 @@ impl NarrowHost for App {
+         App::mobile_sidebar_open(self)
+     }
+ 
++    fn sidebar_toggle(&self, p: &Pal) -> Option<El> {
++        (narrow(self) && self.shows_sidebar())
++            .then(|| crate::view::sidebar::toggle_button(self, p, self.mobile_sidebar_open()))
++    }
++
++    fn overlay_blocking(&self) -> bool {
++        crate::view::mobile_edges::overlay_blocking(self)
++    }
++
+     fn open_mobile_sidebar(&mut self, tx: &mut Tx) {
+         App::open_mobile_sidebar(self, tx);
+     }
+@@ -222,15 +231,10 @@ impl App {
+         narrow(self)
+     }
+ 
+-    /// The navigation layout the shell presents. Phones support only the sidebar-bearing
+-    /// layouts: a saved Horizontal choice is presented as Vertical while narrow; Inbox stays Inbox.
++    /// The navigation layout the shell presents. Every Settings choice keeps its own meaning
++    /// on phones; only the presentation and sidebar docking change with the available width.
+     pub(crate) fn shell_layout(&self) -> crate::layout_state::TabLayout {
+-        let layout = self.tab_layout();
+-        if narrow(self) && layout == crate::layout_state::TabLayout::Horizontal {
+-            crate::layout_state::TabLayout::Vertical
+-        } else {
+-            layout
+-        }
++        self.tab_layout()
+     }
+ 
+     pub fn shows_sidebar(&self) -> bool {
+@@ -243,12 +247,18 @@ impl App {
+ 
+     /// Whether the desktop sidebar is currently peeking over the narrow panel.
+     pub fn mobile_sidebar_open(&self) -> bool {
+-        narrow(self) && self.peek_state().open()
++        narrow(self) && self.shows_sidebar() && self.peek_state().open()
+     }
+ 
+     /// Opens the desktop sidebar as the narrow window's left overlay.
+     pub fn open_mobile_sidebar(&mut self, tx: &mut Tx) {
+-        if narrow(self) && !self.peek_state().open() {
++        if narrow(self)
++            && self.shows_sidebar()
++            && !self.settings_open()
++            && !crate::view::mobile_edges::overlay_blocking(self)
++            && !self.peek_state().open()
++        {
++            tx.blur();
+             self.peek_event(crate::layout_state::PeekEvent::TouchOpen, *self.clock);
+             tx.animated();
+         }
+diff --git a/apps/desktop/src/shell/view/composer/touch.rs b/apps/desktop/src/shell/view/composer/touch.rs
+index 0c7bcfed..e164f8ec 100644
+--- a/apps/desktop/src/shell/view/composer/touch.rs
++++ b/apps/desktop/src/shell/view/composer/touch.rs
+@@ -12,7 +12,10 @@ pub(super) fn mounted(s: &App) -> bool {
+     // Phones and tablets in the web app only (`packages/app/src/composer/editor/editor.tsx:121-124`):
+     // native desktop never mounts the touch composer dock, even over remote desktop or on
+     // touch-capable 2-in-1s and pen displays that report coarse/no-hover pointers.
++    // The Android phone shell keeps Send and the add actions inside the composer card rather
++    // than duplicating them in a separate bar below the window.
+     if !cfg!(target_arch = "wasm32")
++        || s.narrow()
+         || !session_view::style::touch_controls()
+         || s.settings_open()
+         || s.fixture_run.stage.is_some()
+diff --git a/apps/desktop/src/shell/view/draft.rs b/apps/desktop/src/shell/view/draft.rs
+index 25fdbe1c..11526ed5 100644
+--- a/apps/desktop/src/shell/view/draft.rs
++++ b/apps/desktop/src/shell/view/draft.rs
+@@ -80,7 +80,7 @@ pub(crate) fn draft_page(s: &App, p: &Pal, width: f32) -> El {
+         .grow(1.0)
+         .w_full()
+         .children(crate::egg::view::under(s).into_iter().flatten())
+-        .child(row().key("header").h(48.0).pl(14.0).center_y().window_drag().child(collapsed_slot(s)))
++        .child(row().key("header").h(48.0).pl(14.0).center_y().window_drag().child(collapsed_slot(s, p)))
+         .child(above)
+         .child(col().key("draft-column").w_full().px(24.0).center().child(content))
+         .child(el().key("below").grow(0.7))
+diff --git a/apps/desktop/src/shell/view/header.rs b/apps/desktop/src/shell/view/header.rs
+index 29ce1c81..26e784e2 100644
+--- a/apps/desktop/src/shell/view/header.rs
++++ b/apps/desktop/src/shell/view/header.rs
+@@ -265,7 +265,7 @@ fn header_in_with_toggle(
+         .center_y()
+         .window_drag()
+         .motion(crate::panels::view::SIDE_SPRING)
+-        .child(collapsed_slot(s))
++        .child(collapsed_slot(s, p))
+         .child(crumbs)
+         .child(actions)
+         .children(scope.is_empty().then(|| el().key(ANCHOR).size(0.0, 28.0).pin(None, Some(10.0), Some(inset_end), None)));
+diff --git a/apps/desktop/src/shell/view/home.rs b/apps/desktop/src/shell/view/home.rs
+index 4c277c74..a8345708 100644
+--- a/apps/desktop/src/shell/view/home.rs
++++ b/apps/desktop/src/shell/view/home.rs
+@@ -113,7 +113,10 @@ pub(crate) fn home(s: &App, p: &Pal, [panel_w, panel_h]: [f32; 2], window: [f32;
+     let grid_max = if scope { SCOPED_MAX } else { GRID_MAX };
+     let grid_w = panel.min(grid_max) - 2.0 * pad;
+     let column_w = if tier == Tier::Wide && !scope { (grid_w - PROJECTS_W - GRID_GAP).min(SESSIONS_MAX) } else { grid_w };
+-    let sessions = sessions_column(s, p, selected, tier, scope, column_w, window_h);
++    if tier == Tier::Narrow && !project_scope {
++        return mobile_home(s, p, selected, column_w, window_h);
++    }
++    let sessions = sessions_column(s, p, selected, tier, scope, column_w, window_h, false);
+     let grid = match tier {
+         _ if scope => col().key("home-grid").w_full().max_w(SCOPED_MAX).px(pad).child(sessions),
+         Tier::Wide => row().key("home-grid").w_full().max_w(GRID_MAX).px(pad).gap(GRID_GAP).child(projects::column(s, p, selected, true, panel_h)).child(sessions),
+@@ -153,13 +156,59 @@ pub(crate) fn home(s: &App, p: &Pal, [panel_w, panel_h]: [f32; 2], window: [f32;
+     }
+     // The scroller takes what the dropdown and the foot leave; the provider tip floats over its foot (#64885).
+     page = page.child(col().key("home-body").w_full().grow(1.0).shrink().min_h(0.0).child(scroller).children(tip::tip(s, p)));
+-    if tier == Tier::Medium && !project_scope {
+-        // `hidden shrink-0 px-3 py-2 md:block lg:hidden`: a row, Settings and Help at its ends.
++    if tier != Tier::Wide && !project_scope {
++        // Tablet and phone Home both keep Automations, Settings and Help reachable at the foot.
+         page = page.child(projects::utility(p, false).key("home-utility-foot").px(12.0).py(8.0));
+     }
+     page
+ }
+ 
++/// Mobile Home follows `main`'s static navigation rather than a desktop project dropdown:
++/// vertical utility rows, then projects with the selected one's sessions expanded inline.
++fn mobile_home(s: &App, p: &Pal, selected: Option<&model::Project>, width: f32, window_h: f32) -> El {
++    let list = projects::mobile_list(s, p, selected, width, |project| {
++        sessions_column(s, p, Some(project), Tier::Narrow, false, width, window_h, true)
++    });
++    let viewport = col().w_full().shrink().min_h(0.0).clip_soft(0.0);
++    let scroller = session_view::scroller::scroller("home").build::<App>(p, viewport, list).grow(1.0);
++    let mut page = col().key("home-mobile-navigation").w_full().grow(1.0);
++    if s.shows_sidebar() {
++        let header = row()
++            .key("home-mobile-header")
++            .w_full()
++            .h(48.0)
++            .px(12.0)
++            .center_y()
++            .child(super::sidebar::collapsed_slot(s, p))
++            .child(spacer())
++            .child(
++                el().key("home-mobile-settings")
++                    .role("button")
++                    .label_static(t!("sidebar.settings"))
++                    .help(t!("sidebar.settings"))
++                    .size(28.0, 28.0)
++                    .radius(6.0)
++                    .focus_inset(p)
++                    .center()
++                    .hover(p.hover)
++                    .press(p.pressed)
++                    .hover_motion(INSTANT, INSTANT)
++                    .on_press(|s: &mut App, tx: &mut Tx| {
++                        if !s.settings_open() {
++                            s.toggle_settings(tx);
++                        }
++                    })
++                    .child(icon(&ic::SETTINGS_GEAR, 16.0).color(p.icon_muted)),
++            );
++        page = page.child(header).child(scroller);
++    } else {
++        page = page
++            .child(scroller)
++            .child(projects::utility(p, false).key("home-utility-foot").px(12.0).py(8.0));
++    }
++    page
++}
++
+ /// How far in from the page's end the sessions column's gutter ends: the grid is centred at most
+ /// `grid_max` wide, the column ends `pad` in from it, and its 12 pt track lies past the column
+ /// (`-mr-3`).
+@@ -168,7 +217,7 @@ fn gutter_end(panel: f32, grid_max: f32, pad: f32) -> f32 {
+ }
+ 
+ /// `HomeSessionsView`: the sticky search header, then the sessions grouped by day.
+-fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Tier, scoped: bool, width: f32, window_h: f32) -> El {
++fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Tier, scoped: bool, width: f32, window_h: f32, inline: bool) -> El {
+     let show_project = selected.is_none();
+     let can_create = selected.is_some() || !s.used_projects().is_empty();
+     let open = s.kernel.slots.get(&crate::restore::RESTORE).inbox.home_automations;
+@@ -182,7 +231,9 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
+     let home_main = crate::plugin_host::home_main_slots(s, p);
+     let show_new_btn = !groups.is_empty() && can_create;
+     header = header.child(search::field(s, p, selected, width, window_h, tier == Tier::Narrow, scoped));
+-    if show_new_btn && home_main.is_empty() {
++    if inline {
++        header = el();
++    } else if show_new_btn && home_main.is_empty() {
+         // `absolute right-0 top-[108px] z-20`: on the first group's line, staying while the list
+         // scrolls, under the search's results (`z-30`), and after the search in Tab order, as in
+         // Desktop's DOM. `right-0` is physical, so it stays on the right right to left as well.
+@@ -196,7 +247,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
+     // While the pointer is on the list its order holds, so no row moves under it (`list.rs`).
+     // Every row is a Tab stop of its own, as Desktop's row buttons are; arrows don't move between them.
+     let mut list = col().key("groups").role("list").w_full().on_hover_change(|s: &mut App, inside, tx: &mut Tx| s.hold_home_order(inside, tx));
+-    if count > 0 { list = list.pt(tier.pick(4.0, 12.0)).pb(64.0); }
++    if count > 0 { list = list.pt(tier.pick(4.0, 12.0)).pb(if inline { 8.0 } else { 64.0 }); }
+     // Headers and rows are siblings, as Desktop's are, so a stuck header stays until the next
+     // one, drawn over it, takes its place; its title fades out as that one comes up
+     // (`packages/app/src/home/scroll.ts`: `fadeEnd = stickyTop + 16` over 16, opencode#64665).
+@@ -208,15 +259,18 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
+         let title = group.title;
+         // `sticky h-7 ps-1.5 md:ps-3`, the label `text-muted [font-weight:440]`.
+         let mut head = row().key(format!("h-{title}")).w_full().h(28.0).pl(tier.pick(6.0, 12.0)).center_y()
+-            .fill(p.bg_base).sticky_top(tier.header_top()).stuck_fade(16.0, 16.0).child(text(title).font(HOME).color(p.muted));
+-        if n == 0 {
+-            // Only the first header carries `.home-session-group-header::before` and `::after`
+-            // (`packages/app/src/home/sessions/view.tsx` `elevated={index === 0}`,
+-            // `index.css:208-245`): a 12 pt cover above and 16 pt eased gradient below. It stays
+-            // stuck behind later headers while rising headers keep clear of the fading title.
+-            head = head
+-                .child(el().key("cover").absolute(0.0, -12.0).w_full().h(12.0).fill(p.bg_base))
+-                .child(el().key("shade").absolute(0.0, 28.0).w_full().h(16.0).linear_gradient(std::f32::consts::PI, session_view::style::eased_fade(p.bg_base)));
++            .fill(p.bg_base).child(text(title).font(HOME).color(p.muted));
++        if !inline {
++            head = head.sticky_top(tier.header_top()).stuck_fade(16.0, 16.0);
++            if n == 0 {
++                // Only the first header carries `.home-session-group-header::before` and `::after`
++                // (`packages/app/src/home/sessions/view.tsx` `elevated={index === 0}`,
++                // `index.css:208-245`): a 12 pt cover above and 16 pt eased gradient below. It stays
++                // stuck behind later headers while rising headers keep clear of the fading title.
++                head = head
++                    .child(el().key("cover").absolute(0.0, -12.0).w_full().h(12.0).fill(p.bg_base))
++                    .child(el().key("shade").absolute(0.0, 28.0).w_full().h(16.0).linear_gradient(std::f32::consts::PI, session_view::style::eased_fade(p.bg_base)));
++            }
+         }
+         // `gap-px pt-2 md:pt-4`, `mb-6` but the last. Rows are the list's own children, so one
+         // that changes day glides to its new group rather than leaving one and entering another.
+@@ -229,7 +283,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
+             list = list.child(fold::view(p, title, f, open, folded, tier).mb(1.0));
+         }
+         if n + 1 < count {
+-            list = list.child(el().key(format!("end-{title}")).w_full().h(23.0));
++            list = list.child(el().key(format!("end-{title}")).w_full().h(if inline { 12.0 } else { 23.0 }));
+         }
+     }
+     let filtering = s.settings.home_search() && !s.search.text.trim().is_empty();
+@@ -277,7 +331,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
+     } else {
+         list
+     };
+-    let column = col().key("home-column").grow(1.0).shrink().min_w(0.0);
++    let column = if inline { col().key("home-column").w_full() } else { col().key("home-column").grow(1.0).shrink().min_w(0.0) };
+     let column = if tier == Tier::Wide { column.max_w(SESSIONS_MAX) } else { column };
+     column
+         .child(header)
+@@ -638,7 +692,20 @@ fn no_server_home(s: &App, p: &Pal) -> El {
+         .child(row().w_full().gap(8.0).center_y().child(retry).children(add_server).children(disable_local));
+ 
+     // `connect-server`: a plain `overflow: auto` box's bar (`servers/connect/screen.css:5-7`).
+-    session_view::scroller::scroller("home").build::<App>(p, col().grow(1.0).w_full().clip_soft(0.0), col().key("home-content").w_full().center().px(24.0).pt(96.0).child(card))
++    let scroller = session_view::scroller::scroller("home").build::<App>(
++        p,
++        col().grow(1.0).w_full().clip_soft(0.0),
++        col().key("home-content").w_full().center().px(24.0).pt(if s.narrow() { 48.0 } else { 96.0 }).child(card),
++    );
++    if s.narrow() && s.shows_sidebar() {
++        return col()
++            .key("home-offline")
++            .w_full()
++            .grow(1.0)
++            .child(row().key("home-mobile-header").w_full().h(48.0).px(12.0).center_y().child(super::sidebar::collapsed_slot(s, p)))
++            .child(scroller.grow(1.0));
++    }
++    scroller
+ }
+ 
+ fn no_servers_connected_home(p: &Pal) -> El {
+@@ -675,7 +742,20 @@ fn no_servers_connected_home(p: &Pal) -> El {
+                 .child(text(desc).font(PROMPT).color(p.muted).wrap()),
+         )
+         .child(row().w_full().gap(8.0).center_y().child(add).child(enable));
+-    session_view::scroller::scroller("home").build::<App>(p, col().grow(1.0).w_full().clip_soft(0.0), col().key("home-content").w_full().center().px(24.0).pt(96.0).child(card))
++    let scroller = session_view::scroller::scroller("home").build::<App>(
++        p,
++        col().grow(1.0).w_full().clip_soft(0.0),
++        col().key("home-content").w_full().center().px(24.0).pt(if s.narrow() { 48.0 } else { 96.0 }).child(card),
++    );
++    if s.narrow() && s.shows_sidebar() {
++        return col()
++            .key("home-offline")
++            .w_full()
++            .grow(1.0)
++            .child(row().key("home-mobile-header").w_full().h(48.0).px(12.0).center_y().child(super::sidebar::collapsed_slot(s, p)))
++            .child(scroller.grow(1.0));
++    }
++    scroller
+ }
+ 
+ mod no_server_story {
+diff --git a/apps/desktop/src/shell/view/home/projects.rs b/apps/desktop/src/shell/view/home/projects.rs
+index a3863a50..7869c08b 100644
+--- a/apps/desktop/src/shell/view/home/projects.rs
++++ b/apps/desktop/src/shell/view/home/projects.rs
+@@ -1,4 +1,4 @@
+-use super::*;
++﻿use super::*;
+ use crate::popup::MenuButton as _;
+ use crate::popup::{self, Item, Menu};
+ use opencode_kit::servers::ServerKey;
+@@ -68,6 +68,27 @@ pub(super) fn column(s: &App, p: &Pal, selected: Option<&model::Project>, wide:
+     c.mt(56.0).pt(52.0).sticky_top(56.0).child(utility(p, true).mt(16.0).mb(32.0))
+ }
+ 
++/// Static mobile project navigation. The selected project keeps its sessions directly below it,
++/// as `main`'s `sessionExpansion` does; no desktop dropdown or second project page is involved.
++pub(super) fn mobile_list(s: &App, p: &Pal, selected: Option<&model::Project>, width: f32, expand: impl Fn(&model::Project) -> El) -> El {
++    let used = s.used_projects();
++    let top_pad = if s.shows_sidebar() { 4.0 } else { 10.0 };
++    if used.is_empty() {
++        let add = nav_row(p, "home-mobile-add-project", &ic::FOLDER_ADD_LEFT, t!("home.project.add")).w_full();
++        return col().key("home-mobile-projects").w_full().px(12.0).pt(top_pad).child(add.on_press(|s: &mut App, tx: &mut Tx| add_project(s, tx)));
++    }
++    let server = crate::servers::runtime::active(s);
++    let mut rows = col().key("home-mobile-projects").w_full().px(12.0).pt(top_pad).gap(4.0);
++    for proj in used {
++        let active = selected.is_some_and(|sel| sel.id == proj.id && sel.directory == proj.directory);
++        rows = rows.child(project_row(s, p, server, proj, active, width));
++        if active {
++            rows = rows.child(expand(proj));
++        }
++    }
++    rows.child(nav_row(p, "home-mobile-add-project", &ic::FOLDER_ADD_LEFT, t!("home.project.add")).w_full().on_press(|s: &mut App, tx: &mut Tx| add_project(s, tx)))
++}
++
+ /// `HomeUtilityNav`: Automations, Settings and Help. Under the projects (`lg:flex-col lg:pr-3`, full-width
+ /// rows `gap-1`), or along Home's foot, one at each end.
+ pub(super) fn utility(p: &Pal, stacked: bool) -> El {
+@@ -131,6 +152,13 @@ pub(super) fn project_row(s: &App, p: &Pal, server: &ServerKey, proj: &model::Pr
+     let (menu_id, ctx_id, menu_dir, ctx_dir, new_dir, dir) = (proj.id.clone(), proj.id.clone(), proj.directory.clone(), proj.directory.clone(), proj.directory.clone(), proj.directory.clone());
+     let (menu_server, ctx_server, new_server, server) = (server.clone(), server.clone(), server.clone(), server.clone());
+     let surface = if active { p.layer3 } else { p.layer1 };
++    let action_surface = if active || menu_open {
++        p.layer3
++    } else if session_view::style::hover_none() {
++        p.bg_base
++    } else {
++        p.layer1
++    };
+     // `pl-2`, two 20 pt buttons `gap-1`: the fade runs over the first 8.
+     let actions_w = 8.0 + 20.0 + 4.0 + 20.0;
+     let actions = row()
+@@ -141,7 +169,7 @@ pub(super) fn project_row(s: &App, p: &Pal, server: &ServerKey, proj: &model::Pr
+         .pl(8.0)
+         .gap(4.0)
+         .center_y()
+-        .linear_gradient(std::f32::consts::FRAC_PI_2, [(0.0, surface.alpha(0.0)), (8.0 / actions_w, surface), (1.0, surface)])
++        .linear_gradient(std::f32::consts::FRAC_PI_2, [(0.0, action_surface.alpha(0.0)), (8.0 / actions_w, action_surface), (1.0, action_surface)])
+         .child(
+             icon_button(p, &menu, t!("common.moreOptions"), &ic::OUTLINE_DOTS, menu_open)
+                 .menu_button(menu.clone(), move |s: &mut App, tx: &mut Tx| open_menu(s, &menu_server, &menu_id, &menu_dir, tx)),
+diff --git a/apps/desktop/src/shell/view/inbox.rs b/apps/desktop/src/shell/view/inbox.rs
+index 9f916771..a71e0f98 100644
+--- a/apps/desktop/src/shell/view/inbox.rs
++++ b/apps/desktop/src/shell/view/inbox.rs
+@@ -171,11 +171,16 @@ fn items(order: &Order, ui: InboxUi, drafts: usize) -> Vec<Line> {
+ /// above the ones in view, so that row coming in at the top of a list at its top would push
+ /// itself out of sight, where Desktop's list (a page at `scrollTop` 0) shows it. With every
+ /// row's key new, there's no place to hold and the list stays where it is.
+-fn epoch(items: &[Line], order: &Order) -> String {
+-    items.iter().find_map(|l| match l {
+-        Line::Card { g: Group::Current, at, .. } => Some(order.rows[*at].id.clone()),
+-        _ => None,
+-    }).unwrap_or_default()
++fn epoch(items: &[Line], order: &Order, drafts: &[String]) -> String {
++    let current = items
++        .iter()
++        .find_map(|l| match l {
++            Line::Card { g: Group::Current, at, .. } => Some(order.rows[*at].id.as_str()),
++            _ => None,
++        })
++        .unwrap_or("");
++    let top_draft = drafts.first().map_or("", String::as_str);
++    format!("{current}:{top_draft}:{}", drafts.len())
+ }
+ 
+ struct InboxSnapshot {
+@@ -201,7 +206,7 @@ impl InboxSnapshot {
+         let ui = s.kernel.slots.untracked(&crate::restore::RESTORE).inbox;
+         let drafts: Rc<[String]> = Rc::from(draft_ids(s));
+         let items: Rc<[Line]> = Rc::from(items(&order, ui, drafts.len()));
+-        let epoch = epoch(&items, &order);
++        let epoch = epoch(&items, &order, &drafts);
+         Self { order, ui, drafts, items, epoch }
+     }
+ }
+diff --git a/apps/desktop/src/shell/view/inbox/drafts.rs b/apps/desktop/src/shell/view/inbox/drafts.rs
+index 8b8f9259..c730e099 100644
+--- a/apps/desktop/src/shell/view/inbox/drafts.rs
++++ b/apps/desktop/src/shell/view/inbox/drafts.rs
+@@ -99,7 +99,10 @@ pub(super) fn draft_card(s: &App, p: &Pal, tab: &crate::tabs::Tab) -> El {
+     let (open, menu) = (tab.uid(), tab.uid());
+     let sub = row().key("sub").w_full().h(16.0).pl(24.0).center_y().child(sub_label(p, name.clone()));
+     inbox_card_base(s, p, format!("ib-{}", tab.id), title, project, &name, selected, selected, None, sub)
+-        .on_press(move |s: &mut App, tx: &mut Tx| s.select_tab(&open, tx))
++        .on_press(move |s: &mut App, tx: &mut Tx| {
++            s.select_tab(&open, tx);
++            s.close_mobile_sidebar(tx);
++        })
+         .on_secondary_press(move |s: &mut App, press: rune::PointerPress, tx: &mut Tx| {
+             let uid = menu.clone();
+             tx.instant();
+diff --git a/apps/desktop/src/shell/view/mobile_edges.rs b/apps/desktop/src/shell/view/mobile_edges.rs
+index df4763ff..1aff625c 100644
+--- a/apps/desktop/src/shell/view/mobile_edges.rs
++++ b/apps/desktop/src/shell/view/mobile_edges.rs
+@@ -10,13 +10,30 @@ use crate::narrow::{Edge, EdgeSwipeEvent};
+ 
+ /// The touch strip's width. It stays narrow enough not to steal ordinary taps, while matching
+ /// the reach Android users expect from an edge drawer gesture.
+-const EDGE_W: f32 = 22.0;
++const EDGE_W: f32 = 32.0;
++
++pub(crate) fn overlay_blocking(s: &App) -> bool {
++    use crate::pickers::PickerHost as _;
++    crate::popup::modal_open_below_popup(s)
++        || s.popup.is_open()
++        || s.plugins.overlay.is_open()
++        || s.pickers().open().is_some()
++        || s.layout.narrow.tabs.is_open()
++        || s.layout.narrow.more.is_open()
++}
+ 
+ pub(crate) fn zones(s: &App, p: &Pal) -> Vec<El> {
+     if !s.narrow() {
+         return Vec::new();
+     }
+-    let mut out = vec![zone(Edge::Left), zone(Edge::Right)];
++    let mut out = Vec::new();
++    let blocked = s.settings_open() || overlay_blocking(s);
++    if !blocked {
++        if s.shows_sidebar() {
++            out.push(zone(Edge::Left));
++        }
++        out.push(zone(Edge::Right));
++    }
+     if s.mobile_sidebar_open() {
+         let w = crate::shell::view::sidebar::overlay_width(s);
+         // The drawer leaves the session visible. Pressing that visible remainder dismisses it,
+@@ -34,9 +51,8 @@ pub(crate) fn zones(s: &App, p: &Pal) -> Vec<El> {
+         out.push(
+             el()
+                 .key("mobile-sidebar-close-edge")
+-                .pin(Some((w - EDGE_W).max(0.0)), Some(0.0), None, Some(0.0))
++                .pin(Some((w - EDGE_W).max(0.0)), Some(48.0), None, Some(0.0))
+                 .w(EDGE_W)
+-                .h_full()
+                 .fill(Color::TRANSPARENT)
+                 .raise()
+                 .touch_drags_at_once()
+diff --git a/apps/desktop/src/shell/view/mod.rs b/apps/desktop/src/shell/view/mod.rs
+index 3182151f..963c19d3 100644
+--- a/apps/desktop/src/shell/view/mod.rs
++++ b/apps/desktop/src/shell/view/mod.rs
+@@ -27,7 +27,7 @@ pub(crate) mod location;
+ pub(crate) mod location_card;
+ pub(crate) mod move_recovery;
+ pub(crate) mod inbox;
+-mod mobile_edges;
++pub(crate) mod mobile_edges;
+ mod narrow;
+ mod narrow_story;
+ mod peek_story;
+@@ -564,6 +564,8 @@ fn shell(s: &App, cx: &mut Cx<App>) -> El {
+         root = root.child(handle);
+     }
+     // Without a titlebar row, the toggle rides the sidebar header's line (`sidebar-toggle.tsx`).
++    // Phones get a visible drawer button as well as the edge swipe, so opening the sidebar
++    // never depends on winning Android's system back gesture at the physical screen edge.
+     if side_tabs && chrome().sidebar_header() && !s.narrow() {
+         root = root.child(sidebar_toggle(s, p, open || s.mobile_sidebar_open(), w));
+     }
+diff --git a/apps/desktop/src/shell/view/session.rs b/apps/desktop/src/shell/view/session.rs
+index 1011bd0d..608a4027 100644
+--- a/apps/desktop/src/shell/view/session.rs
++++ b/apps/desktop/src/shell/view/session.rs
+@@ -25,7 +25,16 @@ use stamps::{running_shells_stamp, subagent_children_stamp, transcript_refs_stam
+ pub(crate) fn session_page(s: &App, p: &Pal, id: &str) -> El {
+     // A session its server can't give: what Desktop's route shows instead (`session_state`).
+     if let Some(panel) = crate::session_state::panel(s, p, id) {
+-        return col().key("session").grow(1.0).w_full().child(panel);
++        let header = (s.narrow() && s.shows_sidebar()).then(|| {
++            row()
++                .key("session-unavailable-header")
++                .w_full()
++                .h(48.0)
++                .px(12.0)
++                .center_y()
++                .child(sidebar::collapsed_slot(s, p))
++        });
++        return col().key("session").grow(1.0).w_full().children(header).child(panel.grow(1.0));
+     }
+     // A narrow window hides the header under its view switcher (`screen.tsx`'s `hideHeader`).
+     if s.narrow() {
+diff --git a/apps/desktop/src/shell/view/sidebar.rs b/apps/desktop/src/shell/view/sidebar.rs
+index beb4315c..1ebe9dca 100644
+--- a/apps/desktop/src/shell/view/sidebar.rs
++++ b/apps/desktop/src/shell/view/sidebar.rs
+@@ -119,6 +119,17 @@ pub(super) fn action_row(p: &Pal, key: &str, glyph: &'static Icon, label: &str,
+ /// The hover peek is the same contents, slid out over the panel while the aside stays shut
+ /// (`sidebar-peek.css`): one layer that mounts nothing, so no row flies on its own, and docking
+ /// from a peek only widens the aside under it.
++pub(crate) fn overlay_width(s: &App) -> f32 {
++    let w = *s.sidebar_w;
++    if !s.narrow() {
++        return w;
++    }
++    let narrow_w = s.layout.narrow.width();
++    if narrow_w <= 0.0 {
++        return w;
++    }
++    (narrow_w * 0.88).clamp(180.0, 344.0)
++}
+ pub(crate) fn sidebar(s: &App, p: &Pal) -> El {
+     let switching = s.switching_layout();
+     // The aside reaches into the gap before the panel, taking it back with its end margin so the
+@@ -296,6 +307,7 @@ pub(super) fn region_inputs(s: &App, p: &Pal) -> impl std::hash::Hash {
+     (
+         (p.theme, p.generation, p.dark),
+         chrome(),
++        s.narrow(),
+         opencode_i18n::locale().id(),
+         crate::plugin_host::sidebar_surfaces_version(s, chrome().layout != crate::layout_state::TabLayout::Horizontal),
+         crate::plugin_host::ui::tooltip::slot_version_any(s, &["slot:sidebar.header:", "slot:sidebar.section:", "titlebar:"]),
+@@ -329,42 +341,86 @@ fn contents_region(s: &App, p: &Pal, top: f32, peek_shown: bool) -> El {
+ /// share it, Home, Search sessions and New session, then the tabs (or the inbox).
+ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash::Hash) -> El {
+     let chrome = chrome();
+-    let show_actions = s.nav_surface() != crate::tabs::actions::NavSurface::NewNavSessions;
+-    let actions_el = show_actions.then(|| {
++    let mobile_header = s.narrow();
++    let has_actions = s.nav_surface() != crate::tabs::actions::NavSurface::NewNavSessions;
++    let header_slots = crate::plugin_host::sidebar_header_slots(s, p);
++    let has_native_header = chrome.sidebar_header() && !mobile_header;
++    let header_in_row = (has_native_header || mobile_header) && !header_slots.is_empty();
++    let header_standalone = !has_native_header && !mobile_header && !header_slots.is_empty();
++    let mut header_slots_iter = Some(header_slots);
++    let mut action_rows = if has_actions {
+         let settings_open = s.settings_open();
+         let home = s.route == Route::Home && !settings_open;
+         let automations_open = *s.route == Route::Automations && !settings_open;
+         let nav_proto = s.settings.navigation_prototype();
+         let proj_nav = s.project_navigation();
+-        let actions_inputs = (
+-            (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp()),
+-            opencode_i18n::locale().id(),
+-            session_view::scroller::device_scale().to_bits(),
+-            crate::keymap::overrides::version(),
+-            (home, automations_open, settings_open, nav_proto, proj_nav),
+-        );
+-        rune::region_with("sidebar-actions", actions_inputs, || {
+-            col()
+-                .key("sidebar-actions")
+-                .w_full()
+-                .gap(3.0)
+-                .children(actions(p, home, automations_open, settings_open, nav_proto, proj_nav))
+-        })
+-    });
+-    let header_slots = crate::plugin_host::sidebar_header_slots(s, p);
+-    let has_native_header = chrome.sidebar_header();
+-    let header_in_row = has_native_header && !header_slots.is_empty();
+-    let header_standalone = !has_native_header && !header_slots.is_empty();
+-    let mut header_slots_iter = Some(header_slots);
++        if mobile_header {
++            let mut rows = actions(p, home, automations_open, settings_open, nav_proto, proj_nav);
++            if !rows.is_empty() {
++                let first = rows.remove(0);
++                let top_row = row()
++                    .key("sidebar-mobile-top")
++                    .w_full()
++                    .gap(6.0)
++                    .center_y()
++                    .child(el().grow(1.0).shrink().min_w(0.0).child(first))
++                    .children(header_in_row.then(|| {
++                        row()
++                            .key("plugin-sidebar-header")
++                            .gap(4.0)
++                            .center_y()
++                            .children(header_slots_iter.take().unwrap_or_default())
++                    }))
++                    .child(toggle_button(s, p, s.mobile_sidebar_open()));
++                rows.insert(0, top_row);
++            }
++            Some(col().key("sidebar-actions").w_full().gap(3.0).children(rows))
++        } else {
++            let actions_inputs = (
++                (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp()),
++                opencode_i18n::locale().id(),
++                session_view::scroller::device_scale().to_bits(),
++                crate::keymap::overrides::version(),
++                (home, automations_open, settings_open, nav_proto, proj_nav),
++            );
++            Some(rune::region_with("sidebar-actions", actions_inputs, || {
++                col()
++                    .key("sidebar-actions")
++                    .w_full()
++                    .gap(3.0)
++                    .children(actions(p, home, automations_open, settings_open, nav_proto, proj_nav))
++            }))
++        }
++    } else {
++        None
++    };
+     col()
+         .key("sidebar-contents")
+         .w_full()
+         .grow(1.0)
+         .min_h(0.0)
+-        .pt(top)
++        .pt(if mobile_header { 10.0 } else { top })
+         .pl(INSET_START)
+         .pr(if peek_shown { INSET_END + GAP_ROOM } else { INSET_END })
+         .pb(10.0)
++        .children((mobile_header && !has_actions).then(|| {
++            row()
++                .key("sidebar-mobile-header")
++                .w_full()
++                .h(28.0)
++                .mb(4.0)
++                .gap(4.0)
++                .center_y()
++                .child(spacer())
++                .children(header_in_row.then(|| {
++                    row()
++                        .key("plugin-sidebar-header")
++                        .gap(4.0)
++                        .center_y()
++                        .children(header_slots_iter.take().unwrap_or_default())
++                }))
++                .child(toggle_button(s, p, s.mobile_sidebar_open()))
++        }))
+         // Shares the session header's 48px centre line with the traffic lights; drags the window.
+         // A titlebar row above holds the toggle instead (`titlebar.tsx` on Windows).
+         .children(has_native_header.then(|| {
+@@ -404,12 +460,12 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
+                 .center_y()
+                 .children(header_slots_iter.take().unwrap_or_default())
+         }))
+-        .children(actions_el)
++        .children(action_rows.take())
+         .children({
+             let sections = crate::plugin_host::sidebar_section_slots(s, p);
+             (!sections.is_empty()).then(|| col().key("plugin-sidebar-sections").w_full().mt(10.0).gap(8.0).children(sections))
+         })
+-        .children(show_actions.then(|| {
++        .children(has_actions.then(|| {
+             if crate::tabs::groups::on(s) { tab_groups::controls(s, p) } else { el().key("tabs-gap").w_full().h(16.0) }
+         }))
+         // The history header reads sidebar_w to decide which buttons fit. Its resize must
+@@ -421,6 +477,32 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
+         }))
+         .children(selection::bar(s, p))
+         .children(crate::plugin_host::sidebar_items(s, p))
++        .children(mobile_header.then(|| mobile_footer(s, p)))
++}
++
++fn mobile_footer(s: &App, p: &Pal) -> El {
++    let has_settings_above = s.settings.navigation_prototype() || s.project_navigation();
++    let help = action_row(p, "sidebar-mobile-help", &ic::HELP, t!("sidebar.help"), vec![], false)
++        .on_press(|s: &mut App, tx: &mut Tx| {
++            s.close_mobile_sidebar(tx);
++            crate::open_in::open_external(tx, "https://opencode.ai/desktop-feedback");
++        });
++    let mut rows = col()
++        .key("sidebar-mobile-footer")
++        .w_full()
++        .pt(6.0)
++        .gap(3.0)
++        .child(el().w_full().h(0.5).mb(3.0).fill(p.border_muted));
++    if !has_settings_above {
++        rows = rows.child(
++            action_row(p, "sidebar-mobile-settings", &ic::SETTINGS_GEAR, t!("sidebar.settings"), vec![], s.settings_open())
++                .on_press(|s: &mut App, tx: &mut Tx| {
++                    s.toggle_settings(tx);
++                    s.close_mobile_sidebar(tx);
++                }),
++        );
++    }
++    rows.child(help)
+ }
+ 
+ /// Home, Search sessions and New session; Customize trades Home for Settings at the end;
+@@ -428,7 +510,10 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
+ fn actions(p: &Pal, home: bool, automations_open: bool, settings_open: bool, nav_proto: bool, proj_nav: bool) -> Vec<El> {
+     let new = || action_row(p, "new", &ic::EDIT, t!("command.session.new"), crate::keymap::Bind::TabNew.keycaps(), false)
+         .matched(super::titlebar::NAV_NEW).matched_crop().motion(GLIDE)
+-        .on_press(|s: &mut App, tx: &mut Tx| s.new_session(tx))
++        .on_press(|s: &mut App, tx: &mut Tx| {
++            s.new_session(tx);
++            s.close_mobile_sidebar(tx);
++        })
+         .on_secondary_press(|s: &mut App, press, tx| crate::recently_closed::open(s, press, tx));
+     let home_row = || {
+         let label = if nav_proto { t!("sidebar.sessions") } else { t!("home.title") };
+@@ -436,6 +521,7 @@ fn actions(p: &Pal, home: bool, automations_open: bool, settings_open: bool, nav
+             .matched(super::titlebar::NAV_HOME).matched_crop().motion(GLIDE)
+             .on_press(|s: &mut App, tx: &mut Tx| {
+                 s.toggle_home(tx);
++                s.close_mobile_sidebar(tx);
+             })
+     };
+     let search = || {
+@@ -443,18 +529,25 @@ fn actions(p: &Pal, home: bool, automations_open: bool, settings_open: bool, nav
+             .matched(super::titlebar::NAV_SEARCH).matched_crop().motion(GLIDE)
+             .on_press(|s: &mut App, tx: &mut Tx| {
+                 s.close_settings();
+-                s.open_session_search(tx)
++                s.open_session_search(tx);
++                s.close_mobile_sidebar(tx);
+             })
+     };
+     let settings = || {
+         action_row(p, "sidebar-settings", &ic::SETTINGS_GEAR, t!("sidebar.settings"), crate::keymap::Bind::Settings.keycaps(), settings_open)
+-            .on_press(|s: &mut App, tx: &mut Tx| s.toggle_settings(tx))
++            .on_press(|s: &mut App, tx: &mut Tx| {
++                s.toggle_settings(tx);
++                s.close_mobile_sidebar(tx);
++            })
+     };
+     // No active count on the Automations sidebar item (`packages/app/src/shell/titlebar/titlebar.tsx:535`, `opencode#67187`).
+     let automations = || {
+         action_row(p, "vertical-tabs-automations", &crate::automations::CLOCK, t!("automations.title"), vec![], automations_open)
+             .matched(super::titlebar::NAV_AUTOMATIONS).matched_crop().motion(GLIDE)
+-            .on_press(|s: &mut App, tx: &mut Tx| crate::automations::toggle(s, tx))
++            .on_press(|s: &mut App, tx: &mut Tx| {
++                crate::automations::toggle(s, tx);
++                s.close_mobile_sidebar(tx);
++            })
+     };
+     let mut out = Vec::with_capacity(4);
+     if nav_proto {
+@@ -717,7 +810,7 @@ pub(super) fn resize_handle(s: &App, w: f32) -> El {
+ /// The sidebar toggle (`SidebarToggle`, ghost-muted large): the open glyph or the closed one,
+ /// with the unread badge while the closed sidebar hides an unread tab. A press docks or closes
+ /// the sidebar; resting on it never peeks.
+-pub(super) fn toggle_button(s: &App, p: &Pal, open: bool) -> El {
++pub(crate) fn toggle_button(s: &App, p: &Pal, open: bool) -> El {
+     let current = s.current_tab();
+     let unread = !open && s.tabs.iter().any(|t| s.tab_visible(t) && Some(t.uid()) != current && matches!(s.tab_status_of(t), Some(TabStatus::Unread | TabStatus::Failed)));
+     let mut b = el()
+@@ -748,6 +841,11 @@ pub(super) fn toggle_button(s: &App, p: &Pal, open: bool) -> El {
+ /// One toggle that reads as the header's and the collapsed one: it rides the sidebar's edge
+ /// to the collapsed spot past the traffic lights while its glyph turns (`sidebar-toggle.tsx`).
+ pub(super) fn sidebar_toggle(s: &App, p: &Pal, open: bool, w: f32) -> El {
++    if s.narrow() {
++        // The mobile edge layer owns the single phone drawer trigger. Never mount the desktop
++        // toggle inside the mobile drawer or above the narrow session panel as a second button.
++        return el();
++    }
+     let drag = *s.gestures.sidebar_drag;
+     let mut toggle = if open && let Resize::Dragging(from) = drag {
+         let (x, y) = chrome().toggle_at(open, from);
+@@ -764,8 +862,14 @@ pub(super) fn sidebar_toggle(s: &App, p: &Pal, open: bool, w: f32) -> El {
+     toggle
+ }
+ 
+-/// Room the session header keeps for the collapsed toggle.
+-pub(crate) fn collapsed_slot(s: &App) -> El {
++/// Room the session header keeps for the collapsed toggle, or the in-flow drawer trigger on phones.
++pub(crate) fn collapsed_slot(s: &App, p: &Pal) -> El {
++    if s.narrow() {
++        if s.shows_sidebar() {
++            return row().key("toggle-space").h(28.0).pr(6.0).center_y().child(toggle_button(s, p, s.mobile_sidebar_open()));
++        }
++        return el().key("toggle-space").w(0.0).h(28.0);
++    }
+     // Only read `sidebar_open` when the header actually reserves space for the toggle
+     // (macOS/Linux without a titlebar row). On Windows the toggle sits in the titlebar row, so
+     // skipping the tracked read keeps `session-header` and `timeline-fade` cached across toggles.
+diff --git a/apps/desktop/src/surfaces/automations/view.rs b/apps/desktop/src/surfaces/automations/view.rs
+index 752923bb..54895a9e 100644
+--- a/apps/desktop/src/surfaces/automations/view.rs
++++ b/apps/desktop/src/surfaces/automations/view.rs
+@@ -139,7 +139,7 @@ fn empty_header(s: &App, p: &Pal) -> El {
+         .gap(8.0)
+         .center_y()
+         .window_drag()
+-        .child(crate::view::sidebar::collapsed_slot(s))
++        .child(crate::view::sidebar::collapsed_slot(s, p))
+         .child(text(t!("automations.title")).key("automations-title").font(SIDEBAR_TITLE).color(p.text).truncate())
+ }
+ 
+@@ -154,7 +154,7 @@ fn sidebar_header(s: &App, p: &Pal, has_draft: bool, show_toggle: bool) -> El {
+         .pr(4.0)
+         .center_y()
+         .window_drag()
+-        .children(show_toggle.then(|| crate::view::sidebar::collapsed_slot(s)))
++        .children(show_toggle.then(|| crate::view::sidebar::collapsed_slot(s, p)))
+         .child(text(t!("automations.title")).key("automations-title").font(SIDEBAR_TITLE).color(p.muted).truncate())
+         .child(spacer());
+     if has_draft {
+diff --git a/apps/desktop/src/surfaces/terminal/mod.rs b/apps/desktop/src/surfaces/terminal/mod.rs
+index 73de7021..6bad59fb 100644
+--- a/apps/desktop/src/surfaces/terminal/mod.rs
++++ b/apps/desktop/src/surfaces/terminal/mod.rs
+@@ -282,7 +282,15 @@ impl TerminalSurfaceHost for App {
+ 
+     fn focused_pane_shown_tab(&self) -> Option<String> {
+         let pane = self.kernel.slots.get(&crate::panels::SIDE).active_pane_focus;
+-        let visible = if pane == SessionPane::Bottom { self.bottom_open() } else { self.side_open() };
++        // `side_open()` is deliberately false while the narrow Terminal view replaces the
++        // desktop side region. The terminal is nevertheless visible and must receive IME/keys.
++        let visible = if self.narrow() {
++            self.narrow_view() == "terminal:main"
++        } else if pane == SessionPane::Bottom {
++            self.bottom_open()
++        } else {
++            self.side_open()
++        };
+         visible.then(|| self.pane_shown_tab(pane)).flatten()
+     }
+ 
+diff --git a/crates/opencode-ui/src/sheet.rs b/crates/opencode-ui/src/sheet.rs
+index db6bd16d..1e8967cf 100644
+--- a/crates/opencode-ui/src/sheet.rs
++++ b/crates/opencode-ui/src/sheet.rs
+@@ -48,7 +48,7 @@ pub fn draggable_sheet<S: 'static>(p: &Pal, key: &str, leaving: bool, travel: f3
+         .max_h((win_h * 0.75).min(win_h - 16.0) + bottom)
+         .pl(12.0 + left)
+         .pr(12.0 + right)
+-        .pb(12.0 + bottom)
++        .pb(if crate::style::touch_controls() { 20.0 } else { 12.0 } + bottom)
+         .corners([16.0, 16.0, 0.0, 0.0])
+         .fill(p.bg_deep)
+         .elevate(p.overlay)
+diff --git a/features/composer-input/Cargo.toml b/features/composer-input/Cargo.toml
+index 131d5a7f..51bcdd6f 100644
+--- a/features/composer-input/Cargo.toml
++++ b/features/composer-input/Cargo.toml
+@@ -21,5 +21,8 @@ rune-theme-opencode.workspace = true
+ serde_json.workspace = true
+ session-view = { path = "../../crates/session-view" }
+ 
++[target.'cfg(target_arch = "wasm32")'.dependencies]
++wasm-bindgen-futures = "0.4"
++
+ [lints]
+ workspace = true
+diff --git a/features/composer-input/src/attachments/mod.rs b/features/composer-input/src/attachments/mod.rs
+index 9671ecb1..3724596a 100644
+--- a/features/composer-input/src/attachments/mod.rs
++++ b/features/composer-input/src/attachments/mod.rs
+@@ -235,6 +235,13 @@ impl<C> Attach<C> {
+ pub enum Copied {
+     Progress(Attempt, u64),
+     Done(Attempt, Result<PathAttachment, Option<Failed>>),
++    /// A browser document read finishes before its byte-backed upload starts.
++    HandleRead {
++        server: Server,
++        name: String,
++        mime: String,
++        result: Result<Vec<u8>, String>,
++    },
+ }
+ 
+ /// An upload that didn't reach the server, and why.
+@@ -295,12 +302,16 @@ pub fn pick_attachment_options(host: &dyn AttachmentsHost) -> rune::FileDialogOp
+ }
+ 
+ /// Handles the result of the system file picker opened by [`pick_attachment`].
+-pub fn handle_picked_attachment(host: &mut dyn AttachmentsHost, result: Result<Option<PathBuf>, String>, tx: &mut Tx) {
++pub fn handle_picked_attachment(host: &mut dyn AttachmentsHost, result: Result<Option<rune::FileHandle>, String>, tx: &mut Tx) {
+     match result {
+-        Ok(Some(path)) => {
++        Ok(Some(handle)) => {
+             tx.animated();
+             tx.follow_edge();
+-            attach_path(host, &path);
++            if let Some(path) = handle.path().map(Path::to_owned) {
++                attach_path(host, &path);
++            } else {
++                transfer::attach_file_handle(host, handle);
++            }
+             if host.auto_focus_composer(tx) {
+                 host.focus_composer();
+             }
+@@ -310,10 +321,11 @@ pub fn handle_picked_attachment(host: &mut dyn AttachmentsHost, result: Result<O
+     }
+ }
+ 
+-/// ⌘U and the + menu's first item: the system's file picker, then the file.
++/// ⌘U and the + menu's first item: the system's file picker, then the file. Handle-based picking
++/// uses the browser file input on web and a document provider on Android instead of requiring paths.
+ pub fn pick_attachment<H: AttachmentsHost + 'static>(host: &mut H, tx: &mut Tx) {
+     let options = pick_attachment_options(host);
+-    tx.open_file(options, |s: &mut H, result, tx: &mut Tx| {
++    tx.pick_file(options, |s: &mut H, result, tx: &mut Tx| {
+         handle_picked_attachment(s, result.map_err(|e| e.to_string()), tx);
+     });
+ }
+diff --git a/features/composer-input/src/attachments/transfer.rs b/features/composer-input/src/attachments/transfer.rs
+index 4f7cc326..bfee2d12 100644
+--- a/features/composer-input/src/attachments/transfer.rs
++++ b/features/composer-input/src/attachments/transfer.rs
+@@ -4,13 +4,13 @@ use std::path::{Path, PathBuf};
+ use std::sync::Arc;
+ use std::sync::atomic::{AtomicBool, Ordering};
+ 
+-use opencode_kit::client::{PathAttachment, UploadError};
++use opencode_kit::client::{PathAttachment, Server, UploadError};
+ use rune::Tx;
+ use rune::machine::Effects;
+ 
+ use super::{
+-    AttachmentsHost, Copied, Failed, MAX_BYTES, from_path, head, mime_for, name_of, native_mime_for,
+-    uploads,
++    AttachmentsHost, Copied, Failed, MAX_BYTES, from_path, head, mime_for, name_of, native_mime,
++    native_mime_for, uploads,
+ };
+ 
+ /// How often a moving body's progress reaches the window.
+@@ -104,10 +104,67 @@ pub fn attach_path(host: &mut dyn AttachmentsHost, path: &Path) {
+         );
+         return;
+     };
++    let path = path.to_owned();
++    upload_attachment(host, server, name, mime, size as u64, move || {
++        std::fs::File::open(path).map(|file| Box::new(file) as Box<dyn std::io::Read + Send>)
++    });
++}
++
++/// Uploads a pathless browser/Android document handle. The platform picker owns access to the
++/// document, so no local path or app-cache copy is needed.
++pub(super) fn attach_file_handle(host: &mut dyn AttachmentsHost, handle: rune::FileHandle) {
++    let name = handle.name().to_owned();
++    let mime = native_mime(Path::new(&name))
++        .map(str::to_owned)
++        .or_else(|| handle.mime().map(str::to_owned))
++        .unwrap_or_else(|| "application/octet-stream".to_owned());
++    let Some(server) = host.live_server() else {
++        host.toast_fail(
++            opencode_i18n::t!("rune.attach.failed").into(),
++            format!("{name}: {}", opencode_i18n::t!("common.requestFailed")),
++        );
++        return;
++    };
++    #[cfg(target_arch = "wasm32")]
++    {
++        let (out, wake) = {
++            let a = host.attach_mut();
++            (a.runner.uploads_tx.clone(), a.store.waker.clone())
++        };
++        // Browser Files require their async API outside JSPI task work. The byte-backed upload
++        // starts when poll_uploads receives this answer on the next application frame.
++        wasm_bindgen_futures::spawn_local(async move {
++            let result = handle.read().await.map_err(|e| e.to_string());
++            out.send(Copied::HandleRead { server, name, mime, result }).ok();
++            if let Some(w) = &wake {
++                w();
++            }
++        });
++    }
++    #[cfg(not(target_arch = "wasm32"))]
++    {
++        let Some(size) = handle.size() else {
++            host.toast_fail(
++                opencode_i18n::t!("rune.attach.failed").into(),
++                format!("{name}: {}", opencode_i18n::t!("common.requestFailed")),
++            );
++            return;
++        };
++        upload_attachment(host, server, name, mime, size, move || handle.reader());
++    }
++}
++
++fn upload_attachment(
++    host: &mut dyn AttachmentsHost,
++    server: Server,
++    name: String,
++    mime: String,
++    size: u64,
++    open: impl FnOnce() -> std::io::Result<Box<dyn std::io::Read + Send>> + Send + 'static,
++) {
+     // Each upload is its own (`attachments.ts:132`, a fresh id), so the same file twice
+     // copies twice and lands once (`add_path` keeps one per path).
+     let id = opencode_kit::client::message_id();
+-    let size = size as u64;
+     let attempt = {
+         let a = host.attach_mut();
+         uploads::step(
+@@ -134,7 +191,6 @@ pub fn attach_path(host: &mut dyn AttachmentsHost, path: &Path) {
+         a.runner.runs.insert(attempt, (stop.clone(), draft));
+         (a.runner.uploads_tx.clone(), a.store.waker.clone())
+     };
+-    let path = path.to_owned();
+     rune::task::spawn("attachment-upload", move || {
+         let woke = || {
+             if let Some(w) = &wake {
+@@ -152,9 +208,9 @@ pub fn attach_path(host: &mut dyn AttachmentsHost, path: &Path) {
+             }
+             !stop.load(Ordering::Relaxed)
+         };
+-        let copied = std::fs::File::open(&path)
++        let copied = open()
+             .map_err(|e| UploadError::failed(format!("{name}: {e}")))
+-            .and_then(|mut file| server.upload(&directory, &name, &mut file, size, &mut sent));
++            .and_then(|mut file| server.upload(&directory, &name, file.as_mut(), size, &mut sent));
+         let done = match copied {
+             Ok(at) => Ok(PathAttachment { name, mime, path: at, mentions: Vec::new() }),
+             Err(UploadError::Aborted) => Err(None),
+@@ -194,6 +250,22 @@ pub fn poll_uploads(host: &mut dyn AttachmentsHost, tx: &mut Tx) -> bool {
+                 };
+                 (event, Some(done))
+             }
++            Copied::HandleRead { server, name, mime, result } => {
++                match result {
++                    Ok(bytes) => {
++                        let size = bytes.len() as u64;
++                        upload_attachment(host, server, name, mime, size, move || {
++                            Ok(Box::new(std::io::Cursor::new(bytes)) as Box<dyn std::io::Read + Send>)
++                        });
++                    }
++                    Err(error) => host.toast_fail(
++                        opencode_i18n::t!("rune.attach.failed").into(),
++                        format!("{name}: {}", opencode_ui::toast::plain(&error)),
++                    ),
++                }
++                changed = true;
++                continue;
++            }
+         };
+         let (effects, step_changed) = {
+             let a = host.attach_mut();
+diff --git a/features/narrow/src/host.rs b/features/narrow/src/host.rs
+index 989aa7be..bf0bee9d 100644
+--- a/features/narrow/src/host.rs
++++ b/features/narrow/src/host.rs
+@@ -118,6 +118,15 @@ pub trait NarrowHost: opencode_kernel::AppEnv {
+     fn mobile_sidebar_open(&self) -> bool {
+         false
+     }
++    /// Renders the mobile sidebar toggle trigger when the current layout shows a sidebar.
++    fn sidebar_toggle(&self, p: &Pal) -> Option<El> {
++        let _ = p;
++        None
++    }
++    /// Whether a dialog, popup, or sheet is currently blocking edge gestures and drawers.
++    fn overlay_blocking(&self) -> bool {
++        false
++    }
+     /// Opens the desktop sidebar as the narrow window's left overlay.
+     fn open_mobile_sidebar(&mut self, tx: &mut Tx) {
+         let _ = tx;
+diff --git a/features/narrow/src/lib.rs b/features/narrow/src/lib.rs
+index 8650ad2e..5a101a99 100644
+--- a/features/narrow/src/lib.rs
++++ b/features/narrow/src/lib.rs
+@@ -118,7 +118,7 @@ pub fn select_narrow_view(host: &mut dyn NarrowHost, session: &str, view: &str,
+ /// A horizontal swipe that began in the shell's edge zone. The recognizer reports direction;
+ /// this handler alone decides what that means from the sidebar and narrow-view state.
+ pub fn edge_swipe(host: &mut dyn NarrowHost, event: EdgeSwipeEvent, tx: &mut Tx) {
+-    if !narrow(host) {
++    if !narrow(host) || host.settings_open() || host.overlay_blocking() {
+         host.narrow_state_mut().edge.clear();
+         return;
+     }
+@@ -186,11 +186,12 @@ pub fn place_narrow(host: &mut dyn NarrowHost, session: &str, key: &str) -> bool
+ 
+ /// The tabs drawer hears `event`.
+ pub fn tabs_drawer(host: &mut dyn NarrowHost, event: TabsEvent, tx: &mut Tx) {
+-    let effect = {
++    let (was_open, effect) = {
+         let narrow = host.narrow_state_mut();
++        let was_open = narrow.tabs.is_open();
+         let (next, effect) = narrow.tabs.step(event, &mut narrow.tab_attempts);
+         narrow.tabs = next;
+-        effect
++        (was_open, effect)
+     };
+     let now = host.clock();
+     match effect {
+@@ -200,6 +201,9 @@ pub fn tabs_drawer(host: &mut dyn NarrowHost, event: TabsEvent, tx: &mut Tx) {
+     }
+     let narrow = host.narrow_state_mut();
+     let open = narrow.tabs.is_open();
++    if !was_open && open {
++        tx.blur();
++    }
+     if !open {
+         narrow.pull.clear(tabs::SHEET);
+     }
+@@ -213,8 +217,12 @@ pub fn more_drawer(host: &mut dyn NarrowHost, event: MoreEvent, tx: &mut Tx) {
+     }
+     let now = host.clock();
+     let narrow = host.narrow_state_mut();
++    let was_open = narrow.more.is_open();
+     narrow.more = std::mem::take(&mut narrow.more).step(event);
+     let open = narrow.more.is_open();
++    if !was_open && open {
++        tx.blur();
++    }
+     if !open {
+         narrow.pull.clear(session::MORE_SHEET);
+     }
+diff --git a/features/narrow/src/machine.rs b/features/narrow/src/machine.rs
+index ffdbbe91..bc748fd6 100644
+--- a/features/narrow/src/machine.rs
++++ b/features/narrow/src/machine.rs
+@@ -311,7 +311,7 @@ pub enum EdgeSwipeEffect {
+ 
+ /// Horizontal travel that commits an edge swipe. Desktop has no equivalent machine; this is
+ /// the mobile shell's gesture recognizer, deliberately above Rune's own drag slop.
+-pub const EDGE_SWIPE_COMMIT: f32 = 28.0;
++pub const EDGE_SWIPE_COMMIT: f32 = 20.0;
+ 
+ impl EdgeSwipe {
+     pub fn step(self, event: EdgeSwipeEvent) -> (EdgeSwipe, Option<EdgeSwipeEffect>) {
+diff --git a/features/narrow/src/session.rs b/features/narrow/src/session.rs
+index 40a5aeac..f3021995 100644
+--- a/features/narrow/src/session.rs
++++ b/features/narrow/src/session.rs
+@@ -117,20 +117,23 @@ fn tabs<H: NarrowHost + 'static>(s: &H, p: &Pal, id: &str, shown: &str, chrome:
+                 .pin(Some(0.0), if chrome.bottom { Some(0.0) } else { None }, Some(0.0), if chrome.bottom { None } else { Some(0.0) })
+                 .h(1.0)
+                 .fill(p.border),
+-        )
+-        .child(tab::<H>(p, "narrow-view-session", t!("session.tab.session"), picked == CONVERSATION, chrome.hairline, {
++        );
++    if let Some(toggle) = s.sidebar_toggle(p) {
++        bar = bar.child(row().key("narrow-sidebar-slot").pl(8.0).pr(2.0).h_full().center_y().child(toggle));
++    }
++    bar = bar.child(tab::<H>(p, "narrow-view-session", t!("session.tab.session"), picked == CONVERSATION, chrome.hairline, chrome.bottom, {
+             let id = id.to_owned();
+             move |s: &mut H, tx: &mut Tx| crate::select_narrow_view(s, &id, CONVERSATION, tx)
+         }));
+     for v in all.iter().filter(|v| v.kind == Kind::Tab) {
+         let (id, view) = (id.to_owned(), v.id.clone());
+-        bar = bar.child(tab::<H>(p, &format!("narrow-view-{}", v.id), &v.title, picked == v.id, chrome.hairline, move |s: &mut H, tx: &mut Tx| {
++        bar = bar.child(tab::<H>(p, &format!("narrow-view-{}", v.id), &v.title, picked == v.id, chrome.hairline, chrome.bottom, move |s: &mut H, tx: &mut Tx| {
+             enter(s, &id, &view, tx)
+         }));
+     }
+     if all.iter().any(|v| v.kind != Kind::Tab) {
+         bar = bar.child(
+-            tab::<H>(p, "narrow-view-more", t!("session.tab.more"), picked == "more", chrome.hairline, |s: &mut H, tx: &mut Tx| {
++            tab::<H>(p, "narrow-view-more", t!("session.tab.more"), picked == "more", chrome.hairline, chrome.bottom, |s: &mut H, tx: &mut Tx| {
+                 crate::more_drawer(s, MoreEvent::Open, tx)
+             })
+             .expanded(more_open),
+@@ -139,8 +142,8 @@ fn tabs<H: NarrowHost + 'static>(s: &H, p: &Pal, id: &str, shown: &str, chrome:
+     bar
+ }
+ 
+-fn tab<H: NarrowHost + 'static>(p: &Pal, key: &str, label: &str, selected: bool, hairline: f32, press: impl Fn(&mut H, &mut Tx) + 'static) -> El {
+-    row()
++fn tab<H: NarrowHost + 'static>(p: &Pal, key: &str, label: &str, selected: bool, hairline: f32, bottom: bool, press: impl Fn(&mut H, &mut Tx) + 'static) -> El {
++    let mut b = row()
+         .key(key.to_owned())
+         .role("tab")
+         .label(label.to_owned())
+@@ -150,13 +153,14 @@ fn tab<H: NarrowHost + 'static>(p: &Pal, key: &str, label: &str, selected: bool,
+         .shrink()
+         .min_w(0.0)
+         .h_full()
+-        .padding(6.0)
+-        // `border-bottom: 1px` (`text-faint` when picked) takes its device pixel of the height.
+-        .pb(6.0 + hairline)
+-        .center()
++        .padding(6.0);
++    // `border-bottom: 1px` (`border-top` in Bottom navigation) takes its device pixel of the height.
++    b = if bottom { b.pt(6.0 + hairline) } else { b.pb(6.0 + hairline) };
++    let sides = if bottom { [1.0, 0.0, 0.0, 0.0] } else { [0.0, 0.0, 1.0, 0.0] };
++    b.center()
+         .hover_group()
+         .on_press(press)
+-        .border_sides([0.0, 0.0, 1.0, 0.0], if selected { p.faint } else { rune::Color::TRANSPARENT })
++        .border_sides(sides, if selected { p.faint } else { rune::Color::TRANSPARENT })
+         .child(text(label.to_owned()).font(TAB).color(if selected { p.text } else { p.muted }).group_color(p.text).truncate())
+ }
+ 
+diff --git a/features/projects/src/remote_picker/mod.rs b/features/projects/src/remote_picker/mod.rs
+index bd9d0296..9a8a6059 100644
+--- a/features/projects/src/remote_picker/mod.rs
++++ b/features/projects/src/remote_picker/mod.rs
+@@ -168,11 +168,16 @@ pub fn pick(host: &mut dyn ProjectsHost, server: &ServerKey, title: String, tx:
+ pub fn pick_settling(host: &mut dyn ProjectsHost, server: &ServerKey, title: String, tx: &mut Tx, on_pick: OnPick, on_cancel: Option<OnCancel>) {
+     let entry = host.listed_servers().into_iter().find(|e| e.key() == *server);
+     let own = host.own_server_base();
++    // Browsers have no local filesystem paths, and Android uses SAF document handles rather
++    // than path dialogs. In both cases the server's own directory browser is the only picker
++    // that can return a usable project path, including for the loopback/sidecar server.
++    let native_paths = !cfg!(target_arch = "wasm32") && !cfg!(target_os = "android");
+     let local = !host.is_live()
+-        || entry.as_ref().map_or_else(
+-            || server.is_sidecar() && own.as_deref().is_none_or(|url| url.is_empty() || opencode_kit::servers::loopback_origin(url).is_some()),
+-            |e| e.conn.local(own.as_deref()),
+-        );
++        || (native_paths
++            && entry.as_ref().map_or_else(
++                || server.is_sidecar() && own.as_deref().is_none_or(|url| url.is_empty() || opencode_kit::servers::loopback_origin(url).is_some()),
++                |e| e.conn.local(own.as_deref()),
++            ));
+     tx.instant();
+     if local {
+         let options = FileDialogOptions { title, ..Default::default() };
+diff --git a/features/projects/src/remote_picker/view.rs b/features/projects/src/remote_picker/view.rs
+index 791942bc..0cda461c 100644
+--- a/features/projects/src/remote_picker/view.rs
++++ b/features/projects/src/remote_picker/view.rs
+@@ -26,6 +26,7 @@ const INDENT: f32 = 16.0;
+ pub fn view<H: ProjectsHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> Vec<El> {
+     let host: &dyn ProjectsHost = s;
+     let Some(o) = host.remote_picker().open() else { return Vec::new() };
++    let win = dialog_window(cx, host.zoom());
+     let k = &kit(p);
+     let titles = header_titles(o, p);
+     let close = close_button_shell(p).on_press(|s: &mut H, tx: &mut Tx| super::close(s, tx));
+@@ -60,16 +61,17 @@ pub fn view<H: ProjectsHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> Vec<El> {
+     }
+     let path = row().key("directory-picker-path").w_full().gap(8.0).center_y().child(input);
+ 
+-    let mut body = col().key("directory-picker-body").w_full().grow(1.0).min_h(0.0).gap(12.0).pt(14.0).px(16.0).child(path);
++    let mut body = col().key("directory-picker-body").w_full().grow(1.0).shrink().min_h(0.0).gap(12.0).pt(14.0).px(16.0).child(path);
+     if !o.recent.is_empty() {
+-        let mut chips = row().key("directory-picker-recent-list").w_full().gap(8.0).wrap();
++        let chip_max_w = if win[0] < 540.0 { (win[0] - 88.0).clamp(140.0, 214.0) } else { 214.0 };
++        let mut chips = row().key("directory-picker-recent-list").w_full().gap(8.0).flex_wrap();
+         for proj in o.recent.iter().take(3) {
+             let to = proj.directory.clone();
+             let name = proj.name.clone();
+             let full = super::display(&proj.directory, &o.home);
+             let avatar = host.project_badge(p, Some(proj), &proj.name);
+             let chip = button(name.clone(), ButtonVariant::Neutral)
+-                .label_with(move |font, color| row().gap(6.0).center_y().max_w(214.0).child(avatar).child(text(name).font(font).color(color).truncate().shrink().min_w(0.0)))
++                .label_with(move |font, color| row().gap(6.0).center_y().max_w(chip_max_w).child(avatar).child(text(name).font(font).color(color).truncate().shrink().min_w(0.0)))
+                 .help(full)
+                 .on_press(move |s: &mut H, tx: &mut Tx| super::navigate(s, to.clone(), tx))
+                 .build(k)
+@@ -111,7 +113,8 @@ pub fn view<H: ProjectsHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> Vec<El> {
+         body = body.child(nav);
+     }
+ 
+-    body = body.child(browser::<H>(o, p));
++    let browser_h = (win[1] - if o.recent.is_empty() { 260.0 } else { 330.0 }).clamp(88.0, 280.0);
++    body = body.child(browser::<H>(o, p, browser_h));
+     let picked = o.tree.result().is_some() || !o.input.text.trim().is_empty();
+     let cancel = button(t!("common.cancel"), ButtonVariant::Neutral).on_press(|s: &mut H, tx: &mut Tx| super::close(s, tx));
+     let cancel = cancel.build(k).key("directory-picker-cancel").focus_default(p);
+@@ -131,6 +134,8 @@ pub fn view<H: ProjectsHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> Vec<El> {
+         .child(
+             col()
+                 .w_full()
++                .shrink()
++                .min_h(0.0)
+                 .clip_rounded(12.0)
+                 .child(header)
+                 // `divider-v2`: a 1 point rule drawn at half its height (`scaleY(0.5)`).
+@@ -139,7 +144,7 @@ pub fn view<H: ProjectsHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> Vec<El> {
+                 .child(footer),
+         );
+     let card = col().key("directory-picker").role("dialog").label(o.title.clone()).modal_tx(true, |s: &mut H, tx: &mut Tx| super::dismiss(s, tx)).child(card);
+-    sized_modal("directory-picker-modal", p, DialogSize::Large, Fit::Content, dialog_window(cx, host.zoom()), card)
++    sized_modal("directory-picker-modal", p, DialogSize::Large, Fit::Content, win, card)
+ }
+ 
+ fn header_titles(o: &Open, p: &Pal) -> El {
+@@ -208,8 +213,8 @@ fn selection_label(o: &Open, p: &Pal) -> El {
+ /// `directory-picker-browser`: 280 tall, 6 in, a 0.5 pt border (a whole device pixel that
+ /// takes its room, as a CSS border does), 6 pt corners on bg-base; the root's folders as a
+ /// tree, or Loading, or why it can't be read.
+-fn browser<H: ProjectsHost + 'static>(o: &Open, p: &Pal) -> El {
+-    let frame = col().key("directory-picker-browser").w_full().h(280.0).shrink().min_h(0.0).padding(6.0).radius(6.0);
++fn browser<H: ProjectsHost + 'static>(o: &Open, p: &Pal, browser_h: f32) -> El {
++    let frame = col().key("directory-picker-browser").w_full().h(browser_h).shrink().min_h(0.0).padding(6.0).radius(6.0);
+     let frame = frame.fill(p.bg_base).border(0.5, p.border).border_layout();
+     let state = |words: &str| frame.clone().center().child(text(words.to_owned()).font(UI).color(p.muted));
+     let Tree::Browsing(b) = &o.tree else {
+diff --git a/features/settings/src/mode_card.rs b/features/settings/src/mode_card.rs
+index 84514853..6aea4ae9 100644
+--- a/features/settings/src/mode_card.rs
++++ b/features/settings/src/mode_card.rs
+@@ -131,10 +131,10 @@ pub(crate) fn group(key: &'static str, label: &'static str) -> El {
+ 
+ /// Settings › General › Interface layout (`TabLayoutSetting`): three 120 pt radio cards.
+ pub(crate) fn interface_control<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
+-    let current = if s.narrow() && s.tab_layout() == TabLayout::Horizontal { TabLayout::Vertical } else { s.tab_layout() };
++    let current = s.tab_layout();
+     let g = group("interface-mode", t!("settings.general.row.interfaceMode.title"));
+     let g = if crate::rows_wrap() { g.w_full().max_w(3.0 * 120.0 + 2.0 * GAP) } else { g };
+-    TabLayout::ALL.into_iter().filter(|layout| !s.narrow() || *layout != TabLayout::Horizontal).fold(g, |r, layout| {
++    TabLayout::ALL.into_iter().fold(g, |r, layout| {
+         let (key, sketch) = match layout {
+             TabLayout::Horizontal => ("interface-mode-top", Sketch::Top),
+             TabLayout::Vertical => ("interface-mode-side", Sketch::Side),
+diff --git a/features/settings/src/pages/mod.rs b/features/settings/src/pages/mod.rs
+index 3fe61867..38ca4adb 100644
+--- a/features/settings/src/pages/mod.rs
++++ b/features/settings/src/pages/mod.rs
+@@ -273,20 +273,27 @@ pub fn header(p: &Pal, title: &str, description: &str) -> El {
+ 
+ /// [`header`] with the page's actions at its end, on the title's line.
+ pub fn header_with(p: &Pal, title: &str, description: &str, actions: Option<El>) -> El {
++    let copy = col()
++        .grow(1.0)
++        .shrink()
++        .min_w(0.0)
++        .gap(4.0)
++        .child(text(title.to_owned()).font(TITLE).color(p.text))
++        // `SettingsLayout` draws no description line for a page without one (a plugin's).
++        .children((!description.is_empty()).then(|| text(description.to_owned()).font(DESCRIPTION).color(p.muted).w_full().wrap()));
++    if crate::rows_wrap() {
++        return col()
++            .key("settings-tab-header")
++            .w_full()
++            .gap(12.0)
++            .child(copy.w_full())
++            .children(actions.map(|a| row().key("settings-tab-header-actions").w_full().min_h(28.0).gap(8.0).center_y().flex_wrap().child(a)));
++    }
+     row()
+         .key("settings-tab-header")
+         .w_full()
+         .gap(16.0)
+-        .child(
+-            col()
+-                .grow(1.0)
+-                .shrink()
+-                .min_w(0.0)
+-                .gap(4.0)
+-                .child(text(title.to_owned()).font(TITLE).color(p.text))
+-                // `SettingsLayout` draws no description line for a page without one (a plugin's).
+-                .children((!description.is_empty()).then(|| text(description.to_owned()).font(DESCRIPTION).color(p.muted).w_full().wrap())),
+-        )
++        .child(copy)
+         .children(actions.map(|a| row().key("settings-tab-header-actions").h(20.0).gap(8.0).center_y().self_start().child(a)))
+ }
+ 
+@@ -332,10 +339,11 @@ pub fn page(p: &Pal, key: &str, header: El, body: El) -> El {
+ 
+ /// [`page`]; `sectioned` gives the body Desktop's `settings-tab-body--sectioned` 32 pt top.
+ pub fn page_with(p: &Pal, key: &str, header: El, body: El, sectioned: bool) -> El {
++    let fade_h = if crate::compact() { 12.0 } else { 24.0 };
+     let fade = el()
+         .key("settings-tab-header-fade")
+-        .pin(Some(0.0), None, Some(0.0), Some(-24.0))
+-        .h(24.0)
++        .pin(Some(0.0), None, Some(0.0), Some(-fade_h))
++        .h(fade_h)
+         .gradient(p.bg_base, p.bg_base.alpha(0.0));
+     col()
+         .key(key.to_owned())
+@@ -346,8 +354,10 @@ pub fn page_with(p: &Pal, key: &str, header: El, body: El, sectioned: bool) -> E
+                 .key("settings-tab-header-band")
+                 .w_full()
+                 .pt(if crate::compact() { 12.0 } else { 48.0 })
++                .pb(if crate::compact() { 8.0 } else { 0.0 })
+                 .fill(p.bg_base)
+                 .sticky_top(0.0)
++                .paint_order(1)
+                 .child(header)
+                 .child(fade),
+         )
+diff --git a/features/settings/src/pages/models.rs b/features/settings/src/pages/models.rs
+index 6065374c..4790e76d 100644
+--- a/features/settings/src/pages/models.rs
++++ b/features/settings/src/pages/models.rs
+@@ -427,14 +427,14 @@ fn console_section<H: SettingsHost + PopupHost + 'static>(
+         }
+         let mut rail = el()
+             .key("settings-models-console-rail")
+-            .pin(Some(-4.0), Some(0.0), None, Some(0.0))
++            .pin(Some(10.0), Some(0.0), None, Some(0.0))
+             .w(20.0)
+             .hover_group()
+             .child(el().pin(Some(4.0), Some(0.0), None, Some(0.0)).w(1.0).fill(p.border).group_opacity(0.5, 1.0));
+         if !searching {
+             rail = rail.on_press(|s: &mut H, tx: &mut Tx| toggle_provider_fold(s, CONSOLE_GROUP_KEY, tx));
+         }
+-        section = section.child(col().key("settings-models-console-groups").ml(14.0).pl(16.0).child(rail).child(cards));
++        section = section.child(col().key("settings-models-console-groups").w_full().pl(30.0).child(rail).child(cards));
+     }
+     section
+ }
+diff --git a/features/settings/src/pages/projects.rs b/features/settings/src/pages/projects.rs
+index 73cc55ed..bc916ad5 100644
+--- a/features/settings/src/pages/projects.rs
++++ b/features/settings/src/pages/projects.rs
+@@ -79,7 +79,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
+     let add = (!(used.is_empty() && others.is_empty()))
+         .then(|| ghost_button::<H>(p, "settings-add-project", t!("home.project.add"), Some(&ic::PLUS), true, true, open_add_project));
+     let actions = match (add, super::servers::switcher(s, p)) {
+-        (Some(a), Some(sw)) => Some(row().gap(8.0).center_y().child(a).child(sw)),
++        (Some(a), Some(sw)) => Some(row().gap(8.0).center_y().flex_wrap().child(a).child(sw)),
+         (a, sw) => a.or(sw),
+     };
+     let mut head = col().w_full().gap(24.0).child(header_with(p, t!("settings.projects.title"), t!("settings.projects.description"), actions));
+diff --git a/features/settings/src/pages/providers.rs b/features/settings/src/pages/providers.rs
+index f43cd771..494ee6b9 100644
+--- a/features/settings/src/pages/providers.rs
++++ b/features/settings/src/pages/providers.rs
+@@ -355,14 +355,15 @@ fn console_row<H: SettingsHost + PopupHost + 'static>(
+                 .child(badge(p, &cg.workspace)),
+         )
+         .children(toggle);
+-    let lead = row()
+-        .grow(1.0)
++    let wrap = crate::rows_wrap();
++    let mut lead = row()
+         .shrink()
+         .min_w(0.0)
+         .gap(8.0)
+         .center_y()
+         .child(widgets::provider_mark("opencode", if p.dark { Color::WHITE } else { Color::BLACK }))
+         .child(summary);
++    lead = if wrap { lead.w_full() } else { lead.grow(1.0) };
+     let accounts = integration.map(Integration::accounts).unwrap_or_default();
+     let id = pi.integration.clone().unwrap_or_else(|| pi.id.clone());
+     let trailing = if !accounts.is_empty() {
+@@ -373,18 +374,25 @@ fn console_row<H: SettingsHost + PopupHost + 'static>(
+             .on_press(move |s: &mut H, tx: &mut Tx| ask_disconnect_provider(s, &id_owned, display, tx))
+             .build(&kit(p))
+     };
+-    let mut header = row()
+-        .key("settings-provider-console-header")
+-        .w_full()
+-        .min_h(48.0)
+-        .py(10.0)
+-        .gap(16.0)
+-        .center_y()
+-        .child(lead)
+-        .child(trailing);
+-    if crate::rows_wrap() {
+-        header = header.wrap();
+-    }
++    let header = if wrap {
++        col()
++            .key("settings-provider-console-header")
++            .w_full()
++            .py(10.0)
++            .gap(8.0)
++            .child(lead)
++            .child(row().w_full().gap(8.0).center_y().justify_end().flex_wrap().child(trailing))
++    } else {
++        row()
++            .key("settings-provider-console-header")
++            .w_full()
++            .min_h(48.0)
++            .py(10.0)
++            .gap(16.0)
++            .center_y()
++            .child(lead)
++            .child(trailing)
++    };
+     let mut block = col().key(format!("settings-provider-{}", pi.id)).w_full().child(header);
+     if expanded {
+         let mut list = col()
+@@ -428,22 +436,25 @@ fn console_row<H: SettingsHost + PopupHost + 'static>(
+ }
+ 
+ fn connected_row<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, pi: &ProviderRow, integration: Option<&Integration>) -> El {
+-    let lead = row()
+-        .grow(1.0)
++    let wrap = crate::rows_wrap();
++    let mut name_row = row()
++        .gap(8.0)
++        .shrink()
++        .min_w(0.0)
++        .center_y()
++        .child(text(pi.name.clone()).font(NAME).color(p.text).truncate().help_when_truncated(pi.name.clone()).help_above())
++        .child(badge(p, source(integration)));
++    if wrap {
++        name_row = name_row.flex_wrap();
++    }
++    let mut lead = row()
+         .shrink()
+         .min_w(0.0)
+         .gap(8.0)
+         .center_y()
+         .child(widgets::provider_mark(&pi.id, if p.dark { Color::WHITE } else { Color::BLACK }))
+-        .child(
+-            row()
+-                .gap(8.0)
+-                .shrink()
+-                .min_w(0.0)
+-                .center_y()
+-                .child(text(pi.name.clone()).font(NAME).color(p.text).truncate().help_when_truncated(pi.name.clone()).help_above())
+-                .child(badge(p, source(integration))),
+-        );
++        .child(name_row);
++    lead = if wrap { lead.w_full() } else { lead.grow(1.0) };
+     let accounts = integration.map(Integration::accounts).unwrap_or_default();
+     let can_disconnect = integration.is_some_and(|i| i.connections.iter().any(|c| c.credential));
+     let id = pi.integration.clone().unwrap_or_else(|| pi.id.clone());
+@@ -467,6 +478,11 @@ fn connected_row<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, pi: &Pro
+         button(t!("common.disconnect"), ButtonVariant::GhostMuted)
+             .on_press(move |s: &mut H, tx: &mut Tx| ask_disconnect_provider(s, &id, &name, tx))
+             .build(&kit(p))
++    } else if wrap {
++        text(t!("settings.providers.connected.environmentDescription"))
++            .key("settings-provider-env-hint")
++            .font(super::NAME_REGULAR)
++            .color(p.muted)
+     } else {
+         text(t!("settings.providers.connected.environmentDescription"))
+             .key("settings-provider-env-hint")
+@@ -476,6 +492,15 @@ fn connected_row<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, pi: &Pro
+             .group_opacity(0.0, 1.0)
+     };
+     let go_usage = (pi.id == "opencode-go").then(|| super::go_usage::trigger(s, p)).flatten();
++    if wrap {
++        return col()
++            .key(format!("settings-provider-{}", pi.id))
++            .w_full()
++            .py(10.0)
++            .gap(8.0)
++            .child(lead)
++            .child(row().w_full().gap(8.0).center_y().justify_end().flex_wrap().children(go_usage).child(trailing));
++    }
+     row()
+         .key(format!("settings-provider-{}", pi.id))
+         .w_full()
+diff --git a/features/settings/src/shell.rs b/features/settings/src/shell.rs
+index 835f0dbb..b0ed266c 100644
+--- a/features/settings/src/shell.rs
++++ b/features/settings/src/shell.rs
+@@ -97,7 +97,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
+             field
+         };
+         let body = if mobile_root {
+-            screen(row().w_full().px(inset).child(row().w_full().justify_center().child(narrow_root(s, p, height))))
++            screen(row().w_full().px(14.0).child(row().w_full().justify_center().child(narrow_root(s, p, height))))
+         } else {
+             screen(row().w_full().px(inset).child(row().w_full().child(col().key("settings-content").w_full().min_w(0.0).child(content))))
+         };
+@@ -109,7 +109,23 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
+             .min_h(0.0)
+             .on_key_preview(|s: &mut H, ev, tx| pages::shortcuts::preview_key(s, ev, tx))
+             .child(narrow_bar(s, p, inset, mobile_root))
+-            .children((!mobile_root).then(|| col().key("settings-sidebar").w_full().px(inset).py(8.0).child(field)))
++            .children((!mobile_root).then(|| {
++                col()
++                    .key("settings-sidebar")
++                    .w_full()
++                    .px(inset)
++                    .py(8.0)
++                    .child(
++                        col()
++                            .w_full()
++                            .radius(10.0)
++                            .fill(p.layer1)
++                            .box_shadow(Pal::ring_in(p.border_muted))
++                            .px(6.0)
++                            .py(4.0)
++                            .child(field),
++                    )
++            }))
+             // The page sits at the wide layout's path (`#0/#0/settings-content`), so a control keeps
+             // keyboard focus while a layout switch or zoom moves the screen across 800.
+             .child(body);
+@@ -412,29 +428,47 @@ fn back_button<H: SettingsHost + 'static>(p: &Pal, project: bool) -> El {
+         .child(text(words).font(BACK).color(p.muted).group_color(p.text))
+ }
+ 
+-/// The narrow root list: Settings' pages as full-width rows, grouped as the wide rail groups
+-/// them. Search stays at its top and replaces the rows while it has a query.
++/// The narrow root list: Settings' pages as grouped rounded cards with hairlines.
++/// Search sits in its own rounded card at the top and replaces the cards while it has a query.
+ fn narrow_root<H: SettingsHost + 'static>(s: &H, p: &Pal, height: f32) -> El {
+-    let field = col().key("settings-search-list").w_full().child(search::field(s, p, true));
+     let searching = search::active(s);
+-    let field = if searching && !s.settings_pages().find.collapsed_narrow {
+-        field.child(search::results(s, p).max_h((height - 96.0).max(120.0)))
+-    } else {
+-        field
+-    };
+-    let mut body = col().key("settings-mobile-root").w_full().max_w(640.0).pt(10.0).pb(24.0).gap(16.0).child(field);
++    let search_card = col()
++        .w_full()
++        .radius(12.0)
++        .fill(p.layer1)
++        .box_shadow(Pal::ring_in(p.border_muted))
++        .px(8.0)
++        .py(6.0)
++        .child(search::field(s, p, true));
++    let mut field = col().key("settings-search-list").w_full().gap(8.0).child(search_card);
++    if searching && !s.settings_pages().find.collapsed_narrow {
++        field = field.child(search::results(s, p).max_h((height - 96.0).max(120.0)));
++    }
++    let mut body = col().key("settings-mobile-root").w_full().max_w(640.0).pt(6.0).pb(28.0).gap(14.0).child(field);
+     if searching {
+         return body;
+     }
+     for (g, group) in groups(s).into_iter().enumerate() {
+-        let rows = group.iter().fold(col().key(format!("settings-mobile-group-{g}")).w_full().gap(4.0), |c, page| c.child(root_nav_item(s, p, page)));
+-        body = body.child(rows);
++        let len = group.len();
++        let mut card = col()
++            .key(format!("settings-mobile-group-{g}"))
++            .w_full()
++            .radius(12.0)
++            .fill(p.layer1)
++            .box_shadow(Pal::ring_in(p.border_muted))
++            .clip_rounded(12.0);
++        for (i, page) in group.iter().enumerate() {
++            card = card.child(root_nav_item(s, p, page));
++            if i + 1 < len {
++                card = card.child(el().w_full().px(16.0).child(el().w_full().h(0.5).fill(p.border_muted)));
++            }
++        }
++        body = body.child(card);
+     }
+     body
+ }
+ 
+-/// A root row (`SettingsView`'s pushed page rows): 44 points high, its icon and name, then the
+-/// push chevron. Unlike the rail row, pressing the open page still pushes back to its detail.
++/// A root row inside a grouped rounded card: 50 points high, its icon and name, then chevron.
+ fn root_nav_item<H: SettingsHost + 'static>(s: &H, p: &Pal, page: &Page) -> El {
+     let label = label(s, page);
+     let to = page.clone();
+@@ -444,17 +478,17 @@ fn root_nav_item<H: SettingsHost + 'static>(s: &H, p: &Pal, page: &Page) -> El {
+         .label(label.clone())
+         .focusable(true)
+         .w_full()
+-        .h(44.0)
+-        .px(8.0)
++        .h(50.0)
++        .px(16.0)
+         .gap(12.0)
+         .center_y()
+-        .radius(8.0)
+         .focus_default(p)
+         .hover_group_focus()
+-        .hover(p.layer1)
++        .hover(p.layer2)
++        .press(p.pressed)
+         .on_press(move |s: &mut H, tx: &mut Tx| pages::open_page(s, to.clone(), tx))
+         .child(icon(glyph(s, page), 18.0).color(p.icon_muted).group_color(p.icon))
+-        .child(text(label).font(TAB).color(p.text).grow(1.0).shrink().min_w(0.0).truncate())
++        .child(text(label).font(rune::TextStyle::new(14.0, 480.0).lh(20.0)).color(p.text).grow(1.0).shrink().min_w(0.0).truncate())
+         .child(icon(&ic::CHEVRON_RIGHT, 16.0).mirror_in_rtl().color(p.icon_faint).group_color(p.icon_muted))
+ }
+ 
+@@ -481,9 +515,53 @@ fn pick_narrow_page(host: &mut dyn SettingsHost, picked: Option<&str>, tx: &mut
+ /// `.settings-mobile-nav`: Back on the bar's start and the open page's menu at its end.
+ /// On the narrow root the menu goes away and the bar is Settings' title; on a pushed page Back
+ /// returns to that root first.
++fn mobile_back_button<H: SettingsHost + 'static>(p: &Pal, project: bool, root: bool) -> El {
++    let words = if project {
++        t!("settings.backToProjects")
++    } else if root {
++        t!("settings.backToApp")
++    } else {
++        t!("command.category.settings")
++    };
++    el().key("settings-back")
++        .role("button")
++        .label(words)
++        .help(format!("{words} Esc"))
++        .size(36.0, 36.0)
++        .radius(18.0)
++        .center()
++        .fill(p.layer1)
++        .box_shadow(Pal::ring_in(p.border_muted))
++        .focus_default(p)
++        .hover(p.layer2)
++        .press(p.pressed)
++        .on_press(move |s: &mut H, tx: &mut Tx| press_back(s, project, tx))
++        .child(icon(&ic::CHEVRON_RIGHT, 18.0).rotate(std::f32::consts::PI).mirror_in_rtl().color(p.text))
++}
++
+ fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32, mobile_root: bool) -> El {
+     let is_project = matches!(s.settings_pages().page, Page::Project(..));
+     let show_back = is_project || !s.is_settings_window();
++    if mobile_root {
++        return row()
++            .key("settings-mobile-nav")
++            .w_full()
++            .min_h(52.0)
++            .px(14.0)
++            .py(8.0)
++            .center_y()
++            .justify_between()
++            .fill(p.bg_base)
++            .child(
++                row()
++                    .key("settings-mobile-root-title")
++                    .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
++                    .center()
++                    .child(text(t!("command.category.settings").to_owned()).font(rune::TextStyle::new(16.0, 640.0).lh(22.0)).color(p.text)),
++            )
++            .child(if show_back { mobile_back_button::<H>(p, false, true) } else { el().size(36.0, 36.0) })
++            .child(el().size(36.0, 36.0));
++    }
+     let bar = row()
+         .key("settings-mobile-nav")
+         .w_full()
+@@ -494,26 +572,20 @@ fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32,
+         .fill(p.bg_base)
+         .border_sides([0.0, 0.0, 0.5, 0.0], p.border_muted)
+         .border_layout();
+-    if mobile_root {
+-        return bar
+-            .child(if show_back { back_button::<H>(p, false) } else { el() })
+-            .child(text(t!("command.category.settings").to_owned()).font(rune::TextStyle::new(15.0, 640.0).lh(20.0)).color(p.text))
+-            .child(el().size(28.0, 28.0));
+-    }
+     let current = label(s, &s.settings_pages().page);
+     let trigger = row()
+         .key("settings-mobile-menu")
+         .role("button")
+         .label(current.clone())
+-        .h(28.0)
+-        .px(11.0)
++        .h(34.0)
++        .px(12.0)
+         .gap(6.0)
+         .center_y()
+-        .radius(6.0)
+-        .fill(p.bg_base)
+-        .box_shadow(Pal::ring_out(p.ring))
++        .radius(17.0)
++        .fill(p.layer1)
++        .box_shadow(Pal::ring_in(p.border_muted))
+         .focus_default(p)
+-        .hover(p.hover)
++        .hover(p.layer2)
+         .press(p.pressed)
+         .menu_button("settings-mobile-menu", |s: &mut H, tx: &mut Tx| {
+             let menu = build_narrow_menu(s);
+@@ -526,27 +598,5 @@ fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32,
+         .center_y()
+         .gap(8.0)
+         .child(trigger);
+-    bar.child(if show_back { narrow_page_back_button::<H>(p, is_project) } else { el() }).child(actions)
+-}
+-
+-/// Back from a pushed narrow page: visually Settings, with the project's own Back to projects.
+-fn narrow_page_back_button<H: SettingsHost + 'static>(p: &Pal, project: bool) -> El {
+-    let words = if project { t!("settings.backToProjects") } else { t!("command.category.settings") };
+-    row()
+-        .key("settings-back")
+-        .role("button")
+-        .label(words)
+-        .help(format!("{words} Esc"))
+-        .h(28.0)
+-        .px(6.0)
+-        .gap(8.0)
+-        .center_y()
+-        .radius(6.0)
+-        .self_start()
+-        .focus_default(p)
+-        .hover_group_focus()
+-        .hover(p.layer1)
+-        .on_press(move |s: &mut H, tx: &mut Tx| press_back(s, project, tx))
+-        .child(icon(&ic::ARROW_LEFT, 16.0).mirror_in_rtl().color(p.muted).group_color(p.text))
+-        .child(text(words).font(BACK).color(p.muted).group_color(p.text))
++    bar.child(if show_back { mobile_back_button::<H>(p, is_project, false) } else { el().size(36.0, 36.0) }).child(actions)
+ }

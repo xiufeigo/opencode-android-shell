@@ -97,13 +97,17 @@ class FileChooserHost(private val activity: AppCompatActivity) {
     fun launchOpen(
         intent: Intent,
         callback: (List<Uri>) -> Unit,
-    ) {
+    ): Boolean {
         check(!closed) { "File chooser is closed" }
         onPickResult = callback
-        runCatching { openLauncher.launch(intent) }.onFailure { t ->
+        return runCatching {
+            openLauncher.launch(intent)
+            true
+        }.getOrElse { t ->
             Log.w(TAG, "open launch failed", t)
             onPickResult = null
             callback(emptyList())
+            false
         }
     }
 

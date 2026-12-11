@@ -20,6 +20,10 @@ class BackgroundLifecycleHost(
     @Volatile
     private var foreground: Boolean = false
 
+    // SAF is part of the current user flow, not an app-background transition. Keep this set from
+    // launching the picker until the next onResume so pagehide cannot cancel Rune's file dialog.
+    private var externalPicker = false
+
     private val keepScreenOn = KeepScreenOnHost(
         window = activity.window,
         runOnUiThread = activity::runOnUiThread,
@@ -33,7 +37,16 @@ class BackgroundLifecycleHost(
         keepScreenOn.applyState()
     }
 
+    fun onExternalPickerLaunch() {
+        externalPicker = true
+    }
+
+    fun onExternalPickerLaunchFailed() {
+        externalPicker = false
+    }
+
     fun onPause() {
+        if (externalPicker) return
         foreground = false
         keepScreenOn.onBackground()
         dispatchPageLifecycleEvent("pagehide")
@@ -41,6 +54,10 @@ class BackgroundLifecycleHost(
     }
 
     fun onResume() {
+        if (externalPicker) {
+            externalPicker = false
+            return
+        }
         foreground = true
         keepScreenOn.onForeground()
         if (webViewOrNull() != null) {
@@ -53,7 +70,7 @@ class BackgroundLifecycleHost(
     private fun dispatchPageLifecycleEvent(name: String) {
         if (webViewOrNull() == null) return
         Log.i(TAG, "dispatch synthetic $name")
-        evaluateJs("window.dispatchEvent(new Event(\"$name\"))")
+        evaluateJs("window.dispatchEvent(new PageTransitionEvent(\"$name\", { persisted: true }))")
     }
 
     fun onDestroy() {

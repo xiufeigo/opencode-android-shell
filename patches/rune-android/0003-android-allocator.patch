@@ -1,0 +1,43 @@
+diff --git a/apps/desktop/Cargo.toml b/apps/desktop/Cargo.toml
+index ccb24e2f..853fc28c 100644
+--- a/apps/desktop/Cargo.toml
++++ b/apps/desktop/Cargo.toml
+@@ -129,7 +129,7 @@ rune-mac.workspace = true
+ # `std::alloc::System` backed by `SegmentHeap` (`apps/desktop/assets/windows/app.manifest`, #2685),
+ # and macOS uses `std::alloc::System` backed by `libmalloc` / `xzone_malloc` so Rust shares one
+ # 16 KiB-scavenging heap with AppKit/CoreText/Metal instead of pinning 64 KiB–4 MiB mimalloc slices.
+-[target.'cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))'.dependencies]
++[target.'cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos", target_os = "android"))))'.dependencies]
+ mimalloc = { version = "0.1", default-features = false }
+ 
+ # Browser (`wasm32`) equivalents used by desktop's own cross-target modules (ureq-web, audio
+diff --git a/apps/desktop/src/shell/perf/process.rs b/apps/desktop/src/shell/perf/process.rs
+index e360ffff..71ab2978 100644
+--- a/apps/desktop/src/shell/perf/process.rs
++++ b/apps/desktop/src/shell/perf/process.rs
+@@ -156,7 +156,7 @@ fn step_rest_reclaim(state: &mut RestReclaimState, event: RestEvent) -> RestEffe
+     }
+ }
+ 
+-#[cfg(not(any(target_os = "windows", target_os = "macos", target_arch = "wasm32")))]
++#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "android", target_arch = "wasm32")))]
+ mod mimalloc_stats {
+     use super::AllocatorStats;
+ 
+@@ -319,14 +319,14 @@ mod mimalloc_stats {
+     }
+ }
+ 
+-#[cfg(not(any(target_os = "windows", target_os = "macos", target_arch = "wasm32")))]
++#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "android", target_arch = "wasm32")))]
+ fn sample_mimalloc_stats() -> Option<AllocatorStats> {
+     mimalloc_stats::sample()
+ }
+ 
+ /// Windows (`SegmentHeap`) and macOS (`libmalloc` / `xzone_malloc`) use `std::alloc::System`,
+ /// so mimalloc arena counters are omitted (`None`, never fabricated as zero).
+-#[cfg(any(target_os = "windows", target_os = "macos"))]
++#[cfg(any(target_os = "windows", target_os = "macos", target_os = "android"))]
+ const fn sample_mimalloc_stats() -> Option<AllocatorStats> {
+     None
+ }

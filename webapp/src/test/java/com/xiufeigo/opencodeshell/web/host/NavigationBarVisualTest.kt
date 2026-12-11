@@ -145,7 +145,7 @@ class NavigationBarVisualTest {
         )
         assertTrue(
             "视口压矮也要用同一个量（否则面板与视口不同步）",
-            insetsHost.contains("viewportResize.apply(imeMode, imeBottom, navBottom)"),
+            insetsHost.contains("viewportResize.apply(imeMode, imeBottom, navBottom, bars.top)"),
         )
         assertTrue("不得再直接上报整条导航带", !insetsHost.contains("put(\"safeBottom\", (bars.bottom / d).css())"))
     }

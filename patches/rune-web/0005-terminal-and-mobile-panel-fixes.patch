@@ -1,0 +1,603 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index b5be6e2e..052fab59 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -3268,6 +3268,7 @@ dependencies = [
+  "rune-theme-opencode",
+  "serde_json",
+  "session-view",
++ "wasm-bindgen-futures",
+ ]
+ 
+ [[package]]
+@@ -3367,7 +3368,6 @@ dependencies = [
+  "rune-theme-opencode",
+  "serde_json",
+  "session-view",
+- "wasm-bindgen-futures",
+ ]
+ 
+ [[package]]
+diff --git a/apps/desktop/src/plugin_host/native/terminal.rs b/apps/desktop/src/plugin_host/native/terminal.rs
+index ddd2b064..d086f68a 100644
+--- a/apps/desktop/src/plugin_host/native/terminal.rs
++++ b/apps/desktop/src/plugin_host/native/terminal.rs
+@@ -343,7 +343,7 @@ pub fn view(a: &mut NodeArgs) -> Result<El, String> {
+                 .or_else(|| app.active_session_id().map(str::to_owned))
+                 .unwrap_or_default();
+             cx::read(Dep::TerminalScreen(sid.clone()));
+-            return Ok(crate::terminal::narrow::view(app, &pal, &sid));
++            return Ok(crate::terminal::narrow::view_at(app, &pal, &sid, app.plugins.panel_scale.get()));
+         }
+         let sid = handle_field(a, "session", "sessionId")
+             .ok_or("ui.terminalSurface needs a session from Terminal.Attach")?;
+diff --git a/apps/desktop/src/plugin_host/runtime/dormant.rs b/apps/desktop/src/plugin_host/runtime/dormant.rs
+index 0b04af92..d9d1c68a 100644
+--- a/apps/desktop/src/plugin_host/runtime/dormant.rs
++++ b/apps/desktop/src/plugin_host/runtime/dormant.rs
+@@ -489,6 +489,17 @@ fn for_session(app: &App, session: &str, include_goal: bool) -> Vec<String> {
+     let file_instances: Vec<&str> = split_tabs.iter().filter_map(|&(plugin, inst)| (plugin == "file").then_some(inst)).collect();
+     let on_new_tab = shows_launchers(app, session);
+     let mobile = app.narrow();
++    let narrow_owner = app
++        .narrow()
++        .then(|| crate::panels::tabs::split_panel_key(app.narrow_view()).map(|(p, _)| p))
++        .flatten();
++    let more_owner = app
++        .layout
++        .narrow
++        .more
++        .drawn_view()
++        .and_then(crate::panels::tabs::split_panel_key)
++        .map(|(p, _)| p);
+     let has = |a: &Asleep, kind: &str| a.record.window.get(kind).is_some_and(|es| !es.is_empty());
+ 
+     app.plugins
+@@ -501,7 +512,8 @@ fn for_session(app: &App, session: &str, include_goal: bool) -> Vec<String> {
+             let launcher = on_new_tab && launcher_needs(&a.record);
+             let mobile_panel = mobile && a.record.window.get("panels").is_some_and(|es| es.iter().any(|e| e.spec.get("mobile").is_some_and(|v| !v.is_null())));
+             let pills = has(a, "composer_pills") && (id.as_str() != "goal" || (include_goal && super::event_wakes::goal_needs_wake(app, session)));
+-            slot || pills || with_tabs.contains(&id.as_str()) || super::first_screen::needs_file_viewer(&a.record, &file_instances) || launcher || mobile_panel
++            let active_narrow = narrow_owner == Some(id.as_str()) || more_owner == Some(id.as_str());
++            slot || pills || with_tabs.contains(&id.as_str()) || super::first_screen::needs_file_viewer(&a.record, &file_instances) || launcher || mobile_panel || active_narrow
+         })
+         .map(|(id, _)| id.clone())
+         .collect()
+diff --git a/apps/desktop/src/plugin_host/ui/panels.rs b/apps/desktop/src/plugin_host/ui/panels.rs
+index a1afe29c..9c75acff 100644
+--- a/apps/desktop/src/plugin_host/ui/panels.rs
++++ b/apps/desktop/src/plugin_host/ui/panels.rs
+@@ -769,18 +769,41 @@ pub fn wake_mobile_panels(app: &mut App) -> bool {
+ pub fn narrow_views(app: &App) -> Vec<(String, opencode_plugin_spec::PanelMobileView)> {
+     let session = app.active_session_id().unwrap_or_default();
+     let plugins = rune::Tracked::untracked(&app.plugins);
+-    for (_, p) in plugins.listed() {
+-        if !p.running()
+-            && p.half.contribs.borrow().panels.iter().any(|c| c.spec.mobile.is_some())
+-        {
+-            crate::plugin_host::dormant::want_now(app, &p.manifest.id);
++    let entries: Vec<(String, bool)> = plugins
++        .listed()
++        .map(|(_, p)| (p.manifest.id.clone(), p.running()))
++        .collect();
++    let mut out = Vec::new();
++    for (id, running) in entries {
++        if running {
++            if let Some((i, all)) = panels(app, &id) {
++                for p in all {
++                    if offered(app, i, &p, session)
++                        && let Some(mobile) = p.spec.mobile
++                    {
++                        out.push((crate::panels::panel_key(&id, &p.spec.id), mobile));
++                    }
++                }
++            }
++            continue;
++        }
++        let Some((_, p)) = plugins.listed().find(|(_, p)| p.manifest.id == id && !p.running()) else {
++            continue;
++        };
++        let mut wants_eval = false;
++        for q in &p.half.contribs.borrow().panels {
++            let Some(mobile) = q.spec.mobile.clone() else { continue };
++            if dormant::recorded_fn(app, &id, "panels", q.key, "enabled") {
++                wants_eval = true;
++            } else if q.spec.enabled != Some(false) {
++                out.push((crate::panels::panel_key(&id, &q.spec.id), mobile));
++            }
++        }
++        if wants_eval {
++            dormant::want_now(app, &id);
+         }
+     }
+-    let ids: Vec<String> = app.plugins.running().map(|(_, p)| p.manifest.id.clone()).collect();
+-    ids.iter()
+-        .filter_map(|id| panels(app, id).map(|(i, all)| (id, i, all)))
+-        .flat_map(|(id, i, all)| all.into_iter().filter(|p| offered(app, i, p, session)).filter_map(|p| Some((crate::panels::panel_key(id, &p.spec.id), p.spec.mobile?))).collect::<Vec<_>>())
+-        .collect()
++    out
+ }
+ 
+ /// The tab key of plugin `plugin`'s panel `panel`, or of its instance `instance`.
+diff --git a/apps/desktop/src/shell/narrow.rs b/apps/desktop/src/shell/narrow.rs
+index dc449d39..f2de99ed 100644
+--- a/apps/desktop/src/shell/narrow.rs
++++ b/apps/desktop/src/shell/narrow.rs
+@@ -106,6 +106,9 @@ impl NarrowHost for App {
+     }
+ 
+     fn render_narrow_panel(&self, p: &Pal, session_id: &str, view: &str, view_title: Option<&str>, width: f32) -> El {
++        if let Some((plugin, _)) = crate::panels::split_panel_key(view) {
++            crate::plugin_host::dormant::want_now(self, plugin);
++        }
+         let Some(reg) = self.resolve_side_region() else { return rune::el() };
+         let fallback;
+         let plugin_tab = crate::panels::split_panel_key(view).and_then(|(plugin, tab)| {
+@@ -142,14 +145,11 @@ impl NarrowHost for App {
+             project_id: &reg.project_id,
+             pane: crate::panels::SessionPane::Side,
+             pane_size: (width, 600.0),
+-            env_scale: 1.0,
++            env_scale: crate::windows::view_scale(self),
+             tab,
+             visible: true,
+             focused: self.kernel.slots.get(&crate::panels::SIDE).focus.is_focused(),
+-            // Phone edge panels keep the tablet/desktop side-panel presentation; only the
+-            // available width is narrow. The narrow Session/Changes/More switcher remains the
+-            // mobile-specific navigation chrome around them.
+-            mobile: false,
++            mobile: true,
+         };
+         provider.render(self, p, &ctx)
+     }
+@@ -159,6 +159,12 @@ impl NarrowHost for App {
+             self.kernel.slots.get_mut(&crate::find::FIND).input.focused = false;
+             tx.blur();
+         }
++        if let Some((plugin, _)) = crate::panels::split_panel_key(view) {
++            crate::plugin_host::ensure_plugin_running(self, plugin);
++            if plugin == "file" {
++                crate::plugin_host::ensure_plugin_running(self, "review");
++            }
++        }
+         if view == "terminal:main" && self.active_session_id() == Some(session_id) {
+             self.first_terminal(tx);
+         }
+@@ -304,6 +310,11 @@ impl App {
+     }
+ 
+     pub fn more_drawer(&mut self, event: MoreEvent, tx: &mut Tx) {
++        if let MoreEvent::Drill { ref view } = event
++            && let Some((plugin, _)) = crate::panels::split_panel_key(view)
++        {
++            crate::plugin_host::ensure_plugin_running(self, plugin);
++        }
+         more_drawer(self, event, tx);
+     }
+ }
+diff --git a/apps/desktop/src/shell/panels.rs b/apps/desktop/src/shell/panels.rs
+index efc4c6a9..db973cdf 100644
+--- a/apps/desktop/src/shell/panels.rs
++++ b/apps/desktop/src/shell/panels.rs
+@@ -70,6 +70,13 @@ impl PanelsHost for App {
+         fn handle_panel_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool = on_key;
+     );
+ 
++    fn narrow_panel_open(&self) -> bool {
++        self.narrow()
++            && self.active_session_id().is_some()
++            && !App::settings_open(self)
++            && self.narrow_view() != crate::narrow::machine::CONVERSATION
++    }
++
+     fn session_directory(&self, sid: &str) -> Option<&str> {
+         self.session_untracked(sid).map(|s| s.directory.as_str())
+     }
+diff --git a/apps/desktop/src/shell/view/home.rs b/apps/desktop/src/shell/view/home.rs
+index a8345708..1c4c8105 100644
+--- a/apps/desktop/src/shell/view/home.rs
++++ b/apps/desktop/src/shell/view/home.rs
+@@ -90,7 +90,7 @@ const SESSIONS_MAX: f32 = 720.0;
+ pub(crate) fn home(s: &App, p: &Pal, [panel_w, panel_h]: [f32; 2], window: [f32; 2]) -> El {
+     let local_disabled = s.live() && crate::servers::local_server_disabled();
+     if local_disabled && crate::servers::registry::visible(s).is_empty() {
+-        return no_servers_connected_home(p);
++        return no_servers_connected_home(s, p);
+     }
+     if s.project_navigation() { return browse::landing(s, p); }
+     // One server that didn't answer shows the setup card, unless it answered HTTP 401 (`Signed out`);
+@@ -708,7 +708,7 @@ fn no_server_home(s: &App, p: &Pal) -> El {
+     scroller
+ }
+ 
+-fn no_servers_connected_home(p: &Pal) -> El {
++fn no_servers_connected_home(s: &App, p: &Pal) -> El {
+     let forced = crate::servers::local_server_forced_disabled();
+     let kit = &crate::palette::kit(p);
+     let add = crate::widgets::button(t!("dialog.server.add.button"), ButtonVariant::Contrast)
+diff --git a/apps/desktop/src/shell/view/mod.rs b/apps/desktop/src/shell/view/mod.rs
+index 963c19d3..2628a93c 100644
+--- a/apps/desktop/src/shell/view/mod.rs
++++ b/apps/desktop/src/shell/view/mod.rs
+@@ -475,8 +475,11 @@ fn shell(s: &App, cx: &mut Cx<App>) -> El {
+         .key("panel")
+         .role("main")
+         .on_background_press(|s: &mut App| {
++            let narrow_panel = s.narrow() && s.narrow_view() != crate::narrow::machine::CONVERSATION;
+             let side = s.kernel.slots.get_mut(&crate::panels::SIDE);
+-            side.focus.blur();
++            if !narrow_panel {
++                side.focus.blur();
++            }
+             side.menu.close();
+         })
+         // Files dropped anywhere on the page attach, as in Desktop; a timeline image
+diff --git a/apps/desktop/src/surfaces/terminal/mod.rs b/apps/desktop/src/surfaces/terminal/mod.rs
+index 6bad59fb..01a04600 100644
+--- a/apps/desktop/src/surfaces/terminal/mod.rs
++++ b/apps/desktop/src/surfaces/terminal/mod.rs
+@@ -78,7 +78,6 @@ impl TerminalSurfaceHost for App {
+         is_side_focused, close_side_tab,
+     );
+     crate::kernel::forward_app_methods! {
+-        fn side_tab_visible(&self, key: &str) -> bool;
+         fn hide_side_tab(&mut self, key: &str, tx: &mut Tx);
+         fn side_tab_gesture(&mut self, key: &str, title: &str, draggable: bool, shown: bool, drag: &Drag, tx: &mut Tx);
+     }
+@@ -281,12 +280,11 @@ impl TerminalSurfaceHost for App {
+     }
+ 
+     fn focused_pane_shown_tab(&self) -> Option<String> {
++        if self.narrow() {
++            return self.narrow_active_terminal_key();
++        }
+         let pane = self.kernel.slots.get(&crate::panels::SIDE).active_pane_focus;
+-        // `side_open()` is deliberately false while the narrow Terminal view replaces the
+-        // desktop side region. The terminal is nevertheless visible and must receive IME/keys.
+-        let visible = if self.narrow() {
+-            self.narrow_view() == "terminal:main"
+-        } else if pane == SessionPane::Bottom {
++        let visible = if pane == SessionPane::Bottom {
+             self.bottom_open()
+         } else {
+             self.side_open()
+@@ -294,6 +292,13 @@ impl TerminalSurfaceHost for App {
+         visible.then(|| self.pane_shown_tab(pane)).flatten()
+     }
+ 
++    fn side_tab_visible(&self, key: &str) -> bool {
++        if self.narrow() {
++            return self.narrow_active_terminal_key().as_deref() == Some(key);
++        }
++        App::side_tab_visible(self, key)
++    }
++
+     fn session_has_terminal_tabs(&self, sid: &str) -> bool {
+         self.kernel
+             .slots
+@@ -395,6 +400,16 @@ impl App {
+     pub(crate) fn first_terminal(&mut self, tx: &mut Tx) {
+         side_ops::first_terminal(self, tx);
+     }
++
++    fn narrow_active_terminal_key(&self) -> Option<String> {
++        if !self.narrow() || self.narrow_view() != "terminal:main" {
++            return None;
++        }
++        let wk = self.active_terminal_workspace_key()?;
++        let ws = self.terminal().workspaces.get(&wk)?;
++        let id = ws.active.as_deref().or_else(|| ws.tabs.first().map(|t| t.id.as_str()))?;
++        Some(panel_key(id))
++    }
+ }
+ 
+ /// Kernel feature registration for the Ghostty-VT terminal surface.
+@@ -432,5 +447,10 @@ impl Feature<App> for TerminalSurfaceFeature {
+                 crate::plugin_host::native::terminal::poll(s, tx)
+             })
+             .after("files.poll");
++        builder.add_visibility("terminal.visibility", |s, shown, _tx| {
++            if shown {
++                let _ = poll::reattach_shown_failed_terminals(s);
++            }
++        });
+     }
+ }
+diff --git a/apps/desktop/src/tick.rs b/apps/desktop/src/tick.rs
+index 6f1e1e2c..2cb833ef 100644
+--- a/apps/desktop/src/tick.rs
++++ b/apps/desktop/src/tick.rs
+@@ -665,6 +665,8 @@ impl App {
+ pub(crate) fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
+     #[cfg(feature = "frame-profile")]
+     let _profile = crate::tab_profile::scope("poll");
++    #[cfg(target_arch = "wasm32")]
++    crate::servers::runtime::enter(s);
+     session_view::scroller::set_device_scale(windows::view_scale(s));
+     // Raw snapshots: a timer/worker wake alone must not invalidate every clock reader.
+     *s.clock = now;
+diff --git a/apps/desktop/src/workspace/servers/runtime.rs b/apps/desktop/src/workspace/servers/runtime.rs
+index 1bf90895..1b7b6933 100644
+--- a/apps/desktop/src/workspace/servers/runtime.rs
++++ b/apps/desktop/src/workspace/servers/runtime.rs
+@@ -449,6 +449,12 @@ pub fn enter(s: &mut App) {
+ /// `App::turn_scope`: the turn ends; the copy goes back.
+ pub fn leave(s: &mut App) {
+     crate::windows::sync_shown(s);
++    // On wasm32 a browser tab has a single window, and `TypedWebApp::with_driver` (`frame`,
++    // `poll`, `view`, touch/key/IME) runs outside `turn_scope` while `update_if` runs inside it.
++    // Swapping `ServerData` back into `peer.vault` here would leave `App.projects` / `App.sessions`
++    // / `App.transcripts` empty for subsequent `with_driver` turns; `switch`/`with_server`/`refit`/
++    // `leave_all` still manage server checkouts explicitly.
++    #[cfg(not(target_arch = "wasm32"))]
+     peer::leave(s);
+ }
+ 
+diff --git a/features/composer-input/src/attachments/mod.rs b/features/composer-input/src/attachments/mod.rs
+index 3724596a..4909be99 100644
+--- a/features/composer-input/src/attachments/mod.rs
++++ b/features/composer-input/src/attachments/mod.rs
+@@ -8,7 +8,7 @@ pub mod uploads;
+ 
+ use std::collections::HashMap;
+ use std::ops::{Deref, DerefMut};
+-use std::path::PathBuf;
++use std::path::Path;
+ use std::sync::Arc;
+ use std::sync::atomic::AtomicBool;
+ use std::sync::mpsc::{Receiver, Sender, channel};
+diff --git a/features/panels/src/host.rs b/features/panels/src/host.rs
+index 28a4d987..237beef1 100644
+--- a/features/panels/src/host.rs
++++ b/features/panels/src/host.rs
+@@ -57,6 +57,10 @@ pub trait PanelsHost: opencode_kernel::AppEnv {
+     fn narrow(&self) -> bool {
+         false
+     }
++    /// Whether a narrow-mode panel view (other than Conversation) is currently shown over the session.
++    fn narrow_panel_open(&self) -> bool {
++        false
++    }
+     /// Whether a Storybook stage is currently mounted over the window.
+     fn stage_active(&self) -> bool {
+         false
+diff --git a/features/panels/src/keys.rs b/features/panels/src/keys.rs
+index 5227c034..2dcb6d0f 100644
+--- a/features/panels/src/keys.rs
++++ b/features/panels/src/keys.rs
+@@ -211,7 +211,7 @@ pub fn poll_panels(host: &mut dyn PanelsHost, tx: &mut Tx) -> bool {
+ }
+ 
+ pub fn panels_ime(host: &mut dyn PanelsHost, ime: &Ime) -> bool {
+-    let any_open = side_open(host) || bottom_open(host);
++    let any_open = side_open(host) || bottom_open(host) || host.narrow_panel_open();
+     if !any_open || host.composer_focused() {
+         return false;
+     }
+@@ -276,7 +276,7 @@ pub fn panels_key(host: &mut dyn PanelsHost, ev: &KeyEvent, tx: &mut Tx) -> bool
+         }
+     }
+ 
+-    if !region_visible {
++    if !region_visible && !host.narrow_panel_open() {
+         return false;
+     }
+ 
+@@ -286,7 +286,7 @@ pub fn panels_key(host: &mut dyn PanelsHost, ev: &KeyEvent, tx: &mut Tx) -> bool
+         return true;
+     }
+ 
+-    if !host.side().focus.is_focused() {
++    if !region_visible || !host.side().focus.is_focused() {
+         return false;
+     }
+ 
+diff --git a/features/projects/src/remote_picker/view.rs b/features/projects/src/remote_picker/view.rs
+index 0cda461c..fda26dad 100644
+--- a/features/projects/src/remote_picker/view.rs
++++ b/features/projects/src/remote_picker/view.rs
+@@ -113,7 +113,7 @@ pub fn view<H: ProjectsHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> Vec<El> {
+         body = body.child(nav);
+     }
+ 
+-    let browser_h = (win[1] - if o.recent.is_empty() { 260.0 } else { 330.0 }).clamp(88.0, 280.0);
++    let browser_h = (win[1] - if o.recent.is_empty() { 300.0 } else { 360.0 }).clamp(56.0, 280.0);
+     body = body.child(browser::<H>(o, p, browser_h));
+     let picked = o.tree.result().is_some() || !o.input.text.trim().is_empty();
+     let cancel = button(t!("common.cancel"), ButtonVariant::Neutral).on_press(|s: &mut H, tx: &mut Tx| super::close(s, tx));
+diff --git a/features/terminal-surface/src/grid/mod.rs b/features/terminal-surface/src/grid/mod.rs
+index ad31ff47..7dc57ec8 100644
+--- a/features/terminal-surface/src/grid/mod.rs
++++ b/features/terminal-surface/src/grid/mod.rs
+@@ -1,4 +1,4 @@
+-//! High-throughput Rune terminal grid renderer (`120 fps`, per-row `RowId` `memo` + `GlyphCache`,
++﻿//! High-throughput Rune terminal grid renderer (`120 fps`, per-row `RowId` `memo` + `GlyphCache`,
+ //! box-drawing vector shapes, selection, interactive scrollback scrollbar, and phase-locked cursor).
+ 
+ mod cell;
+@@ -142,10 +142,18 @@ pub fn render_terminal_pane<H: TerminalSurfaceHost + 'static>(
+     };
+     let find_bar = find::bar::<H>(p, ws_key, tab, &snap);
+     let bell = pane.bell.is_ringing(s.clock());
+-    pane_shell(p, viewport, find_bar, failure, bell)
++    pane_shell::<H>(p, ws_key, &tab.id, viewport, find_bar, failure, bell)
+ }
+ 
+-fn pane_shell(p: &Pal, viewport: El, find_bar: Option<El>, failure: Option<String>, bell: bool) -> El {
++fn pane_shell<H: TerminalSurfaceHost + 'static>(
++    p: &Pal,
++    ws_key: &str,
++    tab_id: &str,
++    viewport: El,
++    find_bar: Option<El>,
++    failure: Option<String>,
++    bell: bool,
++) -> El {
+     let body = col()
+         .key("terminal-body")
+         .w_full()
+@@ -154,16 +162,39 @@ fn pane_shell(p: &Pal, viewport: El, find_bar: Option<El>, failure: Option<Strin
+         .child(viewport)
+         .children(find_bar)
+         .children(failure.map(|why| {
+-            el().key("terminal-failure")
++            let (wk, tid) = (ws_key.to_owned(), tab_id.to_owned());
++            row()
++                .key("terminal-failure")
++                .role("button")
++                .label(format!("{why} — {}", opencode_i18n::t!("common.retry")))
+                 .absolute(0.0, 0.0)
+                 .w_full()
+                 .px(24.0)
+                 .py(12.0)
++                .gap(12.0)
++                .center_y()
+                 .fill(p.bg_base)
+-                .inert()
++                .hover(p.hover)
++                .press(p.pressed)
++                .on_press(move |s: &mut H, tx: &mut rune::Tx| {
++                    tx.instant();
++                    crate::ops::focus_terminal_surface(s);
++                    let _ = crate::poll::reattach_if_failed(s, &wk, &tid);
++                })
+                 // Desktop's `text-text-danger-base` names no token, so the notice keeps the pane's
+-                // strong ink.
+-                .child(text(why).font(UI_SMALL).color(p.text))
++                // strong ink, with an inline Retry action to reattach immediately.
++                .child(text(why).font(UI_SMALL).color(p.text).grow(1.0).shrink().min_w(0.0))
++                .child(
++                    row()
++                        .key("terminal-failure-retry")
++                        .h(24.0)
++                        .px(10.0)
++                        .radius(6.0)
++                        .fill(p.layer1)
++                        .box_shadow(Pal::ring_in(p.border_muted))
++                        .center()
++                        .child(text(opencode_i18n::t!("common.retry")).font(UI_SMALL).color(p.text)),
++                )
+         }));
+ 
+     // A bell flashes the pane's top edge in the accent.
+diff --git a/features/terminal-surface/src/grid/pointer.rs b/features/terminal-surface/src/grid/pointer.rs
+index 43bd64a6..b4efea36 100644
+--- a/features/terminal-surface/src/grid/pointer.rs
++++ b/features/terminal-surface/src/grid/pointer.rs
+@@ -58,6 +58,9 @@ fn handle_key(host: &mut dyn TerminalSurfaceHost, ev: &KeyEvent, tx: &mut Tx) ->
+ fn handle_drag(host: &mut dyn TerminalSurfaceHost, input: &ViewportInput, d: &mut Drag, tx: &mut Tx) {
+     tx.instant();
+     ops::focus_terminal_surface(host);
++    if matches!(d.phase, Phase::Down) {
++        let _ = crate::poll::reattach_if_failed(host, &input.ws_key, &input.tab_id);
++    }
+     let (lx, ly, col, row) = input.cell(d.x, d.y);
+     let mods = tx.mods();
+     let button = tx.button();
+diff --git a/features/terminal-surface/src/narrow.rs b/features/terminal-surface/src/narrow.rs
+index 0bedfb7a..6672f5e2 100644
+--- a/features/terminal-surface/src/narrow.rs
++++ b/features/terminal-surface/src/narrow.rs
+@@ -30,6 +30,11 @@ fn new_tab(host: &mut dyn TerminalSurfaceHost, tx: &mut Tx) {
+ }
+ 
+ pub fn view<H: TerminalSurfaceHost + 'static>(s: &H, p: &Pal, sid: &str) -> El {
++    view_at(s, p, sid, 1.0)
++}
++
++pub fn view_at<H: TerminalSurfaceHost + 'static>(s: &H, p: &Pal, sid: &str, scale: f32) -> El {
++    let scale = if scale > 0.0 { scale } else { 1.0 };
+     s.terminal().painted_dark.set(Some(p.dark));
+     let wk = ops::terminal_workspace_key_for_session(s, sid);
+     let ws = s.terminal().workspaces.get(&wk);
+@@ -59,7 +64,7 @@ pub fn view<H: TerminalSurfaceHost + 'static>(s: &H, p: &Pal, sid: &str) -> El {
+             .px(16.0)
+             .child(text(why).font(UI).color(p.muted)),
+         (None, Some(id)) => {
+-            let el = grid::render_terminal_pane(s, p, &wk, Some(id), size, 1.0, !s.is_composer_focused(), true);
++            let el = grid::render_terminal_pane(s, p, &wk, Some(id), size, scale, !s.is_composer_focused(), true);
+             grid::mark_tab_narrow_shown(id);
+             if ws.is_some_and(|w| w.tabs.iter().any(|t| t.id == id && matches!(t.mount, crate::mount::Mount::Unmounted))) {
+                 ops::terminal_waker(s)();
+diff --git a/features/terminal-surface/src/poll/mod.rs b/features/terminal-surface/src/poll/mod.rs
+index af215dd8..c7c456ff 100644
+--- a/features/terminal-surface/src/poll/mod.rs
++++ b/features/terminal-surface/src/poll/mod.rs
+@@ -121,6 +121,42 @@ fn sync_terminal_mounts(host: &mut dyn TerminalSurfaceHost) -> bool {
+     changed
+ }
+ 
++/// Reattaches `(ws_key, tab_id)` immediately when its attachment has failed.
++pub fn reattach_if_failed(host: &mut dyn TerminalSurfaceHost, ws_key: &str, tab_id: &str) -> bool {
++    let Some((srv, observer)) = ops::live_terminals(host) else { return false };
++    let connection = host.terminal().connections;
++    let Some(tab) = ops::terminal_tab_mut(host, ws_key, tab_id) else { return false };
++    if !matches!(tab.mount, mount::Mount::Failed { .. }) && !matches!(tab.session.status(), SessionStatus::Failed(_)) {
++        return false;
++    }
++    tab.mount = mount::Mount::Live { connection };
++    let _ = attach_terminal(host, srv, ws_key, tab_id, observer, connection);
++    true
++}
++
++/// Reattaches any failed terminal that is currently visible in the routed session.
++pub fn reattach_shown_failed_terminals(host: &mut dyn TerminalSurfaceHost) -> bool {
++    if ops::live_terminals(host).is_none() {
++        return false;
++    }
++    let Some(routed) = ops::active_terminal_workspace_key(host) else { return false };
++    let Some(ws) = host.terminal().workspaces.get(&routed) else { return false };
++    let ids: Vec<String> = ws
++        .tabs
++        .iter()
++        .filter(|t| {
++            (matches!(t.mount, mount::Mount::Failed { .. }) || matches!(t.session.status(), SessionStatus::Failed(_)))
++                && is_tab_shown(host, &t.id)
++        })
++        .map(|t| t.id.clone())
++        .collect();
++    let mut changed = false;
++    for id in ids {
++        changed |= reattach_if_failed(host, &routed, &id);
++    }
++    changed
++}
++
+ /// A new attachment for terminal `id`, at the size its screen had. Returns `true` on success; on
+ /// spawn error transitions to `Mount::Failed` with the error text so the pane renders it without
+ /// spinning retries until the next server reconnect.
+diff --git a/features/terminal-surface/src/side_ops.rs b/features/terminal-surface/src/side_ops.rs
+index 3caa129f..071a6265 100644
+--- a/features/terminal-surface/src/side_ops.rs
++++ b/features/terminal-surface/src/side_ops.rs
+@@ -156,6 +156,7 @@ pub fn key_terminal(host: &mut dyn TerminalSurfaceHost, ev: &KeyEvent, tx: &mut
+         TerminalKeyIntercept::SkipTerminal => return false,
+     };
+     let Some((wk, id)) = terminal_focus(host) else { return false };
++    let _ = poll::reattach_if_failed(host, &wk, &id);
+     host.speech_terminal_key(&wk, &id);
+ 
+     let leader_active = host.terminal_leader_key().is_some();
+@@ -243,6 +244,7 @@ pub fn ime_terminal(host: &mut dyn TerminalSurfaceHost, ime: &Ime) -> bool {
+     if !needs_dispatch {
+         return false;
+     }
++    let _ = poll::reattach_if_failed(host, &wk, &id);
+     host.speech_terminal_key(&wk, &id);
+     let now = host.clock();
+     let Some(tab) = ops::terminal_tab_mut(host, &wk, &id) else { return false };
+@@ -311,6 +313,14 @@ pub fn first_terminal(host: &mut dyn TerminalSurfaceHost, tx: &mut Tx) {
+         host.terminal_mut().asked = Some(Asked::First { session: sid });
+         return;
+     }
++    let active_id = host.terminal().workspaces.get(&wk).and_then(|w| {
++        w.active.clone().or_else(|| w.tabs.first().map(|t| t.id.clone()))
++    });
++    if let Some(id) = active_id {
++        ops::focus_terminal_surface(host);
++        let _ = poll::reattach_if_failed(host, &wk, &id);
++        return;
++    }
+     let empty = host.terminal().workspaces.get(&wk).is_none_or(|w| w.tabs.is_empty() && w.failure.is_none());
+     if empty && ops::live_terminals(host).is_some_and(|(_, observer)| !observer) {
+         create_terminal_tab(host, None, tx);

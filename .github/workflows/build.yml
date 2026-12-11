@@ -1,15 +1,11 @@
 name: web-shell
 
-concurrency:
-  group: web-shell-${{ github.ref }}
-  cancel-in-progress: true
-
 on:
   push:
-    branches: [main]
+    branches: [rune]
     tags: ['*']
   pull_request:
-    branches: [main]
+    branches: [rune]
   workflow_dispatch:
 
 permissions:

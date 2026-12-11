@@ -2,6 +2,7 @@ package com.xiufeigo.opencodeshell.web
 
 import android.app.Application
 import com.xiufeigo.opencodeshell.web.host.LocalUiOriginServer
+import com.xiufeigo.opencodeshell.web.host.ProcessExitDiagnostics
 import com.xiufeigo.opencodeshell.web.host.SecretStore
 
 class WebHostApp : Application() {
@@ -14,5 +15,6 @@ class WebHostApp : Application() {
     override fun onCreate() {
         super.onCreate()
         SecretStore.get(this)
+        ProcessExitDiagnostics.logUncaughtExceptions(this)
     }
 }

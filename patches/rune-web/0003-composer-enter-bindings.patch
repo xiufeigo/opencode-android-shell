@@ -1,0 +1,22 @@
+diff --git a/apps/desktop/src/shell/view/composer.rs b/apps/desktop/src/shell/view/composer.rs
+index cb678510..2dbf1015 100644
+--- a/apps/desktop/src/shell/view/composer.rs
++++ b/apps/desktop/src/shell/view/composer.rs
+@@ -621,13 +621,13 @@ impl ComposerHost for App {
+     }
+     fn composer_on_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
+         crate::tab_hints::key_down(self, ev, tx);
+-        // editor.tsx:343, 387-395: on touch, Return writes a line and Mod+Return submits (never stops).
++        // editor.tsx:204-215: Enter submits, Shift+Enter writes a line, Mod+Enter uses alternate delivery.
+         if ev.key == Key::Enter && self.composer_docked_actions() && !self.composer.is_composing() {
+-            if ev.mods.cmd || ev.mods.ctrl {
+-                if !tx.key_repeat() { self.send(tx); }
+-            } else {
++            if ev.mods.shift {
+                 self.composer.insert("\n");
+                 self.composer_on_change(tx);
++            } else if !tx.key_repeat() {
++                self.submit(ev.mods.cmd || ev.mods.ctrl, tx);
+             }
+             return true;
+         }

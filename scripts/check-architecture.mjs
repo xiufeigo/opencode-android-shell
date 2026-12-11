@@ -211,10 +211,10 @@ if (!fs.existsSync("webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/Ime
   for (const needle of ["committedPadPx", "pendingPadPx", "commitResizeRunnable", "fun applyResize", "fun commitResize", "fun resizeTarget"]) {
     if (insetsHost.includes(needle)) failures.push(`InsetsHost owns viewport resize mechanics again: ${needle}`)
   }
-  if (!insetsHost.includes("viewportResize.apply(imeMode, imeBottom, navBottom)")) failures.push("InsetsHost must delegate normalized insets to ImeViewportResizeHost")
+  if (!insetsHost.includes("viewportResize.apply(imeMode, imeBottom, navBottom, bars.top)")) failures.push("InsetsHost must delegate normalized insets to ImeViewportResizeHost")
   if (fs.existsSync(resizeHostPath)) {
     const resizeHost = read(resizeHostPath)
-    for (const needle of ["fun apply(mode: ImeMode, imeBottom: Int, navBottom: Int)", "postDelayed(commitResizeRunnable, ImeResize.COMMIT_DELAY_MS)", "resizeTarget().setBackgroundColor(color)"]) {
+    for (const needle of ["fun apply(mode: ImeMode, imeBottom: Int, navBottom: Int, statusTop: Int)", "postDelayed(commitResizeRunnable, ImeResize.COMMIT_DELAY_MS)", "resizeTarget().setBackgroundColor(color)"]) {
       if (!resizeHost.includes(needle)) failures.push(`ImeViewportResizeHost lost required resize ownership boundary: ${needle}`)
     }
   }

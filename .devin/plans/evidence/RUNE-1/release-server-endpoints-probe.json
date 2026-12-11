@@ -1,0 +1,45 @@
+{
+  "serverVersion": "2.4.3",
+  "endpoints": {
+    "/api/info": {
+      "status": 200,
+      "bytes": 198,
+      "okJson": true
+    },
+    "/api/project": {
+      "status": 200,
+      "bytes": 20175,
+      "okJson": true
+    },
+    "/api/session?parentID=null&archived=false&order=desc&limit=500": {
+      "status": 200,
+      "bytes": 140411,
+      "okJson": true
+    },
+    "/api/model": {
+      "status": 200,
+      "bytes": 135,
+      "okJson": true
+    },
+    "/api/agent": {
+      "status": 200,
+      "bytes": 8797,
+      "okJson": true
+    },
+    "/api/provider": {
+      "status": 200,
+      "bytes": 2077,
+      "okJson": true
+    },
+    "/api/session/active": {
+      "status": 200,
+      "bytes": 11,
+      "okJson": true
+    },
+    "/api/config": {
+      "status": 200,
+      "bytes": 10074,
+      "okJson": true
+    }
+  }
+}

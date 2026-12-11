@@ -9,10 +9,30 @@ export function initialCpuCanvasOnly() {
 export function watchPermanentCpuCanvas(onPermanent) {
   if (typeof PerformanceObserver === 'undefined') return;
   const marks = new Set(['web.gpu.failed', 'web.handover.failed', 'web.gpu.lost']);
+  const layerFailedGpuCanvas = () => {
+    const layer = () => {
+      for (const canvas of document.querySelectorAll('canvas')) {
+        if (canvas.style.position !== 'fixed' || canvas.style.inset !== '0px') continue;
+        if (canvas.style.opacity === '0') {
+          // The GPU canvas remains the touch input target even when WebGPU itself failed.
+          // Keep it hit-testable underneath the opaque CPU canvas; hiding it fixes the
+          // black compositor layer but leaves the whole canvas UI unable to receive input.
+          canvas.style.display = 'block';
+          canvas.style.zIndex = '0';
+        } else {
+          canvas.style.zIndex = '2';
+        }
+      }
+    };
+    layer();
+    setTimeout(layer, 0);
+    setTimeout(layer, 250);
+  };
   const obs = new PerformanceObserver(list => {
     for (const entry of list.getEntries()) {
       if (marks.has(entry.name)) {
         obs.disconnect();
+        layerFailedGpuCanvas();
         onPermanent();
         return;
       }
