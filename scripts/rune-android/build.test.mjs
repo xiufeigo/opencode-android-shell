@@ -53,8 +53,8 @@ test("validatePin rejects malformed pins", () => {
 test("deriveVersionInfo matches nativeapp/build.gradle.kts version rules", () => {
   const pin = loadPin(DEFAULT_PIN_PATH)
   const info = deriveVersionInfo(pin)
-  assert.equal(info.versionCode, 56145)
-  assert.equal(info.versionName, "0.0.0-dev-561+45.g3ce880f4")
+  assert.equal(info.versionCode, 58044)
+  assert.equal(info.versionName, "0.0.0-dev-580+44.g93cc5820")
 
   const exactDev = deriveVersionInfo({ ...pin, version: "0.0.0-dev-547", commitsAhead: 0 })
   assert.equal(exactDev.versionCode, 54700)
@@ -127,7 +127,7 @@ test("writeBuildManifest emits valid JSON manifest", () => {
     const parsed = JSON.parse(readFileSync(outPath, "utf8"))
     assert.equal(parsed.schema, 1)
     assert.equal(parsed.versionName, written.versionName)
-    assert.equal(parsed.versionCode, 56145)
+    assert.equal(parsed.versionCode, 58044)
     assert.equal(parsed.soundsCount, 45)
     assert.equal(parsed.abis["arm64-v8a"].bytes, 1234)
   } finally {

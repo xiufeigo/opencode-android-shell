@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/shell/narrow.rs b/apps/desktop/src/shell/narrow.rs
-index 2082b3632c3ce0535f34639cb53f304374a9e902..44fe8c5826ca95ebcad655e032e6ff04af4fdc74 100644
+index 746004cd..b6df0d44 100644
 --- a/apps/desktop/src/shell/narrow.rs
 +++ b/apps/desktop/src/shell/narrow.rs
 @@ -29,7 +29,9 @@ impl NarrowHost for App {
@@ -44,7 +44,7 @@ index 2082b3632c3ce0535f34639cb53f304374a9e902..44fe8c5826ca95ebcad655e032e6ff04
      fn open_settings(&mut self) {
          App::open_settings(self);
      }
-@@ -201,6 +218,17 @@ impl App {
+@@ -205,6 +222,17 @@ impl App {
          narrow(self)
      }
  
@@ -62,7 +62,7 @@ index 2082b3632c3ce0535f34639cb53f304374a9e902..44fe8c5826ca95ebcad655e032e6ff04
      pub fn shows_sidebar(&self) -> bool {
          shows_sidebar(self)
      }
-@@ -209,6 +237,32 @@ impl App {
+@@ -213,6 +241,32 @@ impl App {
          narrow_view(self)
      }
  
@@ -96,7 +96,7 @@ index 2082b3632c3ce0535f34639cb53f304374a9e902..44fe8c5826ca95ebcad655e032e6ff04
          if view != CONVERSATION && self.kernel.slots.untracked(&crate::find::FIND).input.focused {
              self.kernel.slots.get_mut(&crate::find::FIND).input.focused = false;
 diff --git a/apps/desktop/src/shell/nav/layout_state.rs b/apps/desktop/src/shell/nav/layout_state.rs
-index a605d4edbff7dea95d017ab039194572a90c0c4b..1cf8c282b0ca813ff3d5d3de325031380e616fdc 100644
+index 517fc344..29e8c3a8 100644
 --- a/apps/desktop/src/shell/nav/layout_state.rs
 +++ b/apps/desktop/src/shell/nav/layout_state.rs
 @@ -120,6 +120,10 @@ pub enum PeekEvent {
@@ -110,7 +110,7 @@ index a605d4edbff7dea95d017ab039194572a90c0c4b..1cf8c282b0ca813ff3d5d3de32503138
      Escape,
      Blur,
      /// Keyboard focus left the sidebar, its toggle and its menus.
-@@ -202,6 +206,7 @@ impl SidebarPeekState {
+@@ -198,6 +202,7 @@ impl SidebarPeekState {
          let next = match (*self, event) {
              (_, E::Disabled) => Self::Idle,
              (Self::Idle | Self::Dwelling { .. }, E::DockClosed) if cx.at_edge => Self::Suppressed,
@@ -118,7 +118,7 @@ index a605d4edbff7dea95d017ab039194572a90c0c4b..1cf8c282b0ca813ff3d5d3de32503138
              (Self::Idle, E::Pointer { can_start_edge: true, .. }) => Self::Dwelling { due_at: now + cx.dwell },
              (Self::Suppressed, E::Pointer { .. }) if !cx.at_edge => Self::Idle,
              (Self::Suppressed, E::DockOpened) => Self::Idle,
-@@ -210,10 +215,11 @@ impl SidebarPeekState {
+@@ -206,10 +211,11 @@ impl SidebarPeekState {
              (Self::Peeking, E::Pointer { keep_open: false, .. }) => Self::Grace { due_at: now + PEEK_GRACE },
              (Self::Grace { .. }, E::Pointer { keep_open: true, .. }) => Self::Peeking,
              (Self::Peeking | Self::Grace { .. }, E::Escape) => leaving(true),
@@ -131,78 +131,11 @@ index a605d4edbff7dea95d017ab039194572a90c0c4b..1cf8c282b0ca813ff3d5d3de32503138
              (Self::Leaving { .. }, E::DockOpened) => handing_off,
              (Self::Leaving { .. }, E::LeaveSettled) => Self::Idle,
              (Self::HandingOff { .. }, E::DockClosed) => leaving(false),
-diff --git a/apps/desktop/src/shell/tabs/actions.rs b/apps/desktop/src/shell/tabs/actions.rs
-index 566215d766b2661e274881e8990685f05c572038..d981259e91b49294c02b8d65b692bf29e5eff991 100644
---- a/apps/desktop/src/shell/tabs/actions.rs
-+++ b/apps/desktop/src/shell/tabs/actions.rs
-@@ -8,7 +8,6 @@ use crate::{App, Route, TabStatus};
- /// Active session/tab list layout presented by the sidebar or titlebar (`App::nav_surface`).
- #[derive(Clone, Copy, Debug, PartialEq, Eq)]
- pub(crate) enum NavSurface {
--    Narrow,
-     Inbox,
-     Customize,
-     Recent,
-@@ -233,6 +232,10 @@ impl App {
-         if !self.shows_sidebar() {
-             return false;
-         }
-+        if self.narrow() {
-+            if self.mobile_sidebar_open() { self.close_mobile_sidebar(tx); } else { self.open_mobile_sidebar(tx); }
-+            return true;
-+        }
-         // The side region's contents glide with its edge while the sidebar's flight moves it
-         // (`panels::view::region_card`), and land at once again after.
-         if self.side_open()
-@@ -256,7 +259,7 @@ impl App {
- 
-     /// How wide the docked sidebar is: none for top tabs, or while it's closed.
-     pub(crate) fn sidebar_shown_w(&self) -> f32 {
--        if *self.sidebar_open && self.shows_sidebar() { crate::view::sidebar::effective_w(self) } else { 0.0 }
-+        if *self.sidebar_open && self.shows_sidebar() && !self.narrow() { crate::view::sidebar::effective_w(self) } else { 0.0 }
-     }
- 
-     /// The open draft's folder, where its session will start; off a draft, the folder last picked.
-@@ -289,7 +292,7 @@ impl App {
-     /// Whether the active layout lists sessions rather than open tabs, surfacing drafts in a
-     /// dedicated Drafts section (`Inbox`, `Organize::Recent`, and `Consolidated` + `List`).
-     pub(crate) fn uses_drafts_section(&self) -> bool {
--        match self.tab_layout() {
-+        match self.shell_layout() {
-             crate::layout_state::TabLayout::Inbox => true,
-             crate::layout_state::TabLayout::Vertical => match self.settings.sidebar_organize.effective() {
-                 crate::settings::Organize::Recent => true,
-@@ -574,9 +577,6 @@ impl App {
-     /// Shared by `view::sidebar::list` and `nav_order` / `nav_current` / `nav_select` so
-     /// keyboard shortcuts (⌥↑/⌥↓, ⌃Tab, ⌘1–⌘9, ⌥⇧↑/⌥⇧↓) always match the visible sidebar order.
-     pub(crate) fn nav_surface(&self) -> NavSurface {
--        if self.narrow() {
--            return NavSurface::Narrow;
--        }
-         if self.settings.new_navigation_enabled() {
-             return match self.settings.new_navigation.mode {
-                 crate::settings::new_navigation::NavMode::Sessions => NavSurface::NewNavSessions,
-@@ -647,14 +647,13 @@ impl App {
-             NavSurface::Sections => crate::tabs::sections::visible_uids(self).unwrap_or_else(plain),
-             NavSurface::NewNavSessions => crate::shell::navigation::list::visible_uids(self),
-             NavSurface::NewNavTabs => crate::shell::navigation::tabs::visible_uids(self),
--            NavSurface::Narrow | NavSurface::PlainTabs => plain(),
-+            NavSurface::PlainTabs => plain(),
-         }
-     }
- 
-     /// The tab, pinned session, recent/customize row, or inbox row the open page belongs to.
-     pub(crate) fn nav_current(&self) -> Option<String> {
-         match (&*self.route, self.nav_surface()) {
--            (_, NavSurface::Narrow) => self.current_tab(),
-             (Route::Session { id, server }, NavSurface::Customize) if !self.settings_open() => {
-                 let here = crate::servers::runtime::active(self);
-                 if self.project_state.customize.show.subagents
 diff --git a/apps/desktop/src/shell/view/header.rs b/apps/desktop/src/shell/view/header.rs
-index b5083355cd1fad447290aa8fd4bd378dfa37c195..842aa4755a60a21b7adba1714ebf46662f9ca7c9 100644
+index 59467735..29ce1c81 100644
 --- a/apps/desktop/src/shell/view/header.rs
 +++ b/apps/desktop/src/shell/view/header.rs
-@@ -213,7 +213,7 @@ fn header_in_with_toggle(s: &App, p: &Pal, info: Option<&SessionInfo>, _t: Optio
+@@ -255,7 +255,7 @@ fn header_in_with_toggle(
          }));
      // Official `--session-header-inset-end`: `10px` when vertical tabs / Inbox, `12px` in Top tabs
      // (`packages/app/src/shell/shell.tsx:217`, `session-identity-header.tsx:57`, `.css:97`).
@@ -210,27 +143,27 @@ index b5083355cd1fad447290aa8fd4bd378dfa37c195..842aa4755a60a21b7adba1714ebf4666
 +    let inset_end = if s.shell_layout().has_sidebar() { 10.0 } else { 12.0 };
      let bar = row()
          .key(header_key(scope))
-         .h(48.0)
+         .w_full()
 diff --git a/apps/desktop/src/shell/view/inbox.rs b/apps/desktop/src/shell/view/inbox.rs
-index e2406bd41bcc8f5a750379eebbc48f9354626295..0c82fa4ac36038c271f1c6a4d31c37641411593a 100644
+index b138b27b..9f916771 100644
 --- a/apps/desktop/src/shell/view/inbox.rs
 +++ b/apps/desktop/src/shell/view/inbox.rs
-@@ -537,7 +537,7 @@ fn card(s: &App, p: &Pal, e: &Entry<'_>, in_shelf: bool, group: Group, card_epoc
-         // to a surviving neighbour on removal or section collapse; show ring and scroll only when
-         // driven by NAVIGATION keys (`focus-rescue.tsx:58-209`, `inbox.tsx:329`, `opencode#65690`, `opencode#66547`).
-         .on_focus_change(move |s: &mut App, focused: bool, tx: &mut Tx| {
--            if s.tab_layout() != crate::layout_state::TabLayout::Inbox {
-+            if s.shell_layout() != crate::layout_state::TabLayout::Inbox {
-                 tx.live_only();
-                 return;
-             }
+@@ -444,7 +444,7 @@ fn inbox_card_base(s: &App, p: &Pal, key: String, title: String, project: Option
+ 
+ fn on_card_focus_change(s: &mut App, focused: bool, key: &str, group: Group, in_shelf: bool, card_epoch: &str, tx: &mut Tx) {
+     use crate::session::inbox::focus::{self, FocusEffect, FocusEvent};
+-    if s.tab_layout() != crate::layout_state::TabLayout::Inbox { tx.live_only(); return; }
++    if s.shell_layout() != crate::layout_state::TabLayout::Inbox { tx.live_only(); return; }
+     if focused {
+         let order = focus::visible_card_keys(s);
+         let _ = focus::step(&mut s.inbox_focus, FocusEvent::Focused { key: key.to_owned(), group, in_shelf, epoch: card_epoch.to_owned(), order, ring: tx.focus_visible() });
 diff --git a/apps/desktop/src/shell/view/mobile_edges.rs b/apps/desktop/src/shell/view/mobile_edges.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..e74e9c2987546f53a92462475fe6c96a41be3810
+index 00000000..df4763ff
 --- /dev/null
 +++ b/apps/desktop/src/shell/view/mobile_edges.rs
 @@ -0,0 +1,83 @@
-+//! The narrow shell's horizontal edge gestures: a thin touch zone at each screen edge. The
++﻿//! The narrow shell's horizontal edge gestures: a thin touch zone at each screen edge. The
 +//! recognizer and what each swipe opens live in `opencode-feature-narrow`; these elements only
 +//! turn Rune drag phases into its events.
 +
@@ -259,7 +192,7 @@ index 0000000000000000000000000000000000000000..e74e9c2987546f53a92462475fe6c96a
 +                .pin(Some(w + 8.0), Some(0.0), Some(0.0), Some(0.0))
 +                .fill(p.scrim)
 +                .raise()
-+                .on_press_tx(|s: &mut App, tx: &mut Tx| s.close_mobile_sidebar(tx)),
++                .on_press(|s: &mut App, tx: &mut Tx| s.close_mobile_sidebar(tx)),
 +        );
 +        // A reverse swipe starts naturally inside the drawer's trailing edge. Keep only the
 +        // last strip gesture-sensitive so the session list's own vertical scrolling is untouched.
@@ -314,7 +247,7 @@ index 0000000000000000000000000000000000000000..e74e9c2987546f53a92462475fe6c96a
 +        })
 +}
 diff --git a/apps/desktop/src/shell/view/mod.rs b/apps/desktop/src/shell/view/mod.rs
-index 4f8ace52327b3be8235abe0200afe468e7a81f7a..4cc62d1a845de315e3f79105ce42a649f8f4b078 100644
+index c7d91b9b..3182151f 100644
 --- a/apps/desktop/src/shell/view/mod.rs
 +++ b/apps/desktop/src/shell/view/mod.rs
 @@ -27,6 +27,7 @@ pub(crate) mod location;
@@ -325,7 +258,7 @@ index 4f8ace52327b3be8235abe0200afe468e7a81f7a..4cc62d1a845de315e3f79105ce42a649
  mod narrow;
  mod narrow_story;
  mod peek_story;
-@@ -97,8 +98,9 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
+@@ -151,8 +152,9 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
              .and_then(|id| s.timeline_fx.ends.recall.place(id).map(|(key, y)| (id.to_owned(), key, y)));
          *s.layout.narrow.reading.borrow_mut() = reading;
      }
@@ -335,9 +268,9 @@ index 4f8ace52327b3be8235abe0200afe468e7a81f7a..4cc62d1a845de315e3f79105ce42a649
 +    // and the sidebar is the left edge's overlay rather than a docked column.
 +    let layout = s.shell_layout();
      // A phone's notch, status bar and home indicator (a browser's safe area; zero natively).
-     let safe = cx.safe_area().map(|inset| inset / *s.zoom);
+     let safe = cx.safe_area().map(|inset| inset / zoom);
      session_view::style::set_safe_area(safe);
-@@ -229,6 +231,8 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
+@@ -304,6 +306,8 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
          // Hovers land and leave at once, like Desktop.
          .hover_motion_within(INSTANT, INSTANT)
          .child(crate::glitch::wrap(s, el().key("zoomed").w_full().h_full().child(inner)))
@@ -346,7 +279,7 @@ index 4f8ace52327b3be8235abe0200afe468e7a81f7a..4cc62d1a845de315e3f79105ce42a649
          // Stays outside `OverlayDispatcher` and `glitch::wrap(zoomed(inner))`: the developer knobs
          // panel must draw above the paused glitch scrubber and outside the zoomed shell subtree.
          .child(crate::knobs::layer(s, p.dark))
-@@ -293,7 +297,7 @@ fn shell(s: &App, cx: &mut Cx<App>) -> El {
+@@ -368,7 +372,7 @@ fn shell(s: &App, cx: &mut Cx<App>) -> El {
      let side_tabs = s.shows_sidebar();
      // A narrow window's panel runs edge to edge, 1 pt clear for its outline (`--shell-inline-inset`).
      let inset = if s.narrow() { 1.0 } else { 8.0 };
@@ -355,7 +288,7 @@ index 4f8ace52327b3be8235abe0200afe468e7a81f7a..4cc62d1a845de315e3f79105ce42a649
      // The side region's width comes from the row's while it's open or sliding shut (it keeps the
      // last as the far end of a close's travel); shut, nothing reads it, so a resize runs no view.
      // Opening reads it fresh, in the frame it opens.
-@@ -513,8 +517,8 @@ fn shell(s: &App, cx: &mut Cx<App>) -> El {
+@@ -560,8 +564,8 @@ fn shell(s: &App, cx: &mut Cx<App>) -> El {
          root = root.child(handle);
      }
      // Without a titlebar row, the toggle rides the sidebar header's line (`sidebar-toggle.tsx`).
@@ -366,114 +299,32 @@ index 4f8ace52327b3be8235abe0200afe468e7a81f7a..4cc62d1a845de315e3f79105ce42a649
      }
      // Its own ground runs under the insets; its controls stay clear of them.
      let touch_bar = composer::touch::bar(s, p).map(|bar| bar.pl(8.0 + inset_l).pr(8.0 + inset_r).min_h(57.0 + inset_b).h(57.0 + inset_b).pb(inset_b));
-diff --git a/apps/desktop/src/shell/view/sidebar.rs b/apps/desktop/src/shell/view/sidebar.rs
-index 839a989824fc95d84cac4a5faee193476f6cc28f..0a6108f37ff49aa9f3d6a7d26babe840d72caba2 100644
---- a/apps/desktop/src/shell/view/sidebar.rs
-+++ b/apps/desktop/src/shell/view/sidebar.rs
-@@ -113,6 +113,18 @@ pub(super) fn action_row(p: &Pal, key: &str, glyph: &'static Icon, label: &str,
- /// The hover peek is the same contents, slid out over the panel while the aside stays shut
- /// (`sidebar-peek.css`): one layer that mounts nothing, so no row flies on its own, and docking
- /// from a peek only widens the aside under it.
-+pub(crate) fn overlay_width(s: &App) -> f32 {
-+    let w = *s.sidebar_w;
-+    if !s.narrow() {
-+        return w;
-+    }
-+    let narrow_w = s.layout.narrow.width();
-+    if narrow_w <= 0.0 {
-+        return w;
-+    }
-+    w.min((narrow_w - 56.0).max(180.0))
-+}
-+
- pub(crate) fn sidebar(s: &App, p: &Pal) -> El {
-     let switching = s.switching_layout();
-     // The aside reaches into the gap before the panel, taking it back with its end margin so the
-@@ -122,7 +134,8 @@ pub(crate) fn sidebar(s: &App, p: &Pal) -> El {
-         return aside.w(GAP_ROOM).clip_soft(0.0);
-     }
-     let dragging = matches!(*s.gestures.sidebar_drag, Resize::Dragging(_));
--    let (w, open, peek, k) = (effective_w(s), *s.sidebar_open, s.peek_state(), &s.diag.knobs);
-+    let w = if s.narrow() { overlay_width(s) } else { effective_w(s) };
-+    let (open, peek, k) = (*s.sidebar_open && !s.narrow(), s.peek_state(), &s.diag.knobs);
-     let peek_shown = peek.shown();
-     let reduced = *s.appearance_state.reduced_motion;
-     // Past the window's start: closed, or a peek sliding away. Under Reduce Motion a peek fades
-@@ -441,7 +454,7 @@ fn list(s: &App, p: &Pal) -> El {
-         NavSurface::Sections => sections::list(s, p, None),
-         NavSurface::NewNavSessions => crate::shell::navigation::list::view(s, p),
-         NavSurface::NewNavTabs => crate::shell::navigation::tabs::vertical(s, p),
--        NavSurface::Narrow | NavSurface::PlainTabs => tab_strip(s, p, "tabs", TabOrientation::Vertical, None, None),
-+        NavSurface::PlainTabs => tab_strip(s, p, "tabs", TabOrientation::Vertical, None, None),
-     }
- }
- 
-@@ -452,7 +465,7 @@ fn list(s: &App, p: &Pal) -> El {
- /// window draws them first, under the sidebar: on top, a right-click on a row found them, not
- /// the row, and opened no menu.
- pub(crate) fn peek(s: &App) -> Vec<El> {
--    if !s.shows_sidebar() {
-+    if !s.shows_sidebar() || s.narrow() {
-         return vec![];
-     }
-     let chrome = chrome();
-@@ -686,7 +699,15 @@ pub(super) fn toggle_button(s: &App, p: &Pal, open: bool) -> El {
-         .press(p.pressed)
-         .hover_motion(INSTANT, INSTANT)
-         .on_press_tx(|s: &mut App, tx: &mut Tx| {
--            s.toggle_sidebar(tx);
-+            if s.narrow() {
-+                if s.mobile_sidebar_open() {
-+                    s.close_mobile_sidebar(tx);
-+                } else {
-+                    s.open_mobile_sidebar(tx);
-+                }
-+            } else {
-+                s.toggle_sidebar(tx);
-+            }
-         })
-         .child(icon(&ic::LAYOUT_LEFT_FULL, 16.0).color(p.icon_muted).mirror_in_rtl().absolute(6.0, 6.0).opacity(if open { 1.0 } else { 0.0 }).opacity_motion(SIDEBAR_SPRING))
-         .child(icon(&ic::LAYOUT_LEFT, 16.0).color(p.icon_muted).mirror_in_rtl().absolute(6.0, 6.0).opacity(if open { 0.0 } else { 1.0 }).opacity_motion(SIDEBAR_SPRING));
-@@ -726,7 +747,7 @@ pub(crate) fn collapsed_slot(s: &App) -> El {
-     let w = if chrome().collapsed_slot() == 0.0 {
-         0.0
-     } else {
--        let open = *s.sidebar_open || !s.shows_sidebar();
-+        let open = (*s.sidebar_open && !s.narrow()) || !s.shows_sidebar();
-         chrome().toggle_space(open)
-     };
-     el().key("toggle-space").w(w).h(28.0).motion(SIDEBAR_SPRING)
-diff --git a/apps/desktop/src/shell/view/tab_preview.rs b/apps/desktop/src/shell/view/tab_preview.rs
-index 24d781282386b59bd61133d1e8a20819f41459fa..e51dc6896298b7e1ddadc1c1d952bd1dc8e0589b 100644
---- a/apps/desktop/src/shell/view/tab_preview.rs
-+++ b/apps/desktop/src/shell/view/tab_preview.rs
-@@ -206,7 +206,7 @@ impl App {
-     /// The tab and its row anchor key whose card shows now.
-     fn previewed(&self) -> Option<(&str, &str)> {
-         let State::Open { tab, anchor, .. } = &self.gestures.tab_preview.state else { return None };
--        (self.preview_open(tab) && self.tab_layout() != crate::layout_state::TabLayout::Inbox)
-+        (self.preview_open(tab) && self.shell_layout() != crate::layout_state::TabLayout::Inbox)
-             .then_some((tab.as_str(), anchor.as_str()))
-     }
- 
-@@ -297,7 +297,7 @@ pub(crate) fn view(s: &App, p: &Pal) -> Option<El> {
-     let face = super::tab_strip::face(s, tab);
-     let title = face.session_title?;
-     let dir = if face.dir.is_empty() { tab.directory.as_str() } else { face.dir };
--    let vertical = s.tab_layout().has_sidebar();
-+    let vertical = s.shell_layout().has_sidebar();
-     let side = if vertical { Side::Right } else { Side::Bottom };
-     let project = project_or_dir(face.project, dir);
-     // Paths break after their separators, not inside a folder's name (`<wbr>`).
 diff --git a/apps/desktop/src/workspace/servers/registry.rs b/apps/desktop/src/workspace/servers/registry.rs
-index 9bc9cca7b2d42e795b7ce0897a5baf200874cc07..97b170c358b8c672ba13e624639288d9ff13ef39 100644
+index b6b7ecb9..1dac296c 100644
 --- a/apps/desktop/src/workspace/servers/registry.rs
 +++ b/apps/desktop/src/workspace/servers/registry.rs
-@@ -40,6 +40,15 @@ pub fn list(s: &App) -> Vec<Entry> {
-         return out;
+@@ -35,15 +35,30 @@ pub fn list(s: &App) -> Vec<Entry> {
+         return vec![Entry { conn: ServerConn::Sidecar { http: own_http, display_name: None, label: None }, name: String::new() }];
      }
+     let mut out = Vec::new();
+-    if !crate::servers::local_server_disabled() {
++    let own_base = if !crate::servers::local_server_disabled() {
+         let own_base = own.as_ref().map(|o| o.base.clone()).unwrap_or_else(|| s.server_base().to_owned());
+         let mut own_http = HttpBase::new(&own_base);
+         if let Some(auth) = own.as_ref().and_then(|o| o.auth_header()) {
+             own_http = own_http.with_password(auth);
+         }
+         out.push(Entry { conn: ServerConn::Sidecar { http: own_http, display_name: None, label: None }, name: String::new() });
+-    }
++        Some(own_base)
++    } else {
++        None
++    };
      for x in crate::servers::list() {
-+        if x.url.trim_end_matches('/') == own_base.trim_end_matches('/') {
++        if let Some(base) = own_base.as_deref()
++            && !out.is_empty()
++            && x.url.trim_end_matches('/') == base.trim_end_matches('/')
++        {
 +            if let Some(name) = x.name.clone() {
 +                out[0].name = name.clone();
 +                if let ServerConn::Sidecar { display_name, .. } = &mut out[0].conn {
@@ -486,7 +337,7 @@ index 9bc9cca7b2d42e795b7ce0897a5baf200874cc07..97b170c358b8c672ba13e624639288d9
          let conn = ServerConn::Http { http: HttpBase { url: http.url, password: x.password.clone() }, auth_token, display_name: x.name.clone(), label };
          out.push(Entry { conn, name: x.label() });
 diff --git a/apps/web/index.html b/apps/web/index.html
-index 03299f48bfa9b7641a6092d50b5bc7687d3d8cd1..2d9dd8fdea3f206ba2fbfc49f55ed5d48f9c94cf 100644
+index cb90d0b2..9fb74322 100644
 --- a/apps/web/index.html
 +++ b/apps/web/index.html
 @@ -29,13 +29,94 @@
@@ -697,7 +548,7 @@ index 03299f48bfa9b7641a6092d50b5bc7687d3d8cd1..2d9dd8fdea3f206ba2fbfc49f55ed5d4
  </form>
  <div id="stay" class="box" role="dialog" aria-labelledby="stay-title" aria-describedby="stay-body">
    <h2 id="stay-title" data-say="rune.web.stay.title"></h2>
-@@ -154,6 +299,7 @@
+@@ -157,6 +302,7 @@
        } catch {}
      }
      for (const el of document.querySelectorAll('[data-say]')) el.textContent = say(el.dataset.say);
@@ -705,7 +556,7 @@ index 03299f48bfa9b7641a6092d50b5bc7687d3d8cd1..2d9dd8fdea3f206ba2fbfc49f55ed5d4
    })();
    // How far the page got, for the phone check (`check.js`), which may load after the first ones:
    // the sign-in form shown (and why), signed in (and how), the module compiled, an error. Kinds and
-@@ -403,10 +549,19 @@
+@@ -414,10 +560,19 @@
      const cookie = cookieKept();
      delete cookie[server];
      setCookie(cookie);
@@ -726,7 +577,7 @@ index 03299f48bfa9b7641a6092d50b5bc7687d3d8cd1..2d9dd8fdea3f206ba2fbfc49f55ed5d4
    const hostOf = at => at.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
    // What the server says to this credential: 'ok' (an OpenCode server's `/api/info`: 200 with
    // its version), 'password' (it wants one, or another), 'notServer' (the address answers, but
-@@ -479,6 +634,9 @@
+@@ -490,6 +645,9 @@
      if (answered) {
        try { localStorage.setItem(SERVER_KEY, next); } catch {}
        writeCookie(SERVER_COOKIE, next);
@@ -736,7 +587,7 @@ index 03299f48bfa9b7641a6092d50b5bc7687d3d8cd1..2d9dd8fdea3f206ba2fbfc49f55ed5d4
      }
      boot();
    }
-@@ -486,19 +644,375 @@
+@@ -497,19 +655,375 @@
    // isn't this machine), and starts without reloading, so the password never enters an address.
    // A server that wants a password and has none is asked for one here, before the app starts.
    // `error` says why it asks: a function of the page's messages, which may not be in yet.
@@ -1116,7 +967,7 @@ index 03299f48bfa9b7641a6092d50b5bc7687d3d8cd1..2d9dd8fdea3f206ba2fbfc49f55ed5d4
      };
      // An http address of this page's own host, which an https page can't call: its https
      // address is one tap away.
-@@ -507,38 +1021,24 @@
+@@ -518,38 +1032,24 @@
        useOrigin.hidden = !same;
        if (same) useOrigin.textContent = say('rune.web.connect.useOrigin', { origin: location.origin });
      };
@@ -1167,7 +1018,7 @@ index 03299f48bfa9b7641a6092d50b5bc7687d3d8cd1..2d9dd8fdea3f206ba2fbfc49f55ed5d4
      const given = password?.trim() ? password : kept;
      const result = await knockAny(at, given);
 diff --git a/apps/web/src/web.rs b/apps/web/src/web.rs
-index 2f291668cf849f80c86ffe39b31ab0d79a3fe286..fd0c2ff5af439e52a36469d640f01902a502cf9d 100644
+index f4d2e8ff..d01b4e69 100644
 --- a/apps/web/src/web.rs
 +++ b/apps/web/src/web.rs
 @@ -9,7 +9,7 @@ use wasm_bindgen::{JsCast, closure::Closure, prelude::wasm_bindgen};
@@ -1180,7 +1031,7 @@ index 2f291668cf849f80c86ffe39b31ab0d79a3fe286..fd0c2ff5af439e52a36469d640f01902
      #[wasm_bindgen(js_name = initialPointer)]
      fn initial_pointer() -> u32;
 diff --git a/crates/opencode-i18n/locales/rune/am.json b/crates/opencode-i18n/locales/rune/am.json
-index eada6c13925a56e52ff816fc25ac7e4ced8e31f1..b3eb1b61761e16af6e8101d99a9b6306b586e4a6 100644
+index eada6c13..b3eb1b61 100644
 --- a/crates/opencode-i18n/locales/rune/am.json
 +++ b/crates/opencode-i18n/locales/rune/am.json
 @@ -315,5 +315,51 @@
@@ -1237,7 +1088,7 @@ index eada6c13925a56e52ff816fc25ac7e4ced8e31f1..b3eb1b61761e16af6e8101d99a9b6306
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ar.json b/crates/opencode-i18n/locales/rune/ar.json
-index 38b78a9a6f8d468fe143f91ce903d21d182c922d..8000e9b49931d6bf3bee8da33b56e129fcc1688c 100644
+index 38b78a9a..8000e9b4 100644
 --- a/crates/opencode-i18n/locales/rune/ar.json
 +++ b/crates/opencode-i18n/locales/rune/ar.json
 @@ -315,5 +315,51 @@
@@ -1294,7 +1145,7 @@ index 38b78a9a6f8d468fe143f91ce903d21d182c922d..8000e9b49931d6bf3bee8da33b56e129
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/az.json b/crates/opencode-i18n/locales/rune/az.json
-index 12d5729bd31cda2f748ce9af89945b5a3ffc3367..c606f7ca6dc80e89324fe423e7a671a2ea766143 100644
+index 12d5729b..c606f7ca 100644
 --- a/crates/opencode-i18n/locales/rune/az.json
 +++ b/crates/opencode-i18n/locales/rune/az.json
 @@ -315,5 +315,51 @@
@@ -1351,7 +1202,7 @@ index 12d5729bd31cda2f748ce9af89945b5a3ffc3367..c606f7ca6dc80e89324fe423e7a671a2
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/bg.json b/crates/opencode-i18n/locales/rune/bg.json
-index 8aadfba69cf68b65c8d8cd8ba0fa40deb09fb783..b334e81b7d4fc86c69d94dd320720cfb59d95183 100644
+index 8aadfba6..b334e81b 100644
 --- a/crates/opencode-i18n/locales/rune/bg.json
 +++ b/crates/opencode-i18n/locales/rune/bg.json
 @@ -315,5 +315,51 @@
@@ -1408,7 +1259,7 @@ index 8aadfba69cf68b65c8d8cd8ba0fa40deb09fb783..b334e81b7d4fc86c69d94dd320720cfb
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/bn.json b/crates/opencode-i18n/locales/rune/bn.json
-index c83a00f352ba9a2475049b4cc8e0ba07a687dba1..ce7a6439770657533796f7f496a1ea46452a813f 100644
+index c83a00f3..ce7a6439 100644
 --- a/crates/opencode-i18n/locales/rune/bn.json
 +++ b/crates/opencode-i18n/locales/rune/bn.json
 @@ -315,5 +315,51 @@
@@ -1465,7 +1316,7 @@ index c83a00f352ba9a2475049b4cc8e0ba07a687dba1..ce7a6439770657533796f7f496a1ea46
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/br.json b/crates/opencode-i18n/locales/rune/br.json
-index c00195c6b6ecbb6ba95133d96bc7bd8cc065396d..78816fcce56d776742e308cd90866aa29a18168e 100644
+index c00195c6..78816fcc 100644
 --- a/crates/opencode-i18n/locales/rune/br.json
 +++ b/crates/opencode-i18n/locales/rune/br.json
 @@ -315,5 +315,51 @@
@@ -1522,7 +1373,7 @@ index c00195c6b6ecbb6ba95133d96bc7bd8cc065396d..78816fcce56d776742e308cd90866aa2
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/bs.json b/crates/opencode-i18n/locales/rune/bs.json
-index a9b20af11b7e7cd9cefc6b3b2bd4729720756502..ae4795b3dac874da17e597098a6aceacfea31c2c 100644
+index a9b20af1..ae4795b3 100644
 --- a/crates/opencode-i18n/locales/rune/bs.json
 +++ b/crates/opencode-i18n/locales/rune/bs.json
 @@ -315,5 +315,51 @@
@@ -1579,7 +1430,7 @@ index a9b20af11b7e7cd9cefc6b3b2bd4729720756502..ae4795b3dac874da17e597098a6aceac
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ca.json b/crates/opencode-i18n/locales/rune/ca.json
-index d23b22c6822981e475d337dc816fde28e7ef115c..cc4124e6fc482451be1196a84d74a0b827c1ff77 100644
+index d23b22c6..cc4124e6 100644
 --- a/crates/opencode-i18n/locales/rune/ca.json
 +++ b/crates/opencode-i18n/locales/rune/ca.json
 @@ -315,5 +315,51 @@
@@ -1636,7 +1487,7 @@ index d23b22c6822981e475d337dc816fde28e7ef115c..cc4124e6fc482451be1196a84d74a0b8
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/cs.json b/crates/opencode-i18n/locales/rune/cs.json
-index f2f24a2c8923d62d42d8f0a4dab9d3636fb29e64..d4f1740ce4ae157399e994b62406cf945759614b 100644
+index f2f24a2c..d4f1740c 100644
 --- a/crates/opencode-i18n/locales/rune/cs.json
 +++ b/crates/opencode-i18n/locales/rune/cs.json
 @@ -315,5 +315,51 @@
@@ -1693,7 +1544,7 @@ index f2f24a2c8923d62d42d8f0a4dab9d3636fb29e64..d4f1740ce4ae157399e994b62406cf94
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/da.json b/crates/opencode-i18n/locales/rune/da.json
-index 0e6f501f1d2dad0ef3f1f21a4d3fa907889f0252..47e2acb43656b84fc722c5c2f8a4fcf39242d660 100644
+index 0e6f501f..47e2acb4 100644
 --- a/crates/opencode-i18n/locales/rune/da.json
 +++ b/crates/opencode-i18n/locales/rune/da.json
 @@ -315,5 +315,51 @@
@@ -1750,7 +1601,7 @@ index 0e6f501f1d2dad0ef3f1f21a4d3fa907889f0252..47e2acb43656b84fc722c5c2f8a4fcf3
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/de.json b/crates/opencode-i18n/locales/rune/de.json
-index b54ca7d733e23fbb5dc97ed139fdfff09ce9154b..f05ac9aa81cf79d73acfcd3faa042419b796246a 100644
+index b54ca7d7..f05ac9aa 100644
 --- a/crates/opencode-i18n/locales/rune/de.json
 +++ b/crates/opencode-i18n/locales/rune/de.json
 @@ -315,5 +315,51 @@
@@ -1807,7 +1658,7 @@ index b54ca7d733e23fbb5dc97ed139fdfff09ce9154b..f05ac9aa81cf79d73acfcd3faa042419
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/dv.json b/crates/opencode-i18n/locales/rune/dv.json
-index 129c59505e33773c56ab0c5d7b8f49eda6461849..142e75ecd40da23768a7bfbf66d3ffdd315f4e71 100644
+index 129c5950..142e75ec 100644
 --- a/crates/opencode-i18n/locales/rune/dv.json
 +++ b/crates/opencode-i18n/locales/rune/dv.json
 @@ -178,5 +178,51 @@
@@ -1864,7 +1715,7 @@ index 129c59505e33773c56ab0c5d7b8f49eda6461849..142e75ecd40da23768a7bfbf66d3ffdd
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/dz.json b/crates/opencode-i18n/locales/rune/dz.json
-index a6690e8480ac03dabfe75b75b44833f57a45fd1b..6d5f90aba670a020d02b64ad98c13239b49fa6f3 100644
+index a6690e84..6d5f90ab 100644
 --- a/crates/opencode-i18n/locales/rune/dz.json
 +++ b/crates/opencode-i18n/locales/rune/dz.json
 @@ -143,5 +143,51 @@
@@ -1921,7 +1772,7 @@ index a6690e8480ac03dabfe75b75b44833f57a45fd1b..6d5f90aba670a020d02b64ad98c13239
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/el.json b/crates/opencode-i18n/locales/rune/el.json
-index 93446ac32c0f26aa0967658be87b049fd42dc66a..937832cd644b6321f00aba5129429c1d7e788d38 100644
+index 93446ac3..937832cd 100644
 --- a/crates/opencode-i18n/locales/rune/el.json
 +++ b/crates/opencode-i18n/locales/rune/el.json
 @@ -315,5 +315,51 @@
@@ -1978,15 +1829,15 @@ index 93446ac32c0f26aa0967658be87b049fd42dc66a..937832cd644b6321f00aba5129429c1d
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/en.json b/crates/opencode-i18n/locales/rune/en.json
-index 9b15726f4921fd47dea5f24914e3a2c74c33900d..64632f08a1cd9320aaf7449c996db9c530e9c807 100644
+index 31e5c078..a3647340 100644
 --- a/crates/opencode-i18n/locales/rune/en.json
 +++ b/crates/opencode-i18n/locales/rune/en.json
-@@ -537,5 +537,51 @@
-   "rune.plugins.inspector.repl.placeholder": "Evaluate JavaScript in this plugin's VM…",
-   "rune.plugins.inspector.repl.run": "Run",
-   "rune.plugins.inspector.repl.notRunning": "Plugin is not running. Reload or enable it to evaluate expressions.",
--  "rune.plugins.inspector.missing": "This plugin is no longer loaded."
-+  "rune.plugins.inspector.missing": "This plugin is no longer loaded.",
+@@ -600,5 +600,51 @@
+   "rune.settings.shortcuts.leader.off": "Off",
+   "rune.settings.shortcuts.leader.clear": "Clear",
+   "rune.server.remove.title": "Remove {{server}}?",
+-  "rune.server.remove.description": "It leaves your server list. Its projects and sessions stay on the server, and you can add it again by its address."
++  "rune.server.remove.description": "It leaves your server list. Its projects and sessions stay on the server, and you can add it again by its address.",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -2035,7 +1886,7 @@ index 9b15726f4921fd47dea5f24914e3a2c74c33900d..64632f08a1cd9320aaf7449c996db9c5
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/es.json b/crates/opencode-i18n/locales/rune/es.json
-index 7cac7fe45a8046ffeaeef206a5553b0bdaac0153..83357187443df49cedd2facbe3226ce8bbd15593 100644
+index 7cac7fe4..83357187 100644
 --- a/crates/opencode-i18n/locales/rune/es.json
 +++ b/crates/opencode-i18n/locales/rune/es.json
 @@ -479,5 +479,51 @@
@@ -2092,7 +1943,7 @@ index 7cac7fe45a8046ffeaeef206a5553b0bdaac0153..83357187443df49cedd2facbe3226ce8
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/et.json b/crates/opencode-i18n/locales/rune/et.json
-index 0daf3a6031b2a69fd122e982ed8bc6364b4b2d60..51118085a5c692751e4fb1929dda0d6a790af1bc 100644
+index 0daf3a60..51118085 100644
 --- a/crates/opencode-i18n/locales/rune/et.json
 +++ b/crates/opencode-i18n/locales/rune/et.json
 @@ -315,5 +315,51 @@
@@ -2149,7 +2000,7 @@ index 0daf3a6031b2a69fd122e982ed8bc6364b4b2d60..51118085a5c692751e4fb1929dda0d6a
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/fa.json b/crates/opencode-i18n/locales/rune/fa.json
-index 83c980e66556eaf8a75feb2e482b37a071bdcd13..79211a519076355149dc87327719bcc4eef2d6ec 100644
+index 83c980e6..79211a51 100644
 --- a/crates/opencode-i18n/locales/rune/fa.json
 +++ b/crates/opencode-i18n/locales/rune/fa.json
 @@ -315,5 +315,51 @@
@@ -2206,7 +2057,7 @@ index 83c980e66556eaf8a75feb2e482b37a071bdcd13..79211a519076355149dc87327719bcc4
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/fi.json b/crates/opencode-i18n/locales/rune/fi.json
-index 3ed8d29255da4f405edb4c1044ab7d2023013d7e..fb217a9ce58f1f15f5283ef616c331a1467c75e8 100644
+index 3ed8d292..fb217a9c 100644
 --- a/crates/opencode-i18n/locales/rune/fi.json
 +++ b/crates/opencode-i18n/locales/rune/fi.json
 @@ -315,5 +315,51 @@
@@ -2263,7 +2114,7 @@ index 3ed8d29255da4f405edb4c1044ab7d2023013d7e..fb217a9ce58f1f15f5283ef616c331a1
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/fo.json b/crates/opencode-i18n/locales/rune/fo.json
-index 6e5106f65d7ebc9edba7116d7eaca4b2ba77ea23..8ae01af15a045aa2595633e19b2f336124ef1503 100644
+index 6e5106f6..8ae01af1 100644
 --- a/crates/opencode-i18n/locales/rune/fo.json
 +++ b/crates/opencode-i18n/locales/rune/fo.json
 @@ -315,5 +315,51 @@
@@ -2320,7 +2171,7 @@ index 6e5106f65d7ebc9edba7116d7eaca4b2ba77ea23..8ae01af15a045aa2595633e19b2f3361
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/fr.json b/crates/opencode-i18n/locales/rune/fr.json
-index f7dfd58d81e99bbaa9305350d50b4b694870293a..1efec88f4b6fcdb6aa27207cc0400d5c15b55daf 100644
+index f7dfd58d..1efec88f 100644
 --- a/crates/opencode-i18n/locales/rune/fr.json
 +++ b/crates/opencode-i18n/locales/rune/fr.json
 @@ -315,5 +315,51 @@
@@ -2377,7 +2228,7 @@ index f7dfd58d81e99bbaa9305350d50b4b694870293a..1efec88f4b6fcdb6aa27207cc0400d5c
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/he.json b/crates/opencode-i18n/locales/rune/he.json
-index b3079b8b04ed86548e5948e91ea4ee157549f4a4..6d9259180d1616c559f2b8b00291e7c8b0e03c34 100644
+index b3079b8b..6d925918 100644
 --- a/crates/opencode-i18n/locales/rune/he.json
 +++ b/crates/opencode-i18n/locales/rune/he.json
 @@ -315,5 +315,51 @@
@@ -2434,7 +2285,7 @@ index b3079b8b04ed86548e5948e91ea4ee157549f4a4..6d9259180d1616c559f2b8b00291e7c8
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/hi.json b/crates/opencode-i18n/locales/rune/hi.json
-index bebf77768bdb5cf9d719ecd4ff8c65534ff7c7f1..cf233c24df37a1bda775cfd1f5ef0f2476b4be32 100644
+index bebf7776..cf233c24 100644
 --- a/crates/opencode-i18n/locales/rune/hi.json
 +++ b/crates/opencode-i18n/locales/rune/hi.json
 @@ -315,5 +315,51 @@
@@ -2491,7 +2342,7 @@ index bebf77768bdb5cf9d719ecd4ff8c65534ff7c7f1..cf233c24df37a1bda775cfd1f5ef0f24
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/hr.json b/crates/opencode-i18n/locales/rune/hr.json
-index b552040e881dafd431ebc8675fd7841fc3bd28ff..17e3c42474e199a1c1903d54e8159d9c01feb52d 100644
+index b552040e..17e3c424 100644
 --- a/crates/opencode-i18n/locales/rune/hr.json
 +++ b/crates/opencode-i18n/locales/rune/hr.json
 @@ -315,5 +315,51 @@
@@ -2548,7 +2399,7 @@ index b552040e881dafd431ebc8675fd7841fc3bd28ff..17e3c42474e199a1c1903d54e8159d9c
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/hu.json b/crates/opencode-i18n/locales/rune/hu.json
-index 1d7c2cff492c8f5aa65da5abd112f231f8bfce1a..83ff660946bcb75f2de43254597d7c75c3838226 100644
+index 1d7c2cff..83ff6609 100644
 --- a/crates/opencode-i18n/locales/rune/hu.json
 +++ b/crates/opencode-i18n/locales/rune/hu.json
 @@ -315,5 +315,51 @@
@@ -2605,7 +2456,7 @@ index 1d7c2cff492c8f5aa65da5abd112f231f8bfce1a..83ff660946bcb75f2de43254597d7c75
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/hy.json b/crates/opencode-i18n/locales/rune/hy.json
-index 8f0e8c8e52e0b3bf329c44845eb64bb33a7db628..b06b68a73eb0d39129a0e761a2e59444946a8589 100644
+index 8f0e8c8e..b06b68a7 100644
 --- a/crates/opencode-i18n/locales/rune/hy.json
 +++ b/crates/opencode-i18n/locales/rune/hy.json
 @@ -315,5 +315,51 @@
@@ -2662,7 +2513,7 @@ index 8f0e8c8e52e0b3bf329c44845eb64bb33a7db628..b06b68a73eb0d39129a0e761a2e59444
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/id.json b/crates/opencode-i18n/locales/rune/id.json
-index f0244ad5998e539d809fd9d52507b1d4bf043c77..f56cad307a985836aa6e7448c58cd9b895cab1bc 100644
+index f0244ad5..f56cad30 100644
 --- a/crates/opencode-i18n/locales/rune/id.json
 +++ b/crates/opencode-i18n/locales/rune/id.json
 @@ -315,5 +315,51 @@
@@ -2719,7 +2570,7 @@ index f0244ad5998e539d809fd9d52507b1d4bf043c77..f56cad307a985836aa6e7448c58cd9b8
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/is.json b/crates/opencode-i18n/locales/rune/is.json
-index 5c6919bb9ee4cdc18cd2d905de3f53cff9789e84..dd955343658d95ebc9b2c787ccbe2d3310ea6740 100644
+index 5c6919bb..dd955343 100644
 --- a/crates/opencode-i18n/locales/rune/is.json
 +++ b/crates/opencode-i18n/locales/rune/is.json
 @@ -315,5 +315,51 @@
@@ -2776,7 +2627,7 @@ index 5c6919bb9ee4cdc18cd2d905de3f53cff9789e84..dd955343658d95ebc9b2c787ccbe2d33
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/it.json b/crates/opencode-i18n/locales/rune/it.json
-index 7f8861f1af882e48e9e9ac8ad075c7c81c33e1f0..88ee005f65a914f9571cbdc3085d18f4e0c176c2 100644
+index 7f8861f1..88ee005f 100644
 --- a/crates/opencode-i18n/locales/rune/it.json
 +++ b/crates/opencode-i18n/locales/rune/it.json
 @@ -315,5 +315,51 @@
@@ -2833,7 +2684,7 @@ index 7f8861f1af882e48e9e9ac8ad075c7c81c33e1f0..88ee005f65a914f9571cbdc3085d18f4
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ja.json b/crates/opencode-i18n/locales/rune/ja.json
-index 5a2c128509fadde8eb93b892a04d0ea727c0dfba..08982072c47aa73c9158834fc48437bf18b2d5d9 100644
+index 5a2c1285..08982072 100644
 --- a/crates/opencode-i18n/locales/rune/ja.json
 +++ b/crates/opencode-i18n/locales/rune/ja.json
 @@ -315,5 +315,51 @@
@@ -2890,7 +2741,7 @@ index 5a2c128509fadde8eb93b892a04d0ea727c0dfba..08982072c47aa73c9158834fc48437bf
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ka.json b/crates/opencode-i18n/locales/rune/ka.json
-index 0692f6a85aa2cf84115399a1ed80c224d9ccbdae..fc526b868b72141aa9b1fed3743fba547a675919 100644
+index 0692f6a8..fc526b86 100644
 --- a/crates/opencode-i18n/locales/rune/ka.json
 +++ b/crates/opencode-i18n/locales/rune/ka.json
 @@ -315,5 +315,51 @@
@@ -2947,7 +2798,7 @@ index 0692f6a85aa2cf84115399a1ed80c224d9ccbdae..fc526b868b72141aa9b1fed3743fba54
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/km.json b/crates/opencode-i18n/locales/rune/km.json
-index 1192869ba2ed49b508e300504db0c41a6fe45362..bf805e3063b5d1e0bf0dc03229f9f7fd11c55cfa 100644
+index 1192869b..bf805e30 100644
 --- a/crates/opencode-i18n/locales/rune/km.json
 +++ b/crates/opencode-i18n/locales/rune/km.json
 @@ -315,5 +315,51 @@
@@ -3004,7 +2855,7 @@ index 1192869ba2ed49b508e300504db0c41a6fe45362..bf805e3063b5d1e0bf0dc03229f9f7fd
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ko.json b/crates/opencode-i18n/locales/rune/ko.json
-index e46b9e2d2ea3f07d78313509110caf9ec99cd2ce..781beca27dc267c7be3d7589bcfd1278a8894231 100644
+index e46b9e2d..781beca2 100644
 --- a/crates/opencode-i18n/locales/rune/ko.json
 +++ b/crates/opencode-i18n/locales/rune/ko.json
 @@ -315,5 +315,51 @@
@@ -3061,7 +2912,7 @@ index e46b9e2d2ea3f07d78313509110caf9ec99cd2ce..781beca27dc267c7be3d7589bcfd1278
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/lo.json b/crates/opencode-i18n/locales/rune/lo.json
-index dd4122e2d253fa35bf5cba316100c6b491afabbe..02e80c9c0c9c537f1d06cbfc46a586269bd805c3 100644
+index dd4122e2..02e80c9c 100644
 --- a/crates/opencode-i18n/locales/rune/lo.json
 +++ b/crates/opencode-i18n/locales/rune/lo.json
 @@ -315,5 +315,51 @@
@@ -3118,7 +2969,7 @@ index dd4122e2d253fa35bf5cba316100c6b491afabbe..02e80c9c0c9c537f1d06cbfc46a58626
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/lt.json b/crates/opencode-i18n/locales/rune/lt.json
-index d8606aeb608d135dfb2e1b660ca7af6773f1082d..d81b5cb80ba7dfe8fe1c125fa16a950eed20ea6e 100644
+index d8606aeb..d81b5cb8 100644
 --- a/crates/opencode-i18n/locales/rune/lt.json
 +++ b/crates/opencode-i18n/locales/rune/lt.json
 @@ -315,5 +315,51 @@
@@ -3175,7 +3026,7 @@ index d8606aeb608d135dfb2e1b660ca7af6773f1082d..d81b5cb80ba7dfe8fe1c125fa16a950e
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/lv.json b/crates/opencode-i18n/locales/rune/lv.json
-index bad7eb37dbb77d69433c8f217e28c76a6ed9ac7b..5ad885848d25c133ce6578014c21131595c9d29b 100644
+index bad7eb37..5ad88584 100644
 --- a/crates/opencode-i18n/locales/rune/lv.json
 +++ b/crates/opencode-i18n/locales/rune/lv.json
 @@ -315,5 +315,51 @@
@@ -3232,7 +3083,7 @@ index bad7eb37dbb77d69433c8f217e28c76a6ed9ac7b..5ad885848d25c133ce6578014c211315
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/mk.json b/crates/opencode-i18n/locales/rune/mk.json
-index 1417f3f33bd90251a4f5f2503d0268c22db5b902..09b8450f1a6ffe3dffe6374bf82a445d1ebf6fd0 100644
+index 1417f3f3..09b8450f 100644
 --- a/crates/opencode-i18n/locales/rune/mk.json
 +++ b/crates/opencode-i18n/locales/rune/mk.json
 @@ -315,5 +315,51 @@
@@ -3289,7 +3140,7 @@ index 1417f3f33bd90251a4f5f2503d0268c22db5b902..09b8450f1a6ffe3dffe6374bf82a445d
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/mn.json b/crates/opencode-i18n/locales/rune/mn.json
-index 3f64f4b0a3cc7eb9e8b3843382e157f0e86e14e3..9eda22b2a138119a74cd22265352c6aff9a1feb3 100644
+index 3f64f4b0..9eda22b2 100644
 --- a/crates/opencode-i18n/locales/rune/mn.json
 +++ b/crates/opencode-i18n/locales/rune/mn.json
 @@ -315,5 +315,51 @@
@@ -3346,7 +3197,7 @@ index 3f64f4b0a3cc7eb9e8b3843382e157f0e86e14e3..9eda22b2a138119a74cd22265352c6af
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ms.json b/crates/opencode-i18n/locales/rune/ms.json
-index 7ef33ae269695a7dd2c26cc070b7a6da2fe451ba..e6ee4bad343be8d133612d6c299574a119fc2d82 100644
+index 7ef33ae2..e6ee4bad 100644
 --- a/crates/opencode-i18n/locales/rune/ms.json
 +++ b/crates/opencode-i18n/locales/rune/ms.json
 @@ -315,5 +315,51 @@
@@ -3403,7 +3254,7 @@ index 7ef33ae269695a7dd2c26cc070b7a6da2fe451ba..e6ee4bad343be8d133612d6c299574a1
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/my.json b/crates/opencode-i18n/locales/rune/my.json
-index 65b20ff198ca9209b352ba3a97a11493b3530b6b..eb733f2f47916f7b7acc89e854f05a37241e0da4 100644
+index 65b20ff1..eb733f2f 100644
 --- a/crates/opencode-i18n/locales/rune/my.json
 +++ b/crates/opencode-i18n/locales/rune/my.json
 @@ -315,5 +315,51 @@
@@ -3460,7 +3311,7 @@ index 65b20ff198ca9209b352ba3a97a11493b3530b6b..eb733f2f47916f7b7acc89e854f05a37
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ne.json b/crates/opencode-i18n/locales/rune/ne.json
-index 84250f943126f4fdf3720e8de81620943b7356a4..ab59185743a62fcdbbfa841f3fd6cbf7771c3c76 100644
+index 84250f94..ab591857 100644
 --- a/crates/opencode-i18n/locales/rune/ne.json
 +++ b/crates/opencode-i18n/locales/rune/ne.json
 @@ -315,5 +315,51 @@
@@ -3517,7 +3368,7 @@ index 84250f943126f4fdf3720e8de81620943b7356a4..ab59185743a62fcdbbfa841f3fd6cbf7
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/nl.json b/crates/opencode-i18n/locales/rune/nl.json
-index f5b19e1198ed3cdec561b957f5c4bb7dba65167e..e46c5ccf313b171b959584f8633f46f20fb0e388 100644
+index f5b19e11..e46c5ccf 100644
 --- a/crates/opencode-i18n/locales/rune/nl.json
 +++ b/crates/opencode-i18n/locales/rune/nl.json
 @@ -315,5 +315,51 @@
@@ -3574,7 +3425,7 @@ index f5b19e1198ed3cdec561b957f5c4bb7dba65167e..e46c5ccf313b171b959584f8633f46f2
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/no.json b/crates/opencode-i18n/locales/rune/no.json
-index 1300aa2287d93fed7d91e50dfd4686a4c3bbe5ed..35104718c672832c58eb8cde1b5dc2fa91bea96e 100644
+index 1300aa22..35104718 100644
 --- a/crates/opencode-i18n/locales/rune/no.json
 +++ b/crates/opencode-i18n/locales/rune/no.json
 @@ -315,5 +315,51 @@
@@ -3631,7 +3482,7 @@ index 1300aa2287d93fed7d91e50dfd4686a4c3bbe5ed..35104718c672832c58eb8cde1b5dc2fa
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/pa.json b/crates/opencode-i18n/locales/rune/pa.json
-index 688e38831f9fa37d5fe968a8980b52b805efe113..f44cb9a0ff2be8be2df87ff944461e5dac8fe648 100644
+index 688e3883..f44cb9a0 100644
 --- a/crates/opencode-i18n/locales/rune/pa.json
 +++ b/crates/opencode-i18n/locales/rune/pa.json
 @@ -315,5 +315,51 @@
@@ -3688,7 +3539,7 @@ index 688e38831f9fa37d5fe968a8980b52b805efe113..f44cb9a0ff2be8be2df87ff944461e5d
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/pl.json b/crates/opencode-i18n/locales/rune/pl.json
-index 50fbeb22ac95a2d82cd11e4969582edf3161ace0..0ba44170f9031f45df3c9eb15cd993dca8e7f1b0 100644
+index 50fbeb22..0ba44170 100644
 --- a/crates/opencode-i18n/locales/rune/pl.json
 +++ b/crates/opencode-i18n/locales/rune/pl.json
 @@ -315,5 +315,51 @@
@@ -3745,7 +3596,7 @@ index 50fbeb22ac95a2d82cd11e4969582edf3161ace0..0ba44170f9031f45df3c9eb15cd993dc
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ro.json b/crates/opencode-i18n/locales/rune/ro.json
-index 88cf17b8309ad7a739c7811b99794164a758f04e..709847e64246559fb564e1d6676bdfe1e520e17a 100644
+index 88cf17b8..709847e6 100644
 --- a/crates/opencode-i18n/locales/rune/ro.json
 +++ b/crates/opencode-i18n/locales/rune/ro.json
 @@ -315,5 +315,51 @@
@@ -3802,7 +3653,7 @@ index 88cf17b8309ad7a739c7811b99794164a758f04e..709847e64246559fb564e1d6676bdfe1
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ru.json b/crates/opencode-i18n/locales/rune/ru.json
-index adf3b80b1a4e3ee6b185a162605f7ed53438db54..a8641bc9d2dcc09676948f1dc237a5274e28594a 100644
+index adf3b80b..a8641bc9 100644
 --- a/crates/opencode-i18n/locales/rune/ru.json
 +++ b/crates/opencode-i18n/locales/rune/ru.json
 @@ -315,5 +315,51 @@
@@ -3859,7 +3710,7 @@ index adf3b80b1a4e3ee6b185a162605f7ed53438db54..a8641bc9d2dcc09676948f1dc237a527
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/si.json b/crates/opencode-i18n/locales/rune/si.json
-index ddf8f55a1e39d751ea48bfceadce3333878e612a..733c572dc246477a12223f7170a54226e048bcda 100644
+index ddf8f55a..733c572d 100644
 --- a/crates/opencode-i18n/locales/rune/si.json
 +++ b/crates/opencode-i18n/locales/rune/si.json
 @@ -315,5 +315,51 @@
@@ -3916,7 +3767,7 @@ index ddf8f55a1e39d751ea48bfceadce3333878e612a..733c572dc246477a12223f7170a54226
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/sk.json b/crates/opencode-i18n/locales/rune/sk.json
-index 0dbaaa02b717f65ed3b39c92f34b22985e04fdc8..7e3e92578e7628125b10b85e6f0e0ec2fc5668f3 100644
+index 0dbaaa02..7e3e9257 100644
 --- a/crates/opencode-i18n/locales/rune/sk.json
 +++ b/crates/opencode-i18n/locales/rune/sk.json
 @@ -315,5 +315,51 @@
@@ -3973,7 +3824,7 @@ index 0dbaaa02b717f65ed3b39c92f34b22985e04fdc8..7e3e92578e7628125b10b85e6f0e0ec2
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/sl.json b/crates/opencode-i18n/locales/rune/sl.json
-index 3483018d8c16a1346ce1dc04e3ff130936184a35..8ae4e083dceb9ad803a7b9e1fcba3c7c3a861c97 100644
+index 3483018d..8ae4e083 100644
 --- a/crates/opencode-i18n/locales/rune/sl.json
 +++ b/crates/opencode-i18n/locales/rune/sl.json
 @@ -315,5 +315,51 @@
@@ -4030,7 +3881,7 @@ index 3483018d8c16a1346ce1dc04e3ff130936184a35..8ae4e083dceb9ad803a7b9e1fcba3c7c
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/sq.json b/crates/opencode-i18n/locales/rune/sq.json
-index b7bf467cf10a2ccba5c499749cbbc0b8ea7e30be..387b9f0dafe22364a93cb1345e7676cbfc727d68 100644
+index b7bf467c..387b9f0d 100644
 --- a/crates/opencode-i18n/locales/rune/sq.json
 +++ b/crates/opencode-i18n/locales/rune/sq.json
 @@ -315,5 +315,51 @@
@@ -4087,7 +3938,7 @@ index b7bf467cf10a2ccba5c499749cbbc0b8ea7e30be..387b9f0dafe22364a93cb1345e7676cb
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/sr.json b/crates/opencode-i18n/locales/rune/sr.json
-index 61f2833dfb09758d8849e407a5d2d6a424c0fb62..2ecb301420c74002eef0a18a1a195487cdf6bc99 100644
+index 61f2833d..2ecb3014 100644
 --- a/crates/opencode-i18n/locales/rune/sr.json
 +++ b/crates/opencode-i18n/locales/rune/sr.json
 @@ -315,5 +315,51 @@
@@ -4144,7 +3995,7 @@ index 61f2833dfb09758d8849e407a5d2d6a424c0fb62..2ecb301420c74002eef0a18a1a195487
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/sv.json b/crates/opencode-i18n/locales/rune/sv.json
-index 17e5f4be299e8ab0c0c79785a652f5c5d158b38b..7073e8119ef5856bfc06ad968300fb8002fca134 100644
+index 17e5f4be..7073e811 100644
 --- a/crates/opencode-i18n/locales/rune/sv.json
 +++ b/crates/opencode-i18n/locales/rune/sv.json
 @@ -315,5 +315,51 @@
@@ -4201,7 +4052,7 @@ index 17e5f4be299e8ab0c0c79785a652f5c5d158b38b..7073e8119ef5856bfc06ad968300fb80
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/tg.json b/crates/opencode-i18n/locales/rune/tg.json
-index 3e09c7ac7fa743e8edae7f79968b730deb3adc28..c2e483b487dcec7287f3171d118fc637233e9b28 100644
+index 3e09c7ac..c2e483b4 100644
 --- a/crates/opencode-i18n/locales/rune/tg.json
 +++ b/crates/opencode-i18n/locales/rune/tg.json
 @@ -315,5 +315,51 @@
@@ -4258,7 +4109,7 @@ index 3e09c7ac7fa743e8edae7f79968b730deb3adc28..c2e483b487dcec7287f3171d118fc637
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/th.json b/crates/opencode-i18n/locales/rune/th.json
-index 93386fd5b8ea91c6a1492abc513a8a9b5e964400..8da5d426f5c0c7016ac956d0b1d4241630046007 100644
+index 93386fd5..8da5d426 100644
 --- a/crates/opencode-i18n/locales/rune/th.json
 +++ b/crates/opencode-i18n/locales/rune/th.json
 @@ -315,5 +315,51 @@
@@ -4315,7 +4166,7 @@ index 93386fd5b8ea91c6a1492abc513a8a9b5e964400..8da5d426f5c0c7016ac956d0b1d42416
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/tk.json b/crates/opencode-i18n/locales/rune/tk.json
-index 422ff6dc1a749685bd89e1f3aef41b129ecb9bc5..0df4e0cd980f5b501059051cfed98e384f301fb3 100644
+index 422ff6dc..0df4e0cd 100644
 --- a/crates/opencode-i18n/locales/rune/tk.json
 +++ b/crates/opencode-i18n/locales/rune/tk.json
 @@ -315,5 +315,51 @@
@@ -4372,7 +4223,7 @@ index 422ff6dc1a749685bd89e1f3aef41b129ecb9bc5..0df4e0cd980f5b501059051cfed98e38
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/tr.json b/crates/opencode-i18n/locales/rune/tr.json
-index 64fd58eebaddb635d116c479d5871b7cfe53735b..6a3b0af64720d310bf068e1caabc7e107af876d3 100644
+index 64fd58ee..6a3b0af6 100644
 --- a/crates/opencode-i18n/locales/rune/tr.json
 +++ b/crates/opencode-i18n/locales/rune/tr.json
 @@ -315,5 +315,51 @@
@@ -4429,7 +4280,7 @@ index 64fd58eebaddb635d116c479d5871b7cfe53735b..6a3b0af64720d310bf068e1caabc7e10
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/uk.json b/crates/opencode-i18n/locales/rune/uk.json
-index e6f2fcae6e00016f34d1630a6b1b94937bac7abd..2e86ffe31d71b26ce3b1f29430029a6751ce0579 100644
+index e6f2fcae..2e86ffe3 100644
 --- a/crates/opencode-i18n/locales/rune/uk.json
 +++ b/crates/opencode-i18n/locales/rune/uk.json
 @@ -315,5 +315,51 @@
@@ -4486,7 +4337,7 @@ index e6f2fcae6e00016f34d1630a6b1b94937bac7abd..2e86ffe31d71b26ce3b1f29430029a67
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ur.json b/crates/opencode-i18n/locales/rune/ur.json
-index f55597d79a2db4f6430f6398e3cc70f88e9e1fba..9118bfd86d1ba8f005f177d37300e4c4aad4d2d2 100644
+index f55597d7..9118bfd8 100644
 --- a/crates/opencode-i18n/locales/rune/ur.json
 +++ b/crates/opencode-i18n/locales/rune/ur.json
 @@ -315,5 +315,51 @@
@@ -4543,7 +4394,7 @@ index f55597d79a2db4f6430f6398e3cc70f88e9e1fba..9118bfd86d1ba8f005f177d37300e4c4
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/uz.json b/crates/opencode-i18n/locales/rune/uz.json
-index 2d794ce835e1bf7ff74f9578e9eb405845de423a..a77112fe9a5967ac3a3782ab23da56c4a544e2fb 100644
+index 2d794ce8..a77112fe 100644
 --- a/crates/opencode-i18n/locales/rune/uz.json
 +++ b/crates/opencode-i18n/locales/rune/uz.json
 @@ -315,5 +315,51 @@
@@ -4600,7 +4451,7 @@ index 2d794ce835e1bf7ff74f9578e9eb405845de423a..a77112fe9a5967ac3a3782ab23da56c4
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/vi.json b/crates/opencode-i18n/locales/rune/vi.json
-index 6233af6459f83f4bf5b2251480a9aa7a58a6ec5e..90b581b7617578d4b7de7b38fe4fd3838357c51d 100644
+index 6233af64..90b581b7 100644
 --- a/crates/opencode-i18n/locales/rune/vi.json
 +++ b/crates/opencode-i18n/locales/rune/vi.json
 @@ -315,5 +315,51 @@
@@ -4657,10 +4508,10 @@ index 6233af6459f83f4bf5b2251480a9aa7a58a6ec5e..90b581b7617578d4b7de7b38fe4fd383
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/zh.json b/crates/opencode-i18n/locales/rune/zh.json
-index d768502ace0580fd49a26f4e0a59016f17cd7169..a80e456164b7cb487404a64b8e4b974efefbc6cc 100644
+index 2cee4a54..c09eb902 100644
 --- a/crates/opencode-i18n/locales/rune/zh.json
 +++ b/crates/opencode-i18n/locales/rune/zh.json
-@@ -528,5 +528,51 @@
+@@ -529,5 +529,51 @@
    "rune.web.stay.title": "在此设备上保持登录？",
    "rune.web.stay.yes": "保持登录",
    "session.markRead": "标记为已读",
@@ -4714,7 +4565,7 @@ index d768502ace0580fd49a26f4e0a59016f17cd7169..a80e456164b7cb487404a64b8e4b974e
 +  "rune.web.pair.havePairingLink": "已有配对链接？"
  }
 diff --git a/crates/opencode-i18n/locales/rune/zht.json b/crates/opencode-i18n/locales/rune/zht.json
-index c86bdafd089fb3aee24ee533236398213176a3c9..0a250381de60f333ff588631f002125019036309 100644
+index c86bdafd..0a250381 100644
 --- a/crates/opencode-i18n/locales/rune/zht.json
 +++ b/crates/opencode-i18n/locales/rune/zht.json
 @@ -315,5 +315,51 @@
@@ -4771,7 +4622,7 @@ index c86bdafd089fb3aee24ee533236398213176a3c9..0a250381de60f333ff588631f0021250
 +  "rune.web.pair.havePairingLink": "已有配對連結？"
  }
 diff --git a/features/narrow/src/host.rs b/features/narrow/src/host.rs
-index 4f255792d64daed858c07bcb23abc742115bf708..dab547eb17961fbf401bc21d566b018ac25a595e 100644
+index f6a70077..989aa7be 100644
 --- a/features/narrow/src/host.rs
 +++ b/features/narrow/src/host.rs
 @@ -114,6 +114,19 @@ pub trait NarrowHost: opencode_kernel::AppEnv {
@@ -4795,7 +4646,7 @@ index 4f255792d64daed858c07bcb23abc742115bf708..dab547eb17961fbf401bc21d566b018a
      fn open_settings(&mut self) {}
      /// Starts a new session (from the tabs drawer).
 diff --git a/features/narrow/src/lib.rs b/features/narrow/src/lib.rs
-index 88f3eb3e27454a42b41b0705e6aa0f74f7440b6c..deb2eb02fcffadd8d981563e89433679032d3277 100644
+index a8b6ba6f..8650ad2e 100644
 --- a/features/narrow/src/lib.rs
 +++ b/features/narrow/src/lib.rs
 @@ -22,9 +22,9 @@ use rune::{Key, KeyEvent, Tx};
@@ -4892,8 +4743,8 @@ index 88f3eb3e27454a42b41b0705e6aa0f74f7440b6c..deb2eb02fcffadd8d981563e89433679
  /// An open of tab `key` in `session` while the window is narrow (`host-apis.tsx` `place`):
  /// picks its panel's narrow view instead of opening the side region or bottom pane.
  /// Returns `true` when the window is narrow (so the caller restores the side/bottom pane
-@@ -183,6 +238,8 @@ pub fn settle(host: &mut dyn NarrowHost, tx: &mut Tx) -> bool {
-         if !narrow {
+@@ -188,6 +243,8 @@ pub fn settle(host: &mut dyn NarrowHost, tx: &mut Tx) -> bool {
+         } else {
              more_drawer(host, MoreEvent::Close, tx);
          }
 +        host.close_mobile_sidebar(tx);
@@ -4901,7 +4752,7 @@ index 88f3eb3e27454a42b41b0705e6aa0f74f7440b6c..deb2eb02fcffadd8d981563e89433679
      }
      !crossed.is_empty()
  }
-@@ -208,6 +265,7 @@ pub fn follow_route(host: &mut dyn NarrowHost, tx: &mut Tx) -> bool {
+@@ -213,6 +270,7 @@ pub fn follow_route(host: &mut dyn NarrowHost, tx: &mut Tx) -> bool {
      if more {
          more_drawer(host, MoreEvent::Close, tx);
      }
@@ -4909,7 +4760,7 @@ index 88f3eb3e27454a42b41b0705e6aa0f74f7440b6c..deb2eb02fcffadd8d981563e89433679
      narrow(host) && (view || tabs || more)
  }
  
-@@ -259,6 +317,10 @@ pub fn key(host: &mut dyn NarrowHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
+@@ -264,6 +322,10 @@ pub fn key(host: &mut dyn NarrowHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
      if ev.key != Key::Escape || !narrow(host) {
          return false;
      }
@@ -4921,7 +4772,7 @@ index 88f3eb3e27454a42b41b0705e6aa0f74f7440b6c..deb2eb02fcffadd8d981563e89433679
          tabs_drawer(host, TabsEvent::Changed { open: false }, tx);
          return true;
 diff --git a/features/narrow/src/machine.rs b/features/narrow/src/machine.rs
-index 9e11d00356bb167e657ddb6595dae5cc635c97b9..ffdbbe91c68a62adbf671af004410792b16c16fd 100644
+index 9e11d003..ffdbbe91 100644
 --- a/features/narrow/src/machine.rs
 +++ b/features/narrow/src/machine.rs
 @@ -269,6 +269,76 @@ impl MoreDrawer {
@@ -5001,36 +4852,14 @@ index 9e11d00356bb167e657ddb6595dae5cc635c97b9..ffdbbe91c68a62adbf671af004410792
  // ---------------------------------------------------------------------------------------------
  // Presence
  
-diff --git a/features/settings/src/interface_mode.rs b/features/settings/src/interface_mode.rs
-index 36272b3066076d2d5eac0458f6cd5e41e6e96ce3..52a5fb0ae89aa2e0af4d4fea13fb4fb10ab7ad4c 100644
---- a/features/settings/src/interface_mode.rs
-+++ b/features/settings/src/interface_mode.rs
-@@ -13,7 +13,7 @@ use crate::types::TabLayout;
- 
- /// The row's control: the three cards, 10pt apart.
- pub(crate) fn control<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
--    let current = s.tab_layout();
-+    let current = if s.narrow() && s.tab_layout() == TabLayout::Horizontal { TabLayout::Vertical } else { s.tab_layout() };
-     let group = row()
-         .key("interface-mode")
-         .role("radiogroup")
-@@ -23,7 +23,7 @@ pub(crate) fn control<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
-         .shrink()
-         .min_w(0.0);
-     let group = if crate::rows_wrap() { group.w_full().max_w(3.0 * 120.0 + 2.0 * GAP) } else { group };
--    TabLayout::ALL.into_iter().fold(group, |r, layout| {
-+    TabLayout::ALL.into_iter().filter(|layout| !s.narrow() || *layout != TabLayout::Horizontal).fold(group, |r, layout| {
-         let (key, sketch) = match layout {
-             TabLayout::Horizontal => ("interface-mode-top", Sketch::Top),
-             TabLayout::Vertical => ("interface-mode-side", Sketch::Side),
 diff --git a/features/settings/src/lib.rs b/features/settings/src/lib.rs
-index 118f7f00cd6363fd6a30e265d47ccd1333253e65..b79be0020a98b4b0399a155918f5d0d05ebd2a49 100644
+index ae751293..363d7101 100644
 --- a/features/settings/src/lib.rs
 +++ b/features/settings/src/lib.rs
-@@ -640,6 +640,9 @@ fn open_settings_inner(host: &mut dyn SettingsHost, page: pages::Page, return_fo
-         host.on_overlay_opened(OVERLAY_ID, return_focus);
+@@ -632,6 +632,9 @@ fn open_settings_inner(host: &mut dyn SettingsHost, page: pages::Page, return_fo
+         let now = host.clock();
+         host.settings_pages_mut().wordmark.activate(true, now);
      }
-     pages::show_page(host, page);
 +    if host.narrow() {
 +        host.settings_pages_mut().mobile = host.settings_pages().mobile.step(pages::MobileEvent::Opened);
 +    }
@@ -5062,13 +4891,30 @@ index 118f7f00cd6363fd6a30e265d47ccd1333253e65..b79be0020a98b4b0399a155918f5d0d0
  /// Escape or Back to app leaves Settings (no-op on root pages in a dedicated Settings window).
  pub fn back_to_app(host: &mut dyn SettingsHost, tx: &mut Tx) {
      if host.is_settings_window() || host.try_navigate_back_from_settings(tx) { return; }
+diff --git a/features/settings/src/mode_card.rs b/features/settings/src/mode_card.rs
+index 6aea4ae9..84514853 100644
+--- a/features/settings/src/mode_card.rs
++++ b/features/settings/src/mode_card.rs
+@@ -131,10 +131,10 @@ pub(crate) fn group(key: &'static str, label: &'static str) -> El {
+ 
+ /// Settings › General › Interface layout (`TabLayoutSetting`): three 120 pt radio cards.
+ pub(crate) fn interface_control<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
+-    let current = s.tab_layout();
++    let current = if s.narrow() && s.tab_layout() == TabLayout::Horizontal { TabLayout::Vertical } else { s.tab_layout() };
+     let g = group("interface-mode", t!("settings.general.row.interfaceMode.title"));
+     let g = if crate::rows_wrap() { g.w_full().max_w(3.0 * 120.0 + 2.0 * GAP) } else { g };
+-    TabLayout::ALL.into_iter().fold(g, |r, layout| {
++    TabLayout::ALL.into_iter().filter(|layout| !s.narrow() || *layout != TabLayout::Horizontal).fold(g, |r, layout| {
+         let (key, sketch) = match layout {
+             TabLayout::Horizontal => ("interface-mode-top", Sketch::Top),
+             TabLayout::Vertical => ("interface-mode-side", Sketch::Side),
 diff --git a/features/settings/src/pages/mod.rs b/features/settings/src/pages/mod.rs
-index 57f18801f2b818f0fbf07b6a491b79b486ca5674..67260a37c405c391b1b8923ac818e78739fb74d8 100644
+index 81731163..3fe61867 100644
 --- a/features/settings/src/pages/mod.rs
 +++ b/features/settings/src/pages/mod.rs
-@@ -164,10 +164,43 @@ pub enum ExtensionsTab {
-     Skills,
- }
+@@ -40,10 +40,43 @@ use crate::host::SettingsHost;
+ 
+ pub use route::{ExtensionsTab, Page};
  
 +/// The narrow screen's navigation level (`SettingsView`'s pushed pages on Android): the root
 +/// list, or the page it pushed. `State.page` remains the page whose state and loads are live while
@@ -5110,19 +4956,25 @@ index 57f18801f2b818f0fbf07b6a491b79b486ca5674..67260a37c405c391b1b8923ac818e787
      /// Models' search (`settings-filter-search`).
      pub search: TextEdit,
      /// Providers folded shut on Models.
-@@ -301,6 +334,7 @@ pub fn open_page(host: &mut dyn SettingsHost, page: Page, tx: &mut Tx) {
+@@ -225,6 +258,7 @@ pub fn open_page(host: &mut dyn SettingsHost, page: Page, tx: &mut Tx) {
      tx.scroll_to_instant("settings", 0.0, 0.0);
      crate::search::leave(host);
      let about = page == Page::About;
 +    host.settings_pages_mut().mobile = host.settings_pages().mobile.step(MobileEvent::SelectPage);
      show_page(host, page);
      if about {
-         host.settings_pages_mut().wordmark.activate(true);
+         let now = host.clock();
 diff --git a/features/settings/src/shell.rs b/features/settings/src/shell.rs
-index df79a20441598b3be08d881f406de1e9c2b195e8..09cbceae20488903cfd2a45fb1918b39bdef2bf5 100644
+index 036602a3..835f0dbb 100644
 --- a/features/settings/src/shell.rs
 +++ b/features/settings/src/shell.rs
-@@ -82,12 +82,18 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
+@@ -1,4 +1,4 @@
+-//! The Settings screen (`settings/shell.tsx`, `navigation.tsx`, `settings.css`): the rail of
++﻿//! The Settings screen (`settings/shell.tsx`, `navigation.tsx`, `settings.css`): the rail of
+ //! pages beside the open page. At 1008 pt and wider the two sit where Home's columns do, centred
+ //! in 1056 with 24 pt gutters (a 256 pt rail, and a 728 pt page column 28 past it whose cards
+ //! are Home's 720); from 800 the rail narrows to 240; below that the rail gives way to a bar with Back and the page menu. The
+@@ -89,12 +89,18 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
      if narrow {
          // `--settings-mobile-inner-inset`: 8 in a narrow window, else 16 (`settings.css:33`).
          let inset = if s.narrow() { 8.0 } else { 16.0 };
@@ -5141,7 +4993,7 @@ index df79a20441598b3be08d881f406de1e9c2b195e8..09cbceae20488903cfd2a45fb1918b39
          return col()
              .key("settings-page")
              .w_full()
-@@ -95,11 +101,11 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
+@@ -102,11 +108,11 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
              .shrink()
              .min_h(0.0)
              .on_key_preview(|s: &mut H, ev, tx| pages::shortcuts::preview_key(s, ev, tx))
@@ -5156,7 +5008,7 @@ index df79a20441598b3be08d881f406de1e9c2b195e8..09cbceae20488903cfd2a45fb1918b39
      }
      // `settings.css` (opencode#65998): at 1008+ Settings lines up with Home's 1056 box centred
      // with 24 of padding each side (256 rail, content 28 past it and -4 into the end gutter so
-@@ -228,7 +234,7 @@ fn press_back(host: &mut dyn SettingsHost, project: bool, tx: &mut Tx) {
+@@ -378,7 +384,7 @@ fn press_back(host: &mut dyn SettingsHost, project: bool, tx: &mut Tx) {
      tx.instant();
      if project {
          pages::open_page(host, Page::Projects, tx);
@@ -5165,7 +5017,7 @@ index df79a20441598b3be08d881f406de1e9c2b195e8..09cbceae20488903cfd2a45fb1918b39
          crate::back_to_app(host, tx);
      }
  }
-@@ -256,6 +262,52 @@ fn back_button<H: SettingsHost + 'static>(p: &Pal, project: bool) -> El {
+@@ -406,6 +412,52 @@ fn back_button<H: SettingsHost + 'static>(p: &Pal, project: bool) -> El {
          .child(text(words).font(BACK).color(p.muted).group_color(p.text))
  }
  
@@ -5209,7 +5061,7 @@ index df79a20441598b3be08d881f406de1e9c2b195e8..09cbceae20488903cfd2a45fb1918b39
 +        .focus_default(p)
 +        .hover_group_focus()
 +        .hover(p.layer1)
-+        .on_press_tx(move |s: &mut H, tx: &mut Tx| pages::open_page(s, to.clone(), tx))
++        .on_press(move |s: &mut H, tx: &mut Tx| pages::open_page(s, to.clone(), tx))
 +        .child(icon(glyph(s, page), 18.0).color(p.icon_muted).group_color(p.icon))
 +        .child(text(label).font(TAB).color(p.text).grow(1.0).shrink().min_w(0.0).truncate())
 +        .child(icon(&ic::CHEVRON_RIGHT, 16.0).mirror_in_rtl().color(p.icon_faint).group_color(p.icon_muted))
@@ -5218,7 +5070,7 @@ index df79a20441598b3be08d881f406de1e9c2b195e8..09cbceae20488903cfd2a45fb1918b39
  fn build_narrow_menu(s: &dyn SettingsHost) -> Menu {
      let groups = groups(s);
      let selected = s.settings_pages().page.id().to_owned();
-@@ -276,10 +328,28 @@ fn pick_narrow_page(host: &mut dyn SettingsHost, picked: Option<&str>, tx: &mut
+@@ -426,10 +478,28 @@ fn pick_narrow_page(host: &mut dyn SettingsHost, picked: Option<&str>, tx: &mut
      }
  }
  
@@ -5249,7 +5101,7 @@ index df79a20441598b3be08d881f406de1e9c2b195e8..09cbceae20488903cfd2a45fb1918b39
      let current = label(s, &s.settings_pages().page);
      let trigger = row()
          .key("settings-mobile-menu")
-@@ -306,16 +376,27 @@ fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32)
+@@ -456,16 +526,27 @@ fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32)
          .center_y()
          .gap(8.0)
          .child(trigger);
@@ -5283,20 +5135,20 @@ index df79a20441598b3be08d881f406de1e9c2b195e8..09cbceae20488903cfd2a45fb1918b39
 +        .focus_default(p)
 +        .hover_group_focus()
 +        .hover(p.layer1)
-+        .on_press_tx(move |s: &mut H, tx: &mut Tx| press_back(s, project, tx))
++        .on_press(move |s: &mut H, tx: &mut Tx| press_back(s, project, tx))
 +        .child(icon(&ic::ARROW_LEFT, 16.0).mirror_in_rtl().color(p.muted).group_color(p.text))
 +        .child(text(words).font(BACK).color(p.muted).group_color(p.text))
  }
 diff --git a/scripts/web-page.mjs b/scripts/web-page.mjs
-index a8a5a3469999bad62be318579c9c531cb7b911b7..116d4dbdc5042d52de8f30b3f252696819982d1a 100644
+index d83cfcac..5ab60f75 100644
 --- a/scripts/web-page.mjs
 +++ b/scripts/web-page.mjs
-@@ -14,7 +14,7 @@ const out = process.argv[2]
- if (!out) throw new Error("usage: node scripts/web-page.mjs <built folder>")
+@@ -15,7 +15,7 @@ const playground = process.argv.includes("--playground")
+ if (!out) throw new Error("usage: node scripts/web-page.mjs <built folder> [--playground]")
  const root = fileURLToPath(new URL("..", import.meta.url))
  const locales = join(root, "crates", "opencode-i18n", "locales")
 -const SHARED = ["common.connect", "common.ok"]
 +const SHARED = ["common.connect", "common.cancel", "common.ok"]
  
- const wasm = readFileSync(join(out, "app_bg.wasm"))
- const build = createHash("sha256").update(wasm).digest("hex").slice(0, 12)
+ // Verify the packaged wasm bindings match the requested mode so -SkipCargo cannot mix
+ // a production opencode_web.wasm with a playground HTML shell or vice versa.

@@ -177,7 +177,14 @@ export function ensurePinnedCheckout({ dir, cloneUrl, commit }) {
     if (state.dirty) {
       throw new Error(`refusing to reuse ${dir}: checkout is dirty; clean it, remove it, or pass --skip-checkout`)
     }
-    if (state.head !== commit) runGit(["-C", dir, "checkout", "-f", commit])
+    if (state.head !== commit) {
+      try {
+        runGit(["-C", dir, "checkout", "-f", commit])
+      } catch {
+        runGit(["-C", dir, "fetch", "--no-tags", cloneUrl, commit])
+        runGit(["-C", dir, "checkout", "-f", commit])
+      }
+    }
   }
   const state = checkoutState(dir)
   if (state.head !== commit) throw new Error(`checkout at ${dir} is at ${state.head}, expected ${commit}`)
@@ -345,6 +352,14 @@ function ndkBuildEnv(baseEnv, ndkBinDir, spec, targetDir, versionName) {
   const arTool = ndkTool(ndkBinDir, "llvm-ar")
 
   if (process.platform === "win32") {
+    const tmpDir = join(targetDir, ".tmp")
+    mkdirSync(tmpDir, { recursive: true })
+    for (const key of Object.keys(env)) {
+      if (/^(temp|tmp|tmpdir)$/i.test(key)) delete env[key]
+    }
+    env.TEMP = tmpDir
+    env.TMP = tmpDir
+    env.TMPDIR = tmpDir
     const clang = ndkTool(ndkBinDir, "clang")
     const clangxx = ndkTool(ndkBinDir, "clang++")
     const linkerCmd = join(ndkBinDir, `${spec.clangTriple}${ANDROID_API}-clang.cmd`)
@@ -369,18 +384,62 @@ function ndkBuildEnv(baseEnv, ndkBinDir, spec, targetDir, versionName) {
   return env
 }
 
+function stripSymbolVersion(symbol) {
+  const at = symbol.indexOf("@")
+  return at === -1 ? symbol : symbol.slice(0, at)
+}
+
+function parseNmSymbols(nmOutput, wantUndefined) {
+  const symbols = new Set()
+  for (const line of nmOutput.split(/\r?\n/)) {
+    const parts = line.trim().split(/\s+/)
+    let kind
+    let name
+    if (parts.length === 2) [kind, name] = parts
+    else if (parts.length >= 3) [, kind, name] = parts
+    else continue
+    if (wantUndefined) {
+      if (kind === "U") symbols.add(stripSymbolVersion(name))
+    } else if (!["U", "u", "w", "v"].includes(kind)) {
+      symbols.add(stripSymbolVersion(name))
+    }
+  }
+  return symbols
+}
+
+function parseDtNeeded(readelfOutput) {
+  const libs = []
+  const seen = new Set()
+  for (const match of readelfOutput.matchAll(/Shared library:\s+\[([^\]]+)\]/g)) {
+    const lib = match[1].trim()
+    if (lib && !seen.has(lib)) {
+      seen.add(lib)
+      libs.push(lib)
+    }
+  }
+  return libs
+}
+
+function runNdkTool(tool, args) {
+  const res = spawnSync(tool, args, { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 })
+  if (res.error) throw new Error(`${tool} failed to start: ${res.error.message}`)
+  if (res.status !== 0) {
+    throw new Error(`${tool} ${args.join(" ")} failed: ${(res.stderr || res.stdout || "").trim()}`)
+  }
+  return res.stdout
+}
+
 export function verifySharedLibrary({ soPath, spec, ndkBinDir, versionName }) {
   const readelf = ndkTool(ndkBinDir, "llvm-readelf")
+  const nm = ndkTool(ndkBinDir, "llvm-nm")
+  const clang = ndkTool(ndkBinDir, "clang")
 
-  const headerRes = spawnSync(readelf, ["-h", soPath], { encoding: "utf8" })
-  if (headerRes.status !== 0) throw new Error(`llvm-readelf -h failed: ${headerRes.stderr || headerRes.stdout}`)
-  if (!headerRes.stdout.includes(spec.elfMachine)) {
+  const headerStdout = runNdkTool(readelf, ["-h", soPath])
+  if (!headerStdout.includes(spec.elfMachine)) {
     throw new Error(`${soPath}: expected ELF machine "${spec.elfMachine}"`)
   }
 
-  const dynSymRes = spawnSync(readelf, ["--dyn-syms", "-W", soPath], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 })
-  if (dynSymRes.status !== 0) throw new Error(`llvm-readelf --dyn-syms failed: ${dynSymRes.stderr || dynSymRes.stdout}`)
-  const dynsym = dynSymRes.stdout
+  const dynsym = runNdkTool(readelf, ["--dyn-syms", "-W", soPath])
 
   const requiredDefined = [
     "JNI_OnLoad",
@@ -401,9 +460,42 @@ export function verifySharedLibrary({ soPath, spec, ndkBinDir, versionName }) {
     throw new Error(`${soPath}: TLS mux symbol __wrap_pthread_* leaked into .dynsym`)
   }
 
-  const dynRes = spawnSync(readelf, ["-d", soPath], { encoding: "utf8" })
-  if (dynRes.status !== 0) throw new Error(`llvm-readelf -d failed: ${dynRes.stderr || dynRes.stdout}`)
-  const needed = [...dynRes.stdout.matchAll(/Shared library:\s+\[([^\]]+)\]/g)].map((m) => m[1])
+  const relocs = runNdkTool(readelf, ["-r", "-W", soPath])
+  const elfTlsMatch = /\b(R_AARCH64_TLSDESC|R_AARCH64_TLS_TPREL64|R_X86_64_TPOFF64|R_X86_64_DTPMOD64|R_X86_64_DTPOFF64)\b/.exec(relocs)
+  if (elfTlsMatch) {
+    throw new Error(`${soPath}: unsupported API 29+ ELF TLS relocation ${elfTlsMatch[1]} for minSdk < 29 (ANDROID_API=${ANDROID_API})`)
+  }
+
+  const dynStdout = runNdkTool(readelf, ["-d", soPath])
+  const needed = parseDtNeeded(dynStdout)
+
+  const definedInSo = parseNmSymbols(runNdkTool(nm, ["-D", "--defined-only", soPath]), false)
+  const undefinedSyms = parseNmSymbols(runNdkTool(nm, ["-D", "--undefined-only", soPath]), true)
+  for (const sym of definedInSo) undefinedSyms.delete(sym)
+
+  const queue = [...needed]
+  const visited = new Set()
+  const provided = new Set()
+  while (queue.length > 0) {
+    const lib = queue.shift()
+    if (visited.has(lib)) continue
+    visited.add(lib)
+    const resolved = runNdkTool(clang, [`--target=${spec.clangTriple}${ANDROID_API}`, `-print-file-name=${lib}`]).trim()
+    if (!resolved || resolved === lib || !existsSync(resolved)) {
+      throw new Error(`${soPath}: DT_NEEDED library not found in NDK sysroot: ${lib}`)
+    }
+    for (const sym of parseNmSymbols(runNdkTool(nm, ["-D", "--defined-only", resolved]), false)) {
+      provided.add(sym)
+    }
+    for (const transitive of parseDtNeeded(runNdkTool(readelf, ["-d", resolved]))) {
+      if (!visited.has(transitive)) queue.push(transitive)
+    }
+  }
+
+  const unresolved = [...undefinedSyms].filter((sym) => !provided.has(sym)).sort()
+  if (unresolved.length > 0) {
+    throw new Error(`${soPath}: unresolved strong undefined symbol(s) against NDK sysroot: ${unresolved.slice(0, 10).join(", ")}`)
+  }
 
   const bytes = readFileSync(soPath)
   if (!bytes.includes(Buffer.from(versionName, "utf8"))) {

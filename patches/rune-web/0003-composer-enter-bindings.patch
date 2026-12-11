@@ -1,8 +1,8 @@
 diff --git a/apps/desktop/src/shell/view/composer.rs b/apps/desktop/src/shell/view/composer.rs
-index 15a831c3..c84e41b6 100644
+index cb678510..2dbf1015 100644
 --- a/apps/desktop/src/shell/view/composer.rs
 +++ b/apps/desktop/src/shell/view/composer.rs
-@@ -470,13 +470,13 @@ impl ComposerHost for App {
+@@ -621,13 +621,13 @@ impl ComposerHost for App {
      }
      fn composer_on_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
          crate::tab_hints::key_down(self, ev, tx);

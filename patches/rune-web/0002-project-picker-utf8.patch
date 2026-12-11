@@ -1,5 +1,5 @@
 diff --git a/crates/opencode-kit/src/servers/fs.rs b/crates/opencode-kit/src/servers/fs.rs
-index ed8ba6b6..9cfaa2aa 100644
+index e7449af8..3d19533f 100644
 --- a/crates/opencode-kit/src/servers/fs.rs
 +++ b/crates/opencode-kit/src/servers/fs.rs
 @@ -141,7 +141,7 @@ fn is_drive(v: &str) -> bool {
@@ -11,7 +11,7 @@ index ed8ba6b6..9cfaa2aa 100644
          return value;
      }
      value.trim_end_matches('/').to_owned()
-@@ -175,7 +175,7 @@ fn root(input: &str) -> String {
+@@ -176,7 +176,7 @@ fn root(input: &str) -> String {
          return "/".to_owned();
      }
      let b = value.as_bytes();

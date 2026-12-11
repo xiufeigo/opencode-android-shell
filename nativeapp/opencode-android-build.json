@@ -2,21 +2,33 @@
   "schema": 1,
   "upstream": {
     "repository": "https://github.com/anomalyco/opencode-rune",
-    "tag": "v0.0.0-dev-561",
-    "version": "0.0.0-dev-561",
-    "commitsAhead": 45,
-    "commit": "3ce880f4db24ef60c40e4fdced1c5a33afdc1a16"
+    "tag": "v0.0.0-dev-580",
+    "version": "0.0.0-dev-580",
+    "commitsAhead": 44,
+    "commit": "93cc5820c26441bd3f15303427c708d01fab8c56"
   },
-  "versionName": "0.0.0-dev-561+45.g3ce880f4",
-  "versionCode": 56145,
+  "versionName": "0.0.0-dev-580+44.g93cc5820",
+  "versionCode": 58044,
   "profile": "release-android",
-  "builtAt": "2026-12-09T06:24:44.418Z",
+  "builtAt": "2026-12-11T02:23:05.204Z",
   "soundsCount": 45,
   "abis": {
     "arm64-v8a": {
       "target": "aarch64-linux-android",
-      "bytes": 81841456,
-      "sha256": "ae55d146374e62f657ff94e352248f0461748987ed343a28d94d1618f0d741a6",
+      "bytes": 89470912,
+      "sha256": "5154502e49efd6c49a2776407bc0947f9d17cb4c1c0d9cc85ba85f5eb13a54ae",
+      "needed": [
+        "libdl.so",
+        "liblog.so",
+        "libandroid.so",
+        "libm.so",
+        "libc.so"
+      ]
+    },
+    "x86_64": {
+      "target": "x86_64-linux-android",
+      "bytes": 99090400,
+      "sha256": "f06f3d169b2d6d0609e421b1bdfeaff596874f455a8dd238c292f662502e6bfb",
       "needed": [
         "libdl.so",
         "liblog.so",

@@ -1,8 +1,8 @@
 diff --git a/apps/desktop/src/shell/tabs/actions.rs b/apps/desktop/src/shell/tabs/actions.rs
-index 24efef21c5ff204e3455668442c966ba53704614..3eb5ba3a2e4360b8223bce5e2a277af8e5de193c 100644
+index 00c5a497..446076cb 100644
 --- a/apps/desktop/src/shell/tabs/actions.rs
 +++ b/apps/desktop/src/shell/tabs/actions.rs
-@@ -286,36 +286,6 @@ impl App {
+@@ -292,36 +292,6 @@ impl App {
          *self.default_dir = dir;
      }
  
@@ -40,7 +40,7 @@ index 24efef21c5ff204e3455668442c966ba53704614..3eb5ba3a2e4360b8223bce5e2a277af8
      pub fn mention_file_in_composer(&mut self, rel: &str, tx: &mut Tx) {
          if !self.has_composer() {
 diff --git a/apps/desktop/src/shell/view/draft_location.rs b/apps/desktop/src/shell/view/draft_location.rs
-index f01fda488c0e787fa471198bb0ef50ac71c4ed58..5fed3c57cee882eaf924214f0cddefa3d6967e1f 100644
+index 8e50afdf..cdecd4ab 100644
 --- a/apps/desktop/src/shell/view/draft_location.rs
 +++ b/apps/desktop/src/shell/view/draft_location.rs
 @@ -78,64 +78,12 @@ pub(in crate::shell::view) fn location(s: &App, p: &Pal, width: f32) -> El {
@@ -109,7 +109,7 @@ index f01fda488c0e787fa471198bb0ef50ac71c4ed58..5fed3c57cee882eaf924214f0cddefa3
          .children(branch);
      row()
 diff --git a/crates/opencode-kit/src/servers/fs.rs b/crates/opencode-kit/src/servers/fs.rs
-index ed8ba6b6d1c9b3c82b89b04109377048374533ca..9cfaa2aa1b544b4525da702e8dff48adbe9980a6 100644
+index e7449af8..3d19533f 100644
 --- a/crates/opencode-kit/src/servers/fs.rs
 +++ b/crates/opencode-kit/src/servers/fs.rs
 @@ -141,7 +141,7 @@ fn is_drive(v: &str) -> bool {
@@ -121,7 +121,7 @@ index ed8ba6b6d1c9b3c82b89b04109377048374533ca..9cfaa2aa1b544b4525da702e8dff48ad
          return value;
      }
      value.trim_end_matches('/').to_owned()
-@@ -175,7 +175,7 @@ fn root(input: &str) -> String {
+@@ -176,7 +176,7 @@ fn root(input: &str) -> String {
          return "/".to_owned();
      }
      let b = value.as_bytes();

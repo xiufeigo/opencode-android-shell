@@ -19,6 +19,7 @@ import android.provider.OpenableColumns
 import android.text.InputType
 import android.util.SparseArray
 import android.view.Choreographer
+import android.view.Display
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
@@ -44,8 +45,9 @@ import java.util.function.Consumer
  *
  * Loads [libName] via [System.loadLibrary] (which triggers `JNI_OnLoad` from `rune::android_main!`),
  * forwards surface lifecycle, touch pointers (including batched historical samples), the system
- * long-press timeout, display density, system-bar/cutout insets, separate IME keyboard inset,
- * dark mode, and back navigation to Rust, and tears down the GPU swapchain synchronously inside
+ * long-press timeout, display density, system font scale (`Configuration.fontScale`),
+ * system-bar/cutout insets, separate IME keyboard inset, dark mode, and back navigation to Rust,
+ * and tears down the GPU swapchain synchronously inside
  * [surfaceDestroyed].
  */
 open class RuneView(
@@ -56,6 +58,7 @@ open class RuneView(
     private val mainHandler = Handler(Looper.getMainLooper())
     private var frameScheduled = false
     private var surfaceTranslucent = false
+    private var votedRefreshHz: Float = 0f
     private var imeEnabled = false
     private var imeInputType: Int = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
     private var imeOptions: Int = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
@@ -163,12 +166,14 @@ open class RuneView(
         syncTouchControls()
         syncLongPressTimeout()
         syncSystemAppearance()
+        syncTextScale()
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         registerCrossWindowBlurListener()
         syncSystemAppearance()
+        syncTextScale()
         requestApplyInsets()
     }
 
@@ -183,6 +188,7 @@ open class RuneView(
         super.onConfigurationChanged(newConfig)
         syncTouchControls(newConfig)
         syncSystemAppearance()
+        syncTextScale(newConfig)
     }
 
     override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider = a11yProvider
@@ -630,6 +636,10 @@ open class RuneView(
         nativeLongPressTimeout(ViewConfiguration.getLongPressTimeout())
     }
 
+    private fun syncTextScale(config: Configuration = resources.configuration) {
+        nativeTextScale(config.fontScale)
+    }
+
     private fun resolveNavigationMode(navBottomPx: Int, tappableBottomPx: Int): Int {
         if (navMode == NavigationBarMode.UNKNOWN) {
             navMode = NavigationBarMode.read(context)
@@ -890,7 +900,85 @@ open class RuneView(
         }
     }
 
+    private fun activeDisplay(): Display? {
+        val viewDisplay = display
+        if (viewDisplay != null) return viewDisplay
+        if (Build.VERSION.SDK_INT >= 30) {
+            return try {
+                context.display
+            } catch (_: Throwable) {
+                null
+            }
+        }
+        return null
+    }
+
+    /** Called by Rust (UI thread) to align ADPF target work duration with the active display refresh rate. */
+    fun targetRefreshHz(): Float = maxDisplayRefreshHz()
+
+    private fun maxDisplayRefreshHz(): Float {
+        val d = activeDisplay() ?: return 0f
+        val fallback = d.refreshRate
+        var best = if (fallback.isFinite() && fallback > 0f) fallback else 0f
+        try {
+            val current = d.mode
+            val w = current.physicalWidth
+            val h = current.physicalHeight
+            for (mode in d.supportedModes) {
+                if (mode.physicalWidth == w && mode.physicalHeight == h) {
+                    val hz = mode.refreshRate
+                    if (hz.isFinite() && hz > best) {
+                        best = hz
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+            // Fall back to Display.getRefreshRate() when a virtual display omits mode lists.
+        }
+        return best
+    }
+
+    private fun applySurfaceFrameRate(surface: Surface?, hz: Float) {
+        if (Build.VERSION.SDK_INT < 30) return
+        if (surface == null || !surface.isValid) {
+            if (hz == 0f) votedRefreshHz = 0f
+            return
+        }
+        if (votedRefreshHz == hz) return
+        try {
+            if (Build.VERSION.SDK_INT >= 31) {
+                surface.setFrameRate(
+                    hz,
+                    Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
+                    Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS,
+                )
+            } else {
+                surface.setFrameRate(hz, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
+            }
+            votedRefreshHz = hz
+        } catch (_: Throwable) {
+            // Ignore environments or mock surfaces that refuse frame-rate votes.
+        }
+    }
+
+    private fun voteHighRefreshRate(surface: Surface?) {
+        if (Build.VERSION.SDK_INT < 30) return
+        val targetHz = maxDisplayRefreshHz()
+        if (targetHz > BASE_REFRESH_HZ) {
+            applySurfaceFrameRate(surface, targetHz)
+        } else {
+            clearRefreshRateVote(surface)
+        }
+    }
+
+    private fun clearRefreshRateVote(surface: Surface?) {
+        if (votedRefreshHz <= 0f) return
+        applySurfaceFrameRate(surface, 0f)
+    }
+
     override fun surfaceCreated(holder: SurfaceHolder) {
+        votedRefreshHz = 0f
+        voteHighRefreshRate(holder.surface)
         val frame = holder.surfaceFrame
         val w = if (frame.width() > 0) frame.width() else width
         val h = if (frame.height() > 0) frame.height() else height
@@ -898,10 +986,12 @@ open class RuneView(
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        voteHighRefreshRate(holder.surface)
         nativeSurfaceChanged(width, height, density())
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
+        votedRefreshHz = 0f
         selectionOverlay.dismissAll()
         cancelFrame()
         nativeSurfaceDestroyed()
@@ -909,7 +999,8 @@ open class RuneView(
 
     override fun doFrame(frameTimeNanos: Long) {
         frameScheduled = false
-        nativeFrame()
+        val lagNanos = if (frameTimeNanos > 0L) System.nanoTime() - frameTimeNanos else 0L
+        nativeFrame(lagNanos)
     }
 
     /** Called by Rust (UI thread) when a redraw is needed on the next vsync. */
@@ -1230,16 +1321,19 @@ open class RuneView(
     }
 
     fun onResume() {
+        voteHighRefreshRate(holder.surface)
         syncLongPressTimeout()
         navMode = NavigationBarMode.read(context)
         if (isAttachedToWindow) {
             requestApplyInsets()
         }
         syncSystemAppearance()
+        syncTextScale()
         nativeResume()
     }
 
     fun onPause() {
+        clearRefreshRateVote(holder.surface)
         selectionOverlay.dismissAll()
         cancelFrame()
         nativePause()
@@ -1252,6 +1346,14 @@ open class RuneView(
     fun onDarkModeChanged(dark: Boolean) {
         nativeDarkMode(dark)
         syncSystemAppearance()
+    }
+
+    /**
+     * Forwards the Android system font scale (`Configuration.fontScale`) into
+     * `Cx::system_text_scale()`. Non-finite or non-positive values fall back to `1.0`.
+     */
+    fun onTextScaleChanged(fontScale: Float) {
+        nativeTextScale(fontScale)
     }
 
     /**
@@ -1305,7 +1407,7 @@ open class RuneView(
     )
     private external fun nativeSurfaceChanged(width: Int, height: Int, density: Float)
     private external fun nativeSurfaceDestroyed()
-    private external fun nativeFrame()
+    private external fun nativeFrame(lagNanos: Long)
     private external fun nativeInsets(
         top: Int,
         right: Int,
@@ -1324,6 +1426,7 @@ open class RuneView(
         hasBlurState: Boolean,
         blurEnabled: Boolean,
     )
+    private external fun nativeTextScale(fontScale: Float)
     private external fun nativeStart()
     private external fun nativeResume()
     private external fun nativePause()
@@ -1412,6 +1515,8 @@ open class RuneView(
     private external fun nativeSelectionToolbarAction(action: Int)
 
     private companion object {
+        /** Refresh-rate floor above standard 60 Hz panels (accounts for 60.02 Hz reports). */
+        private const val BASE_REFRESH_HZ: Float = 60.5f
         /** API 33+ MotionEvent.FLAG_CANCELED, safe to mask on API 26+. */
         private const val FLAG_CANCELED: Int = 0x20
         private const val FLAG_SCREEN_READER_FOCUSABLE = 1 shl 0

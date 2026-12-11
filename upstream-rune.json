@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "repository": "https://github.com/anomalyco/opencode-rune",
-  "commit": "3ce880f4db24ef60c40e4fdced1c5a33afdc1a16",
+  "commit": "93cc5820c26441bd3f15303427c708d01fab8c56",
   "web": {
     "buildScript": "scripts/web.ps1",
     "manifest": "opencode-build.json",

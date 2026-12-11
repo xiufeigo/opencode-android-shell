@@ -152,7 +152,14 @@ export function ensurePinnedCheckout({ dir, cloneUrl, commit }) {
     if (state.dirty) {
       throw new Error(`refusing to reuse ${dir}: checkout is dirty; clean it or remove the directory`)
     }
-    if (state.head !== commit) checkoutCommit(dir, commit)
+    if (state.head !== commit) {
+      try {
+        checkoutCommit(dir, commit)
+      } catch {
+        runGit(["-C", dir, "fetch", "--no-tags", cloneUrl, commit])
+        checkoutCommit(dir, commit)
+      }
+    }
   }
   const state = checkoutState(dir)
   if (state.head !== commit) throw new Error(`checkout at ${dir} is at ${state.head}, expected ${commit}`)
@@ -309,9 +316,9 @@ function copyStagingToAndroidAssets(stagingDir) {
   console.log(`staged android assets: ${target}`)
 }
 
-function rustLlvmAr() {
+function rustLlvmAr(cwd) {
   if (process.env.AR) return null
-  const rustc = spawnSync("rustc", ["--print", "sysroot"], { encoding: "utf8" })
+  const rustc = spawnSync("rustc", ["--print", "sysroot"], { cwd, encoding: "utf8" })
   if (rustc.status !== 0) return null
   const rustlib = join(rustc.stdout.trim(), "lib", "rustlib")
   if (!existsSync(rustlib)) return null
@@ -323,12 +330,12 @@ function rustLlvmAr() {
   return null
 }
 
-function buildEnvironment() {
+function buildEnvironment(cacheDir) {
   const env = { ...process.env }
   // The Codex/Windows sandbox cannot write MSVC lib.exe's scratch response file in the normal
   // temp directory. llvm-ar (rustup's llvm-tools component) archives the same objects without
   // that scratch file; use it only when the caller has not chosen an archiver.
-  const ar = rustLlvmAr()
+  const ar = rustLlvmAr(cacheDir)
   if (ar) env.AR = ar
   return env
 }
@@ -362,7 +369,7 @@ function main() {
   try {
     applied = applyPatchSeries(cacheDir, patches)
     if (applied.length) console.log(`applied ${applied.length} rune-web patch(es) from ${PATCH_DIR}`)
-    built = spawnSync(pwsh, args, { cwd: cacheDir, stdio: "inherit", env: buildEnvironment() })
+    built = spawnSync(pwsh, args, { cwd: cacheDir, stdio: "inherit", env: buildEnvironment(cacheDir) })
   } finally {
     reversePatchSeries(cacheDir, applied)
   }
