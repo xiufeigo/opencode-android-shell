@@ -1,1 +1,0 @@
-import{k as e}from"./current-CBfDcicp.js";function t(t,n){let r=new Map(t.map(e=>[e.id,e]));for(let t of n){let n=r.get(t.id);if(!n){r.set(t.id,t);continue}let i=e(n),a=(t.time.idle??0)<=(n.time.idle??0)&&t.time.updated!==i;r.set(t.id,a?{...t,time:{...t.time,updated:i}}:t)}return[...r.values()].filter(e=>!e.parentID)}export{t};

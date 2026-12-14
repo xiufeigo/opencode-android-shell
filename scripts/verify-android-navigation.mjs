@@ -420,7 +420,8 @@ async function runUpgrade(browser, ui, servers) {
     }, { saved, ui })
     await page.reload({ waitUntil: "domcontentloaded" })
     await page.locator('[data-slot="home-mobile-navigation"]').waitFor()
-    assert.deepEqual(await registry(page), saved)
+    // v2.5.1 normalizes the saved server registry and always stores closed project ids.
+    assert.deepEqual(await registry(page), { ...saved, closedProjectIDs: {} })
     assert.equal(await page.evaluate(() => localStorage.getItem("opencode.settings.dat:defaultServerUrl")), null)
     await openServersSettings(page, true)
     for (const name of servers.map((_, index) => `Saved ${index + 1}`)) await page.locator(".settings-servers-name").filter({ hasText: name }).waitFor()

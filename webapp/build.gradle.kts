@@ -65,9 +65,10 @@ android {
         //    convertEol 只留在 upstream.patch，ui.patch 在其后仍能套上官方 v2.4.3。
         // 79 官方 UI 升到 2.4.4，重放 Android 补丁并补齐 161 条新中文。
         // 80 官方 UI 升到 2.4.5，重放 Android 补丁并补齐 53 条新中文。
-        versionCode = 80
+        // 82 官方 UI 升到 2.5.1（跳过单独的 2.5.0）。81 已由同包名的 rune 3.0.1 占用，这里跳过。
+        versionCode = 82
         // 保持正式包名和原 CI 签名，允许从 v2.0.8 原地升级。
-        versionName = "2.0.52"
+        versionName = "2.0.53"
     }
 
     signingConfigs {
