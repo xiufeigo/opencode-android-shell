@@ -67,7 +67,7 @@ jobs:
             ~/.cargo
             ~/.rustup
             ~/.cache/seer
-            _scratch/rune-web/upstream/target
+            _scratch/rune-web/target
           key: rune-web-${{ runner.os }}-${{ hashFiles('upstream-rune.json') }}
           restore-keys: |
             rune-web-${{ runner.os }}-
@@ -87,6 +87,9 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Build pinned web bundle
+        # Restoring target inside the checkout would create a non-Git directory before clone.
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/_scratch/rune-web/target
         run: node scripts/rune-web/build.mjs
 
       - name: Upload staged file list
@@ -162,7 +165,7 @@ jobs:
             ~/.cargo
             ~/.rustup
             ~/AppData/Local/seer
-            _scratch/rune-web/upstream/target
+            _scratch/rune-web/target
           key: rune-web-${{ runner.os }}-${{ hashFiles('upstream-rune.json') }}
           restore-keys: |
             rune-web-${{ runner.os }}-
@@ -173,6 +176,9 @@ jobs:
           cargo install wasm-bindgen-cli --version "$WBV" --locked
 
       - name: Build pinned web bundle
+        # Restoring target inside the checkout would create a non-Git directory before clone.
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/_scratch/rune-web/target
         run: node scripts/rune-web/build.mjs
 
       - name: Upload staged file list
