@@ -4,7 +4,9 @@ APK 内的界面是 `anomalyco/opencode-rune` 的 `apps/web` 静态包。仓库�
 
 ## 工具链
 
-源码重建使用 pin 里的 Node、Rust、wasm32 target 和 wasm-bindgen。不需要 Bun。Android 打包另需 SDK 35，以及 JDK 17 或 21。
+源码重建使用 pin 里的 Node、Rust、wasm32 target、wasm-bindgen 和 Binaryen。Android 打包另需 SDK 35，以及 JDK 17 或 21。
+
+Windows 重建正式包时，从 [Binaryen Releases](https://github.com/WebAssembly/binaryen/releases) 下载 pin 中 `web.toolchain.binaryen` 指定的 x86_64 Windows 压缩包，按 `binaryenWindowsSha256` 校验后解压。把 `bin/wasm-opt.exe` 的绝对路径传给当前进程的 `WASM_OPT`，让上游脚本执行体积优化。Linux x86_64 由上游脚本自动准备该工具。
 
 ## 构建
 
@@ -13,7 +15,7 @@ node scripts/rune-web/build.mjs
 node scripts/rune-web/build.mjs --stage-android
 ```
 
-第一条把产物放到 `_scratch/rune-web/staging`，并写下 `opencode-build.json`。第二条把同一份产物复制进 `webapp/src/main/assets/www/ui`。检出缺失、变脏或不在 pin 的 commit 上时，构建直接失败。
+第一条把产物放到 `_scratch/rune-web/staging`，并写下 `opencode-build.json`。第二条重新构建并用新产物替换 `webapp/src/main/assets/www/ui`。构建脚本会检出锁定的提交，依次应用 `patches/rune-web/` 中的补丁，构建结束后逆序撤回。已有检出目录含本地修改时会停止。
 
 日常 APK 使用已经提交的 `ui/`。
 

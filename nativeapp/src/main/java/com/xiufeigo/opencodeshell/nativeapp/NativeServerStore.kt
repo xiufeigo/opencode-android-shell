@@ -159,7 +159,7 @@ object NativeServerStore {
         writeStateLocked(p, updated, active, signedOut = true)
     }
 
-    /** Encodes all profiles JSON for passing into `OpenCodeRuneActivity` / Rust (`OPENCODE_ANDROID_SERVERS_JSON`). */
+    /** Encodes all profiles for the Rust launch configuration and live server changes. */
     fun encodeAllForRust(context: Context, selectUrl: String? = null): String = synchronized(this) {
         val (existing, active) = loadStateLocked(get(context))
         NativeServerProfile.encodeProfilesJson(existing, selectUrl ?: active, includePasswords = true)

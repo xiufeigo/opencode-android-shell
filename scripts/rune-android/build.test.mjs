@@ -5,6 +5,10 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
   DEFAULT_PIN_PATH,
+  LIB_NAME,
+  sha256File,
+  soundHashes,
+  verifyBundle,
   PinError,
   deriveVersionInfo,
   ensurePinnedCheckout,
@@ -52,7 +56,7 @@ test("validatePin rejects malformed pins", () => {
 
 test("deriveVersionInfo matches nativeapp/build.gradle.kts version rules", () => {
   const pin = loadPin(DEFAULT_PIN_PATH)
-  const info = deriveVersionInfo(pin)
+  const info = deriveVersionInfo({ ...pin, version: "0.0.0-dev-580", commitsAhead: 44, commit: "93cc5820c26441bd3f15303427c708d01fab8c56" })
   assert.equal(info.versionCode, 58044)
   assert.equal(info.versionName, "0.0.0-dev-580+44.g93cc5820")
 
@@ -74,6 +78,7 @@ test("resolveAbiSpec parses deduplicated ABI list and rejects unknown ABIs", () 
       ["x86_64", "x86_64-linux-android"],
     ],
   )
+  assert.throws(() => resolveAbiSpec("constructor"), /unsupported Android ABI/)
   assert.throws(() => resolveAbiSpec("armeabi-v7a"), /unsupported Android ABI/)
   assert.throws(() => resolveAbiSpec(" , "), /at least one Android ABI/)
 })
@@ -110,28 +115,38 @@ test("ensurePinnedCheckout rejects non-git and dirty directories", () => {
   }
 })
 
-test("writeBuildManifest emits valid JSON manifest", () => {
-  const dir = mkdtempSync(join(tmpdir(), "rune-android-manifest-"))
+test("verifyBundle checks selected ABIs, native inputs, library bytes and sounds", () => {
+  const dir = mkdtempSync(join(tmpdir(), "rune-android-bundle-"))
   try {
-    const outPath = join(dir, "nested", "opencode-android-build.json")
-    const pin = loadPin(DEFAULT_PIN_PATH)
-    const versionInfo = deriveVersionInfo(pin)
-    const written = writeBuildManifest({
-      outPath,
-      pin,
-      versionInfo,
-      profile: "release-android",
-      abis: { "arm64-v8a": { target: "aarch64-linux-android", bytes: 1234, sha256: "ab", needed: ["libm.so"] } },
-      soundsCount: 45,
+    const abi = "arm64-v8a"
+    const specs = resolveAbiSpec(abi)
+    const pin = loadPin()
+    const libs = join(dir, "jniLibs", abi)
+    const sounds = join(dir, "sounds")
+    const lib = join(libs, LIB_NAME)
+    const sound = join(sounds, "alert.wav")
+    const outPath = join(dir, "opencode-android-build.json")
+    mkdirSync(libs, { recursive: true })
+    mkdirSync(sounds)
+    writeFileSync(lib, "abcd")
+    writeFileSync(sound, "sound")
+    assert.throws(() => verifyBundle({ dir, specs }), /missing/)
+    const manifest = writeBuildManifest({
+      outPath, pin, versionInfo: deriveVersionInfo(pin), profile: "release-android",
+      abis: { [abi]: { target: specs[0].rustTarget, bytes: 4, sha256: sha256File(lib) } },
+      sounds: soundHashes(sounds),
     })
-    const parsed = JSON.parse(readFileSync(outPath, "utf8"))
-    assert.equal(parsed.schema, 1)
-    assert.equal(parsed.versionName, written.versionName)
-    assert.equal(parsed.versionCode, 58044)
-    assert.equal(parsed.soundsCount, 45)
-    assert.equal(parsed.abis["arm64-v8a"].bytes, 1234)
+    assert.equal(verifyBundle({ dir, specs }).soundsCount, 1)
+    assert.throws(() => verifyBundle({ dir }), /x86_64/)
+    writeFileSync(lib, "wxyz")
+    assert.throws(() => verifyBundle({ dir, specs }), /inconsistent/)
+    writeFileSync(lib, "abcd")
+    writeFileSync(sound, "other")
+    assert.throws(() => verifyBundle({ dir, specs }), /sound files/)
+    writeFileSync(sound, "sound")
+    writeFileSync(outPath, JSON.stringify({ ...manifest, inputsSha256: "0".repeat(64) }))
+    assert.throws(() => verifyBundle({ dir, specs }), /stale/)
   } finally {
-    mkdirSync(dir, { recursive: true })
     rmSync(dir, { recursive: true, force: true })
   }
 })

@@ -17,6 +17,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import dev.rune.RuneActivity
+import org.json.JSONObject
 import java.io.File
 
 /**
@@ -35,7 +36,7 @@ class OpenCodeRuneActivity : RuneActivity() {
     private lateinit var audioHost: NativeAudioHost
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val hasServer = configureProcessEnvironment(intent)
+        val hasServer = prepareLaunch(intent)
         super.onCreate(savedInstanceState)
         SystemBars.apply(window, isDarkMode())
         if (!hasServer) {
@@ -165,47 +166,35 @@ class OpenCodeRuneActivity : RuneActivity() {
     private fun isDarkMode(): Boolean =
         (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
-    private fun configureProcessEnvironment(launchIntent: Intent?): Boolean {
+    @Suppress("DEPRECATION")
+    private fun prepareLaunch(launchIntent: Intent?): Boolean {
         Os.setenv("RUNE_DIRS_ROOT", filesDir.absolutePath, true)
         Os.setenv("TMPDIR", cacheDir.absolutePath, true)
 
         val serverUrl = NativeServerProfile.normalizeServerUrl(launchIntent?.getStringExtra(EXTRA_SERVER_URL))
         activeServerUrl = serverUrl
+        if (launchIntent == null || serverUrl == null) return false
+        if (lastNonConfigurationInstance != null) return true
 
-        setOrClearEnv("OPENCODE_ANDROID_SERVER", serverUrl)
-        setOrClearEnv("OPENCODE_ANDROID_USERNAME", launchIntent?.getStringExtra(EXTRA_USERNAME)?.trim())
-        setOrClearEnv("OPENCODE_ANDROID_PASSWORD", launchIntent?.getStringExtra(EXTRA_PASSWORD)?.trim())
-        setOrClearEnv("OPENCODE_ANDROID_SERVER_NAME", launchIntent?.getStringExtra(EXTRA_SERVER_NAME)?.trim())
-        setOrClearEnv("OPENCODE_ANDROID_HEADERS", launchIntent?.getStringExtra(EXTRA_HEADERS_JSON)?.trim())
-        setOrClearEnv("OPENCODE_ANDROID_SERVERS_JSON", launchIntent?.getStringExtra(EXTRA_SERVERS_JSON)?.trim())
-        setOrClearEnv("OPENCODE_ANDROID_THEME", launchIntent?.getStringExtra(EXTRA_THEME)?.trim())
-        setOrClearEnv("OPENCODE_ANDROID_ZOOM", launchIntent?.getStringExtra(EXTRA_ZOOM)?.trim())
-
-        val initialDeepLink = launchIntent?.getStringExtra(EXTRA_DEEP_LINK)?.trim()
-        if (!initialDeepLink.isNullOrEmpty()) {
-            launchIntent.removeExtra(EXTRA_DEEP_LINK)
-            setOrClearEnv("OPENCODE_ANDROID_DEEP_LINK", initialDeepLink)
-        } else {
-            Os.unsetenv("OPENCODE_ANDROID_DEEP_LINK")
+        // RuneView starts Rust in super.onCreate. Send the profile before its first server read.
+        val config = JSONObject().put("server", serverUrl)
+        fun copyExtra(extra: String, key: String = extra) {
+            launchIntent.getStringExtra(extra)?.trim()?.takeIf { it.isNotEmpty() }?.let { config.put(key, it) }
         }
+        copyExtra(EXTRA_USERNAME)
+        copyExtra(EXTRA_PASSWORD)
+        copyExtra(EXTRA_HEADERS_JSON, "headers")
+        copyExtra(EXTRA_SERVERS_JSON)
+        copyExtra(EXTRA_THEME)
+        copyExtra(EXTRA_ZOOM)
+        copyExtra(EXTRA_DEEP_LINK)
+        copyExtra(EXTRA_SHARED_TEXT)
 
-        val initialShared = launchIntent?.getStringExtra(EXTRA_SHARED_TEXT)?.trim()
-        if (!initialShared.isNullOrEmpty()) {
-            launchIntent.removeExtra(EXTRA_SHARED_TEXT)
-            setOrClearEnv("OPENCODE_ANDROID_SHARED_TEXT", initialShared)
-        } else {
-            Os.unsetenv("OPENCODE_ANDROID_SHARED_TEXT")
-        }
-
-        return serverUrl != null
-    }
-
-    private fun setOrClearEnv(name: String, value: String?) {
-        if (!value.isNullOrEmpty()) {
-            Os.setenv(name, value, true)
-        } else {
-            Os.unsetenv(name)
-        }
+        System.loadLibrary(nativeLibraryName())
+        if (!nativeSetLaunchConfig(config.toString())) return false
+        launchIntent.removeExtra(EXTRA_DEEP_LINK)
+        launchIntent.removeExtra(EXTRA_SHARED_TEXT)
+        return true
     }
 
     // ======================== JNI callbacks invoked from Rust ========================
@@ -463,6 +452,7 @@ class OpenCodeRuneActivity : RuneActivity() {
         super.onDestroy()
     }
 
+    private external fun nativeSetLaunchConfig(config: String): Boolean
     private external fun nativeSetHostCallback()
     private external fun nativeClearHostCallback()
     private external fun nativeSetFocused(focused: Boolean)

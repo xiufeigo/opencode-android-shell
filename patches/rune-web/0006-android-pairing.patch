@@ -1,0 +1,584 @@
+diff --git a/apps/web/boot-auth.js b/apps/web/boot-auth.js
+index c4b017e1b..92cf3ea44 100644
+--- a/apps/web/boot-auth.js
++++ b/apps/web/boot-auth.js
+@@ -580,9 +580,254 @@ export function createAuthRuntime({ params, say, messagesReady, setStatus, stage
+     postDiag({ stage: stageName, source, host: hostOf(srv), status: seen.status ?? 0, bodyTag: seen.bodyTag ?? '', challenge: !!seen.challenge, length: [...(pw ?? '').trim()].length, tidied: !!pw && tidy(pw) !== pw.trim(), bare: '', ua: navigator.userAgent, standalone: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true });
+   }
+ 
++  const pairState = { mode: 'desktop', method: 'link', connecting: false, stream: null, scanTimer: 0, pendingServer: null, pendingHeaders: null };
++  const pairEl = id => document.querySelector(id);
++  const pairError = text => { const el = pairEl('#manual-error'); el.textContent = text || ''; };
++  const homeError = text => { const el = pairEl('#connect-error'); el.textContent = text || ''; };
++  const scanError = text => { const el = pairEl('#scan-error'); el.textContent = text || ''; };
++  const HEADERS_KEY = 'opencode-rune.headers';
++  const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
++  const HEADER_NEWLINES = /[\n\r\u000b\f\u0085\u2028\u2029]/;
++  const HEADER_PROTECTED = /^(authorization|proxy-authorization|cookie|host|content-length|transfer-encoding|connection|proxy-connection|x-opencode-)/i;
++  function validHeader({ name, value }) { return HEADER_NAME.test(name) && !HEADER_NEWLINES.test(value); }
++  function usableHeaders(rows) {
++    return rows.filter(row => row.name.trim()).map(row => ({ name: row.name.trim(), value: row.value.trim() }))
++      .filter(row => validHeader(row) && !HEADER_PROTECTED.test(row.name));
++  }
++  function collectHeaders() {
++    const rows = [...document.querySelectorAll('.header-row')].map(row => ({ name: row.querySelector('.header-name').value, value: row.querySelector('.header-value').value }));
++    const named = rows.filter(row => row.name.trim());
++    if (named.some(row => !validHeader({ name: row.name.trim(), value: row.value }))) throw new Error('invalidHeader');
++    return usableHeaders(rows);
++  }
++  function storedHeadersFor(base) {
++    const rows = readJson(HEADERS_KEY, {})[base];
++    return Array.isArray(rows) ? rows.filter(row => row && typeof row.name === 'string' && typeof row.value === 'string') : [];
++  }
++  function storeHeadersFor(base, rows) {
++    const map = readJson(HEADERS_KEY, {});
++    if (rows.length) map[base] = rows; else delete map[base];
++    writeJson(HEADERS_KEY, map);
++  }
++  function registerServer(base, name) {
++    const key = 'opencode.global.dat:server';
++    const doc = readJson(key, {});
++    const list = Array.isArray(doc.list) ? doc.list.filter(entry => entry?.http?.url !== base) : [];
++    const http = { url: base };
++    // Authentication stays in the upstream credential store.
++    const entry = { type: 'http', http };
++    if (name) entry.displayName = name;
++    list.push(entry);
++    writeJson(key, { ...doc, list });
++  }
++  function addHeaderRow(name = '', value = '') {
++    const row = document.createElement('div');
++    row.className = 'header-row';
++    const nameInput = document.createElement('input');
++    nameInput.className = 'header-name';
++    nameInput.autocomplete = 'off';
++    nameInput.placeholder = say('rune.web.pair.headerName');
++    nameInput.value = name;
++    const valueInput = document.createElement('input');
++    valueInput.className = 'header-value';
++    valueInput.autocomplete = 'off';
++    valueInput.placeholder = say('rune.web.pair.headerValue');
++    valueInput.value = value;
++    const remove = document.createElement('button');
++    remove.type = 'button';
++    remove.className = 'header-remove';
++    remove.textContent = '⊖';
++    remove.setAttribute('aria-label', say('rune.web.pair.removeHeader'));
++    remove.onclick = () => {
++      row.remove();
++      if (!pairEl('#header-rows').children.length) pairEl('#headers-group').classList.remove('has-rows');
++    };
++    const divider = document.createElement('div');
++    divider.className = 'header-divider';
++    row.append(nameInput, divider, valueInput, remove);
++    pairEl('#header-rows').append(row);
++    pairEl('#headers-group').classList.add('has-rows');
++    return row;
++  }
++  function replaceHeaderRows(rows) {
++    pairEl('#header-rows').textContent = '';
++    pairEl('#headers-group').classList.toggle('has-rows', rows.length > 0);
++    for (const row of rows) addHeaderRow(row.name, row.value);
++  }
++  function headersForTarget(target) {
++    const base = pairState.pendingServer ?? getServer();
++    if (!base) return [];
++    try {
++      const serverUrl = new URL(base);
++      const targetUrl = new URL(target, location.href);
++      if (serverUrl.origin !== targetUrl.origin) return [];
++      const basePath = serverUrl.pathname.replace(/\/+$/, '');
++      if (basePath && targetUrl.pathname !== basePath && !targetUrl.pathname.startsWith(`${basePath}/`)) return [];
++      const rows = pairState.pendingHeaders ?? storedHeadersFor(base);
++      return usableHeaders(rows);
++    } catch { return []; }
++  }
++  const USERS_KEY = 'opencode-rune.users';
++  function storedUserFor(base) { return readJson(USERS_KEY, {})[base] || 'opencode'; }
++  function storeUserFor(base, user) {
++    const map = readJson(USERS_KEY, {});
++    if (user && user !== 'opencode') map[base] = user; else delete map[base];
++    writeJson(USERS_KEY, map);
++  }
++  const nativeFetch = window.fetch.bind(window);
++  window.fetch = (input, init) => {
++    const target = input instanceof Request ? input.url : String(input);
++    const rows = headersForTarget(target);
++    const base = pairState.pendingServer ?? getServer();
++    const user = pairState.pendingServer ? pairState.user : storedUserFor(base);
++    const scoped = base && (target === base || target.startsWith(base + '/'));
++    if (!rows.length && !(scoped && user && user !== 'opencode')) return nativeFetch(input, init);
++    const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
++    const auth = headers.get('Authorization');
++    if (scoped && user && user !== 'opencode' && auth?.startsWith('Basic ')) {
++      const raw = atob(auth.slice(6));
++      if (raw.startsWith('opencode:')) headers.set('Authorization', 'Basic ' + btoa(String.fromCharCode(...new TextEncoder().encode(user)) + raw.slice(8)));
++    }
++    for (const row of rows) if (!headers.has(row.name)) headers.set(row.name, row.value);
++    if (input instanceof Request) return nativeFetch(new Request(input, { ...init, redirect: "error", headers }));
++    return nativeFetch(input, { ...init, redirect: "error", headers });
++  };
++  function normalizeServerAddress(raw) {
++    const text = (raw ?? '').trim();
++    if (!text || /[\s"'<>]/.test(text)) throw new Error('invalid');
++    const withScheme = /^https?:\/\//i.test(text) ? text : `http://${text}`;
++    let url;
++    try { url = new URL(withScheme); } catch { throw new Error('invalid'); }
++    if (!/^https?:$/.test(url.protocol) || !url.hostname || url.username || url.password || url.search || url.hash) throw new Error('invalid');
++    return url.href.replace(/\/+$/, '');
++  }
++  function showHome() {
++    stopScanner();
++    pairEl('#scan-view').hidden = true;
++    pairEl('#manual-view').hidden = true;
++    pairEl('#pair-home').hidden = false;
++    stage('pairing.presented');
++  }
++  function setPairMode(mode) {
++    pairState.mode = mode;
++    pairEl('#mode-desktop').setAttribute('aria-pressed', String(mode === 'desktop'));
++    pairEl('#mode-cli').setAttribute('aria-pressed', String(mode === 'cli'));
++    pairEl('#desktop-steps').hidden = mode !== 'desktop';
++    pairEl('#cli-steps').hidden = mode !== 'cli';
++  }
++  function setPairMethod(method) {
++    pairState.method = method;
++    pairEl('#link-group').hidden = method !== 'link';
++    pairEl('#address-group').hidden = method !== 'address';
++    pairEl('#username-group').hidden = method !== 'address';
++    pairEl('#password-group').hidden = method !== 'address';
++    pairEl('#headers-group').hidden = method !== 'address';
++    pairEl('#method-hint').textContent = say(method === 'link' ? 'rune.web.pair.noPairingLink' : 'rune.web.pair.havePairingLink');
++    pairEl('#method-switch').textContent = say(method === 'link' ? 'rune.web.pair.useAddress' : 'rune.web.pair.useLink');
++    pairEl('#manual-connect').textContent = say('common.connect');
++  }
++  function showManual(method = pairState.method) {
++    stopScanner();
++    homeError('');
++    pairError('');
++    pairEl('#scan-view').hidden = true;
++    pairEl('#pair-home').hidden = false;
++    pairEl('#manual-view').hidden = false;
++    setPairMethod(method);
++    (method === 'link' ? pairEl('#pair-link') : pairEl('#server')).focus();
++  }
++  function stopScanner() {
++    if (pairState.scanTimer) cancelAnimationFrame(pairState.scanTimer);
++    pairState.scanTimer = 0;
++    if (pairState.stream) for (const track of pairState.stream.getTracks()) track.stop();
++    pairState.stream = null;
++    const video = pairEl('#scan-video');
++    if (video) video.srcObject = null;
++  }
++  async function completeScannedText(text) {
++    const link = parsePairingInput(text);
++    showManual('link');
++    if (!link) {
++      pairError(say('rune.web.pair.invalidQr'));
++      return;
++    }
++    pairEl('#pair-link').value = text.trim();
++    pairEl('#connect').requestSubmit();
++  }
++  async function scanLoop(video, detector) {
++    if (!pairState.stream) return;
++    try {
++      const codes = await detector.detect(video);
++      const value = codes.find(code => validPairCandidate(code.rawValue))?.rawValue ?? codes[0]?.rawValue;
++      if (value) { stopScanner(); await completeScannedText(value); return; }
++    } catch {}
++    pairState.scanTimer = requestAnimationFrame(() => scanLoop(video, detector));
++  }
++  function validPairCandidate(value) { return !!parsePairingInput(value ?? ''); }
++  async function startScanner() {
++    homeError(''); scanError('');
++    pairEl('#pair-home').hidden = true;
++    pairEl('#manual-view').hidden = true;
++    pairEl('#scan-view').hidden = false;
++    if (!navigator.mediaDevices?.getUserMedia || typeof BarcodeDetector !== 'function') {
++      scanError(say(typeof BarcodeDetector === 'function' ? 'rune.web.pair.cameraUnavailable' : 'rune.web.pair.unsupportedScanner'));
++      return;
++    }
++    try {
++      const formats = typeof BarcodeDetector.getSupportedFormats === 'function' ? await BarcodeDetector.getSupportedFormats().catch(() => ['qr_code']) : ['qr_code'];
++      if (formats && !formats.includes('qr_code')) { scanError(say('rune.web.pair.unsupportedScanner')); return; }
++      const detector = new BarcodeDetector({ formats: ['qr_code'] });
++      pairState.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
++      const video = pairEl('#scan-video');
++      video.srcObject = pairState.stream;
++      await video.play();
++      scanLoop(video, detector);
++    } catch (error) {
++      scanError(say(error?.name === 'NotAllowedError' || error?.name === 'SecurityError' ? 'rune.web.pair.cameraDenied' : 'rune.web.pair.cameraUnavailable'));
++    }
++  }
++  function wirePairing(form) {
++    if (form.dataset.wired) return;
++    form.dataset.wired = '1';
++    pairEl('#mode-desktop').onclick = () => setPairMode('desktop');
++    pairEl('#mode-cli').onclick = () => setPairMode('cli');
++    pairEl('#copy-command').onclick = () => navigator.clipboard?.writeText('opencode pair --remote').catch(() => {});
++    pairEl('#scan-code').onclick = () => startScanner();
++    pairEl('#scan-cancel').onclick = () => showHome();
++    pairEl('#add-manually').onclick = () => showManual('link');
++    pairEl('#manual-cancel').onclick = () => showHome();
++    pairEl('#method-switch').onclick = () => setPairMethod(pairState.method === 'link' ? 'address' : 'link');
++    pairEl('#scan-paste').onclick = async () => {
++      try { await completeScannedText(await navigator.clipboard.readText()); }
++      catch { scanError(say('rune.web.pair.noClipboard')); }
++    };
++    pairEl('#paste-link').onclick = async () => {
++      try {
++        const text = await navigator.clipboard.readText();
++        if (text) {
++          pairEl('#pair-link').value = text.trim();
++          const button = pairEl('#paste-link');
++          button.textContent = say('rune.web.pair.pasted');
++          setTimeout(() => { if (document.querySelector('#paste-link')) button.textContent = say('rune.web.pair.paste'); }, 1400);
++        }
++      } catch { pairError(say('rune.web.pair.noClipboard')); }
++    };
++    pairEl('#toggle-password').onclick = () => {
++      const input = pairEl('#password');
++      input.type = input.type === 'password' ? 'text' : 'password';
++    };
++    pairEl('#add-header').onclick = () => addHeaderRow().querySelector('.header-name').focus();
++    pairEl('#server').addEventListener('change', () => {
++      try { replaceHeaderRows(storedHeadersFor(normalizeServerAddress(pairEl('#server').value))); } catch {}
++    });
++    form.addEventListener('click', event => {
++      if (pairEl('#manual-view').hidden || event.target.closest('#manual-view') || event.target.closest('#add-manually')) return;
++      showHome();
++    });
++  }
+   function syncFormBusy() {
+     if (!activeForm?.submitBtn) return;
+-    activeForm.submitBtn.disabled = connectState.kind === 'redeeming'
++    pairEl('#manual-cancel').disabled = pairEl('#method-switch').disabled = activeForm.submitBtn.disabled = connectState.kind === 'redeeming'
+       || connectState.kind === 'verifyingCandidate'
+       || connectState.kind === 'verifyingPassword'
+       || connectState.kind === 'signedOut';
+@@ -609,9 +854,9 @@ export function createAuthRuntime({ params, say, messagesReady, setStatus, stage
+       }
+       stage('form', effect.isPairing ? `pairing refused: ${effect.reason}` : why);
+       activeForm.message.textContent = errorFn();
+-      activeForm.message.style.display = 'block';
++      pairState.pendingServer = pairState.pendingHeaders = null;
+       activeForm.offerOrigin(effect.server);
+-      (effect.reason === 'password' ? activeForm.field : activeForm.url).focus();
++      (pairState.method === 'link' ? pairEl('#pair-link') : effect.reason === 'password' ? activeForm.field : activeForm.url).focus();
+     } else {
+       ask(effect.server || null, errorFn, why);
+     }
+@@ -728,6 +973,11 @@ export function createAuthRuntime({ params, say, messagesReady, setStatus, stage
+         });
+       } else if (effect.type === 'connect') {
+         if (activeForm) {
++          if (pairState.pendingServer === effect.server) storeHeadersFor(effect.server, pairState.pendingHeaders);
++          storeUserFor(effect.server, pairState.pendingServer === effect.server ? pairState.user : 'opencode');
++          registerServer(effect.server, pairEl('#server-name').value.trim());
++          pairState.pendingServer = pairState.pendingHeaders = null;
++          stopScanner();
+           activeForm.form.remove();
+           activeForm = null;
+           delete document.documentElement.dataset.connect;
+@@ -778,7 +1028,11 @@ export function createAuthRuntime({ params, say, messagesReady, setStatus, stage
+     const form = document.querySelector('#connect');
+     const url = document.querySelector('#server');
+     const field = document.querySelector('#password');
+-    const message = document.querySelector('#connect-error');
++    wirePairing(form);
++    setPairMode('desktop');
++    showHome();
++    if (at) showManual('address');
++    const message = document.querySelector('#manual-error');
+     const submitBtn = form.querySelector('button[type="submit"]');
+     const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+     url.value = at ?? (local ? '' : location.origin);
+@@ -794,21 +1048,37 @@ export function createAuthRuntime({ params, say, messagesReady, setStatus, stage
+       if (same) useOrigin.textContent = say('rune.web.connect.useOrigin', { origin: location.origin });
+     };
+     offerOrigin(at);
+-    message.textContent = error ? error() : '';
+-    message.style.display = error ? 'block' : 'none';
++    if (at) {
++      pairEl('#username').value = storedUserFor(at);
++      replaceHeaderRows(storedHeadersFor(at));
++      pairError(error ? error() : '');
++    } else homeError(error ? error() : '');
+     form.style.display = 'block';
+     activeForm = { form, url, field, message, submitBtn, offerOrigin };
+     syncFormBusy();
+     stage('form', why);
+-    (url.value ? field : url).focus();
++    if (at) field.focus();
+     form.onsubmit = event => {
+       event.preventDefault();
+       if (connectState.kind === 'redeeming' || connectState.kind === 'verifyingCandidate' || connectState.kind === 'verifyingPassword' || connectState.kind === 'connected' || connectState.kind === 'signedOut') {
+         return;
+       }
+-      const rawUrl = url.value.trim();
++      pairError('');
++      let rawUrl = url.value.trim();
++      pairState.pendingServer = pairState.pendingHeaders = null;
++      if (pairState.method === 'link') {
++        rawUrl = pairEl('#pair-link').value.trim();
++        if (!parsePairingInput(rawUrl)) return pairError(say('rune.web.pair.invalidLink'));
++      } else {
++        try { rawUrl = normalizeServerAddress(rawUrl); }
++        catch { return pairError(say('rune.web.pair.invalidAddress')); }
++        pairState.pendingServer = rawUrl;
++        pairState.user = pairEl('#username').value.trim() || 'opencode';
++        try { pairState.pendingHeaders = collectHeaders(); }
++        catch { return pairError(say('rune.web.pair.invalidHeader')); }
++      }
+       const rawField = field.value.trim();
+-      const pairLink = parsePairingInput(rawUrl) ?? parsePairingInput(rawField);
++      const pairLink = parsePairingInput(rawUrl);
+       if (pairLink) {
+         const cachedCandidate = findPendingCandidateByCode(pairLink.urls, pairLink.code);
+         dispatchConnect({ type: 'submitLink', source: 'form', link: pairLink, cachedCandidate, reqId: ++connectSeq });
+diff --git a/apps/web/boot.js b/apps/web/boot.js
+index 8528e0a92..db2b3e773 100644
+--- a/apps/web/boot.js
++++ b/apps/web/boot.js
+@@ -149,6 +149,7 @@ function dispatchLocale(event) {
+       window.opencodeInitialLocale = [effect.id, effect.raw];
+       messages = effect.parsed;
+     } else if (effect.type === 'applyMessages') {
++      for (const el of document.querySelectorAll('[data-placeholder]')) el.placeholder = say(el.dataset.placeholder);
+       for (const el of document.querySelectorAll('[data-say]')) el.textContent = say(el.dataset.say);
+     } else if (effect.type === 'refreshStatus') {
+       refreshStatus();
+diff --git a/apps/web/index.html b/apps/web/index.html
+index 831d82abd..e4b36646a 100644
+--- a/apps/web/index.html
++++ b/apps/web/index.html
+@@ -170,19 +170,6 @@
+   .sk-send { width: 24px; height: 24px; border-radius: 6px; background: var(--sk-ink); }
+ 
+   .box { box-sizing: border-box; border: 1px solid var(--border); background: var(--bg-surface); }
+-  #connect {
+-    position: relative;
+-    z-index: 5;
+-    display: none;
+-    max-width: 380px;
+-    margin: max(min(96px, 12dvh), env(safe-area-inset-top)) auto max(16px, env(safe-area-inset-bottom));
+-    padding: 16px;
+-    touch-action: manipulation;
+-  }
+-  #connect h1 { font-size: 13px; font-weight: 600; margin: 0 0 12px; }
+-  #connect label { display: block; margin: 8px 0 4px; color: color-mix(in srgb, CanvasText 60%, transparent); }
+-  #connect input { box-sizing: border-box; width: 100%; height: 28px; padding: 0 8px; font: 11px/16px ui-monospace, monospace; border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); border-radius: 0; background: var(--bg-deep); color: CanvasText; }
+-  #connect .error { display: none; margin: 8px 0 0; color: #e5484d; }
+   button { height: 28px; padding: 0 12px; font: inherit; border: 1px solid #009fff; border-radius: 0; background: #009fff; color: #fff; cursor: pointer; }
+   .limits { margin: 12px 0 0; color: color-mix(in srgb, CanvasText 60%, transparent); }
+   #status {
+@@ -306,12 +293,9 @@
+ 
+   /* A finger: 44 px targets, and 16 px text so iOS doesn't zoom into a field it focuses. */
+   @media (pointer: coarse) {
+-    #connect {
+-      margin: max(min(48px, 6dvh), env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+-      max-width: none;
+-    }
+-    #connect input { height: 44px; font-size: 16px; }
+-    #connect button { width: 100%; height: 44px; margin-top: 16px; font-size: 16px; }
++
++
++
+     /* Below the title row, not over the composer at the screen's foot. */
+     #notice, #stay { top: calc(env(safe-area-inset-top) + 52px); bottom: auto; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); max-width: none; padding: 12px; }
+     #notice button, #stay button { height: 44px; padding: 0 20px; font-size: 16px; }
+@@ -332,6 +316,95 @@
+     #offline .actions { display: block; }
+     #offline-retry { width: 100%; height: 44px; font-size: 16px; }
+   }
++  #connect { display: none; box-sizing: border-box; width: 100%; min-height: 100%; padding: max(28px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); border: 0; background: Canvas; overflow: auto; }
++  #connect[hidden], #connect [hidden] { display: none !important; }
++  .pair-wrap { box-sizing: border-box; width: min(100%, 480px); min-height: calc(100dvh - 24px); margin: 0 auto; display: flex; flex-direction: column; justify-content: flex-end; gap: 17px; padding-bottom: max(18px, env(safe-area-inset-bottom)); }
++  .mark-field { position: relative; width: min(62vw, 280px); aspect-ratio: 1; margin: auto auto 8px; display: grid; place-items: center; overflow: hidden; }
++  .mark-field::before { content: ""; position: absolute; inset: -18%; background-image: radial-gradient(circle, color-mix(in srgb, CanvasText 28%, transparent) 0 1px, transparent 1.45px); background-size: 7px 7px; -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 68%); mask-image: radial-gradient(circle, #000 0%, transparent 68%); opacity: 0.9; }
++  .pair-mark { position: relative; width: 58px; height: 58px; margin: 0; border-radius: 15px; box-shadow: 0 8px 24px color-mix(in srgb, #ff6a00 26%, transparent); }
++  #connect h1 { margin: 0; font-size: 24px; line-height: 30px; font-weight: 650; text-align: center; letter-spacing: -0.02em; }
++  .segments { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: 176px; margin: 0 auto; padding: 3px; border: 1px solid color-mix(in srgb, CanvasText 10%, transparent); border-radius: 9px; background: color-mix(in srgb, CanvasText 5%, transparent); }
++  .segments button { height: 30px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: color-mix(in srgb, CanvasText 62%, transparent); font-weight: 520; }
++  .segments button[aria-pressed="true"] { background: Canvas; color: CanvasText; box-shadow: 0 1px 3px color-mix(in srgb, CanvasText 14%, transparent); }
++  .steps { width: max-content; max-width: 100%; margin: 0 auto; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 12px; font-size: 15px; line-height: 22px; }
++  .steps li { counter-increment: step; display: flex; align-items: flex-start; min-height: 22px; color: color-mix(in srgb, CanvasText 78%, transparent); }
++  .steps li::before { content: counter(step); flex: 0 0 25px; width: 25px; height: 22px; color: color-mix(in srgb, CanvasText 48%, transparent); font: 500 11.5px/22px ui-monospace, monospace; }
++  .cli-run { min-width: 0; display: grid; gap: 5px; }
++  .command { display: flex; align-items: center; min-width: 0; flex: 1; height: 36px; padding: 0 6px 0 12px; border: 1px solid color-mix(in srgb, CanvasText 12%, transparent); border-radius: 7px; background: color-mix(in srgb, CanvasText 3%, transparent); font: 12px/16px ui-monospace, monospace; }
++  .command code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
++  .command button { flex: 0 0 auto; height: 26px; padding: 0 8px; font-size: 11px; }
++  .pair-actions { display: grid; gap: 2px; margin-top: 16px; }
++  #scan-code { min-height: 50px; border-radius: 8px; border-color: CanvasText; background: CanvasText; color: Canvas; font-weight: 650; }
++  #add-manually { min-height: 44px; border: 0; background: transparent; color: color-mix(in srgb, CanvasText 62%, transparent); font-weight: 500; }
++  button { height: 32px; padding: 0 14px; font: inherit; border: 1px solid #ff6a00; border-radius: 7px; background: #ff6a00; color: #fff; cursor: pointer; }
++  button:disabled { cursor: default; opacity: 0.55; }
++  button.quiet { border-color: color-mix(in srgb, CanvasText 16%, transparent); background: Canvas; color: CanvasText; }
++  button.textual { border: 0; background: transparent; color: CanvasText; font-weight: 560; }
++  .primary-action { height: 44px; font-size: 15px; font-weight: 620; }
++  .error { display: none; margin: 0; color: #e5484d; line-height: 20px; overflow-wrap: anywhere; }
++  .error:not(:empty) { display: block; }
++  .limits { margin: 0; color: color-mix(in srgb, CanvasText 52%, transparent); font-size: 11px; line-height: 17px; text-align: center; }
++  .scan-wrap { width: min(100%, 520px); min-height: calc(100vh - 56px); margin: 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
++  .scan-frame { position: relative; overflow: hidden; aspect-ratio: 1; border-radius: 18px; background: #111; }
++  .scan-frame video { width: 100%; height: 100%; object-fit: cover; display: block; }
++  .scan-frame::after { content: ""; position: absolute; inset: 17%; border: 2px solid rgb(255 255 255 / 86%); border-radius: 14px; box-shadow: 0 0 0 999px rgb(0 0 0 / 24%); pointer-events: none; }
++  .scan-title { margin: 0; font-size: 19px; line-height: 25px; font-weight: 640; text-align: center; }
++  .scan-actions { display: flex; justify-content: center; gap: 10px; }
++  .sheet { position: fixed; inset: auto 0 0 0; z-index: 20; box-sizing: border-box; max-height: calc(100% - env(safe-area-inset-top) - 18px); overflow: auto; padding: 7px 20px max(12px, env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; border-top: 1px solid var(--hair); background: var(--sheet); color: var(--fg); box-shadow: 0 -12px 40px rgb(0 0 0 / 18%); --sheet: #f2f2f4; --fg: #111113; --fg2: rgb(17 17 19 / 62%); --fg3: rgb(17 17 19 / 38%); --hair: rgb(0 0 0 / 16%); --sep: rgb(0 0 0 / 8%); --track: rgb(118 118 128 / 14%); --group: #fff; --cta: #111113; --ctafg: #fff; }
++  @media (prefers-color-scheme: dark) {
++    .sheet { --sheet: #1c1c1e; --fg: #f7f7f8; --fg2: rgb(235 235 245 / 62%); --fg3: rgb(235 235 245 / 38%); --hair: rgb(255 255 255 / 14%); --sep: rgb(255 255 255 / 8%); --track: rgb(118 118 128 / 22%); --group: rgb(118 118 128 / 18%); --cta: #fff; --ctafg: #0a0a0c; }
++  }
++  #connect:has(#manual-view:not([hidden]))::before { content: ""; position: fixed; inset: 0; z-index: 15; background: rgb(0 0 0 / 22%); pointer-events: none; }
++  #connect:has(#manual-view:not([hidden])) .pair-wrap, #connect:has(#manual-view:not([hidden])) .scan-wrap { pointer-events: none; }
++  .sheet::before { content: ""; display: block; width: 36px; height: 4px; margin: 0 auto 3px; border-radius: 2px; background: var(--fg3); }
++  .sheet-inner { width: 100%; margin: 0 auto; display: grid; }
++  .sheet-head { position: relative; min-height: 48px; display: grid; align-items: center; }
++  .sheet-head h2 { margin: 0; font-size: 15px; line-height: 20px; font-weight: 650; text-align: center; }
++  .sheet-head button { position: absolute; left: -10px; top: 5px; height: 38px; padding: 0 10px; border: 0; background: transparent; color: var(--fg); font-weight: 500; }
++  .field-group { display: grid; gap: 8px; margin-top: 16px; }
++  #link-group, #address-group { margin-top: 8px; }
++  .field-group label, .headers-title { padding: 0 14px; font-size: 12px; font-weight: 500; line-height: 22px; color: var(--fg3); }
++  #connect input { box-sizing: border-box; width: 100%; height: 48px; padding: 0 14px; font: 15px/20px system-ui, sans-serif; border: 1px solid var(--sep); border-radius: 10px; background: var(--group); color: var(--fg); outline: none; }
++  #pair-link, #server, .header-row input { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
++  #connect input:focus { border-color: var(--fg2); box-shadow: none; }
++  #connect input::placeholder { color: var(--fg3); opacity: 1; }
++  .input-shell { position: relative; }
++  .input-shell input { padding-right: 62px; }
++  .input-shell .inset-action { position: absolute; right: 7px; top: 50%; transform: translateY(-50%); height: 30px; min-width: 38px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--track); color: var(--fg); font-size: 12px; display: grid; place-items: center; }
++  .input-shell .icon-action { padding: 0; width: 38px; background: transparent; color: var(--fg2); }
++  .input-shell svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
++  .hint { margin: 0; padding: 0 14px; color: var(--fg3); font-size: 11px; line-height: 17px; overflow-wrap: anywhere; }
++  .hint code { font-weight: 600; color: var(--fg2); }
++  .headers-section { display: grid; }
++  .headers-title { margin-top: 16px; }
++  .headers-section:not(.has-rows) .headers-title, .headers-section:not(.has-rows) .headers-hint { display: none; }
++  #header-rows { display: grid; gap: 8px; margin-top: 8px; }
++  .header-row { display: grid; grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr) 38px; align-items: center; min-height: 48px; border: 1px solid var(--sep); border-radius: 10px; background: var(--group); padding-right: 4px; }
++  .header-row input { min-width: 0; height: 46px; padding: 0 10px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
++  .header-divider { width: 1px; height: 24px; background: var(--sep); }
++  .header-remove { width: 34px; height: 34px; padding: 0; border: 0; background: transparent; color: var(--fg3); font-size: 20px; line-height: 1; }
++  .add-header { justify-self: start; min-height: 40px; margin: 2px 0 0 4px; padding: 0 6px; border: 0; background: transparent; color: var(--fg2); font-size: 12px; font-weight: 650; }
++  .headers-hint { margin-top: 0; }
++  #manual-connect { min-height: 50px; margin: 28px 4px 0; border-radius: 8px; border-color: var(--cta); background: var(--cta); color: var(--ctafg); font-size: 15px; font-weight: 650; }
++  .switch-method { min-height: 44px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--fg3); }
++  .switch-method button { height: 40px; padding: 0 4px; border: 0; background: transparent; color: var(--fg); font-size: 12px; font-weight: 650; }
++  #use-origin { width: 100%; }
++  @media (min-width: 700px) {
++    .sheet { left: 50%; right: auto; width: min(640px, calc(100% - 40px)); transform: translateX(-50%); }
++  }
++  @media (min-width: 700px) {
++    .sheet { left: 50%; right: auto; bottom: 28px; width: min(520px, calc(100% - 40px)); transform: translateX(-50%); border: 1px solid color-mix(in srgb, CanvasText 14%, transparent); border-radius: 18px; }
++  }
++  @media (pointer: coarse) {
++    .pair-actions button, #manual-connect { min-height: 48px; font-size: 16px; }
++    #connect input { min-height: 48px; font-size: 16px; }
++    .scan-actions button { min-height: 44px; padding: 0 18px; }
++    /* Below the title row, not over the composer at the screen's foot. */
++    #notice, #stay { top: calc(env(safe-area-inset-top) + 52px); bottom: auto; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); max-width: none; padding: 12px; }
++    #notice button, #stay button { height: 44px; padding: 0 20px; font-size: 16px; }
++    #stay .actions button { flex: 1; }
++  }
++  html[data-connect] #shell-skeleton { display: none; }
+ </style>
+ <div id="shell-skeleton" aria-hidden="true">
+   <aside class="sk-side">
+@@ -357,18 +430,83 @@
+     </div>
+   </main>
+ </div>
+-<form id="connect" class="box" method="post" action="#" novalidate>
+-  <h1 data-say="rune.web.connect.title"></h1>
+-  <label for="server" data-say="rune.web.connect.server"></label>
+-  <input id="server" name="url" type="text" inputmode="url" autocapitalize="off" autocomplete="url" spellcheck="false" placeholder="http://127.0.0.1:4096" required>
+-  <!-- The server's user is always opencode: here so a password manager saves and fills the pair. -->
+-  <input name="username" autocomplete="username" value="opencode" hidden>
+-  <label for="password" data-say="rune.web.connect.password"></label>
+-  <input id="password" name="password" type="password" autocomplete="current-password">
+-  <p class="error" id="connect-error" role="alert"></p>
+-  <button type="button" id="use-origin" class="quiet" hidden></button>
+-  <p class="limits" data-say="rune.web.limits"></p>
+-  <button type="submit" data-say="common.connect"></button>
++<form id="connect" method="post" action="#" novalidate>
++  <div class="pair-wrap" id="pair-home">
++    <div class="mark-field"><img class="pair-mark" src="icons/icon-192.png" alt=""></div>
++    <h1 data-say="rune.web.pair.title"></h1>
++    <div class="segments" role="group" aria-label="OpenCode runs on">
++      <button type="button" id="mode-desktop" aria-pressed="true" data-say="rune.web.pair.desktop"></button>
++      <button type="button" id="mode-cli" aria-pressed="false" data-say="rune.web.pair.cli"></button>
++    </div>
++    <ol class="steps" id="desktop-steps">
++      <li data-say="rune.web.pair.desktopStepOpen"></li>
++      <li data-say="rune.web.pair.desktopStepSettings"></li>
++      <li data-say="rune.web.pair.desktopStepPair"></li>
++    </ol>
++    <ol class="steps" id="cli-steps" hidden>
++      <li><div class="cli-run"><span data-say="rune.web.pair.cliStepRun"></span><div class="command"><code>opencode pair --remote</code><button type="button" class="quiet" id="copy-command" data-say="rune.web.pair.copy"></button></div></div></li>
++      <li data-say="rune.web.pair.cliStepScan"></li>
++    </ol>
++    <p class="error" id="connect-error" role="alert"></p>
++    <div class="pair-actions">
++      <button type="button" class="primary-action" id="scan-code" data-say="rune.web.pair.scan"></button>
++      <button type="button" class="quiet primary-action" id="add-manually" data-say="rune.web.pair.manual"></button>
++    </div>
++    <p class="limits" data-say="rune.web.limits"></p>
++  </div>
++
++  <div class="scan-wrap" id="scan-view" hidden>
++    <h2 class="scan-title" data-say="rune.web.pair.scanTitle"></h2>
++    <div class="scan-frame"><video id="scan-video" playsinline muted></video></div>
++    <p class="hint" id="scan-message" data-say="rune.web.pair.scanHint"></p>
++    <p class="error" id="scan-error" role="alert"></p>
++    <div class="scan-actions">
++      <button type="button" class="quiet" id="scan-cancel" data-say="common.cancel"></button>
++      <button type="button" id="scan-paste" data-say="rune.web.pair.pasteLink"></button>
++    </div>
++  </div>
++
++  <div class="sheet" id="manual-view" hidden>
++    <div class="sheet-inner">
++      <div class="sheet-head">
++        <button type="button" class="textual" id="manual-cancel" data-say="common.cancel"></button>
++        <h2 data-say="rune.web.pair.addServer"></h2>
++      </div>
++      <div class="field-group" id="link-group">
++        <label for="pair-link" data-say="rune.web.pair.link"></label>
++        <div class="input-shell"><input id="pair-link" type="url" inputmode="url" autocomplete="off" placeholder="https://…/auth/connect/…"><button type="button" class="inset-action" id="paste-link" data-say="rune.web.pair.paste"></button></div>
++        <p class="hint" data-say="rune.web.pair.linkHint"></p>
++      </div>
++      <div class="field-group" id="address-group" hidden>
++        <label for="server" data-say="rune.web.connect.server"></label>
++        <input id="server" name="url" type="url" autocomplete="url" placeholder="http://192.168.1.20:4096">
++      </div>
++      <div class="field-group" id="username-group" hidden>
++        <label for="username" data-say="rune.web.pair.username"></label>
++        <input id="username" name="username" autocomplete="username" placeholder="opencode">
++      </div>
++      <div class="field-group" id="password-group" hidden>
++        <label for="password" data-say="rune.web.connect.password"></label>
++        <div class="input-shell"><input id="password" name="password" type="password" autocomplete="current-password" data-placeholder="rune.web.connect.password"><button type="button" class="inset-action icon-action" id="toggle-password" aria-label="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.8"/></svg></button></div>
++        <p class="hint" data-say="rune.web.pair.passwordHint"></p>
++      </div>
++      <button type="button" id="use-origin" class="quiet" hidden></button>
++      <div class="field-group">
++        <label for="server-name" data-say="rune.web.pair.name"></label>
++        <input id="server-name" autocomplete="off" data-placeholder="rune.web.pair.namePlaceholder">
++      </div>
++      <div class="headers-section" id="headers-group" hidden>
++        <div class="headers-title" data-say="rune.web.pair.headers"></div>
++        <div id="header-rows"></div>
++        <button type="button" class="add-header" id="add-header">＋ <span data-say="rune.web.pair.addHeader"></span></button>
++        <p class="hint headers-hint" data-say="rune.web.pair.headersHint"></p>
++      </div>
++      <p class="error" id="manual-error" role="alert"></p>
++      <button type="submit" class="primary-action" id="manual-connect" data-say="common.connect"></button>
++      <div class="switch-method"><span id="method-hint"></span><button type="button" id="method-switch"></button></div>
++    </div>
++  </div>
++
+ </form>
+ <div id="stay" class="box" role="dialog" aria-labelledby="stay-title" aria-describedby="stay-body">
+   <h2 id="stay-title" data-say="rune.web.stay.title"></h2>

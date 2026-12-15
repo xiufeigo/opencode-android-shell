@@ -18,6 +18,8 @@ UI 的仓库、commit 和构建身份只写在 [upstream-rune.json](upstream-run
 
 ## 构建
 
+原生版 `:nativeapp` 的制品下载、源码构建和模拟器测试见 [原生 Android 构建说明](docs/rune-android.md)。
+
 日常检查不需要 Rust。源码重建工具链和命令写在 [docs/rune-web.md](docs/rune-web.md)。
 
 ```sh

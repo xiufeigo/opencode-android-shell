@@ -1,0 +1,813 @@
+diff --git a/crates/opencode-plugin-runtime/src/audio/capture.rs b/crates/opencode-plugin-runtime/src/audio/capture.rs
+index e8b896acf..7fdaa0995 100644
+--- a/crates/opencode-plugin-runtime/src/audio/capture.rs
++++ b/crates/opencode-plugin-runtime/src/audio/capture.rs
+@@ -31,6 +31,8 @@ pub(super) use encoding::{encode_capture, pcm16_bytes_to_wav};
+ pub(super) use platform::{list_input_devices, start_platform_capture};
+ #[cfg(not(target_arch = "wasm32"))]
+ pub(super) use sink::CaptureSink;
++#[cfg(target_os = "android")]
++pub use platform::{AndroidAudioCaptureBackend, AndroidCaptureSession, set_android_audio_capture_backend};
+ 
+ /// Maximum captured PCM payload (32 MiB = 16M i16 samples).
+ #[cfg(not(target_arch = "wasm32"))]
+diff --git a/crates/opencode-plugin-runtime/src/audio/capture/sink.rs b/crates/opencode-plugin-runtime/src/audio/capture/sink.rs
+index 2631c7777..0ac8db64f 100644
+--- a/crates/opencode-plugin-runtime/src/audio/capture/sink.rs
++++ b/crates/opencode-plugin-runtime/src/audio/capture/sink.rs
+@@ -24,7 +24,7 @@ pub(in crate::audio) struct CaptureSink {
+     prev_frame: [f32; 2],
+     has_prev: bool,
+     last_level_at: Option<Instant>,
+-    #[cfg(any(target_os = "macos", target_os = "windows"))]
++    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+     f32_scratch: Vec<f32>,
+     out_scratch: Vec<i16>,
+     samples: Arc<Mutex<Vec<i16>>>,
+@@ -58,7 +58,7 @@ impl CaptureSink {
+             prev_frame: [0.0; 2],
+             has_prev: false,
+             last_level_at: None,
+-            #[cfg(any(target_os = "macos", target_os = "windows"))]
++            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+             f32_scratch: Vec::with_capacity(4096),
+             out_scratch: Vec::with_capacity(4096),
+             samples,
+@@ -70,7 +70,8 @@ impl CaptureSink {
+         }
+     }
+ 
+-    #[cfg(any(target_os = "macos", target_os = "windows"))]
++    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
++    #[allow(dead_code)]
+     pub(in crate::audio) fn push_i16(&mut self, data: &[i16]) {
+         self.f32_scratch.clear();
+         self.f32_scratch.extend(data.iter().map(|&s| f32::from(s) / 32768.0));
+@@ -79,7 +80,8 @@ impl CaptureSink {
+         self.f32_scratch = buf;
+     }
+ 
+-    #[cfg(any(target_os = "macos", target_os = "windows"))]
++    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
++    #[allow(dead_code)]
+     pub(in crate::audio) fn push_u16(&mut self, data: &[u16]) {
+         self.f32_scratch.clear();
+         self.f32_scratch.extend(data.iter().map(|&s| (f32::from(s) - 32768.0) / 32768.0));
+diff --git a/crates/opencode-plugin-runtime/src/audio/capture_platform.rs b/crates/opencode-plugin-runtime/src/audio/capture_platform.rs
+index 6c9130ea4..bc1f1cc7b 100644
+--- a/crates/opencode-plugin-runtime/src/audio/capture_platform.rs
++++ b/crates/opencode-plugin-runtime/src/audio/capture_platform.rs
+@@ -199,8 +199,118 @@ pub(in crate::audio) fn start_platform_capture(
+     )
+ }
+ 
++/// Safe Rust bridge allowing Android `AudioRecord` PCM16 streams to feed [`CaptureSink`].
++#[cfg(target_os = "android")]
++pub struct AndroidCaptureSession {
++    sink: Mutex<CaptureSink>,
++    stop_flag: Arc<AtomicBool>,
++    ended: Arc<AtomicBool>,
++    waker: Option<Waker>,
++}
++
++#[cfg(target_os = "android")]
++impl AndroidCaptureSession {
++    /// Appends signed 16-bit PCM samples captured from the Android microphone.
++    pub fn push_i16(&self, samples: &[i16]) {
++        self.sink.lock().unwrap_or_else(|e| e.into_inner()).push_i16(samples);
++    }
++
++    /// Marks the capture stream as ended and wakes the UI loop.
++    pub fn mark_ended(&self) {
++        self.ended.store(true, Ordering::Release);
++        self.stop_flag.store(true, Ordering::Release);
++        if let Some(w) = &self.waker {
++            w();
++        }
++    }
++}
++
++/// Host-provided Android microphone capture backend (`AudioManager` + `AudioRecord`).
++#[cfg(target_os = "android")]
++pub trait AndroidAudioCaptureBackend: Send + Sync {
++    fn list_input_devices(&self) -> Vec<CaptureDeviceInfo>;
++    fn start_capture(
++        &self,
++        device_id: Option<&str>,
++        sample_rate: u32,
++        channels: u16,
++        session: Arc<AndroidCaptureSession>,
++    ) -> Result<Box<dyn FnOnce() + Send>, String>;
++}
++
++#[cfg(target_os = "android")]
++static ANDROID_AUDIO_CAPTURE: std::sync::OnceLock<
++    std::sync::RwLock<Option<Arc<dyn AndroidAudioCaptureBackend>>>,
++> = std::sync::OnceLock::new();
++
++#[cfg(target_os = "android")]
++/// Registers the Android microphone capture backend used by `Audio:StartCaptureAsync`.
++pub fn set_android_audio_capture_backend(backend: Arc<dyn AndroidAudioCaptureBackend>) {
++    let cell = ANDROID_AUDIO_CAPTURE.get_or_init(|| std::sync::RwLock::new(None));
++    *cell.write().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(backend);
++}
++
++#[cfg(target_os = "android")]
++fn get_android_capture_backend() -> Option<Arc<dyn AndroidAudioCaptureBackend>> {
++    let cell = ANDROID_AUDIO_CAPTURE.get()?;
++    cell.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
++}
++
++/// Lists available Android audio input devices via the registered Java/JNI backend.
++#[cfg(target_os = "android")]
++pub(in crate::audio) fn list_input_devices() -> Vec<CaptureDeviceInfo> {
++    get_android_capture_backend().map_or_else(Vec::new, |b| b.list_input_devices())
++}
++
++/// Starts microphone capture via Android `AudioRecord`.
++#[cfg(target_os = "android")]
++pub(in crate::audio) fn start_platform_capture(
++    opts: CaptureConfig,
++    cancel: Arc<AtomicBool>,
++    waker: Option<Waker>,
++) -> Result<ActiveCapture, String> {
++    if cancel.load(Ordering::Acquire) {
++        return Err("capture cancelled".to_owned());
++    }
++    let backend =
++        get_android_capture_backend().ok_or_else(|| "microphone capture is unavailable on this host".to_owned())?;
++    let samples = Arc::new(Mutex::new(Vec::new()));
++    let level_bits = Arc::new(AtomicU32::new(0));
++    let level_dirty = Arc::new(AtomicBool::new(false));
++    let ended = Arc::new(AtomicBool::new(false));
++    let stop_flag = Arc::new(AtomicBool::new(false));
++    let in_rate = opts.sample_rate.clamp(8_000, 48_000);
++    let in_channels = opts.channels.clamp(1, 2);
++    let sink = CaptureSink::new(
++        in_rate,
++        in_channels,
++        &opts,
++        samples.clone(),
++        level_bits.clone(),
++        level_dirty.clone(),
++        ended.clone(),
++        stop_flag.clone(),
++        waker.clone(),
++    );
++    let session = Arc::new(AndroidCaptureSession {
++        sink: Mutex::new(sink),
++        stop_flag: stop_flag.clone(),
++        ended: ended.clone(),
++        waker,
++    });
++    let stop_cb = backend.start_capture(opts.device_id.as_deref(), in_rate, in_channels, session)?;
++    Ok(ActiveCapture {
++        stop_flag,
++        on_stop: Mutex::new(Some(stop_cb)),
++        samples,
++        level_bits,
++        level_dirty,
++        ended,
++    })
++}
++
+ /// Lists Linux audio input devices via `pactl` or `arecord -L`, without linking `libasound`.
+-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
++#[cfg(all(not(any(target_os = "macos", target_os = "windows")), not(target_os = "android")))]
+ pub(in crate::audio) fn list_input_devices() -> Vec<CaptureDeviceInfo> {
+     use std::process::Command;
+     let default_src = Command::new("pactl")
+@@ -250,7 +360,7 @@ pub(in crate::audio) fn list_input_devices() -> Vec<CaptureDeviceInfo> {
+ }
+ 
+ /// Captures microphone PCM16 audio on Linux via `pw-record --raw`, `parec`, or `arecord` stdout pipes.
+-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
++#[cfg(all(not(any(target_os = "macos", target_os = "windows")), not(target_os = "android")))]
+ pub(in crate::audio) fn start_platform_capture(
+     opts: CaptureConfig,
+     cancel: Arc<AtomicBool>,
+diff --git a/crates/opencode-plugin-runtime/src/audio/mod.rs b/crates/opencode-plugin-runtime/src/audio/mod.rs
+index 3d562355f..2bd9cf827 100644
+--- a/crates/opencode-plugin-runtime/src/audio/mod.rs
++++ b/crates/opencode-plugin-runtime/src/audio/mod.rs
+@@ -30,6 +30,10 @@ use playback::{ActiveClip, TempReadyPayload};
+ use playback::{PlaybackEvent, PlaybackState, SpeechEffect, SpeechEvent, SpeechState, step_playback, step_speech};
+ 
+ pub use capture::{CaptureConfig, CaptureDeviceInfo, CaptureLevel};
++#[cfg(target_os = "android")]
++pub use capture::{AndroidAudioCaptureBackend, AndroidCaptureSession, set_android_audio_capture_backend};
++#[cfg(target_os = "android")]
++pub use native::{AndroidNativeAudioBackend, AndroidVoiceInfo, set_android_native_audio_backend};
+ use capture::{CaptureEvent, CaptureState, step_capture};
+ #[cfg(not(target_arch = "wasm32"))]
+ use capture::{ActiveCapture, PendingBuffers, run_capture_effect};
+diff --git a/crates/opencode-plugin-runtime/src/audio/native.rs b/crates/opencode-plugin-runtime/src/audio/native.rs
+index e38d16cfd..90c19ec7a 100644
+--- a/crates/opencode-plugin-runtime/src/audio/native.rs
++++ b/crates/opencode-plugin-runtime/src/audio/native.rs
+@@ -108,7 +108,7 @@ pub(super) fn list_os_voices() -> Vec<VoiceInfo> {
+ 
+ /// Lists installed OS text-to-speech voices on Linux, matching `run_os_tts` priority
+ /// (`spd-say -L` first, then `espeak-ng --voices`, then `espeak --voices`).
+-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
++#[cfg(all(not(any(target_os = "macos", target_os = "windows")), not(target_os = "android")))]
+ pub(super) fn list_os_voices() -> Vec<VoiceInfo> {
+     if let Ok(out) = std::process::Command::new("spd-say").arg("-L").output()
+         && out.status.success()
+@@ -192,6 +192,11 @@ impl ProcCancel {
+         self.cancelled.load(Ordering::Acquire)
+     }
+ 
++    #[cfg(target_os = "android")]
++    pub(super) fn cancelled_flag(&self) -> Arc<AtomicBool> {
++        self.cancelled.clone()
++    }
++
+     pub(super) fn complete(&self, ok: bool) {
+         let done = self.done.lock().unwrap_or_else(|e| e.into_inner()).take();
+         if let Some(c) = done {
+@@ -336,7 +341,7 @@ pub(super) fn run_os_tts(text: &str, voice: Option<&str>, rate: Option<f64>, can
+     spawn_with_stdin(cmd, text, cancel)
+ }
+ 
+-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
++#[cfg(all(not(any(target_os = "macos", target_os = "windows")), not(target_os = "android")))]
+ pub(super) fn run_os_tts(text: &str, voice: Option<&str>, rate: Option<f64>, cancel: &ProcCancel) -> bool {
+     let mut spd = std::process::Command::new("spd-say");
+     spd.arg("-w").arg("-e");
+@@ -373,7 +378,7 @@ pub(super) fn run_os_tts(text: &str, voice: Option<&str>, rate: Option<f64>, can
+     false
+ }
+ 
+-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
++#[cfg(all(not(any(target_os = "macos", target_os = "windows")), not(target_os = "android")))]
+ pub(super) fn run_linux_audio(source: AudioSource, volume: f32, cancel: &ProcCancel) -> bool {
+     use std::process::Stdio;
+     let _temp;
+@@ -456,3 +461,96 @@ pub(super) fn run_linux_audio(source: AudioSource, volume: f32, cancel: &ProcCan
+     }
+     false
+ }
++
++#[cfg(target_os = "android")]
++#[derive(Clone, Debug)]
++pub struct AndroidVoiceInfo {
++    pub id: String,
++    pub name: String,
++    pub locale: String,
++}
++
++#[cfg(target_os = "android")]
++/// Host-provided Android TTS + clip playback backend (`TextToSpeech` + `MediaPlayer`).
++pub trait AndroidNativeAudioBackend: Send + Sync {
++    fn list_voices(&self) -> Vec<AndroidVoiceInfo>;
++    fn speak(&self, text: &str, voice: Option<&str>, rate: Option<f64>, cancel: Arc<AtomicBool>) -> bool;
++    fn play_source(&self, target: &str, volume: f32, cancel: Arc<AtomicBool>) -> bool;
++}
++
++#[cfg(target_os = "android")]
++static ANDROID_NATIVE_AUDIO: std::sync::OnceLock<
++    std::sync::RwLock<Option<Arc<dyn AndroidNativeAudioBackend>>>,
++> = std::sync::OnceLock::new();
++
++#[cfg(target_os = "android")]
++/// Registers the Android TTS and clip playback backend for JS plugins.
++pub fn set_android_native_audio_backend(backend: Arc<dyn AndroidNativeAudioBackend>) {
++    let cell = ANDROID_NATIVE_AUDIO.get_or_init(|| std::sync::RwLock::new(None));
++    *cell.write().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(backend);
++}
++
++#[cfg(target_os = "android")]
++fn get_android_audio_backend() -> Option<Arc<dyn AndroidNativeAudioBackend>> {
++    let cell = ANDROID_NATIVE_AUDIO.get()?;
++    cell.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
++}
++
++#[cfg(target_os = "android")]
++pub(super) fn list_os_voices() -> Vec<VoiceInfo> {
++    get_android_audio_backend()
++        .map_or_else(Vec::new, |b| {
++            b.list_voices()
++                .into_iter()
++                .take(MAX_VOICES)
++                .map(|v| VoiceInfo { id: v.id, name: v.name, locale: v.locale })
++                .collect()
++        })
++}
++
++#[cfg(target_os = "android")]
++pub(super) fn run_os_tts(text: &str, voice: Option<&str>, rate: Option<f64>, cancel: &ProcCancel) -> bool {
++    if cancel.is_cancelled() {
++        return false;
++    }
++    let Some(backend) = get_android_audio_backend() else {
++        return false;
++    };
++    backend.speak(text, voice, rate, cancel.cancelled_flag())
++}
++
++#[cfg(target_os = "android")]
++pub(super) fn run_linux_audio(source: AudioSource, volume: f32, cancel: &ProcCancel) -> bool {
++    if cancel.is_cancelled() {
++        return false;
++    }
++    let Some(backend) = get_android_audio_backend() else {
++        return false;
++    };
++    let _temp;
++    let target: String = match source {
++        AudioSource::Url(u) => {
++            _temp = None;
++            u
++        }
++        AudioSource::File(p) => {
++            _temp = None;
++            p.to_string_lossy().into_owned()
++        }
++        AudioSource::TempFile(t) => {
++            let Some(s) = t.path_str().map(str::to_owned) else { return false };
++            _temp = Some(t);
++            s
++        }
++        AudioSource::AuthServer { server, path, ext } => match server.download_audio_temp(&path, &ext) {
++            Ok(t) => {
++                let Some(s) = t.path_str().map(str::to_owned) else { return false };
++                _temp = Some(t);
++                s
++            }
++            Err(_) => return false,
++        },
++        AudioSource::Invalid(_) => return false,
++    };
++    backend.play_source(&target, volume.clamp(0.0, 1.0), cancel.cancelled_flag())
++}
+diff --git a/crates/opencode-plugin-runtime/src/open_path.rs b/crates/opencode-plugin-runtime/src/open_path.rs
+index e09a2e7e3..1821d2c9b 100644
+--- a/crates/opencode-plugin-runtime/src/open_path.rs
++++ b/crates/opencode-plugin-runtime/src/open_path.rs
+@@ -82,10 +82,32 @@ pub fn open_local_path(abs_path: &Path) -> bool {
+     if rune::is_headless() {
+         return true;
+     }
+-    rune::open_path(&verified.path).is_ok()
++    #[cfg(target_os = "android")]
++    {
++        return launch(&verified.path);
++    }
++    #[cfg(not(target_os = "android"))]
++    {
++        rune::open_path(&verified.path).is_ok()
++    }
+ }
+ 
+ #[cfg(target_arch = "wasm32")]
+ pub fn open_local_path(_abs_path: &std::path::Path) -> bool {
+     false
+ }
++
++#[cfg(target_os = "android")]
++static ANDROID_OPEN_PATH: std::sync::Mutex<Option<fn(&str) -> bool>> = std::sync::Mutex::new(None);
++
++#[cfg(target_os = "android")]
++/// Registers the Android host handler that opens a validated local file path via `FileProvider`.
++pub fn set_android_open_path_handler(handler: fn(&str) -> bool) {
++    *ANDROID_OPEN_PATH.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(handler);
++}
++
++#[cfg(target_os = "android")]
++fn launch(clean: &str) -> bool {
++    let handler = *ANDROID_OPEN_PATH.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
++    handler.is_some_and(|f| f(clean))
++}
+diff --git a/crates/opencode-plugin-runtime/src/power.rs b/crates/opencode-plugin-runtime/src/power.rs
+index e42dafdf9..b3b653b8e 100644
+--- a/crates/opencode-plugin-runtime/src/power.rs
++++ b/crates/opencode-plugin-runtime/src/power.rs
+@@ -6,6 +6,7 @@
+ //! - macOS: IOKit `kIOPMAssertionTypePreventUserIdleDisplaySleep`.
+ //! - Linux (`dbus` feature): D-Bus `org.freedesktop.ScreenSaver.Inhibit` with
+ //!   `org.freedesktop.portal.Inhibit` (`suspend | idle`) fallback on Rune's background worker.
++//! - Android: the host toggles `WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON`.
+ //! - `wasm32` and other unsupported targets: soft no-op (`KeepAwakeError::Unsupported`).
+ //!
+ //! A lock goes with the plugin half that took it.
+@@ -19,6 +20,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
+ use std::sync::{Mutex, PoisonError};
+ 
+ use opencode_plugin_spec as spec;
++#[cfg(not(target_os = "android"))]
+ use rune::{KeepAwakeError, KeepAwakeGuard};
+ use rune_psychoscript::JsResult;
+ use rune_psychoscript::bridge::{HostCtx, Val};
+@@ -77,10 +79,30 @@ thread_local! {
+ /// `KeepAwakeGuard::drop` against a torn-down idle-inhibit worker thread on panic/error exit.
+ /// Normal [`release`] still drops the inner guard when the last lease ends, and the OS releases
+ /// any remaining hold automatically when the process exits.
++#[cfg(not(target_os = "android"))]
+ static GUARD: Mutex<Option<KeepAwakeGuard>> = Mutex::new(None);
+ 
+ static NEXT: AtomicU64 = AtomicU64::new(1);
+ 
++#[cfg(target_os = "android")]
++static ANDROID_KEEP_SCREEN_ON: Mutex<Option<fn(bool)>> = Mutex::new(None);
++
++#[cfg(target_os = "android")]
++/// Registers the Android host handler that toggles `WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON`.
++pub fn set_android_keep_screen_on_handler(handler: fn(bool)) {
++    *ANDROID_KEEP_SCREEN_ON.lock().unwrap_or_else(PoisonError::into_inner) = Some(handler);
++}
++
++#[cfg(target_os = "android")]
++fn android_keep_screen_on(on: bool) {
++    if let Some(handler) = *ANDROID_KEEP_SCREEN_ON
++        .lock()
++        .unwrap_or_else(PoisonError::into_inner)
++    {
++        handler(on);
++    }
++}
++
+ fn normalize_reason(reason: Option<&str>) -> String {
+     match reason.map(str::trim).filter(|r| !r.is_empty()) {
+         Some(r) => r.to_owned(),
+@@ -96,21 +118,36 @@ fn dispatch(event: Event) {
+     });
+     match effect {
+         Some(Effect::Hold(reason)) => {
+-            let guard = match KeepAwakeGuard::display(&reason) {
+-                Ok(guard) => Some(guard),
+-                Err(KeepAwakeError::Unsupported(_)) => None,
+-                Err(err) => {
+-                    crate::tasks::log(format!("power: {err}"));
+-                    None
+-                }
+-            };
+-            let prev =
+-                std::mem::replace(&mut *GUARD.lock().unwrap_or_else(PoisonError::into_inner), guard);
+-            drop(prev);
++            #[cfg(target_os = "android")]
++            {
++                let _ = reason;
++                android_keep_screen_on(true);
++            }
++            #[cfg(not(target_os = "android"))]
++            {
++                let guard = match KeepAwakeGuard::display(&reason) {
++                    Ok(guard) => Some(guard),
++                    Err(KeepAwakeError::Unsupported(_)) => None,
++                    Err(err) => {
++                        crate::tasks::log(format!("power: {err}"));
++                        None
++                    }
++                };
++                let prev = std::mem::replace(
++                    &mut *GUARD.lock().unwrap_or_else(PoisonError::into_inner),
++                    guard,
++                );
++                drop(prev);
++            }
+         }
+         Some(Effect::Let) => {
+-            let prev = GUARD.lock().unwrap_or_else(PoisonError::into_inner).take();
+-            drop(prev);
++            #[cfg(target_os = "android")]
++            android_keep_screen_on(false);
++            #[cfg(not(target_os = "android"))]
++            {
++                let prev = GUARD.lock().unwrap_or_else(PoisonError::into_inner).take();
++                drop(prev);
++            }
+         }
+         None => {}
+     }
+diff --git a/crates/opencode-plugin-runtime/src/process/worker.rs b/crates/opencode-plugin-runtime/src/process/worker.rs
+index 50050cc4d..ec1895c3e 100644
+--- a/crates/opencode-plugin-runtime/src/process/worker.rs
++++ b/crates/opencode-plugin-runtime/src/process/worker.rs
+@@ -12,6 +12,21 @@ use super::{
+ /// On the supervisor queue: starts `job`'s process and the threads that read and wait for it.
+ pub(super) fn start(mut job: Job) {
+     let mut detached_guard = std::mem::replace(&mut job.detached_guard, DetachedSpawnGuard::arm(false));
++    #[cfg(target_os = "android")]
++    {
++        detached_guard.finish();
++        job.ctl.step(LifeEvent::Exited);
++        return job.send(Event::Exit {
++            code: None,
++            error: "child process spawning is disabled on Android".into(),
++        });
++    }
++    #[cfg(not(target_os = "android"))]
++    start_inner(job, detached_guard);
++}
++
++#[cfg(not(target_os = "android"))]
++fn start_inner(mut job: Job, mut detached_guard: DetachedSpawnGuard) {
+     let spec = &job.spec;
+     if job.ctl.life.lock().is_ok_and(|l| matches!(*l, Life::Cancelled(_))) {
+         detached_guard.finish();
+diff --git a/crates/opencode-plugin-runtime/src/secrets.rs b/crates/opencode-plugin-runtime/src/secrets.rs
+index 4da3e263c..ad8072509 100644
+--- a/crates/opencode-plugin-runtime/src/secrets.rs
++++ b/crates/opencode-plugin-runtime/src/secrets.rs
+@@ -152,6 +152,52 @@ fn has_session_bus() -> bool {
+     false
+ }
+ 
++#[cfg(target_os = "android")]
++/// OS-backed encrypted secrets provider registered by the Android host (`EncryptedSharedPreferences`).
++pub trait AndroidSecretsBackend: Send + Sync {
++    fn get(&self, service: &str, key: &str) -> Option<String>;
++    fn set(&self, service: &str, key: &str, value: &str) -> bool;
++    fn delete(&self, service: &str, key: &str) -> bool;
++}
++
++#[cfg(target_os = "android")]
++static ANDROID_SECRETS: std::sync::OnceLock<std::sync::RwLock<Option<Box<dyn AndroidSecretsBackend>>>> =
++    std::sync::OnceLock::new();
++
++#[cfg(target_os = "android")]
++/// Registers the Android `EncryptedSharedPreferences` secrets backend.
++pub fn set_android_secrets_backend(backend: Box<dyn AndroidSecretsBackend>) {
++    let cell = ANDROID_SECRETS.get_or_init(|| std::sync::RwLock::new(None));
++    *cell.write().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(backend);
++}
++
++#[cfg(target_os = "android")]
++mod android_backend {
++    use super::ANDROID_SECRETS;
++
++    fn with_backend<R>(f: impl FnOnce(&dyn super::AndroidSecretsBackend) -> R) -> Option<R> {
++        let cell = ANDROID_SECRETS.get()?;
++        let guard = cell.read().unwrap_or_else(std::sync::PoisonError::into_inner);
++        guard.as_deref().map(f)
++    }
++
++    pub fn available() -> bool {
++        with_backend(|_| true).unwrap_or(false)
++    }
++
++    pub fn get(service: &str, key: &str) -> Option<String> {
++        with_backend(|b| b.get(service, key)).flatten()
++    }
++
++    pub fn set(service: &str, key: &str, value: &str) -> bool {
++        with_backend(|b| b.set(service, key, value)).unwrap_or(false)
++    }
++
++    pub fn delete(service: &str, key: &str) -> bool {
++        with_backend(|b| b.delete(service, key)).unwrap_or(false)
++    }
++}
++
+ /// True when `store` can serve secrets on this platform (always true for ephemeral in-memory
+ /// stores used in headless runs).
+ pub fn available_in(store: &Credentials) -> bool {
+@@ -166,7 +212,11 @@ pub fn available_in(store: &Credentials) -> bool {
+     {
+         has_session_bus()
+     }
+-    #[cfg(not(any(target_os = "windows", target_vendor = "apple", target_os = "linux")))]
++    #[cfg(target_os = "android")]
++    {
++        android_backend::available()
++    }
++    #[cfg(not(any(target_os = "windows", target_vendor = "apple", target_os = "linux", target_os = "android")))]
+     {
+         false
+     }
+@@ -185,6 +235,10 @@ pub fn get_in(store: &Credentials, plugin_id: &str, key: &str) -> Option<SecretV
+     if !available_in(store) {
+         return None;
+     }
++    #[cfg(target_os = "android")]
++    if store.is_persistent() {
++        return android_backend::get(&service, key).map(SecretValue::new);
++    }
+     let cred = store.read(&service).ok()??;
+     std::str::from_utf8(cred.secret()).ok().map(SecretValue::new)
+ }
+@@ -207,7 +261,13 @@ pub fn set_in(store: &Credentials, plugin_id: &str, key: &str, value: &str) -> b
+     if !available_in(store) {
+         return false;
+     }
+-    with_service_lock(service, |service| store.write(service, key, value.as_bytes()).is_ok())
++    with_service_lock(service, |service| {
++        #[cfg(target_os = "android")]
++        if store.is_persistent() {
++            return android_backend::set(service, key, value);
++        }
++        store.write(service, key, value.as_bytes()).is_ok()
++    })
+ }
+ 
+ /// Stores a secret in `plugin_id`'s isolated namespace. Fail-closed on invalid input or backend
+@@ -228,7 +288,13 @@ pub fn delete_in(store: &Credentials, plugin_id: &str, key: &str) -> bool {
+     if !available_in(store) {
+         return false;
+     }
+-    with_service_lock(service, |service| store.delete(service).unwrap_or(false))
++    with_service_lock(service, |service| {
++        #[cfg(target_os = "android")]
++        if store.is_persistent() {
++            return android_backend::delete(service, key);
++        }
++        store.delete(service).unwrap_or(false)
++    })
+ }
+ 
+ /// Deletes a secret in `plugin_id`'s isolated namespace. Returns `false` if absent, invalid, or
+diff --git a/crates/terminal/build.rs b/crates/terminal/build.rs
+index b97f9b984..d3d922d48 100644
+--- a/crates/terminal/build.rs
++++ b/crates/terminal/build.rs
+@@ -63,6 +63,9 @@ fn main() {
+         "GHOSTTY_SOURCE_DIR",
+         "GHOSTTY_ZIG_SYSTEM_DIR",
+         "ZIG",
++        "ANDROID_NDK_HOME",
++        "ANDROID_NDK_ROOT",
++        "NDK",
+     ] {
+         println!("cargo:rerun-if-env-changed={var}");
+     }
+@@ -91,7 +94,7 @@ fn main() {
+ 
+     let zig_tgt = zig_target(&target).unwrap_or_else(|e| fail(&e));
+     let (_, opt_key) = zig_optimize(&target);
+-    let key = if zig_tgt.contains(".2.") {
++    let key = if target.ends_with("-linux-android") || zig_tgt.contains(".2.") {
+         format!("ghostty-{}-{zig_tgt}-{opt_key}", &GHOSTTY_COMMIT[..12])
+     } else {
+         format!("ghostty-{}-{target}-{opt_key}", &GHOSTTY_COMMIT[..12])
+@@ -147,6 +150,39 @@ fn emit_link(archive: &Path, target: &str) {
+         return;
+     }
+ 
++    if target.contains("android") {
++        // Zig's static archive exports weak `calloc`/`free` stubs (`main.callocStub` returning NULL)
++        // which override Bionic's `libc.so` symbols under ELF linking and break Rust's `alloc_zeroed`.
++        // Localize them so Bionic provides `calloc@LIBC` and `free@LIBC`.
++        let objcopy = find_llvm_objcopy(target).unwrap_or_else(|e| fail(&e));
++        let out_dir = cargo_out_dir();
++        let staged = out_dir.join("libghostty-vt.a");
++        let output = Command::new(&objcopy)
++            .arg("--localize-symbol=calloc")
++            .arg("--localize-symbol=free")
++            .arg(archive)
++            .arg(&staged)
++            .output()
++            .unwrap_or_else(|e| {
++                fail(&format!(
++                    "terminal build: failed running `{}` to localize Ghostty allocator stubs ({e})",
++                    objcopy.display()
++                ))
++            });
++        if !output.status.success() {
++            let stderr = String::from_utf8_lossy(&output.stderr);
++            fail(&format!(
++                "terminal build: `{}` exited with {} while localizing allocator stubs: {}",
++                objcopy.display(),
++                output.status,
++                stderr.trim()
++            ));
++        }
++        println!("cargo:rustc-link-search=native={}", out_dir.display());
++        println!("cargo:rustc-link-lib=static=ghostty-vt");
++        return;
++    }
++
+     let name = archive.file_name().and_then(|s| s.to_str()).unwrap_or("");
+     let link_dir = if let Some(stem) = name.strip_prefix("lib").and_then(|s| s.strip_suffix(".a")) {
+         let dir = archive
+@@ -171,6 +207,75 @@ fn emit_link(archive: &Path, target: &str) {
+     }
+ }
+ 
++fn find_llvm_objcopy(target: &str) -> Result<PathBuf, String> {
++    let exe = format!("llvm-objcopy{}", std::env::consts::EXE_SUFFIX);
++    let target_lower = target.replace('-', "_");
++    let target_upper = target_lower.to_ascii_uppercase();
++    for var in [
++        format!("AR_{target_lower}"),
++        format!("CC_{target_lower}"),
++        format!("CARGO_TARGET_{target_upper}_LINKER"),
++        "AR".to_owned(),
++        "CC".to_owned(),
++    ] {
++        if let Some(raw) = std::env::var_os(&var).filter(|s| !s.is_empty())
++            && let Some(dir) = Path::new(&raw).parent()
++        {
++            let candidate = dir.join(&exe);
++            if candidate.is_file() {
++                return Ok(candidate);
++            }
++        }
++    }
++
++    for var in ["ANDROID_NDK_HOME", "ANDROID_NDK_ROOT", "NDK"] {
++        if let Some(raw) = std::env::var_os(var).filter(|s| !s.is_empty()) {
++            let prebuilt = Path::new(&raw).join("toolchains").join("llvm").join("prebuilt");
++            if let Ok(entries) = fs::read_dir(&prebuilt) {
++                for entry in entries.flatten() {
++                    let candidate = entry.path().join("bin").join(&exe);
++                    if candidate.is_file() {
++                        return Ok(candidate);
++                    }
++                }
++            }
++        }
++    }
++
++    let rustc = std::env::var_os("RUSTC")
++        .filter(|s| !s.is_empty())
++        .map(PathBuf::from)
++        .unwrap_or_else(|| PathBuf::from("rustc"));
++    if let Ok(out) = Command::new(&rustc).args(["--print", "sysroot"]).output()
++        && out.status.success()
++        && let Ok(host) = std::env::var("HOST")
++    {
++        let sysroot = PathBuf::from(String::from_utf8_lossy(&out.stdout).trim());
++        let candidate = sysroot.join("lib").join("rustlib").join(host).join("bin").join(&exe);
++        if candidate.is_file() {
++            return Ok(candidate);
++        }
++    }
++
++    for name in [exe.as_str(), if cfg!(windows) { "" } else { "objcopy" }]
++        .into_iter()
++        .filter(|s| !s.is_empty())
++    {
++        let bin = PathBuf::from(name);
++        if Command::new(&bin)
++            .arg("--version")
++            .output()
++            .is_ok_and(|o| o.status.success())
++        {
++            return Ok(bin);
++        }
++    }
++
++    Err(format!(
++        "terminal build: `{exe}` is required for Android builds to localize Ghostty's `calloc`/`free` stubs; set ANDROID_NDK_HOME or ensure `llvm-objcopy` is beside NDK AR/CC or in PATH"
++    ))
++}
++
+ fn build_cold(cache_root: &Path, host: &str, target: &str, dest: &Path) -> Result<(), String> {
+     let stamp = unique_suffix();
+     let work_dir = cache_root.join(format!(".work-{stamp}"));
+@@ -233,7 +338,7 @@ fn build_from_source(
+             .arg("-Demit-lib-vt=true")
+             .arg(format!("-Doptimize={opt_mode}"))
+             // Its SIMD paths are C++ (highway), which a page's module has no runtime for.
+-            .arg(format!("-Dsimd={}", !target.starts_with("wasm32")))
++            .arg(format!("-Dsimd={}", !target.starts_with("wasm32") && !target.contains("android")))
+             .arg(format!("-Dtarget={}", zig_target(target)?))
+             .arg("-Dcpu=baseline")
+             .arg(format!("-Dversion-string={GHOSTTY_VERSION}"))
+@@ -707,6 +812,8 @@ fn zig_target(target: &str) -> Result<&'static str, String> {
+         "aarch64-pc-windows-msvc" => Ok("aarch64-windows-msvc"),
+         // The browser build: the engine as wasm objects, linked into the page's module.
+         "wasm32-unknown-unknown" => Ok("wasm32-freestanding"),
++        "aarch64-linux-android" => Ok("aarch64-linux-android.24"),
++        "x86_64-linux-android" => Ok("x86_64-linux-android.24"),
+         "aarch64-apple-ios" => Ok("aarch64-ios"),
+         "aarch64-apple-ios-sim" => Ok("aarch64-ios-simulator"),
+         other => Err(format!(
+diff --git a/crates/terminal/src/persistent_pty.rs b/crates/terminal/src/persistent_pty.rs
+index ddeb3d7ef..7f9ed9c28 100644
+--- a/crates/terminal/src/persistent_pty.rs
++++ b/crates/terminal/src/persistent_pty.rs
+@@ -106,7 +106,7 @@ pub(crate) fn run_persistent_worker(
+         Err(status) => return finish(&shared, &waker, status),
+     };
+     let Some(mut worker) = Worker::new(&config, &snapshot, &shared, &waker, &id) else { return };
+-    let ws = match connect(&url) {
++    let ws = match connect(&url, server.extra_headers()) {
+         Ok(socket) => socket,
+         // Setting the socket up failed (`socket.errored`).
+         Err(_) => return worker.errored(),
+@@ -173,10 +173,20 @@ fn interleave_addrs(addrs: Vec<std::net::SocketAddr>) -> Vec<std::net::SocketAdd
+ /// [`CONNECT_TIMEOUT`] deadline, then clears socket timeouts before switching to non-blocking mode
+ /// for [`SocketWait::watch`].
+ #[cfg(not(target_arch = "wasm32"))]
+-fn connect(url: &str) -> tungstenite::Result<Socket> {
+-    use std::net::ToSocketAddrs as _;
++fn connect(url: &str, extra_headers: &[(String, String)]) -> tungstenite::Result<Socket> {
++    use std::net::ToSocketAddrs;
+     use tungstenite::client::IntoClientRequest as _;
+-    let request = url.into_client_request()?;
++    use tungstenite::http::header::{HeaderName, HeaderValue};
++    let mut request = url.into_client_request()?;
++    for (k, v) in extra_headers {
++        if let (Ok(name), Ok(val)) = (
++            HeaderName::from_bytes(k.as_bytes()),
++            HeaderValue::from_str(v),
++        ) && !request.headers().contains_key(&name)
++        {
++            request.headers_mut().insert(name, val);
++        }
++    }
+     let uri = request.uri();
+     let host = uri.host().ok_or(tungstenite::Error::Url(tungstenite::error::UrlError::NoHostName))?;
+     let host = host.trim_start_matches('[').trim_end_matches(']').to_owned();

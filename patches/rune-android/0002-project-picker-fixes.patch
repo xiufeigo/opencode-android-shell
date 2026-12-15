@@ -1,8 +1,8 @@
 diff --git a/apps/desktop/src/shell/tabs/actions.rs b/apps/desktop/src/shell/tabs/actions.rs
-index 00c5a497..446076cb 100644
+index 88da3162a..f3e4d7d31 100644
 --- a/apps/desktop/src/shell/tabs/actions.rs
 +++ b/apps/desktop/src/shell/tabs/actions.rs
-@@ -292,36 +292,6 @@ impl App {
+@@ -351,36 +351,6 @@ impl App {
          *self.default_dir = dir;
      }
  
@@ -40,10 +40,10 @@ index 00c5a497..446076cb 100644
      pub fn mention_file_in_composer(&mut self, rel: &str, tx: &mut Tx) {
          if !self.has_composer() {
 diff --git a/apps/desktop/src/shell/view/draft_location.rs b/apps/desktop/src/shell/view/draft_location.rs
-index 8e50afdf..cdecd4ab 100644
+index ad96ce30d..de6399666 100644
 --- a/apps/desktop/src/shell/view/draft_location.rs
 +++ b/apps/desktop/src/shell/view/draft_location.rs
-@@ -78,64 +78,12 @@ pub(in crate::shell::view) fn location(s: &App, p: &Pal, width: f32) -> El {
+@@ -78,64 +78,12 @@ pub(in crate::shell::view) fn location(s: &App, p: &Pal, show_folder: bool) -> E
              .children(skeleton.then(|| el().key("branch-skeleton").size(48.0, 8.0).radius(4.0).fill(p.layer2).a11y_hidden()))
              .children(onboarding.then(|| el().key("workspace-onboarding-dot").size(6.0, 6.0).radius(3.0).fill(p.accent)))
      });
@@ -61,7 +61,7 @@ index 8e50afdf..cdecd4ab 100644
 -            .help(server_label.clone())
 -            .hover(p.hover)
 -            .press(p.pressed)
--            .on_press_tx(move |s: &mut App, tx: &mut Tx| {
+-            .on_press(move |s: &mut App, tx: &mut Tx| {
 -                tx.instant();
 -                let mut menu = crate::popup::Menu::new(t!("settings.tab.servers"));
 -                for (key, label, active) in &entries {
@@ -108,25 +108,3 @@ index 8e50afdf..cdecd4ab 100644
          .child(button)
          .children(branch);
      row()
-diff --git a/crates/opencode-kit/src/servers/fs.rs b/crates/opencode-kit/src/servers/fs.rs
-index e7449af8..3d19533f 100644
---- a/crates/opencode-kit/src/servers/fs.rs
-+++ b/crates/opencode-kit/src/servers/fs.rs
-@@ -141,7 +141,7 @@ fn is_drive(v: &str) -> bool {
- fn trim(input: &str) -> String {
-     let value = normalize_drive(input);
-     let b = value.as_bytes();
--    if value == "/" || value == "//" || (b.len() == 3 && is_drive(&value[..2]) && b[2] == b'/') {
-+    if value == "/" || value == "//" || (b.len() == 3 && b[2] == b'/' && is_drive(&value[..2])) {
-         return value;
-     }
-     value.trim_end_matches('/').to_owned()
-@@ -176,7 +176,7 @@ fn root(input: &str) -> String {
-         return "/".to_owned();
-     }
-     let b = value.as_bytes();
--    if b.len() >= 3 && is_drive(&value[..2]) && b[2] == b'/' {
-+    if b.len() >= 3 && b[2] == b'/' && is_drive(&value[..2]) {
-         return value[..3].to_owned();
-     }
-     String::new()

@@ -34,6 +34,9 @@ val buildUniversal =
     (findProperty("nativeapp.universal") as String?)?.toBooleanStrictOrNull() == true
 val splitsEnabled = !buildUniversal && requestedAbis.size > 1
 
+val nativeBundle = rootProject.file("_scratch/rune-android/bundle")
+val nativeProfile = providers.gradleProperty("nativeapp.profile").getOrElse("release-android")
+
 android {
     namespace = "com.xiufeigo.opencodeshell.nativeapp"
     compileSdk = 35
@@ -99,6 +102,7 @@ android {
         jvmTarget = "17"
     }
 
+    sourceSets.getByName("main").jniLibs.setSrcDirs(listOf(nativeBundle.resolve("jniLibs")))
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/pairing-assets"))
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/rune-sounds"))
 }
@@ -114,16 +118,21 @@ val stagePairingSharedAssets = tasks.register<Copy>("stagePairingSharedAssets") 
     }
 }
 
-val stageRuneSounds = tasks.register<Copy>("stageRuneSounds") {
-    into(layout.buildDirectory.dir("generated/rune-sounds/sounds"))
-    val stagedSounds = rootProject.file("_scratch/rune-android/staging/sounds")
-    val upstreamSounds = rootProject.file("_scratch/rune-android/upstream/apps/desktop/assets/sounds")
-    val soundSource = if (stagedSounds.isDirectory) stagedSounds else upstreamSounds
-    if (soundSource.isDirectory) {
-        from(soundSource) {
-            include("*.wav")
-        }
+val stageRuneSounds = tasks.register<Sync>("stageRuneSounds") {
+    into(layout.buildDirectory.dir("generated/rune-sounds"))
+    from(nativeBundle.resolve("sounds")) {
+        include("*.wav")
+        into("sounds")
     }
+}
+
+// Unit tests and IDE sync work on a clean checkout. Verify before merging APK libraries.
+val verifyNativeBundle = tasks.register<Exec>("verifyNativeBundle") {
+    workingDir(rootProject.projectDir)
+    commandLine("node", "scripts/rune-android/build.mjs", "--verify", "--abis", requestedAbis.joinToString(","), "--profile", nativeProfile)
+}
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }.configureEach {
+    dependsOn(verifyNativeBundle)
 }
 
 tasks.named("preBuild").configure {

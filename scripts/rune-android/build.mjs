@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Builds the remote-only native Android Rust cdylib (`libopencode_android.so` from
 // apps/android) for anomalyco/opencode-rune, stages alert sounds, verifies ELF/TLS
-// mux invariants, and records nativeapp/opencode-android-build.json.
+// mux invariants, and writes a reusable bundle below _scratch/rune-android.
 //
 //   node scripts/rune-android/build.mjs [--abis arm64-v8a,x86_64]
 //                                       [--profile release-android]
@@ -9,18 +9,21 @@
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import {
+  closeSync,
   copyFileSync,
   existsSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
+  readSync,
   realpathSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs"
 import { homedir } from "node:os"
-import { dirname, join, resolve } from "node:path"
+import { basename, dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
@@ -29,10 +32,11 @@ export const NATIVEAPP_DIR = join(REPO_ROOT, "nativeapp")
 export const DEFAULT_PIN_PATH = join(NATIVEAPP_DIR, "upstream-rune-android.json")
 export const DEFAULT_CACHE_DIR = join(REPO_ROOT, "_scratch", "rune-android", "upstream")
 export const DEFAULT_TARGET_DIR = join(REPO_ROOT, "_scratch", "rune-android", "target")
-export const DEFAULT_STAGING_SOUNDS_DIR = join(REPO_ROOT, "_scratch", "rune-android", "staging", "sounds")
+export const BUNDLE_DIR = join(REPO_ROOT, "_scratch", "rune-android", "bundle")
+export const DEFAULT_STAGING_SOUNDS_DIR = join(BUNDLE_DIR, "sounds")
 export const PATCH_DIR = join(REPO_ROOT, "patches", "rune-android")
-export const JNILIBS_DIR = join(NATIVEAPP_DIR, "src", "main", "jniLibs")
-export const MANIFEST_PATH = join(NATIVEAPP_DIR, "opencode-android-build.json")
+export const JNILIBS_DIR = join(BUNDLE_DIR, "jniLibs")
+export const MANIFEST_PATH = join(BUNDLE_DIR, "opencode-android-build.json")
 export const LIB_NAME = "libopencode_android.so"
 export const ANDROID_API = 26
 
@@ -132,7 +136,7 @@ export function resolveAbiSpec(csv = "arm64-v8a,x86_64") {
   const out = []
   for (const abi of parts) {
     const spec = ABI_SPECS[abi]
-    if (!spec) {
+    if (!Object.hasOwn(ABI_SPECS, abi)) {
       throw new Error(`unsupported Android ABI "${abi}" (expected one of: ${Object.keys(ABI_SPECS).join(", ")})`)
     }
     if (!seen.has(abi)) {
@@ -225,7 +229,16 @@ export function applyPatchSeries(dir, patches = patchFiles()) {
 }
 
 export function sha256File(path) {
-  return createHash("sha256").update(readFileSync(path)).digest("hex")
+  const hash = createHash("sha256")
+  const buffer = Buffer.allocUnsafe(1024 * 1024)
+  const fd = openSync(path, "r")
+  try {
+    let count
+    while ((count = readSync(fd, buffer)) > 0) hash.update(buffer.subarray(0, count))
+    return hash.digest("hex")
+  } finally {
+    closeSync(fd)
+  }
 }
 
 export function parseArgs(argv) {
@@ -239,7 +252,8 @@ export function parseArgs(argv) {
   }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
-    if (arg === "--skip-checkout") opts.skipCheckout = true
+    if (arg === "--verify") opts.verify = true
+    else if (arg === "--skip-checkout") opts.skipCheckout = true
     else if (arg === "--apk") opts.apk = true
     else if (arg === "--universal") opts.universal = true
     else if (arg === "--no-strip") opts.strip = false
@@ -267,6 +281,7 @@ export function parseArgs(argv) {
 const USAGE = `usage: node scripts/rune-android/build.mjs [options]
   --abis <csv>         comma-separated ABIs (default: arm64-v8a,x86_64)
   --profile <name>     cargo profile (default: release-android; "dev" uses debug)
+  --verify             validate the native bundle without an NDK or Rust toolchain
   --cache <dir>        upstream checkout (env RUNE_ANDROID_CACHE; default ${DEFAULT_CACHE_DIR})
   --target-dir <dir>   cargo target dir (env CARGO_TARGET_DIR; default ${DEFAULT_TARGET_DIR})
   --ndk <dir>          Android NDK root (default: auto-detect from SDK / env)
@@ -443,6 +458,7 @@ export function verifySharedLibrary({ soPath, spec, ndkBinDir, versionName }) {
 
   const requiredDefined = [
     "JNI_OnLoad",
+    "Java_com_xiufeigo_opencodeshell_nativeapp_OpenCodeRuneActivity_nativeSetLaunchConfig",
     "Java_com_xiufeigo_opencodeshell_nativeapp_OpenCodeRuneActivity_nativeSetHostCallback",
   ]
   for (const sym of requiredDefined) {
@@ -520,16 +536,63 @@ export function stageSounds(cacheDir, outDir = DEFAULT_STAGING_SOUNDS_DIR) {
   return wavs.length
 }
 
+// Normalize Git checkout line endings so a Linux CI bundle can be used on Windows.
+export function buildInputsHash() {
+  const hash = createHash("sha256")
+  for (const path of [DEFAULT_PIN_PATH, ...patchFiles()]) {
+    hash.update(basename(path)).update("\0").update(readFileSync(path, "utf8").replace(/\r\n/g, "\n")).update("\0")
+  }
+  return hash.digest("hex")
+}
+
+export function soundHashes(dir) {
+  const names = readdirSync(dir).filter((name) => name.toLowerCase().endsWith(".wav")).sort()
+  if (!names.length) throw new Error(`no sounds in ${dir}`)
+  return Object.fromEntries(names.map((name) => [name, sha256File(join(dir, name))]))
+}
+
+export function verifyBundle({ dir = BUNDLE_DIR, specs = resolveAbiSpec(), profile = "release-android" } = {}) {
+  const path = join(dir, "opencode-android-build.json")
+  if (!existsSync(path)) throw new Error(`missing ${path}. Download the native bundle or run node scripts/rune-android/build.mjs`)
+  const manifest = JSON.parse(readFileSync(path, "utf8"))
+  const pin = loadPin()
+  const version = deriveVersionInfo(pin)
+  if (manifest.schema !== 2 || manifest.inputsSha256 !== buildInputsHash() || manifest.profile !== profile) {
+    throw new Error(`${path}: stale native bundle (schema, upstream, patches or profile changed)`)
+  }
+  for (const key of ["repository", "commit", "version", "tag", "commitsAhead"]) {
+    if (manifest.upstream?.[key] !== pin[key]) throw new Error(`${path}: upstream.${key} differs from native pin`)
+  }
+  if (manifest.versionCode !== version.versionCode || manifest.versionName !== version.versionName) {
+    throw new Error(`${path}: expected ${version.versionName} (${version.versionCode})`)
+  }
+  for (const { abi, rustTarget } of specs) {
+    const entry = manifest.abis?.[abi]
+    const libDir = join(dir, "jniLibs", abi)
+    const lib = join(libDir, LIB_NAME)
+    if (entry?.target !== rustTarget || !existsSync(lib) || statSync(lib).size !== entry.bytes || sha256File(lib) !== entry.sha256) {
+      throw new Error(`${lib}: missing or inconsistent with native bundle manifest`)
+    }
+    if (readdirSync(libDir).some((name) => name !== LIB_NAME)) throw new Error(`unexpected file in ${libDir}`)
+  }
+  const sounds = soundHashes(join(dir, "sounds"))
+  if (manifest.soundsCount !== Object.keys(sounds).length || JSON.stringify(sounds) !== JSON.stringify(manifest.sounds)) {
+    throw new Error(`${dir}: sound files differ from native bundle manifest`)
+  }
+  return manifest
+}
+
 export function writeBuildManifest({
   outPath = MANIFEST_PATH,
   pin,
   versionInfo,
   profile,
   abis,
-  soundsCount,
+  sounds,
 }) {
   const manifest = {
-    schema: 1,
+    schema: 2,
+    inputsSha256: buildInputsHash(),
     upstream: {
       repository: pin.repository,
       tag: pin.tag,
@@ -541,7 +604,8 @@ export function writeBuildManifest({
     versionCode: versionInfo.versionCode,
     profile,
     builtAt: new Date().toISOString(),
-    soundsCount,
+    soundsCount: Object.keys(sounds).length,
+    sounds,
     abis,
   }
   mkdirSync(dirname(outPath), { recursive: true })
@@ -549,12 +613,13 @@ export function writeBuildManifest({
   return manifest
 }
 
-function runGradleApk({ specs, universal }) {
+function runGradleApk({ specs, universal, profile }) {
   const gradlew = join(REPO_ROOT, process.platform === "win32" ? "gradlew.bat" : "gradlew")
   const args = [
     "--no-daemon",
     ":nativeapp:testReleaseUnitTest",
     ":nativeapp:assembleRelease",
+    `-Pnativeapp.profile=${profile}`,
     `-Pnativeapp.abis=${specs.map((s) => s.abi).join(",")}`,
   ]
   if (universal) args.push("-Pnativeapp.universal=true")
@@ -579,6 +644,11 @@ function main() {
   const pin = loadPin()
   const versionInfo = deriveVersionInfo(pin)
   const specs = resolveAbiSpec(opts.abis)
+  if (opts.verify) {
+    const manifest = verifyBundle({ specs, profile: opts.profile })
+    console.log(`verified ${manifest.versionName} (${specs.map((s) => s.abi).join(", ")}), ${manifest.soundsCount} sounds`)
+    return
+  }
   const cacheDir = resolve(opts.cache || process.env.RUNE_ANDROID_CACHE || DEFAULT_CACHE_DIR)
   const targetDir = resolve(opts.targetDir || process.env.CARGO_TARGET_DIR || DEFAULT_TARGET_DIR)
   const cloneUrl = opts.cloneUrl || process.env.RUNE_ANDROID_CLONE_URL || pin.repository
@@ -667,7 +737,7 @@ function main() {
       versionInfo,
       profile: opts.profile,
       abis: abiResults,
-      soundsCount,
+      sounds: soundHashes(DEFAULT_STAGING_SOUNDS_DIR),
     })
     console.log(`wrote manifest: ${MANIFEST_PATH} (version=${manifest.versionName}, versionCode=${manifest.versionCode})`)
   } finally {
@@ -677,7 +747,7 @@ function main() {
   }
 
   if (opts.apk) {
-    runGradleApk({ specs, universal: opts.universal })
+    runGradleApk({ specs, universal: opts.universal, profile: opts.profile })
   }
 }
 

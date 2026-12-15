@@ -24,6 +24,10 @@ captures/
 *.class
 *.log
 
+# Legacy outputs from before native bundles moved to _scratch/rune-android/bundle.
+/nativeapp/src/main/jniLibs/*/libopencode_android.so
+/nativeapp/opencode-android-build.json
+
 # Keystores — never commit secrets
 *.jks
 *.keystore

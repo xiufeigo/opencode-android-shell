@@ -6,12 +6,16 @@ on:
       - 'nativeapp/**'
       - 'patches/rune-android/**'
       - 'scripts/rune-android/**'
+      - 'scripts/rune-web/verify.mjs'
+      - 'scripts/rune-web/package*.json'
       - '.github/workflows/native-android.yml'
   pull_request:
     paths:
       - 'nativeapp/**'
       - 'patches/rune-android/**'
       - 'scripts/rune-android/**'
+      - 'scripts/rune-web/verify.mjs'
+      - 'scripts/rune-web/package*.json'
       - '.github/workflows/native-android.yml'
   workflow_dispatch:
     inputs:
@@ -56,18 +60,40 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Validate ABI selection
+        id: selection
+        run: |
+          node --input-type=module -e '
+            import { resolveAbiSpec } from "./scripts/rune-android/build.mjs"
+            const abis = resolveAbiSpec(process.env.ABIS).map(s => s.abi).sort()
+            console.log("abis=" + abis.join(","))
+            console.log("cache_id=" + abis.join("-"))
+          ' >> "$GITHUB_OUTPUT"
+
+      - name: Restore native libraries and sounds
+        uses: actions/cache@v4
+        id: native
+        with:
+          path: _scratch/rune-android/bundle
+          key: rune-android-${{ runner.os }}-${{ runner.arch }}-ndk28.2.13676358-rust1.99.1-${{ steps.selection.outputs.cache_id }}-${{ hashFiles('nativeapp/upstream-rune-android.json', 'patches/rune-android/*.patch', 'scripts/rune-android/build.mjs') }}
+
       - name: Install Rust toolchain & Android targets
+        if: steps.native.outputs.cache-hit != 'true'
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: '1.99.1'
           targets: aarch64-linux-android,x86_64-linux-android
           components: llvm-tools
 
-      - name: Ensure Android platform, build-tools and NDK
+      - name: Ensure Android platform and build tools
         run: |
           yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-35" "build-tools;35.0.0" "platform-tools" "ndk;28.2.13676358"
+            "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Install NDK for source build
+        if: steps.native.outputs.cache-hit != 'true'
+        run: '"$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"'
 
       - name: Restore shared debug keystore
         env:
@@ -83,6 +109,7 @@ jobs:
         run: node --test scripts/rune-android/build.test.mjs
 
       - name: Build native Android Rust shared libraries
+        if: steps.native.outputs.cache-hit != 'true'
         run: |
           export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/28.2.13676358"
           export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
@@ -90,6 +117,9 @@ jobs:
             --abis "$ABIS" \
             --profile release-android \
             --rust 1.99.1
+
+      - name: Verify native bundle against pinned inputs
+        run: node scripts/rune-android/build.mjs --verify --abis "${{ steps.selection.outputs.abis }}"
 
       - name: Run nativeapp unit tests & assemble release APKs
         env:
@@ -132,6 +162,40 @@ jobs:
             cp "$APK" "dist/$(basename "$APK")"
           done
           (cd dist && sha256sum *.apk | tee SHA256SUMS-native)
+
+      - name: Install pinned CLI for emulator test
+        if: contains(steps.selection.outputs.abis, 'x86_64')
+        working-directory: scripts/rune-web
+        run: npm ci
+
+      - name: Enable KVM
+        if: contains(steps.selection.outputs.abis, 'x86_64')
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Check native cold launch, authentication and profile restore
+        if: contains(steps.selection.outputs.abis, 'x86_64')
+        uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 12
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-port: 5554
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
+          script: |
+            adb -s emulator-5554 install -g "$(find dist -name '*x86_64*.apk' -o -name 'nativeapp-release.apk' | head -1)"
+            ANDROID_SERIAL=emulator-5554 node scripts/rune-android/smoke.mjs
+
+      - name: Upload reusable native bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencode-rune-native-bundle
+          path: _scratch/rune-android/bundle/
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Upload native Android APKs
         uses: actions/upload-artifact@v4

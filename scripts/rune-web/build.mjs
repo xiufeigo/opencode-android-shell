@@ -87,9 +87,12 @@ export function validatePin(doc) {
   }
   const tool = web.toolchain
   if (!isPlainObject(tool)) throw new PinError("pin.web.toolchain must be an object")
-  exactKeys(tool, ["node", "rust", "wasmBindgen", "wasmTarget"], "pin.web.toolchain")
+  exactKeys(tool, ["node", "rust", "wasmBindgen", "wasmTarget", "binaryen", "binaryenWindowsSha256"], "pin.web.toolchain")
   for (const [key, value] of Object.entries(tool)) {
     if (typeof value !== "string" || !value) throw new PinError(`pin.web.toolchain.${key} must be a non-empty string`)
+  }
+  if (!/^version_\d+(?:\.[a-z])?$/.test(tool.binaryen) || !/^[0-9a-f]{64}$/.test(tool.binaryenWindowsSha256)) {
+    throw new PinError("pin.web.toolchain requires a Binaryen release and Windows SHA-256")
   }
   return doc
 }

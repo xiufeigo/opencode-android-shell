@@ -1,12 +1,17 @@
 {
   "schema": 1,
   "repository": "https://github.com/anomalyco/opencode-rune",
-  "commit": "93cc5820c26441bd3f15303427c708d01fab8c56",
+  "commit": "d81fc4ced9c1d5924317f2791434ddc5f1c03a20",
   "web": {
     "buildScript": "scripts/web.ps1",
     "manifest": "opencode-build.json",
     "requiredFiles": [
       "index.html",
+      "boot.js",
+      "boot-auth.js",
+      "boot-pairing.js",
+      "boot-ui.js",
+      "boot-sw.js",
       "app.js",
       "app_bg.wasm",
       "sw.js",
@@ -23,7 +28,9 @@
       "node": ">=18",
       "rust": "1.99.1",
       "wasmBindgen": "0.2.129",
-      "wasmTarget": "wasm32-unknown-unknown"
+      "wasmTarget": "wasm32-unknown-unknown",
+      "binaryen": "version_134.a",
+      "binaryenWindowsSha256": "ef0abc38c2ff255e767709ee8796597bfb728f3eb5715eed9041b6398ac7ed16"
     }
   }
 }

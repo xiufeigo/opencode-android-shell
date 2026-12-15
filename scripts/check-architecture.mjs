@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import fs from "node:fs"
+import { loadPin as loadAndroidPin } from "./rune-android/build.mjs"
 import { MANIFEST_NAME, listFilesRecursive, loadPin, manifestMismatches, readBuildManifest } from "./rune-web/build.mjs"
 
 const failures = []
@@ -39,6 +40,13 @@ try {
     }
   }
   if (fs.existsSync(`${uiDir}/oa`)) failures.push(`${uiDir}/oa: the old vite chunk directory must not ship beside the rune bundle`)
+}
+
+// A source-only checkout has no native bundle. Gradle verifies it for the requested ABIs.
+try {
+  loadAndroidPin()
+} catch (error) {
+  failures.push(`nativeapp: ${error.message}`)
 }
 
 const gradle = read("webapp/build.gradle.kts")
