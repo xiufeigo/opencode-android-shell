@@ -1,0 +1,4299 @@
+diff --git a/apps/desktop/src/plugin_host/aux_windows/host.rs b/apps/desktop/src/plugin_host/aux_windows/host.rs
+index 45faa624..35ca3c01 100644
+--- a/apps/desktop/src/plugin_host/aux_windows/host.rs
++++ b/apps/desktop/src/plugin_host/aux_windows/host.rs
+@@ -5,15 +5,15 @@
+ use std::cell::RefCell;
+ use std::rc::Rc;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use rune::{AppSpec, Cx, WindowHandle, WindowSpec, col, el};
+ use rune::{AppHandle, El, Tx};
+ use rustc_hash::FxHashMap;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use super::machine::AuxWindowEvent;
+ use crate::App;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use crate::palette::pal;
+ 
+ /// Per-auxiliary-window host configuration stored in `App::kernel.slots` (zero `App` fields).
+@@ -22,7 +22,7 @@ pub struct AuxHostSlot {
+     pub config: Option<AuxHostConfig>,
+ }
+ 
+-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
++#[cfg_attr(not(desktop_host), allow(dead_code))]
+ pub struct AuxHostConfig {
+     pub mailbox_key: u64,
+     pub parent_app: AppHandle<App>,
+@@ -31,9 +31,9 @@ pub struct AuxHostConfig {
+     pub transparent: bool,
+     pub generation: u64,
+     pub last_size: (f32, f32),
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     pub focused_embed_tab: Option<u64>,
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     pub live_scale: f32,
+ }
+ 
+@@ -58,7 +58,7 @@ pub(super) fn put_mailbox(mailbox_key: u64, tree: El) {
+ }
+ 
+ /// Takes the pending `El` subtree for `mailbox_key`, if one is waiting.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn take_mailbox(mailbox_key: u64) -> Option<El> {
+     MAILBOX.with(|m| m.borrow_mut().remove(&mailbox_key))
+ }
+@@ -109,7 +109,7 @@ pub fn parent_app(app: &App) -> Option<AppHandle<App>> {
+ }
+ 
+ /// Current DPI scale of an auxiliary window (live, updated from `Cx::env().scale`).
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn aux_live_scale(app: &App) -> f32 {
+     app.kernel
+         .slots
+@@ -121,7 +121,7 @@ pub fn aux_live_scale(app: &App) -> f32 {
+ }
+ 
+ /// Records which embed tab currently has keyboard/IME focus inside an auxiliary window.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn set_aux_focused_embed(app: &mut App, tab_id: Option<u64>) {
+     if let Some(cfg) = app.kernel.slots.try_get_mut(&AUX_HOST).and_then(|s| s.config.as_mut()) {
+         cfg.focused_embed_tab = tab_id;
+@@ -154,14 +154,14 @@ pub fn forward_requests(app: &mut App) {
+ }
+ 
+ /// Minimal `poll` for auxiliary windows: stays completely idle unless woken by parent updates.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(super) fn poll_aux(s: &mut App, now: f64, _tx: &mut Tx) -> bool {
+     *s.clock = now;
+     false
+ }
+ 
+ /// View function for a lightweight plugin auxiliary window.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(super) fn view(s: &App, cx: &mut Cx<App>) -> El {
+     let _render_tier = opencode_ui::style::enter_render_tier(cx.render_tier());
+     match cx.system_contrast() {
+@@ -240,7 +240,7 @@ pub(super) fn view(s: &App, cx: &mut Cx<App>) -> El {
+ }
+ 
+ /// Parameters needed to spawn a native auxiliary OS window.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(super) struct SpawnParams {
+     pub mailbox_key: u64,
+     pub parent_app: AppHandle<App>,
+@@ -263,7 +263,7 @@ pub(super) struct SpawnParams {
+     pub generation: u64,
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn on_aux_focus(s: &mut App, focused: bool, _: &mut Tx) {
+     let Some(cfg) = s.kernel.slots.try_get(&AUX_HOST).and_then(|slot| slot.config.as_ref()) else {
+         return;
+@@ -277,7 +277,7 @@ fn on_aux_focus(s: &mut App, focused: bool, _: &mut Tx) {
+     });
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn on_aux_close(s: &mut App, _: &mut Tx) {
+     let Some(cfg) = s.kernel.slots.try_get(&AUX_HOST).and_then(|slot| slot.config.as_ref()) else {
+         return;
+@@ -291,7 +291,7 @@ fn on_aux_close(s: &mut App, _: &mut Tx) {
+     });
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn on_aux_ime(s: &mut App, ime: &rune::Ime, _: &mut Tx) -> bool {
+     let Some(cfg) = s.kernel.slots.try_get(&AUX_HOST).and_then(|slot| slot.config.as_ref()) else {
+         return false;
+@@ -314,7 +314,7 @@ fn on_aux_ime(s: &mut App, ime: &rune::Ime, _: &mut Tx) -> bool {
+ }
+ 
+ /// Spawns a lightweight native auxiliary Rune window and returns `(WindowHandle, AppHandle<App>)`.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(super) fn spawn_os_window(params: SpawnParams) -> (WindowHandle, AppHandle<App>) {
+     let SpawnParams {
+         mailbox_key,
+diff --git a/apps/desktop/src/plugin_host/aux_windows/machine.rs b/apps/desktop/src/plugin_host/aux_windows/machine.rs
+index 8f6a02b2..8e56e457 100644
+--- a/apps/desktop/src/plugin_host/aux_windows/machine.rs
++++ b/apps/desktop/src/plugin_host/aux_windows/machine.rs
+@@ -170,9 +170,9 @@ impl AuxWindowPhase {
+ pub enum AuxWindowEvent {
+     Open(OpenRequest),
+     Created { mailbox_key: u64 },
+-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
++    #[cfg_attr(not(desktop_host), allow(dead_code))]
+     FocusChanged { mailbox_key: u64, focused: bool },
+-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
++    #[cfg_attr(not(desktop_host), allow(dead_code))]
+     Resized { mailbox_key: u64, width: f32, height: f32 },
+     SetTitle(String),
+     SetAlwaysOnTop(bool),
+diff --git a/apps/desktop/src/plugin_host/aux_windows/mod.rs b/apps/desktop/src/plugin_host/aux_windows/mod.rs
+index a58da8eb..dc342a8f 100644
+--- a/apps/desktop/src/plugin_host/aux_windows/mod.rs
++++ b/apps/desktop/src/plugin_host/aux_windows/mod.rs
+@@ -5,22 +5,22 @@
+ //! On `wasm32`, browsers cannot open auxiliary OS windows, so this module exposes zero-sized
+ //! no-op stubs and omits `dispatch`, `host`, and `machine`.
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod dispatch;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod host;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub mod machine;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub use host::{
+     AUX_HOST, aux_live_scale, aux_render_context, forward_requests, is_aux, parent_app,
+     set_aux_focused_embed,
+ };
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub use machine::{AuxWindowEffect, AuxWindowEvent, AuxWindowPhase, OpenRequest};
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod native {
+     use std::collections::BTreeMap;
+     use std::hash::{Hash, Hasher};
+@@ -665,17 +665,17 @@ mod native {
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub use native::{
+     AUX_MANAGER, WindowAction, apply_action, build, changes, close_all,
+     has_open, hide_all, is_open_in, list_version, reap_plugin, show_all, sync_renders, version,
+ };
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use native::{force_rerender, handle_event, on_os_created};
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ mod web;
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ pub use web::{
+     AUX_HOST, AUX_MANAGER, WindowAction, apply_action, aux_render_context, forward_requests,
+     has_open, hide_all, is_aux, is_open_in, list_version, reap_plugin, show_all, sync_renders,
+diff --git a/apps/desktop/src/plugin_host/bridge/requests/dispatch.rs b/apps/desktop/src/plugin_host/bridge/requests/dispatch.rs
+index 0bb4b06b..dcfbe85f 100644
+--- a/apps/desktop/src/plugin_host/bridge/requests/dispatch.rs
++++ b/apps/desktop/src/plugin_host/bridge/requests/dispatch.rs
+@@ -372,23 +372,65 @@ pub(super) fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request,
+             });
+         }
+         Request::PickFile { options, multiple, done } => {
+-            let done = RefCell::new(Some(done));
+-            if multiple {
+-                tx.open_files(options, move |_: &mut App, res, _: &mut Tx| {
+-                    let out = match res {
+-                        Ok(Some(paths)) if !paths.is_empty() => Data::List(paths.into_iter().map(path_data).collect()),
+-                        _ => Data::Nil,
+-                    };
+-                    finish_once(&done, out);
+-                });
+-            } else {
+-                tx.open_file(options, move |_: &mut App, res, _: &mut Tx| {
+-                    let out = match res {
+-                        Ok(Some(path)) => Data::List(vec![path_data(path)]),
+-                        _ => Data::Nil,
+-                    };
+-                    finish_once(&done, out);
+-                });
++            #[cfg(target_os = "android")]
++            {
++                let done = RefCell::new(Some(done));
++                if multiple {
++                    tx.pick_files(options, move |_: &mut App, res, _: &mut Tx| {
++                        match res {
++                            Ok(Some(handles)) if !handles.is_empty() => {
++                                crate::plugin_host::tasks::run(move || {
++                                    let paths: Vec<Data> = handles
++                                        .iter()
++                                        .filter_map(|h| {
++                                            opencode_feature_composer_input::attachments::stage_android_handle(h)
++                                                .ok()
++                                                .map(|p| Data::String(p.to_string_lossy().into_owned()))
++                                        })
++                                        .collect();
++                                    finish_once(&done, if paths.is_empty() { Data::Nil } else { Data::List(paths) });
++                                });
++                            }
++                            _ => finish_once(&done, Data::Nil),
++                        }
++                    });
++                } else {
++                    tx.pick_file(options, move |_: &mut App, res, _: &mut Tx| {
++                        match res {
++                            Ok(Some(handle)) => {
++                                crate::plugin_host::tasks::run(move || {
++                                    let out = match opencode_feature_composer_input::attachments::stage_android_handle(&handle) {
++                                        Ok(p) => Data::List(vec![Data::String(p.to_string_lossy().into_owned())]),
++                                        Err(_) => Data::Nil,
++                                    };
++                                    finish_once(&done, out);
++                                });
++                            }
++                            _ => finish_once(&done, Data::Nil),
++                        }
++                    });
++                }
++            }
++            #[cfg(not(target_os = "android"))]
++            {
++                let done = RefCell::new(Some(done));
++                if multiple {
++                    tx.open_files(options, move |_: &mut App, res, _: &mut Tx| {
++                        let out = match res {
++                            Ok(Some(paths)) if !paths.is_empty() => Data::List(paths.into_iter().map(path_data).collect()),
++                            _ => Data::Nil,
++                        };
++                        finish_once(&done, out);
++                    });
++                } else {
++                    tx.open_file(options, move |_: &mut App, res, _: &mut Tx| {
++                        let out = match res {
++                            Ok(Some(path)) => Data::List(vec![path_data(path)]),
++                            _ => Data::Nil,
++                        };
++                        finish_once(&done, out);
++                    });
++                }
+             }
+         }
+         Request::PickDirectory { options, done } => {
+@@ -398,25 +440,44 @@ pub(super) fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request,
+             });
+         }
+         Request::SaveFileAs { options, bytes, done } => {
+-            let payload = RefCell::new(Some((bytes, done)));
+-            tx.save_file(options, move |_: &mut App, res, _: &mut Tx| {
+-                let taken = payload.borrow_mut().take();
+-                let Some((bytes, done)) = taken else { return };
+-                match res {
+-                    Ok(Some(path)) => {
+-                        #[cfg(not(target_arch = "wasm32"))]
+-                        crate::plugin_host::tasks::run(move || {
+-                            done.complete(Data::Bool(std::fs::write(&path, &bytes).is_ok()));
+-                        });
+-                        #[cfg(target_arch = "wasm32")]
+-                        {
+-                            let _ = (path, bytes);
+-                            done.complete(Data::Bool(false));
++            #[cfg(target_os = "android")]
++            {
++                let payload = RefCell::new(Some((bytes, done)));
++                tx.pick_save_file(options, move |_: &mut App, res, _: &mut Tx| {
++                    let taken = payload.borrow_mut().take();
++                    let Some((bytes, done)) = taken else { return };
++                    match res {
++                        Ok(Some(handle)) => {
++                            crate::plugin_host::tasks::run(move || {
++                                done.complete(Data::Bool(handle.write_bytes(&bytes).is_ok()));
++                            });
+                         }
++                        _ => done.complete(Data::Bool(false)),
+                     }
+-                    _ => done.complete(Data::Bool(false)),
+-                }
+-            });
++                });
++            }
++            #[cfg(not(target_os = "android"))]
++            {
++                let payload = RefCell::new(Some((bytes, done)));
++                tx.save_file(options, move |_: &mut App, res, _: &mut Tx| {
++                    let taken = payload.borrow_mut().take();
++                    let Some((bytes, done)) = taken else { return };
++                    match res {
++                        Ok(Some(path)) => {
++                            #[cfg(not(target_arch = "wasm32"))]
++                            crate::plugin_host::tasks::run(move || {
++                                done.complete(Data::Bool(std::fs::write(&path, &bytes).is_ok()));
++                            });
++                            #[cfg(target_arch = "wasm32")]
++                            {
++                                let _ = (path, bytes);
++                                done.complete(Data::Bool(false));
++                            }
++                        }
++                        _ => done.complete(Data::Bool(false)),
++                    }
++                });
++            }
+         }
+         Request::EditorChanged(index) => crate::plugin_host::input_changed(app, plugin, index, tx),
+         Request::Dev { name, value } => services::diag::apply(app, &name, value, tx),
+diff --git a/apps/desktop/src/plugin_host/bridge/servers.rs b/apps/desktop/src/plugin_host/bridge/servers.rs
+index da4a2190..7738cc23 100644
+--- a/apps/desktop/src/plugin_host/bridge/servers.rs
++++ b/apps/desktop/src/plugin_host/bridge/servers.rs
+@@ -113,6 +113,7 @@ pub fn read_own_version(app: &mut App) {
+         return;
+     }
+     let crate::Source::Live { server, .. } = &*app.source else { return };
++    #[cfg(desktop_host)]
+     let server = if crate::servers::sidecar::managed() {
+         // Deferred windowed launches hold the undiscovered default-port placeholder at boot;
+         // let `servers::health` probe the published sidecar rather than an unauthenticated port.
+@@ -121,6 +122,8 @@ pub fn read_own_version(app: &mut App) {
+     } else {
+         server.clone()
+     };
++    #[cfg(not(desktop_host))]
++    let server = server.clone();
+     let deliver = app.deliverer();
+     crate::plugin_host::tasks::run_health(move || {
+         let version = server.get_json_with("/api/info", parse_info_version_bytes).ok().flatten();
+diff --git a/apps/desktop/src/plugin_host/feature.rs b/apps/desktop/src/plugin_host/feature.rs
+index a4833fc5..5d2b8a2b 100644
+--- a/apps/desktop/src/plugin_host/feature.rs
++++ b/apps/desktop/src/plugin_host/feature.rs
+@@ -8,7 +8,7 @@ pub(crate) use caches::surface_key_session;
+ use rune::{KeyEvent, Tx};
+ 
+ use crate::App;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use crate::plugin_host::{Overlay, app_half};
+ use crate::plugin_host::{
+     bump, dialog_view_in, dormant, memory, native, popover_view, requests, runtime, services,
+@@ -20,7 +20,7 @@ pub fn popover_key(app: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
+     if ev.key != rune::Key::Escape || !app.plugins.overlay.is_open() {
+         return false;
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if matches!(&app.plugins.overlay, Overlay::Popover { plugin, id, .. } if &**plugin == "browser" && id == "site")
+         && app.workspace_panes.browser.site_detailed
+     {
+@@ -64,7 +64,7 @@ pub fn browser_import_site(app: &mut App, site: Option<String>, choose: bool, ta
+ /// when the native updater transitions to `Ready`, `DownloadRequired`, `Installing`, or
+ /// `Installed`) and delivers the current state immediately to newly-started listeners while
+ /// stamping `seen` so `watch::poll` does not duplicate-fire on the same tick.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(crate) fn notify_updater_state_changed(app: &mut App, tx: &mut Tx) {
+     const SIGNAL: &str = "Updater.StateChanged";
+     let has_waiting = app
+@@ -121,11 +121,11 @@ pub fn dialog_key(app: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
+     true
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn on_app_before_quit(app: Option<&App>) { app_half::before_quit(app); }
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn finish_app_quit() { app_half::finish_quit(None); }
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn on_host_window_closed(remaining: usize) { services::app_meta::push_host_window_closed(remaining); bump(); }
+ pub fn workspace_removed(server: &str, directory: &str) {
+     if !directory.is_empty() { services::app_meta::push_workspace_removed(server.to_owned(), directory.to_owned()); bump(); }
+@@ -166,7 +166,7 @@ impl opencode_kernel::Feature<App> for PluginHostFeature {
+             .schedule(crate::tick::stage::REACT_PANELS, "plugin_host.inspector.poll", ui::inspector::poll)
+             .after("panels.poll");
+         builder.register_slot(&services::app_meta::WINDOW_VISIBILITY);
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         builder.register_slot(&runtime::lifecycle::WINDOW_DISPOSE);
+         builder.register_slot(&runtime::lifecycle::BADGE_SCOPE_STAMP);
+         builder.register_slot(&runtime::poll_state::PLUGIN_POLL_STATE);
+diff --git a/apps/desktop/src/plugin_host/mod.rs b/apps/desktop/src/plugin_host/mod.rs
+index 993a6cfe..d13c1833 100644
+--- a/apps/desktop/src/plugin_host/mod.rs
++++ b/apps/desktop/src/plugin_host/mod.rs
+@@ -32,7 +32,7 @@ pub use opencode_plugin_runtime::{catalogs, flyout, icons, images, machines, tas
+ pub use bridge::{commands, console, cx, project_request, requests, server_sources, servers, stores};
+ pub(crate) use bridge::contrib;
+ pub use runtime::{app_half, sources, trust};
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub use runtime::types;
+ pub(crate) use runtime::{dormant, memory, plugin, vm};
+ pub use ui::{panels, surfaces};
+@@ -51,14 +51,14 @@ pub use contrib::{
+     code_block_actions, mcp_call, mcp_tools, mcp_tools_generation, menubar_items_in, open_link, run_menu_item,
+     run_menubar, server_menu_items, settings_search,
+ };
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(crate) use feature::notify_updater_state_changed;
+ pub use flyout::{Flyout, FlyoutEvent, Overlay};
+ pub use machines::{Hot, HotEffect, Life, LifeEffect, LifeEvent, Trust, TrustEffect, TrustEvent};
+ pub use plugin::{Half, Plugin};
+ pub use runtime::boot::{boot_builtin, doze_owed, ensure_plugin_running, first_frame, setup};
+-#[cfg(not(target_arch = "wasm32"))] pub use runtime::lifecycle::dispose_window;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)] pub use runtime::lifecycle::dispose_window;
++#[cfg(desktop_host)]
+ pub(crate) use runtime::sidecar::{
+     on_plugins_updated as on_sidecar_plugins_updated,
+     retry_if_failed as retry_sidecar_plugins_if_failed,
+@@ -704,6 +704,6 @@ pub(super) fn mark(host: &PluginHost, now: f64) {
+     eprintln!("plugin metrics: mark at {now:.2} s");
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub use feature::{browser_import_site, finish_app_quit, on_app_before_quit, on_host_window_closed};
+ pub use feature::{PluginHostFeature, workspace_removed};
+diff --git a/apps/desktop/src/plugin_host/native/browser.rs b/apps/desktop/src/plugin_host/native/browser.rs
+index f00e978a..1e21480d 100644
+--- a/apps/desktop/src/plugin_host/native/browser.rs
++++ b/apps/desktop/src/plugin_host/native/browser.rs
+@@ -4,7 +4,7 @@
+ //! plugin keeps the tabs, their titles, the address bar, history, the element picker's notes,
+ //! the commands and the MCP tools.
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use {
+     super::super::cx::{self, Dep},
+     super::super::services::{lazy_signals, spec_half, with_app},
+@@ -28,40 +28,44 @@ use {
+     tab::{later, read_tab, tab},
+ };
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod chrome;
+ mod composer;
+ pub use composer::composer;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod cookies;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod devtools;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod extensions;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(crate) mod github_pr;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod history;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod scope;
+-#[cfg(not(target_arch = "wasm32"))]
+-pub(crate) mod session_links;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
++mod session_links;
++#[cfg(desktop_host)]
+ mod tab;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod viewport;
+-#[cfg(target_arch = "wasm32")]
++#[cfg(target_os = "android")]
++mod android;
++#[cfg(target_os = "android")]
++pub use android::{build, engine_state_hash, has_pages, ime, pages, poll, version, view};
++#[cfg(all(not(desktop_host), not(target_os = "android")))]
+ mod web;
+-#[cfg(target_arch = "wasm32")]
+-pub use web::version;
++#[cfg(all(not(desktop_host), not(target_os = "android")))]
++pub use web::{build, engine_state_hash, has_pages, ime, pages, version, view};
+ 
+ /// `Browser.Prepare`: how long the engine it starts waits for a page by default, and at most.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ const PREPARE_HOLD_DEFAULT: Duration = Duration::from_secs(5);
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ const PREPARE_HOLD_MAX_S: f64 = 60.0;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ const OPEN_ASYNC_WRAPPER: &str = r#"
+ return (function(raw, svc) {
+   return function(spec) {
+@@ -72,7 +76,7 @@ return (function(raw, svc) {
+ });
+ "#;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn resolve_tab_handle(
+     ctx: &mut HostCtx<'_>,
+     what: &str,
+@@ -86,12 +90,12 @@ fn resolve_tab_handle(
+     found.map(|id| tab(ctx, id).map(HostHandle::new)).transpose()
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn has_tab(app: &App, id: u64) -> bool {
+     app.workspace_panes.browser.host.tab(id).is_some()
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn visible_tabs(app: &App, include_find: bool) -> impl Iterator<Item = &browser_pane::BrowserTab> {
+     app.workspace_panes.browser.host.tabs().iter().filter(move |t| {
+         !super::embeds::is_embed_tab(app, t.id)
+@@ -99,12 +103,12 @@ fn visible_tabs(app: &App, include_find: bool) -> impl Iterator<Item = &browser_
+     })
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ struct BrowserServiceHost {
+     plugin: Rc<str>,
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ impl binding::Service for BrowserServiceHost {
+     fn tabs(
+         &self,
+@@ -240,7 +244,7 @@ impl binding::Service for BrowserServiceHost {
+ }
+ 
+ /// The `Browser` service.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn build(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, obj: Val) -> JsResult<()> {
+     binding::register(
+         ctx,
+@@ -294,7 +298,7 @@ pub fn build(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, obj: Val) -> JsResult<()> {
+ 
+ /// Opens the page on the next poll, in a new tab of its session's side region, and answers with
+ /// its id (null without an engine for this platform).
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn open(ctx: &mut HostCtx<'_>, args: DirectArgs<'_>, done: Completer) -> JsResult<()> {
+     let spec: opencode_plugin_spec::BrowserOpenSpec = arg_decode(ctx, args, 0, "BrowserOpenSpec")?;
+     let scope = scope::TabScope::capture(ctx);
+@@ -351,7 +355,7 @@ fn open(ctx: &mut HostCtx<'_>, args: DirectArgs<'_>, done: Completer) -> JsResul
+ }
+ 
+ /// The contract's `BrowserEngine` state label derived from one `EngineStatus` snapshot.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn engine_state_of(mock: bool, status: &EngineStatus) -> &'static str {
+     if mock {
+         return "ready";
+@@ -369,7 +373,7 @@ fn engine_state_of(mock: bool, status: &EngineStatus) -> &'static str {
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn engine(app: &App) -> (&'static str, Option<String>) {
+     let mock = app.use_mock_browser();
+     let status = app.workspace_panes.browser.host.status();
+@@ -381,7 +385,7 @@ fn engine(app: &App) -> (&'static str, Option<String>) {
+ }
+ 
+ /// Zero-allocation structural hash of `EngineStatus` (replaces `format!("{:?}", status)`).
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(super) fn hash_engine_status(status: &EngineStatus, h: &mut impl Hasher) {
+     use browser_pane::{Distrust, Ended, Fault};
+     match status {
+@@ -434,7 +438,7 @@ pub(super) fn hash_engine_status(status: &EngineStatus, h: &mut impl Hasher) {
+ 
+ /// O(1) untracked guard covering `Dep::Browser` (`version(app)`) when no comment overlay or
+ /// active app-link review is open; returns `None` when callers must fall back to full stamping.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(crate) fn dep_fast_stamp(
+     app: &App,
+ ) -> Option<crate::surfaces::browser::poll_fast::BrowserVersionStamp> {
+@@ -453,13 +457,13 @@ pub(crate) fn dep_fast_stamp(
+     ))
+ }
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ pub(crate) fn dep_fast_stamp(_: &crate::App) -> Option<()> {
+     None
+ }
+ 
+ /// What `Dep::Browser` reads now, as a number that changes with it.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn version(app: &App) -> u64 {
+     let browser = rune::Tracked::untracked(&app.workspace_panes.browser);
+     let gh_gen = github_pr::generation();
+@@ -566,14 +570,14 @@ pub fn version(app: &App) -> u64 {
+ 
+ /// Whether any non-embed page is visible to `Browser.Changed` (excluding the built-in plugin's
+ /// synthetic `""` engine-state entry).
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn has_pages(app: &App, include_find: bool) -> bool {
+     visible_tabs(app, include_find).next().is_some()
+ }
+ 
+ /// Hash of `Browser.Engine().state` for the built-in plugin's synthetic `""` `Browser.Changed`
+ /// entry without allocating a `fault_text` string or `pages()` vector.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn engine_state_hash(app: &App) -> Option<u64> {
+     let mut h = std::hash::DefaultHasher::new();
+     engine_state_of(app.use_mock_browser(), &app.workspace_panes.browser.host.status()).hash(&mut h);
+@@ -583,7 +587,7 @@ pub fn engine_state_hash(app: &App) -> Option<u64> {
+ /// Each open page's id and a number that moves with its address, title, loading and refusal, for
+ /// `Browser.Changed`. `include_find` is `true` only for the bundled built-in `browser` plugin so
+ /// third-party plugins never observe user Find-bar state ticks (`review-rd274.md` #311 §5).
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn pages(app: &App, include_find: bool) -> Vec<(String, u64)> {
+     visible_tabs(app, include_find)
+         .map(|t| {
+@@ -618,7 +622,7 @@ pub fn pages(app: &App, include_find: bool) -> Vec<(String, u64)> {
+ }
+ 
+ /// `ui.browserSurface`: page `tab` filling the rest of the pane, or the engine's state.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn view(a: &mut NodeArgs) -> Result<El, String> {
+     cx::with_app(|app| {
+         cx::read(Dep::Browser);
+@@ -652,39 +656,10 @@ pub fn view(a: &mut NodeArgs) -> Result<El, String> {
+ 
+ /// Keyed Rune frame wake for browser polling deadlines (prompts, DevTools timeouts, cookie jobs,
+ /// close-slide grace, and tab residency freeze/hibernate timers).
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ const BROWSER_POLL_WAKE_KEY: WakeKey = WakeKey::new(0x6272_7773_706f_6c6c);
+ 
+-#[cfg(not(target_arch = "wasm32"))]
+-fn browser_cursor_occluded(browser: &crate::surfaces::browser::BrowserPane) -> bool {
+-    !matches!(browser.overlay.state, crate::surfaces::browser::comment::Overlay::Idle)
+-        || browser.host.popup_tab_id().is_some()
+-}
+-
+-#[cfg(not(target_arch = "wasm32"))]
+-fn browser_cursor_tab_visible(
+-    app: &App,
+-    browser: &crate::surfaces::browser::BrowserPane,
+-    tid: u64,
+-) -> bool {
+-    browser.host.visible_tabs().contains(&tid)
+-        || (app.kernel.slots.try_untracked(&super::embeds::EMBEDS).is_some_and(|e| e.is_embed_tab(tid))
+-            && super::embeds::active_mounted_tab_ids(app).contains(&tid))
+-        || (crate::surfaces::files::pdf::is_pdf_tab(app, tid)
+-            && crate::surfaces::files::pdf::active_visible_tab_ids(app).contains(&tid))
+-}
+-
+-/// Untracked check for whether the hovered browser, embed, or PDF cursor override must be updated
+-/// or cleared, matching `sync_browser_hovered_cursor`'s occlusion and visibility rules.
+-#[cfg(not(target_arch = "wasm32"))]
+-pub(crate) fn has_pending_cursor_update(app: &App) -> bool {
+-    let browser = rune::Tracked::untracked(&app.workspace_panes.browser);
+-    browser.host.has_pending_hovered_cursor_update_with(browser_cursor_occluded(browser), |tid| {
+-        browser_cursor_tab_visible(app, browser, tid)
+-    })
+-}
+-
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn sync_browser_hovered_cursor(app: &App, tx: &mut Tx) {
+     let browser = rune::Tracked::untracked(&app.workspace_panes.browser);
+     if browser.host.tabs().is_empty() && !has_pending_cursor_update(app) {
+@@ -696,7 +671,7 @@ fn sync_browser_hovered_cursor(app: &App, tx: &mut Tx) {
+ }
+ 
+ /// The engine's messages, DevTools answers and picks.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
+     let now = Instant::now();
+     let now_clock = tx.clock();
+@@ -757,7 +732,7 @@ pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
+ }
+ 
+ /// IME for the page that has the keyboard.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn ime(app: &mut App, ime: &Ime) -> bool {
+     let focused_id = app
+         .workspace_panes
+diff --git a/apps/desktop/src/plugin_host/native/browser/android.rs b/apps/desktop/src/plugin_host/native/browser/android.rs
+new file mode 100644
+index 00000000..d5d4a9a9
+--- /dev/null
++++ b/apps/desktop/src/plugin_host/native/browser/android.rs
+@@ -0,0 +1,958 @@
++//! Android `Browser` JS service backed by [`crate::surfaces::browser::remote`].
++//! Implements the `Browser` and `BrowserTab` surface expected by built-in `plugins/browser`
++//! (multi-tab, navigation, find-in-page, zoom, device viewport presets, inspect-to-chat, site
++//! cookies/storage clearing), while reporting desktop-only extensions/history-import as unavailable.
++
++use std::hash::{Hash, Hasher};
++use std::rc::Rc;
++
++use opencode_plugin_runtime::js::{
++    Completer, Data, DirectArgs, HostCtx, JsError, JsResult, Val, arg_bool, arg_decode,
++    arg_opt_bool, arg_opt_decode, arg_opt_str, arg_str, arg_str_vec, arg_u64, arg_val, data_to_val,
++    map, method, record,
++};
++use rune::{El, Ime, Tx};
++use rune_psychoscript::NodeArgs;
++
++use crate::App;
++use crate::plugin_host::cx::{self, Dep};
++use crate::plugin_host::editors;
++use crate::plugin_host::native::{handle_field, p};
++use crate::plugin_host::services::{lazy_signals, with_app};
++use crate::plugin_host::vm::Vmx;
++use crate::surfaces::browser::remote::{RemoteDevice, normalize_remote_url};
++
++const OPEN_ASYNC_WRAPPER: &str = r#"
++return (function(raw, svc) {
++  return function(spec) {
++    return raw(spec).then(function(id) {
++      return id != null ? svc.Get(id) : null;
++    });
++  };
++});
++"#;
++
++fn opt_str_val(ctx: &mut HostCtx<'_>, value: Option<&str>) -> Val {
++    match value {
++        Some(s) => ctx.new_str(s),
++        None => Val::NULL,
++    }
++}
++
++fn later_tab(
++    ctx: &HostCtx<'_>,
++    id: u64,
++    what: &str,
++    f: impl FnOnce(&mut App, u64, &mut Tx) + Send + 'static,
++) -> JsResult<()> {
++    with_app(what, |app| {
++        if app.workspace_panes.browser.host.tab(id).is_none_or(|t| t.is_embed) {
++            return Err(JsError::runtime("Browser tab is closed"));
++        }
++        app.later(Box::new(move |s: &mut App, tx: &mut Tx| {
++            if s.workspace_panes.browser.host.tab(id).is_some_and(|t| !t.is_embed) {
++                f(s, id, tx);
++            }
++        }));
++        Ok(())
++    })
++}
++
++fn read_tab<R>(
++    id: u64,
++    what: &str,
++    f: impl FnOnce(&App, u64) -> JsResult<R>,
++) -> JsResult<R> {
++    cx::read(Dep::Browser);
++    with_app(what, |app| {
++        if app.workspace_panes.browser.host.tab(id).is_none_or(|t| t.is_embed) {
++            return Err(JsError::runtime("Browser tab is closed"));
++        }
++        f(app, id)
++    })
++}
++
++fn decode_viewport(ctx: &mut HostCtx<'_>, obj: Val) -> JsResult<RemoteDevice> {
++    if !ctx.is_object(obj) {
++        return Err(JsError::type_error("viewport must be an object"));
++    }
++    let get = |ctx: &mut HostCtx<'_>, name: &str| -> Val {
++        let k = ctx.key(name);
++        ctx.obj_get(obj, k).unwrap_or(Val::UNDEFINED)
++    };
++    let dimension = |ctx: &mut HostCtx<'_>, axis: &str| -> JsResult<u16> {
++        let n = get(ctx, axis)
++            .as_f64()
++            .ok_or_else(|| JsError::runtime("invalid viewport dimension"))?;
++        if !(1.0..=4096.0).contains(&n) || n.fract() != 0.0 {
++            return Err(JsError::runtime("invalid viewport dimension"));
++        }
++        Ok(n as u16)
++    };
++    let width = dimension(ctx, "width")?;
++    let height = dimension(ctx, "height")?;
++    let prof_val = get(ctx, "profile");
++    let profile = ctx
++        .as_str(prof_val)
++        .ok_or_else(|| JsError::runtime("invalid device profile"))?;
++    if !matches!(profile.as_str(), "phone" | "tablet" | "windows_tablet" | "desktop") {
++        return Err(JsError::runtime("invalid device profile"));
++    }
++    let scale_val = get(ctx, "scale");
++    let scale_bps = if scale_val.is_nullish() {
++        None
++    } else {
++        let s = scale_val
++            .as_f64()
++            .ok_or_else(|| JsError::runtime("invalid preview scale"))? as f32;
++        if ![0.5, 0.75, 1.0, 1.25, 1.5, 2.0].contains(&s) {
++            return Err(JsError::runtime("invalid preview scale"));
++        }
++        Some((s * 100.0).round() as u16)
++    };
++    let preset_val = get(ctx, "preset");
++    let preset = if preset_val.is_nullish() {
++        None
++    } else {
++        ctx.as_str(preset_val)
++    };
++    Ok(RemoteDevice { width, height, scale_bps, profile, preset })
++}
++
++fn build_find_script(query: &str, forward: bool, find_next: bool) -> Result<String, String> {
++    let q_js = serde_json::to_string(query).map_err(|e| e.to_string())?;
++    let fwd_js = if forward { "true" } else { "false" };
++    let next_js = if find_next { "true" } else { "false" };
++    Ok(format!(
++        "(() => {{\
++            const q = {q_js};\
++            const forward = {fwd_js};\
++            const findNext = {next_js};\
++            const clearMarks = () => {{\
++                for (const m of Array.from(document.querySelectorAll('mark[data-oc-find]'))) {{\
++                    const p = m.parentNode;\
++                    if (!p) continue;\
++                    p.replaceChild(document.createTextNode(m.textContent || ''), m);\
++                    p.normalize();\
++                }}\
++            }};\
++            if (!q) {{\
++                clearMarks();\
++                window.__ocFindQ = '';\
++                window.__ocFindIdx = -1;\
++                return {{ active: 0, total: 0 }};\
++            }}\
++            const sameQuery = window.__ocFindQ === q;\
++            let marks = sameQuery ? Array.from(document.querySelectorAll('mark[data-oc-find]')) : [];\
++            if (!sameQuery || marks.length === 0) {{\
++                clearMarks();\
++                const lower = q.toLowerCase();\
++                const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT, {{\
++                    acceptNode(n) {{\
++                        if (!n.nodeValue || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;\
++                        const tag = n.parentElement ? n.parentElement.tagName : '';\
++                        if (/^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|INPUT|SELECT|MARK)$/i.test(tag)) return NodeFilter.FILTER_REJECT;\
++                        return NodeFilter.FILTER_ACCEPT;\
++                    }}\
++                }});\
++                const hits = [];\
++                while (walker.nextNode() && hits.length < 400) {{\
++                    const node = walker.currentNode;\
++                    if (node.nodeValue.toLowerCase().includes(lower)) hits.push(node);\
++                }}\
++                for (const node of hits) {{\
++                    const text = node.nodeValue;\
++                    const low = text.toLowerCase();\
++                    let pos = 0;\
++                    const frag = document.createDocumentFragment();\
++                    while (true) {{\
++                        const i = low.indexOf(lower, pos);\
++                        if (i < 0) break;\
++                        if (i > pos) frag.appendChild(document.createTextNode(text.slice(pos, i)));\
++                        const m = document.createElement('mark');\
++                        m.setAttribute('data-oc-find', '1');\
++                        m.style.background = '#ffe58f';\
++                        m.style.color = '#111';\
++                        m.textContent = text.slice(i, i + q.length);\
++                        frag.appendChild(m);\
++                        pos = i + q.length;\
++                    }}\
++                    if (pos < text.length) frag.appendChild(document.createTextNode(text.slice(pos)));\
++                    if (node.parentNode) node.parentNode.replaceChild(frag, node);\
++                }}\
++                marks = Array.from(document.querySelectorAll('mark[data-oc-find]'));\
++                window.__ocFindQ = q;\
++                window.__ocFindIdx = -1;\
++            }}\
++            const total = marks.length;\
++            if (total === 0) {{\
++                window.__ocFindIdx = -1;\
++                return {{ active: 0, total: 0 }};\
++            }}\
++            let idx = typeof window.__ocFindIdx === 'number' ? window.__ocFindIdx : -1;\
++            if (!sameQuery || !findNext || idx < 0) {{\
++                idx = forward ? 0 : total - 1;\
++            }} else {{\
++                idx = forward ? (idx + 1) % total : (idx - 1 + total) % total;\
++            }}\
++            window.__ocFindIdx = idx;\
++            marks.forEach((m, i) => {{\
++                m.style.background = i === idx ? '#ff9632' : '#ffe58f';\
++            }});\
++            try {{ marks[idx].scrollIntoView({{ block: 'center', inline: 'nearest' }}); }} catch (_) {{}}\
++            return {{ active: idx + 1, total }};\
++        }})()"
++    ))
++}
++
++const CLEAR_FIND_SCRIPT: &str = "(() => {\
++    for (const m of Array.from(document.querySelectorAll('mark[data-oc-find]'))) {\
++        const p = m.parentNode;\
++        if (!p) continue;\
++        p.replaceChild(document.createTextNode(m.textContent || ''), m);\
++        p.normalize();\
++    }\
++    window.__ocFindQ = '';\
++    window.__ocFindIdx = -1;\
++    return true;\
++})()";
++
++const COUNT_COOKIES_SCRIPT: &str = "(() => {\
++    const raw = (document.cookie || '').trim();\
++    if (!raw) return 0;\
++    return raw.split(';').filter(s => s.trim().length > 0).length;\
++})()";
++
++const CLEAR_SITE_DATA_SCRIPT: &str = "(() => {\
++    try {\
++        for (const c of (document.cookie || '').split(';')) {\
++            const eq = c.indexOf('=');\
++            const name = (eq > -1 ? c.slice(0, eq) : c).trim();\
++            if (name) document.cookie = name + '=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/';\
++        }\
++    } catch (_) {}\
++    try { localStorage.clear(); } catch (_) {}\
++    try { sessionStorage.clear(); } catch (_) {}\
++    try {\
++        if (window.caches && caches.keys) {\
++            caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))).catch(() => {});\
++        }\
++    } catch (_) {}\
++    return true;\
++})()";
++
++fn tab_handle(ctx: &mut HostCtx<'_>, id: u64) -> JsResult<Val> {
++    let obj = ctx.new_object(44);
++    let id_str = id.to_string();
++    let k_id = ctx.key("Id");
++    let v_id = ctx.new_str(&id_str);
++    ctx.obj_set(obj, k_id, v_id);
++
++    method(ctx, obj, "IsOpen", move |_, _| {
++        cx::read(Dep::Browser);
++        let open = with_app("BrowserTab.IsOpen", |app| {
++            Ok(app.workspace_panes.browser.host.tab(id).is_some_and(|t| !t.is_embed))
++        })?;
++        Ok(Val::bool(open))
++    });
++    method(ctx, obj, "Url", move |ctx, _| {
++        let u = read_tab(id, "BrowserTab.Url", |app, id| {
++            Ok(app.workspace_panes.browser.host.tab(id).map(|t| t.url.clone()).unwrap_or_default())
++        })?;
++        Ok(ctx.new_str(&u))
++    });
++    method(ctx, obj, "Title", move |ctx, _| {
++        let title = read_tab(id, "BrowserTab.Title", |app, id| {
++            Ok(app.workspace_panes.browser.host.tab(id).map(|t| t.title.clone()).unwrap_or_default())
++        })?;
++        Ok(ctx.new_str(&title))
++    });
++    method(ctx, obj, "Loading", move |_, _| {
++        let v = read_tab(id, "BrowserTab.Loading", |app, id| {
++            Ok(app.workspace_panes.browser.host.tab(id).is_some_and(|t| t.loading))
++        })?;
++        Ok(Val::bool(v))
++    });
++    method(ctx, obj, "CanGoBack", move |_, _| {
++        let v = read_tab(id, "BrowserTab.CanGoBack", |app, id| {
++            Ok(app.workspace_panes.browser.host.tab(id).is_some_and(|t| t.can_go_back))
++        })?;
++        Ok(Val::bool(v))
++    });
++    method(ctx, obj, "CanGoForward", move |_, _| {
++        let v = read_tab(id, "BrowserTab.CanGoForward", |app, id| {
++            Ok(app.workspace_panes.browser.host.tab(id).is_some_and(|t| t.can_go_forward))
++        })?;
++        Ok(Val::bool(v))
++    });
++    method(ctx, obj, "Inspecting", move |_, _| {
++        let v = read_tab(id, "BrowserTab.Inspecting", |app, id| {
++            Ok(app.workspace_panes.browser.host.tab(id).is_some_and(|t| t.inspecting))
++        })?;
++        Ok(Val::bool(v))
++    });
++    method(ctx, obj, "Asking", move |_, _| {
++        let v = read_tab(id, "BrowserTab.Asking", |app, id| {
++            let hidden = app.active_browser_tab_id() != Some(id) || !app.side_open();
++            Ok(hidden && app.workspace_panes.browser.host.tab(id).is_some_and(|t| t.dialog.is_some()))
++        })?;
++        Ok(Val::bool(v))
++    });
++    method(ctx, obj, "Unseen", move |_, _| {
++        let v = read_tab(id, "BrowserTab.Unseen", |app, id| {
++            let hidden = app.active_browser_tab_id() != Some(id) || !app.side_open();
++            Ok(hidden && app.workspace_panes.browser.unseen_tabs.contains(&id))
++        })?;
++        Ok(Val::bool(v))
++    });
++    method(ctx, obj, "Unnamed", move |_, _| Ok(Val::bool(false)));
++    method(ctx, obj, "OverlayAccent", move |_, _| {
++        let v = read_tab(id, "BrowserTab.OverlayAccent", |app, id| {
++            Ok(app.workspace_panes.browser.host.tab(id).is_some_and(|t| t.inspecting))
++        })?;
++        Ok(Val::bool(v))
++    });
++    method(ctx, obj, "IsPrivate", move |_, _| Ok(Val::bool(false)));
++    method(ctx, obj, "CanOpenExternally", move |_, _| {
++        let v = read_tab(id, "BrowserTab.CanOpenExternally", |app, id| {
++            Ok(app.browser_tab_external_url(id).is_some())
++        })?;
++        Ok(Val::bool(v))
++    });
++    method(ctx, obj, "LoadError", move |ctx, _| {
++        let err = read_tab(id, "BrowserTab.LoadError", |app, id| {
++            Ok(app.workspace_panes.browser.host.tab(id).and_then(|t| t.load_error.clone()))
++        })?;
++        Ok(opt_str_val(ctx, err.as_deref()))
++    });
++    method(ctx, obj, "PreviewKind", move |_, _| Ok(Val::NULL));
++    method(ctx, obj, "Refusal", move |_, _| Ok(Val::NULL));
++    method(ctx, obj, "Rejected", move |_, _| Ok(Val::from(0i64)));
++    method(ctx, obj, "Files", move |ctx, _| Ok(ctx.new_array(0)));
++    method(ctx, obj, "Zoom", move |_, _| {
++        let z = read_tab(id, "BrowserTab.Zoom", |app, id| {
++            Ok(app.workspace_panes.browser.host.tab(id).map_or(1.0, |t| t.zoom))
++        })?;
++        Ok(Val::num(z))
++    });
++    method(ctx, obj, "Viewport", move |ctx, _| {
++        let device = read_tab(id, "BrowserTab.Viewport", |app, id| {
++            Ok(app.workspace_panes.browser.host.tab(id).and_then(|t| t.device.clone()))
++        })?;
++        let Some(d) = device else {
++            return Ok(Val::NULL);
++        };
++        Ok(record(ctx, 5, |o| {
++            o.int("width", i64::from(d.width));
++            o.int("height", i64::from(d.height));
++            if let Some(scale_bps) = d.scale_bps {
++                o.num("scale", f64::from(scale_bps) / 100.0);
++            }
++            o.opt_str("preset", d.preset.as_deref());
++            o.str("profile", &d.profile);
++        }))
++    });
++    method(ctx, obj, "SetViewport", move |ctx, args| {
++        let raw = arg_val(args, 0);
++        let device = if raw.is_nullish() { None } else { Some(decode_viewport(ctx, raw)?) };
++        later_tab(ctx, id, "BrowserTab.SetViewport", move |s, id, _| {
++            s.workspace_panes.browser.host.set_device(id, device);
++        })?;
++        Ok(Val::UNDEFINED)
++    });
++    method(ctx, obj, "Favicon", move |_, _| Ok(Val::NULL));
++    method(ctx, obj, "FindResult", move |ctx, _| {
++        let res = read_tab(id, "BrowserTab.FindResult", |app, id| {
++            Ok(app.workspace_panes.browser.host.tab(id).and_then(|t| {
++                (!t.find_query.is_empty()).then(|| (t.find_query.clone(), t.find_active, t.find_total))
++            }))
++        })?;
++        let Some((query, active, total)) = res else {
++            return Ok(Val::NULL);
++        };
++        Ok(record(ctx, 3, |o| {
++            o.str("query", &query);
++            o.int("active", i64::from(active));
++            o.int("total", i64::from(total));
++        }))
++    });
++    method(ctx, obj, "Find", move |ctx, args| {
++        let query = arg_str(ctx, args, 0)?;
++        let forward = arg_opt_bool(args, 1)?.unwrap_or(true);
++        let find_next = arg_opt_bool(args, 2)?.unwrap_or(false);
++        let script = build_find_script(&query, forward, find_next).map_err(JsError::runtime)?;
++        later_tab(ctx, id, "BrowserTab.Find", move |s, id, _| {
++            let is_empty = query.trim().is_empty();
++            if let Some(t) = s.workspace_panes.browser.host.tab_mut(id) {
++                t.find_query = query.clone();
++                if is_empty {
++                    t.find_active = 0;
++                    t.find_total = 0;
++                }
++            }
++            let q_expected = query;
++            let _ = s.workspace_panes.browser.host.eval(
++                id,
++                script,
++                true,
++                Some(Box::new(move |app: &mut App, res, _| {
++                    if let Ok(val) = res
++                        && let Some(t) = app.workspace_panes.browser.host.tab_mut(id)
++                        && t.find_query == q_expected
++                    {
++                        t.find_active = val.get("active").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
++                        t.find_total = val.get("total").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
++                    }
++                    crate::plugin_host::bump();
++                })),
++            );
++        })?;
++        Ok(Val::UNDEFINED)
++    });
++    method(ctx, obj, "StopFinding", move |ctx, _| {
++        later_tab(ctx, id, "BrowserTab.StopFinding", |s, id, _| {
++            if let Some(t) = s.workspace_panes.browser.host.tab_mut(id) {
++                t.find_query.clear();
++                t.find_active = 0;
++                t.find_total = 0;
++            }
++            s.workspace_panes
++                .browser
++                .host
++                .eval_fire_and_forget(id, CLEAR_FIND_SCRIPT.to_owned(), true);
++        })?;
++        Ok(Val::UNDEFINED)
++    });
++    method(ctx, obj, "Inspect", move |ctx, args| {
++        let enabled = arg_opt_bool(args, 0)?;
++        later_tab(ctx, id, "BrowserTab.Inspect", move |s, id, _| {
++            if let Some(t) = s.workspace_panes.browser.host.tab_mut(id) {
++                let next = enabled.unwrap_or(!t.inspecting);
++                if t.inspecting != next {
++                    t.inspecting = next;
++                }
++            }
++            crate::plugin_host::bump();
++        })?;
++        Ok(Val::UNDEFINED)
++    });
++    method(ctx, obj, "Highlight", move |_, _| Ok(Val::UNDEFINED));
++    method(ctx, obj, "OpenNote", move |ctx, _| {
++        later_tab(ctx, id, "BrowserTab.OpenNote", |s, id, tx| {
++            s.quote_browser_page(id, tx);
++        })?;
++        Ok(Val::UNDEFINED)
++    });
++
++    method(ctx, obj, "Navigate", move |ctx, args| {
++        let url = arg_str(ctx, args, 0)?;
++        later_tab(ctx, id, "BrowserTab.Navigate", move |s, id, _| {
++            s.workspace_panes.browser.host.navigate(id, &url);
++        })?;
++        Ok(Val::UNDEFINED)
++    });
++    for (name, action) in [
++        ("Back", "back"),
++        ("Forward", "forward"),
++        ("Reload", "reload"),
++        ("ReloadFromClick", "reload"),
++        ("ReloadIgnoreCache", "reload"),
++        ("Stop", "stop"),
++    ] {
++        method(ctx, obj, name, move |ctx, _| {
++            later_tab(ctx, id, "BrowserTab.Action", move |s, id, _| {
++                s.workspace_panes.browser.host.history_action(id, action);
++            })?;
++            Ok(Val::UNDEFINED)
++        });
++    }
++    method(ctx, obj, "SetZoom", move |ctx, args| {
++        let direction = arg_str(ctx, args, 0)?;
++        let step = match direction.as_str() {
++            "in" => 1,
++            "out" => -1,
++            "reset" => 0,
++            other => {
++                return Err(JsError::runtime(format!(
++                    "BrowserTab.SetZoom: unknown direction {other:?}"
++                )));
++            }
++        };
++        later_tab(ctx, id, "BrowserTab.SetZoom", move |s, id, _| {
++            s.workspace_panes.browser.host.step_zoom(id, step);
++        })?;
++        Ok(Val::UNDEFINED)
++    });
++    method(ctx, obj, "Focus", move |ctx, _| {
++        later_tab(ctx, id, "BrowserTab.Focus", move |s, id, tx| {
++            if s.active_browser_tab_id() == Some(id) {
++                tx.focus("browser-surface", false);
++                s.focus_browser_page(id);
++            }
++        })?;
++        Ok(Val::UNDEFINED)
++    });
++    method(ctx, obj, "Show", move |ctx, args| {
++        let o: opencode_plugin_spec::BrowserShowOptions =
++            arg_opt_decode(ctx, args, 0, "BrowserShowOptions")?;
++        later_tab(ctx, id, "BrowserTab.Show", move |s, id, _| {
++            let sid = o
++                .session_id
++                .or_else(|| s.browser_tab_session(id).map(str::to_owned))
++                .or_else(|| s.active_session_id().map(str::to_owned));
++            if let Some(sid) = sid {
++                s.register_existing_browser_tab_for_session(&sid, id, o.background != Some(true));
++                s.workspace_panes.browser.host.focus_tab(id);
++            }
++        })?;
++        Ok(Val::UNDEFINED)
++    });
++    method(ctx, obj, "Close", move |ctx, _| {
++        later_tab(ctx, id, "BrowserTab.Close", |s, id, tx| {
++            let sid = s
++                .browser_tab_session(id)
++                .map(str::to_owned)
++                .or_else(|| s.active_session_id().map(str::to_owned));
++            match sid {
++                Some(sid) => s.close_browser_tab_for_session(&sid, id, tx),
++                None => s.workspace_panes.browser.host.close_tab(id),
++            }
++        })?;
++        Ok(Val::UNDEFINED)
++    });
++
++    opencode_plugin_runtime::js::async_method(ctx, obj, "DevtoolsAsync", |_, _, done: Completer| {
++        done.complete(Data::Nil);
++        Ok(())
++    })?;
++    opencode_plugin_runtime::js::async_method(ctx, obj, "SiteCookiesAsync", move |ctx, _, done: Completer| {
++        let slot = std::sync::Arc::new(std::sync::Mutex::new(Some(done)));
++        let slot_cb = slot.clone();
++        later_tab(ctx, id, "BrowserTab.SiteCookiesAsync", move |s, id, _| {
++            let slot_ok = slot_cb.clone();
++            if s.workspace_panes
++                .browser
++                .host
++                .eval(
++                    id,
++                    COUNT_COOKIES_SCRIPT.to_owned(),
++                    false,
++                    Some(Box::new(move |_, res, _| {
++                        if let Some(d) = slot_ok.lock().ok().and_then(|mut g| g.take()) {
++                            let n = res.ok().and_then(|v| v.as_i64()).unwrap_or(0);
++                            d.complete(Data::Integer(n));
++                        }
++                    })),
++                )
++                .is_err()
++                && let Some(d) = slot_cb.lock().ok().and_then(|mut g| g.take())
++            {
++                d.complete(Data::Integer(0));
++            }
++        })
++        .map_err(|e| {
++            if let Some(d) = slot.lock().ok().and_then(|mut g| g.take()) {
++                d.complete(Data::Integer(0));
++            }
++            e
++        })
++    })?;
++    for clear_name in ["ClearSiteAsync", "ClearCacheAsync"] {
++        opencode_plugin_runtime::js::async_method(ctx, obj, clear_name, move |ctx, _, done: Completer| {
++            let slot = std::sync::Arc::new(std::sync::Mutex::new(Some(done)));
++            let slot_cb = slot.clone();
++            later_tab(ctx, id, "BrowserTab.ClearSiteAsync", move |s, id, _| {
++                let slot_ok = slot_cb.clone();
++                if s.workspace_panes
++                    .browser
++                    .host
++                    .eval(
++                        id,
++                        CLEAR_SITE_DATA_SCRIPT.to_owned(),
++                        true,
++                        Some(Box::new(move |_, _, _| {
++                            if let Some(d) = slot_ok.lock().ok().and_then(|mut g| g.take()) {
++                                d.complete(Data::Nil);
++                            }
++                        })),
++                    )
++                    .is_err()
++                    && let Some(d) = slot_cb.lock().ok().and_then(|mut g| g.take())
++                {
++                    d.complete(Data::Nil);
++                }
++            })
++            .map_err(|e| {
++                if let Some(d) = slot.lock().ok().and_then(|mut g| g.take()) {
++                    d.complete(Data::Nil);
++                }
++                e
++            })
++        })?;
++    }
++    opencode_plugin_runtime::js::async_method(ctx, obj, "ReadFileAsync", |_, _, done: Completer| {
++        done.reject("File reads are handled by the workspace Files panel.");
++        Ok(())
++    })?;
++    Ok(obj)
++}
++
++fn open_async(ctx: &mut HostCtx<'_>, args: DirectArgs<'_>, done: Completer) -> JsResult<()> {
++    let spec: opencode_plugin_spec::BrowserOpenSpec = arg_decode(ctx, args, 0, "BrowserOpenSpec")?;
++    with_app("Browser.OpenAsync", |app| {
++        app.later(Box::new(move |s: &mut App, tx: &mut Tx| {
++            tx.instant();
++            let sid = spec
++                .session_id
++                .clone()
++                .filter(|id| !id.is_empty())
++                .or_else(|| s.active_session_id().map(str::to_owned));
++            let url = if spec.url.trim().is_empty() { "about:blank" } else { spec.url.as_str() };
++            let id = s.open_new_remote_tab_for_session(
++                sid.as_deref(),
++                url,
++                spec.background != Some(true),
++            );
++            if id == 0 {
++                done.complete(Data::Nil);
++            } else {
++                done.complete(Data::String(id.to_string()));
++            }
++        }));
++        Ok(())
++    })
++}
++
++pub fn build(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, obj: Val) -> JsResult<()> {
++    method(ctx, obj, "Tabs", |ctx, args| {
++        let sid = arg_opt_str(ctx, args, 0)?;
++        cx::read(Dep::Browser);
++        let ids: Vec<u64> = with_app("Browser.Tabs", |app| {
++            Ok(match sid {
++                Some(sid) => app
++                    .workspace_panes
++                    .browser
++                    .session_tabs
++                    .get(&sid)
++                    .map(|ids| {
++                        ids.iter()
++                            .copied()
++                            .filter(|&id| {
++                                app.workspace_panes
++                                    .browser
++                                    .host
++                                    .tab(id)
++                                    .is_some_and(|t| !t.is_embed)
++                            })
++                            .collect()
++                    })
++                    .unwrap_or_default(),
++                None => app
++                    .workspace_panes
++                    .browser
++                    .host
++                    .tabs()
++                    .iter()
++                    .filter(|t| !t.is_embed)
++                    .map(|t| t.id)
++                    .collect(),
++            })
++        })?;
++        let mut out = Vec::with_capacity(ids.len());
++        for id in ids {
++            out.push(tab_handle(ctx, id)?);
++        }
++        Ok(ctx.new_array_from(&out))
++    });
++    method(ctx, obj, "Get", |ctx, args| {
++        let id = arg_str(ctx, args, 0)?;
++        cx::read(Dep::Browser);
++        let found = with_app("Browser.Get", |app| {
++            Ok(id.parse::<u64>()
++                .ok()
++                .filter(|&id| {
++                    app.workspace_panes
++                        .browser
++                        .host
++                        .tab(id)
++                        .is_some_and(|t| !t.is_embed)
++                }))
++        })?;
++        match found {
++            Some(id) => tab_handle(ctx, id),
++            None => Ok(Val::NULL),
++        }
++    });
++    method(ctx, obj, "List", |ctx, args| {
++        let _sid = arg_str(ctx, args, 0)?;
++        let open = if arg_val(args, 1).is_nullish() {
++            Vec::new()
++        } else {
++            arg_str_vec(ctx, args, 1)?
++        };
++        cx::read(Dep::Browser);
++        let rows = with_app("Browser.List", |app| {
++            Ok(open
++                .iter()
++                .map(|raw| {
++                    let page = raw
++                        .parse::<u64>()
++                        .ok()
++                        .and_then(|id| app.workspace_panes.browser.host.tab(id))
++                        .filter(|t| !t.is_embed);
++                    map([
++                        ("id", Data::String(raw.clone())),
++                        (
++                            "url",
++                            Data::String(
++                                page.map(|t| t.url.clone())
++                                    .filter(|u| u != "about:blank")
++                                    .unwrap_or_default(),
++                            ),
++                        ),
++                        ("title", Data::String(page.map(|t| t.title.clone()).unwrap_or_default())),
++                        ("open", Data::Bool(page.is_some())),
++                    ])
++                })
++                .collect())
++        })?;
++        Ok(data_to_val(ctx, &Data::List(rows)))
++    });
++    method(ctx, obj, "Active", |ctx, args| {
++        let sid = arg_str(ctx, args, 0)?;
++        cx::read(Dep::Browser);
++        let found = with_app("Browser.Active", |app| {
++            Ok(app.default_browser_tab_for_session(&sid))
++        })?;
++        match found {
++            Some(id) => tab_handle(ctx, id),
++            None => Ok(Val::NULL),
++        }
++    });
++    method(ctx, obj, "Selected", |ctx, args| {
++        let sid = arg_opt_str(ctx, args, 0)?;
++        cx::read(Dep::Browser);
++        let found = with_app("Browser.Selected", |app| {
++            let Some(sid) = sid.or_else(|| app.active_session_id().map(str::to_owned)) else {
++                return Ok(None);
++            };
++            let open = app
++                .kernel
++                .slots
++                .get(&crate::panels::SIDE)
++                .sessions
++                .get(app.panel_root(&sid))
++                .is_some_and(|st| st.visibility.open());
++            Ok(open.then(|| app.shown_browser_tab_for_session(&sid)).flatten())
++        })?;
++        match found {
++            Some(id) => tab_handle(ctx, id),
++            None => Ok(Val::NULL),
++        }
++    });
++    let plugin = vmx.half.id.clone();
++    method(ctx, obj, "Focused", move |ctx, _| {
++        cx::read(Dep::Browser);
++        let found = with_app("Browser.Focused", |app| {
++            let field = editors::plugin_focused(app, &plugin);
++            Ok(app.focused_browser_pane(field).and(app.active_browser_tab_id()))
++        })?;
++        match found {
++            Some(id) => tab_handle(ctx, id),
++            None => Ok(Val::NULL),
++        }
++    });
++    method(ctx, obj, "Available", |_, _| {
++        cx::read(Dep::Browser);
++        Ok(Val::bool(true))
++    });
++    method(ctx, obj, "SessionLinks", |ctx, _| {
++        cx::read(Dep::Browser);
++        Ok(ctx.new_array(0))
++    });
++    method(ctx, obj, "SessionLinkKey", |ctx, args| {
++        let url = arg_str(ctx, args, 0)?;
++        Ok(ctx.new_str(&url))
++    });
++    method(ctx, obj, "Engine", |ctx, _| {
++        cx::read(Dep::Browser);
++        Ok(data_to_val(
++            ctx,
++            &map([
++                ("state", Data::String("ready".into())),
++                ("message", Data::Nil),
++                ("downloads", Data::Bool(false)),
++                ("policy", Data::Bool(false)),
++                ("preview", Data::Bool(false)),
++                ("find", Data::Bool(true)),
++                ("extensions", Data::Bool(false)),
++                ("permissionSync", Data::Bool(false)),
++                ("cookies", Data::Bool(true)),
++                ("clearCache", Data::Bool(true)),
++                ("hardReload", Data::Bool(false)),
++            ]),
++        ))
++    });
++    method(ctx, obj, "NormalizeUrl", |ctx, args| {
++        let url = arg_str(ctx, args, 0)?;
++        let normalized = normalize_remote_url(&url).map_err(JsError::runtime)?;
++        Ok(ctx.new_str(&normalized))
++    });
++    method(ctx, obj, "Prepare", |_, _| Ok(Val::UNDEFINED));
++    method(ctx, obj, "TakeAppLinkReview", |_, _| Ok(Val::NULL));
++    method(ctx, obj, "SetSiteDetailed", |ctx, args| {
++        let detailed = arg_bool(args, 0)?;
++        with_app("Browser.SetSiteDetailed", |app| {
++            app.later(Box::new(move |s: &mut App, _: &mut Tx| {
++                s.workspace_panes.browser.site_detailed = detailed;
++            }));
++            Ok(())
++        })?;
++        Ok(Val::UNDEFINED)
++    });
++    method(ctx, obj, "SetAddressSelection", |ctx, args| {
++        let anchor = arg_u64(args, 0)? as usize;
++        let focus = arg_u64(args, 1)? as usize;
++        crate::plugin_host::editors::set_selection("browser", 0, anchor, focus);
++        let plugin: std::rc::Rc<str> = std::rc::Rc::from("browser");
++        crate::plugin_host::cx::ask(&plugin, crate::plugin_host::cx::Request::Redraw);
++        Ok(Val::UNDEFINED)
++    });
++    method(ctx, obj, "AddressSelection", |ctx, _| {
++        let (start, end, len, composing, focused, pasted) =
++            with_app("Browser.AddressSelection", |app| {
++                let (start, end, len, composing, focused) =
++                    crate::plugin_host::editors::selection_in(app, "browser", 0);
++                let pasted = crate::plugin_host::editors::take_pasted("browser", 0);
++                Ok((start, end, len, composing, focused, pasted))
++            })?;
++        Ok(record(ctx, 6, |o| {
++            o.int("start", start as i64);
++            o.int("end", end as i64);
++            o.int("len", len as i64);
++            o.bool("composing", composing);
++            o.bool("focused", focused);
++            o.bool("pasted", pasted);
++        }))
++    });
++    method(ctx, obj, "HistoryImportSources", |ctx, _| Ok(ctx.new_array(0)));
++    method(ctx, obj, "HistoryImportIcon", |_, _| Ok(Val::UNDEFINED));
++    method(ctx, obj, "HistoryImportProfile", |ctx, _| {
++        Ok(record(ctx, 1, |o| {
++            o.str("error", "Browser history import is available in the desktop app.");
++        }))
++    });
++    method(ctx, obj, "ExtAvailable", |_, _| Ok(Val::bool(false)));
++    method(ctx, obj, "ExtList", |ctx, _| Ok(ctx.new_array(0)));
++    method(ctx, obj, "ExtBrowserSources", |ctx, _| Ok(ctx.new_array(0)));
++    method(ctx, obj, "ExtBrowserList", |ctx, _| Ok(ctx.new_array(0)));
++    method(ctx, obj, "ExtCancelReview", |_, _| Ok(Val::UNDEFINED));
++    method(ctx, obj, "ExtSetEnabled", |ctx, _| Ok(data_to_val(ctx, &map([("ok", Data::Bool(false))]))));
++    method(ctx, obj, "ExtRemove", |ctx, _| Ok(data_to_val(ctx, &map([("ok", Data::Bool(false))]))));
++    method(ctx, obj, "ExtSync", |_, _| Ok(Val::UNDEFINED));
++    method(ctx, obj, "ExtActions", |ctx, _| Ok(ctx.new_array(0)));
++    method(ctx, obj, "ExtClick", |_, _| Ok(Val::UNDEFINED));
++    method(ctx, obj, "ExtClosePopup", |_, _| Ok(Val::UNDEFINED));
++
++    let raw_open = opencode_plugin_runtime::js::tracked_async_fn(ctx, "Browser.OpenAsync", open_async)?;
++    let open_wrapped = opencode_plugin_runtime::chunk::eval_call(
++        ctx,
++        "=Browser.OpenAsync",
++        OPEN_ASYNC_WRAPPER,
++        &[raw_open, obj],
++    )?;
++    let k_open_async = ctx.key("OpenAsync");
++    ctx.obj_set(obj, k_open_async, open_wrapped);
++    lazy_signals(
++        ctx,
++        vmx,
++        obj,
++        "Browser",
++        &["Changed", "Picked", "SiteBack", "AddressSelectionChanged", "ImportSite"],
++    )
++}
++
++pub fn version(app: &App) -> u64 {
++    let browser = rune::Tracked::untracked(&app.workspace_panes.browser);
++    let mut h = std::hash::DefaultHasher::new();
++    browser.host.generation().hash(&mut h);
++    let side = app.kernel.slots.get(&crate::panels::SIDE);
++    (
++        rune::Tracked::untracked(&app.composer).focused,
++        side.focus.is_focused(),
++        side.active_pane_focus,
++        app.active_browser_tab_id(),
++        editors::plugin_focused(app, "browser"),
++    )
++        .hash(&mut h);
++    app.panel_session_id()
++        .and_then(|sid| side.sessions.get(sid))
++        .map(|st| st.visibility.open())
++        .hash(&mut h);
++    h.finish()
++}
++
++pub fn has_pages(app: &App, _include_find: bool) -> bool {
++    app.workspace_panes.browser.host.tabs().iter().any(|t| !t.is_embed)
++}
++
++pub fn engine_state_hash(_: &App) -> Option<u64> {
++    Some(1)
++}
++
++pub fn pages(app: &App, _include_find: bool) -> Vec<(String, u64)> {
++    app.workspace_panes
++        .browser
++        .host
++        .tabs()
++        .iter()
++        .filter(|t| !t.is_embed)
++        .map(|t| {
++            use std::hash::{Hash as _, Hasher as _};
++            let mut h = std::hash::DefaultHasher::new();
++            t.id.hash(&mut h);
++            t.url.hash(&mut h);
++            t.title.hash(&mut h);
++            t.loading.hash(&mut h);
++            t.can_go_back.hash(&mut h);
++            t.can_go_forward.hash(&mut h);
++            t.load_error.hash(&mut h);
++            t.dialog.is_some().hash(&mut h);
++            if let Some(d) = &t.dialog {
++                d.kind.hash(&mut h);
++                d.message.hash(&mut h);
++            }
++            t.zoom.to_bits().hash(&mut h);
++            t.device.hash(&mut h);
++            t.inspecting.hash(&mut h);
++            t.find_query.hash(&mut h);
++            t.find_active.hash(&mut h);
++            t.find_total.hash(&mut h);
++            t.has_frame.hash(&mut h);
++            (t.id.to_string(), h.finish())
++        })
++        .chain(std::iter::once((String::new(), 1u64)))
++        .collect()
++}
++
++pub fn view(a: &mut NodeArgs) -> Result<El, String> {
++    cx::with_app(|app| {
++        cx::read(Dep::Browser);
++        let id = handle_field(a, "tab", "Id")
++            .and_then(|s| s.parse::<u64>().ok())
++            .ok_or("ui.browserSurface needs a page from the Browser service")?;
++        let pal = p(a);
++        let surface = crate::surfaces::browser::remote::surface_view(app, &pal, id)
++            .unwrap_or_else(|| rune::col().key("browser-no-page").grow(1.0).w_full());
++        Ok(rune::col().grow(1.0).min_h(0.0).w_full().child(surface))
++    })
++    .ok_or_else(|| "ui.browserSurface draws only in a render".to_owned())?
++}
++
++pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
++    crate::surfaces::browser::remote::poll_remote_browser(app, tx)
++}
++
++pub fn ime(app: &mut App, ime: &Ime) -> bool {
++    crate::surfaces::browser::remote::remote_ime(app, ime)
++}
+diff --git a/apps/desktop/src/plugin_host/native/browser/scope.rs b/apps/desktop/src/plugin_host/native/browser/scope.rs
+index c1f517bc..341c1db8 100644
+--- a/apps/desktop/src/plugin_host/native/browser/scope.rs
++++ b/apps/desktop/src/plugin_host/native/browser/scope.rs
+@@ -98,7 +98,7 @@ impl TabScope {
+         if !same_machine {
+             return Err(crate::rune_mcp::REMOTE_BROWSER_MCP_ERROR.to_owned());
+         }
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         {
+             let suppressed = match &self.tool_caller {
+                 Some(caller_opt) => crate::surfaces::browser::rpc::is_mcp_browser_suppressed(
+diff --git a/apps/desktop/src/plugin_host/native/embeds/bridge.rs b/apps/desktop/src/plugin_host/native/embeds/bridge.rs
+index f804f1df..c62f8fae 100644
+--- a/apps/desktop/src/plugin_host/native/embeds/bridge.rs
++++ b/apps/desktop/src/plugin_host/native/embeds/bridge.rs
+@@ -2,31 +2,33 @@
+ //! (`PostMessage` / `Embeds.Message`), and screenshot capture (`CaptureAsync`) for plugin-owned
+ //! isolated web embeds.
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ use std::rc::Rc;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ use std::time::Duration;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use base64::Engine as _;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ use opencode_plugin_runtime::js::json_to_data;
+ use opencode_plugin_runtime::js::{Completer, Data, HostCtx, JsResult, Val, arg_i64};
+ use opencode_plugin_spec::ColorSpec;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ use rune::time::Instant;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ use rune::Tx;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use super::EVAL_TIMEOUT;
+-#[cfg(not(target_arch = "wasm32"))]
+-use super::machine::{EMBEDS, EmbedPhase, PendingEmbedCdp, PendingEmbedCdpKind};
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
++use super::machine::{PendingEmbedCdp, PendingEmbedCdpKind};
++#[cfg(any(desktop_host, target_os = "android"))]
++use super::machine::{EMBEDS, EmbedPhase};
++#[cfg(any(desktop_host, target_os = "android"))]
+ use super::poll::active_mounted_tab_ids;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ use super::{caller_identity, defer_to_owner};
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ use crate::plugin_host::services::with_app;
+ use crate::App;
+ 
+@@ -41,22 +43,22 @@ pub const MAX_EMBED_MSG_BYTES: usize = 1024 * 1024;
+ /// Maximum queued outbound messages buffered while an embed is still loading.
+ pub const MAX_PENDING_OUTBOUND_MSGS: usize = 32;
+ /// Maximum queued inbound `Embeds.Message` items retained before oldest eviction.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ pub const MAX_INBOUND_EMBED_MESSAGES: usize = 256;
+ /// Maximum raw base64 characters accepted from `Page.captureScreenshot` (16 MiB).
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ const MAX_CAPTURE_BASE64_BYTES: usize = 16 * 1024 * 1024;
+ /// Maximum decoded PNG bytes accepted from `Page.captureScreenshot` (12 MiB).
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ const MAX_CAPTURE_DECODED_BYTES: usize = 12 * 1024 * 1024;
+ /// Maximum screenshot side in pixels (matches Rune atlas cap).
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ const MAX_CAPTURE_SIDE: u32 = 8192;
+ /// Maximum decoded RGBA byte footprint for a captured screenshot (64 MiB).
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ const MAX_CAPTURE_PIXEL_BYTES: usize = 64 * 1024 * 1024;
+ /// Polling cadence for draining `window.opencode.postMessage` when a plugin listens to `Embeds.Message`.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ const MSG_POLL_INTERVAL: Duration = Duration::from_millis(100);
+ 
+ /// Resolves an embed's optional `ColorSpec` into a linear `rune::Color` for the active color scheme.
+@@ -69,7 +71,7 @@ pub fn resolve_bg_color(spec: ColorSpec, dark: bool) -> rune::Color {
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn eval_fire_and_forget(app: &mut App, tab_id: u64, expr: String) {
+     if !app.workspace_panes.browser.host.has_live_sidecar() {
+         return;
+@@ -78,8 +80,13 @@ fn eval_fire_and_forget(app: &mut App, tab_id: u64, expr: String) {
+     app.workspace_panes.browser.host.send_cdp(tab_id, "Runtime.evaluate".to_owned(), params, None).ok();
+ }
+ 
++#[cfg(target_os = "android")]
++fn eval_fire_and_forget(app: &mut App, tab_id: u64, expr: String) {
++    app.workspace_panes.browser.host.eval_fire_and_forget(tab_id, expr, true);
++}
++
+ /// Injects or updates a scoped `<style data-opencode-embed-css="...">` tag inside embed tab `tab_id`.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ pub fn dispatch_insert_css(app: &mut App, tab_id: u64, css_key: &str, css: &str) {
+     const PREFIX: &[u8] = b"(() => {            const k = ";
+     const MID: &[u8] = b";            const css = ";
+@@ -101,7 +108,7 @@ pub fn dispatch_insert_css(app: &mut App, tab_id: u64, css_key: &str, css: &str)
+ }
+ 
+ /// Removes a previously injected `<style data-opencode-embed-css="...">` tag from embed tab `tab_id`.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ pub fn dispatch_remove_css(app: &mut App, tab_id: u64, css_key: &str) {
+     const PREFIX: &[u8] = b"(() => {            const k = ";
+     const SUFFIX: &[u8] = b";            for (const n of document.querySelectorAll('style[data-opencode-embed-css]')) {                if (n.getAttribute('data-opencode-embed-css') === k) n.remove();            }            return true;        })()";
+@@ -116,7 +123,7 @@ pub fn dispatch_remove_css(app: &mut App, tab_id: u64, css_key: &str) {
+ }
+ 
+ /// Applies `opts.backgroundColor` to the embed document root to prevent Chromium's default white canvas.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ pub fn dispatch_background_color(app: &mut App, tab_id: u64, color: ColorSpec) {
+     const PREFIX: &[u8] = b"(() => {            const bg = ";
+     const SUFFIX: &[u8] = b";            if (document.documentElement && !document.documentElement.style.backgroundColor) {                document.documentElement.style.backgroundColor = bg;            }            return true;        })()";
+@@ -133,7 +140,7 @@ pub fn dispatch_background_color(app: &mut App, tab_id: u64, color: ColorSpec) {
+ }
+ 
+ /// Dispatches an `opencode:message` CustomEvent with JSON `detail` into embed tab `tab_id`.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ pub fn dispatch_post_message(app: &mut App, tab_id: u64, payload_json: &str) {
+     let expr = format!(
+         "(() => {{            const detail = {payload_json};            window.dispatchEvent(new CustomEvent('opencode:message', {{ detail }}));            return true;        }})()"
+@@ -143,10 +150,11 @@ pub fn dispatch_post_message(app: &mut App, tab_id: u64, payload_json: &str) {
+ 
+ /// Re-applies background color, tracked CSS sheets, message bridge, and queued outbound messages
+ /// once an embed document transitions to `Ready`.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ pub fn sync_ready_embed(app: &mut App, embed_id: &str) {
+-    // Check sidecar liveness BEFORE marking `synced_ready = true` or draining `pending_messages`
+-    // so an embed whose sidecar reconnects later does not lose initial CSS or queued messages.
++    // Check live engine BEFORE marking `synced_ready = true` or draining `pending_messages`
++    // so an embed whose backend reconnects later does not lose initial CSS or queued messages.
++    #[cfg(desktop_host)]
+     if !app.workspace_panes.browser.host.has_live_sidecar() {
+         return;
+     }
+@@ -157,6 +165,19 @@ pub fn sync_ready_embed(app: &mut App, embed_id: &str) {
+         if !matches!(entry.phase, EmbedPhase::Ready { .. }) || entry.synced_ready {
+             return;
+         }
++        #[cfg(target_os = "android")]
++        let ready_tab = app
++            .workspace_panes
++            .browser
++            .host
++            .tab(tab_id)
++            .and_then(|t| t.remote_id.as_ref())
++            .is_some();
++        #[cfg(desktop_host)]
++        let ready_tab = true;
++        if !ready_tab {
++            return;
++        }
+         entry.synced_ready = true;
+         let bg = entry.background_color;
+         let css: Vec<(String, String)> = entry.injected_css.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+@@ -176,15 +197,15 @@ pub fn sync_ready_embed(app: &mut App, embed_id: &str) {
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ const BRIDGE_INSTALL_JS: &str = "(() => {    if (!window.__opencodeBridge) {        const q = [];        let bytes = 0;        const MAX_TOTAL = 1048576;        const post = (p) => {            try {                const s = JSON.stringify(p);                if (typeof s !== 'string' || s.length > MAX_TOTAL) return;                while ((q.length >= 64 || bytes + s.length > MAX_TOTAL) && q.length > 0) {                    bytes -= q.shift().length;                }                q.push(s);                bytes += s.length;            } catch (_) {}        };        const drain = () => {            const out = q.splice(0, 64);            bytes = 0;            for (const s of q) bytes += s.length;            return out;        };        window.__opencodeBridge = { q, post, drain };        window.opencode = Object.assign(window.opencode || {}, { postMessage: post });        window.addEventListener('opencode:send', (e) => post(e.detail));    }    return true;})()";
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ const BRIDGE_DRAIN_JS: &str = "(() => {    if (!window.__opencodeBridge) {        const q = [];        let bytes = 0;        const MAX_TOTAL = 1048576;        const post = (p) => {            try {                const s = JSON.stringify(p);                if (typeof s !== 'string' || s.length > MAX_TOTAL) return;                while ((q.length >= 64 || bytes + s.length > MAX_TOTAL) && q.length > 0) {                    bytes -= q.shift().length;                }                q.push(s);                bytes += s.length;            } catch (_) {}        };        const drain = () => {            const out = q.splice(0, 64);            bytes = 0;            for (const s of q) bytes += s.length;            return out;        };        window.__opencodeBridge = { q, post, drain };        window.opencode = Object.assign(window.opencode || {}, { postMessage: post });        window.addEventListener('opencode:send', (e) => post(e.detail));        return [];    }    return window.__opencodeBridge.drain ? window.__opencodeBridge.drain() : window.__opencodeBridge.q.splice(0, 64);})()";
+ 
+ /// Polls the in-page message bridge ONLY for mounted `Ready` embeds whose owning plugin VM has
+ /// subscribed to `Embeds.Message`. Zero timers or CDP traffic when unused.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn poll_message_bridges(app: &mut App, now: Instant) -> Option<Instant> {
+     if !app.workspace_panes.browser.host.has_live_sidecar() {
+         return None;
+@@ -248,7 +269,7 @@ pub fn poll_message_bridges(app: &mut App, now: Instant) -> Option<Instant> {
+     next_wake
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ fn has_message_listener(app: &App, plugin_id: &str, vm_id: Option<u64>) -> bool {
+     let Some(vm) = vm_id else { return false };
+     let count = app
+@@ -272,7 +293,7 @@ fn has_message_listener(app: &App, plugin_id: &str, vm_id: Option<u64>) -> bool
+ 
+ /// Decodes the JSON string array returned by `BRIDGE_DRAIN_JS` into `Vec<Data>`, enforcing
+ /// a cumulative byte budget so a hostile page cannot flood host RAM in a single drain.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn decode_drained_messages(reply: Result<serde_json::Value, serde_json::Value>) -> Vec<Data> {
+     let Ok(v) = reply else { return Vec::new() };
+     let Some(arr) = v.get("result").and_then(|r| r.get("value")).and_then(serde_json::Value::as_array) else {
+@@ -389,15 +410,131 @@ pub fn take_messages(app: &mut App) -> Vec<(std::rc::Rc<str>, Option<u64>, Strin
+     std::mem::take(&mut app.kernel.slots.get_mut(&super::machine::EMBEDS).inbound_messages)
+ }
+ 
++#[cfg(target_os = "android")]
++pub fn poll_message_bridges_android(app: &mut App, now: Instant) -> Option<Instant> {
++    let mounted = active_mounted_tab_ids(app);
++    if mounted.is_empty() {
++        return None;
++    }
++    let mut due: Vec<(String, u64)> = Vec::new();
++    let mut next_wake: Option<Instant> = None;
++    {
++        let embeds = app.kernel.slots.get(&EMBEDS);
++        for (id, entry) in &embeds.entries {
++            let EmbedPhase::Ready { tab_id, .. } = &entry.phase else { continue };
++            if !mounted.contains(tab_id) || !has_message_listener(app, &entry.plugin_id, entry.vm_id) {
++                continue;
++            }
++            let next_at = entry.next_msg_poll.unwrap_or(now);
++            if next_at <= now {
++                due.push((id.clone(), *tab_id));
++            } else {
++                next_wake = Some(next_wake.map_or(next_at, |cur| cur.min(next_at)));
++            }
++        }
++    }
++    for (embed_id, tab_id) in due {
++        let eid = embed_id.clone();
++        let next_at = now + Duration::from_millis(200);
++        if let Some(entry) = app.kernel.slots.get_mut(&EMBEDS).entries.get_mut(&embed_id) {
++            entry.next_msg_poll = Some(next_at);
++        }
++        let _ = app.workspace_panes.browser.host.eval(
++            tab_id,
++            BRIDGE_DRAIN_JS.to_owned(),
++            false,
++            Some(Box::new(move |s: &mut App, res, _| {
++                if let Ok(serde_json::Value::Array(arr)) = res {
++                    let embeds = s.kernel.slots.get_mut(&EMBEDS);
++                    if let Some(entry) = embeds.entries.get(&eid) {
++                        let (plugin_id, vm_id) = (entry.plugin_id.clone(), entry.vm_id);
++                        let mut added = false;
++                        for item in arr.iter().take(64) {
++                            let Some(raw) = item.as_str() else { continue };
++                            if raw.len() > MAX_EMBED_MSG_BYTES {
++                                continue;
++                            }
++                            if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(raw) {
++                                if embeds.inbound_messages.len() >= MAX_INBOUND_EMBED_MESSAGES {
++                                    embeds.inbound_messages.remove(0);
++                                }
++                                embeds.inbound_messages.push((
++                                    plugin_id.clone(),
++                                    vm_id,
++                                    eid.clone(),
++                                    json_to_data(&parsed),
++                                ));
++                                added = true;
++                            }
++                        }
++                        if added {
++                            crate::plugin_host::bump();
++                        }
++                    }
++                }
++            })),
++        );
++        next_wake = Some(next_wake.map_or(next_at, |cur| cur.min(next_at)));
++    }
++    next_wake
++}
++
+ /// Async handler for `Embeds.CaptureAsync(id) -> ImageId?`.
+ pub fn capture_async(ctx: &mut HostCtx<'_>, embed_id: String, done: Completer) -> JsResult<()> {
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(any(desktop_host, target_os = "android")))]
+     {
+         let _ = (ctx, embed_id);
+         done.complete(Data::Nil);
+         Ok(())
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(target_os = "android")]
++    {
++        let (plugin_id, vm_id) = caller_identity(ctx)?;
++        with_app("Embeds.CaptureAsync", |app| {
++            defer_to_owner(app, move |s: &mut App, _: &mut Tx| {
++                let Some(jpg) = s
++                    .kernel
++                    .slots
++                    .get(&EMBEDS)
++                    .get_owned(&plugin_id, &embed_id)
++                    .and_then(|e| e.phase.tab_id())
++                    .and_then(|tid| s.workspace_panes.browser.host.tab(tid))
++                    .and_then(|t| t.last_jpeg.clone())
++                else {
++                    return done.complete(Data::Nil);
++                };
++                let deliver = s.deliverer();
++                let pid = plugin_id.clone();
++                crate::plugin_host::tasks::run(move || {
++                    let Ok(dyn_img) = image::load_from_memory_with_format(&jpg, image::ImageFormat::Jpeg) else {
++                        return done.complete(Data::Nil);
++                    };
++                    let mut png = Vec::new();
++                    if dyn_img
++                        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
++                        .is_err()
++                        || png.is_empty()
++                    {
++                        return done.complete(Data::Nil);
++                    }
++                    deliver(Box::new(move |app: &mut App, _tx: &mut Tx| {
++                        let live = app.plugins.list.iter().any(|pl| {
++                            &*pl.half.id == pid.as_str()
++                                && pl.running()
++                                && pl.script().and_then(|sc| sc.vm_id()) == vm_id
++                        });
++                        if !live {
++                            return done.complete(Data::Nil);
++                        }
++                        let img_id = app.plugins.shared.images.borrow_mut().add_with_vm(&pid, vm_id, &png, 0, 0);
++                        done.complete(if img_id != 0 { Data::Integer(i64::from(img_id)) } else { Data::Nil });
++                    }));
++                });
++            });
++            Ok(())
++        })
++    }
++    #[cfg(desktop_host)]
+     {
+         let (plugin_id, vm_id) = caller_identity(ctx)?;
+         with_app("Embeds.CaptureAsync", |app| {
+@@ -447,10 +584,10 @@ pub fn capture_async(ctx: &mut HostCtx<'_>, embed_id: String, done: Completer) -
+ }
+ 
+ /// Ensures a `CaptureAsync` completer resolves to `Nil` if the worker or callback drops early.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ struct CaptureCompleter(Option<Completer>);
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ impl CaptureCompleter {
+     fn complete(mut self, value: Data) {
+         if let Some(done) = self.0.take() {
+@@ -459,7 +596,7 @@ impl CaptureCompleter {
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ impl Drop for CaptureCompleter {
+     fn drop(&mut self) {
+         if let Some(done) = self.0.take() {
+@@ -470,7 +607,7 @@ impl Drop for CaptureCompleter {
+ 
+ /// Finishes an in-flight `Embeds:CaptureAsync` CDP screenshot reply, validating liveness and
+ /// decoded pixel bounds before storing in the plugin's `Images` store.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn finish_capture(
+     app: &mut App,
+     plugin_id: &Rc<str>,
+@@ -526,7 +663,7 @@ pub fn finish_capture(
+ }
+ 
+ /// Inspects a PNG IHDR header to ensure dimensions stay within atlas and pixel-byte caps.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn has_valid_png_dimensions(bytes: &[u8]) -> bool {
+     const PNG_SIG: [u8; 8] = [137, 80, 78, 71, 13, 10, 26, 10];
+     if bytes.len() < 24 || bytes[..8] != PNG_SIG || &bytes[12..16] != b"IHDR" {
+diff --git a/apps/desktop/src/plugin_host/native/embeds/create.rs b/apps/desktop/src/plugin_host/native/embeds/create.rs
+index bc6549f1..79ac8bf2 100644
+--- a/apps/desktop/src/plugin_host/native/embeds/create.rs
++++ b/apps/desktop/src/plugin_host/native/embeds/create.rs
+@@ -10,7 +10,7 @@ use super::machine::{MAX_EMBEDS_PER_PLUGIN, validate_embed_url, validate_inline_
+ use super::{
+     EMBEDS, EmbedEntry, EmbedPhase, EmbedTarget, UNAVAILABLE_MSG, bridge, caller_identity, defer_to_owner,
+ };
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ use super::{EmbedDocMeta, HtmlInjection};
+ use crate::App;
+ use crate::plugin_host::services::with_app;
+@@ -101,7 +101,7 @@ fn create_in_app(
+     if s.kernel.slots.get(&EMBEDS).count_live_for(&plugin_id) >= MAX_EMBEDS_PER_PLUGIN {
+         return Err(format!("Plugin reached the maximum of {MAX_EMBEDS_PER_PLUGIN} active embeds."));
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         if s.browser_unsupported() {
+             return Ok(insert_unavailable(s, plugin_id, vm_id, &target, title, background_color, initial_css));
+@@ -153,7 +153,27 @@ fn create_in_app(
+         s.sync_visible_browser_tabs();
+         Ok(embed_id)
+     }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(target_os = "android")]
++    {
++        let initial_url = match &target {
++            EmbedTarget::Url(u) => u.as_str(),
++            EmbedTarget::Html { .. } => "about:blank",
++        };
++        let tab_id = s.open_remote_embed_tab(
++            initial_url,
++            width.round().clamp(240.0, 2560.0) as u32,
++            height.round().clamp(200.0, 1600.0) as u32,
++        )?;
++        let doc = EmbedDocMeta::new(target.display_url().to_owned(), title);
++        let html = HtmlInjection::from_inline(target.inline_html().map(str::to_owned));
++        let phase = EmbedPhase::Loading { tab_id, doc, html };
++        let embeds = s.kernel.slots.get_mut(&EMBEDS);
++        let embed_id = embeds.alloc_id();
++        embeds.tab_to_embed.insert(tab_id, embed_id.clone());
++        embeds.entries.insert(embed_id.clone(), new_entry(plugin_id, vm_id, phase, background_color, initial_css));
++        Ok(embed_id)
++    }
++    #[cfg(not(any(desktop_host, target_os = "android")))]
+     {
+         let _ = (width, height);
+         Ok(insert_unavailable(s, plugin_id, vm_id, &target, title, background_color, initial_css))
+@@ -178,9 +198,9 @@ fn new_entry(
+         background_color,
+         injected_css,
+         pending_messages: VecDeque::new(),
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(any(desktop_host, target_os = "android"))]
+         synced_ready: false,
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(any(desktop_host, target_os = "android"))]
+         next_msg_poll: None,
+     }
+ }
+diff --git a/apps/desktop/src/plugin_host/native/embeds/machine.rs b/apps/desktop/src/plugin_host/native/embeds/machine.rs
+index e436bdef..b3358865 100644
+--- a/apps/desktop/src/plugin_host/native/embeds/machine.rs
++++ b/apps/desktop/src/plugin_host/native/embeds/machine.rs
+@@ -59,7 +59,7 @@ pub struct EmbedDocMeta {
+ }
+ 
+ impl EmbedDocMeta {
+-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
++    #[cfg_attr(not(desktop_host), allow(dead_code))]
+     pub fn new(url: String, title: String) -> Self {
+         Self { url, title, can_go_back: false, can_go_forward: false }
+     }
+@@ -185,7 +185,7 @@ impl EmbedPhase {
+         }
+     }
+ 
+-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
++    #[cfg_attr(not(desktop_host), allow(dead_code))]
+     pub fn pending_html(&self) -> Option<(u64, &str)> {
+         match self {
+             Self::Loading { tab_id, html: HtmlInjection::Pending(html), .. } => Some((*tab_id, html.as_str())),
+@@ -194,7 +194,7 @@ impl EmbedPhase {
+     }
+ 
+     /// Fast read-only equality check against an engine tab snapshot to avoid per-poll clones.
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     pub fn matches_engine(
+         &self,
+         url: &str,
+@@ -267,7 +267,7 @@ impl EmbedPhase {
+ 
+ /// Engine tab snapshot synced into [`step`] via [`EmbedEvent::EngineSync`].
+ #[derive(Clone, Debug)]
+-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
++#[cfg_attr(not(desktop_host), allow(dead_code))]
+ pub struct EngineSyncPayload {
+     pub url: String,
+     pub title: String,
+@@ -285,16 +285,16 @@ pub enum EmbedEvent {
+     Reload,
+     Back,
+     Forward,
+-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
++    #[cfg_attr(not(desktop_host), allow(dead_code))]
+     HtmlInjectionDispatched,
+-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
++    #[cfg_attr(not(desktop_host), allow(dead_code))]
+     HtmlInjected,
+-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
++    #[cfg_attr(not(desktop_host), allow(dead_code))]
+     HtmlInjectFailed(String),
+-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
++    #[cfg_attr(not(desktop_host), allow(dead_code))]
+     EngineSync(Box<EngineSyncPayload>),
+     Close,
+-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
++    #[cfg_attr(not(desktop_host), allow(dead_code))]
+     EngineClosed,
+ }
+ 
+@@ -328,14 +328,14 @@ pub struct EmbedEntry {
+     pub background_color: Option<opencode_plugin_spec::ColorSpec>,
+     pub injected_css: BTreeMap<String, String>,
+     pub pending_messages: VecDeque<String>,
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     pub synced_ready: bool,
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     pub next_msg_poll: Option<Instant>,
+ }
+ 
+ /// One in-flight `Embeds:EvalAsync`, `CaptureAsync`, HTML injection, or message-drain CDP request.
+-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
++#[cfg_attr(not(desktop_host), allow(dead_code))]
+ pub struct PendingEmbedCdp {
+     pub embed_id: String,
+     pub tab_id: u64,
+@@ -343,7 +343,7 @@ pub struct PendingEmbedCdp {
+     pub kind: PendingEmbedCdpKind,
+ }
+ 
+-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
++#[cfg_attr(not(desktop_host), allow(dead_code))]
+ pub enum PendingEmbedCdpKind {
+     Eval(Completer),
+     HtmlInject,
+@@ -355,7 +355,7 @@ pub enum PendingEmbedCdpKind {
+ pub type InboundEmbedMessage = (Rc<str>, Option<u64>, String, Data);
+ 
+ /// Explicit timer-arming state for embed CDP/bridge poll deadlines so each deadline is scheduled once.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+ pub enum EmbedWake {
+     #[default]
+@@ -363,7 +363,7 @@ pub enum EmbedWake {
+     Armed(Instant),
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ impl EmbedWake {
+     pub fn step(&mut self, now: Instant, want: Option<Instant>) -> Option<std::time::Duration> {
+         match (*self, want) {
+@@ -398,7 +398,7 @@ pub struct PluginEmbeds {
+     /// Embed tab that most recently received a click in this window (for IME without clobbering
+     /// `BrowserHost::focused_tab`).
+     pub focused_embed_tab: Option<u64>,
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     pub poll_wake: Cell<EmbedWake>,
+ }
+ 
+diff --git a/apps/desktop/src/plugin_host/native/embeds/mod.rs b/apps/desktop/src/plugin_host/native/embeds/mod.rs
+index 9c3d3431..6603be56 100644
+--- a/apps/desktop/src/plugin_host/native/embeds/mod.rs
++++ b/apps/desktop/src/plugin_host/native/embeds/mod.rs
+@@ -31,12 +31,12 @@ pub use web::*;
+ use std::cell::RefCell;
+ #[cfg(not(target_arch = "wasm32"))]
+ use std::rc::Rc;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ use std::time::Duration;
+ 
+ #[cfg(not(target_arch = "wasm32"))]
+ use opencode_plugin_runtime::js::{Data, HostCtx, JsError, JsResult};
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use rune::time::Instant;
+ #[cfg(not(target_arch = "wasm32"))]
+ use rune::Tx;
+@@ -45,9 +45,11 @@ use rune::Tx;
+ pub use machine::{
+     EMBEDS, EmbedDocMeta, EmbedEffect, EmbedEntry, EmbedEvent, EmbedPhase, EmbedTarget, HtmlInjection,
+ };
+-#[cfg(not(target_arch = "wasm32"))]
+-use machine::{PendingEmbedCdp, PendingEmbedCdpKind, validate_embed_url};
+-#[cfg(not(target_arch = "wasm32"))]
++use machine::validate_embed_url;
++#[cfg(desktop_host)]
++use machine::PendingEmbedCdp;
++#[cfg(any(desktop_host, target_os = "android"))]
++use machine::PendingEmbedCdpKind;
+ pub use bridge::take_messages;
+ #[cfg(not(target_arch = "wasm32"))]
+ pub use poll::{
+@@ -63,7 +65,7 @@ use super::vmx_of;
+ #[cfg(not(target_arch = "wasm32"))]
+ use crate::App;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ const EVAL_TIMEOUT: Duration = Duration::from_secs(10);
+ #[cfg(not(target_arch = "wasm32"))]
+ const UNAVAILABLE_MSG: &str = "Embedded web surfaces are not available on this build.";
+@@ -123,7 +125,7 @@ pub fn begin_surface_render() -> EmbedSurfaceGuard {
+     EmbedSurfaceGuard { prev: Some(prev) }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ pub(super) fn note_embed_drawn(tab_id: u64) {
+     RENDERING_EMBEDS.with(|slot| {
+         if let Some(buf) = &mut *slot.borrow_mut()
+@@ -156,6 +158,9 @@ fn caller_identity(ctx: &HostCtx<'_>) -> JsResult<(String, Option<u64>)> {
+ 
+ #[cfg(not(target_arch = "wasm32"))]
+ fn defer_to_owner(app: &App, f: impl FnOnce(&mut App, &mut Tx) + Send + 'static) {
++    #[cfg(target_os = "android")]
++    app.later(Box::new(f));
++    #[cfg(desktop_host)]
+     if let Some(parent) = crate::plugin_host::aux_windows::parent_app(app) {
+         parent.update(move |s: &mut App, tx: &mut Tx| f(s, tx));
+     } else {
+@@ -171,6 +176,7 @@ fn step_embed(app: &mut App, plugin: &str, id: &str, event: EmbedEvent, remove_a
+             return;
+         };
+         let eff = machine::step(&mut entry.phase, event);
++        #[cfg(any(desktop_host, target_os = "android"))]
+         if matches!(entry.phase, EmbedPhase::Loading { .. }) {
+             entry.synced_ready = false;
+         }
+@@ -199,9 +205,12 @@ pub fn apply_action(app: &mut App, plugin: &Rc<str>, action: EmbedAction, tx: &m
+                 entry.injected_css.insert(key.clone(), css.clone());
+                 matches!(entry.phase, EmbedPhase::Ready { .. }).then(|| entry.phase.tab_id()).flatten()
+             };
++            #[cfg(any(desktop_host, target_os = "android"))]
+             if let Some(tab_id) = ready_tab {
+                 bridge::dispatch_insert_css(app, tab_id, &key, &css);
+             }
++            #[cfg(not(any(desktop_host, target_os = "android")))]
++            let _ = ready_tab;
+         }
+         EmbedAction::RemoveCss { id, key } => {
+             let tab_id = {
+@@ -210,9 +219,12 @@ pub fn apply_action(app: &mut App, plugin: &Rc<str>, action: EmbedAction, tx: &m
+                 entry.injected_css.remove(&key);
+                 entry.phase.tab_id()
+             };
++            #[cfg(any(desktop_host, target_os = "android"))]
+             if let Some(tab_id) = tab_id {
+                 bridge::dispatch_remove_css(app, tab_id, &key);
+             }
++            #[cfg(not(any(desktop_host, target_os = "android")))]
++            let _ = tab_id;
+         }
+         EmbedAction::PostMessage { id, payload_json } => {
+             let ready_tab = {
+@@ -228,9 +240,12 @@ pub fn apply_action(app: &mut App, plugin: &Rc<str>, action: EmbedAction, tx: &m
+                     None
+                 }
+             };
++            #[cfg(any(desktop_host, target_os = "android"))]
+             if let Some(tab_id) = ready_tab {
+                 bridge::dispatch_post_message(app, tab_id, &payload_json);
+             }
++            #[cfg(not(any(desktop_host, target_os = "android")))]
++            let _ = ready_tab;
+         }
+         EmbedAction::Navigate { id, url } => {
+             let event = match validate_embed_url(&url) {
+@@ -246,7 +261,7 @@ pub fn apply_action(app: &mut App, plugin: &Rc<str>, action: EmbedAction, tx: &m
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn apply_tab_nav(app: &mut App, effect: EmbedEffect) {
+     match effect {
+         EmbedEffect::ReloadTab(id) => app.workspace_panes.browser.host.reload(id),
+@@ -263,20 +278,51 @@ pub(super) fn run_effects(app: &mut App, embed_id: &str, effects: Vec<EmbedEffec
+         match effect {
+             EmbedEffect::NavigateTab { tab_id, url } => {
+                 cancel_html_inject_for_tab(app, tab_id);
+-                if app.use_mock_browser() {
+-                    app.workspace_panes.browser.host.set_mock_page(tab_id, &url, "");
+-                    if let Some(entry) = app.kernel.slots.get_mut(&EMBEDS).entries.get_mut(embed_id)
+-                        && entry.phase.pending_html().is_some()
+-                    {
+-                        let _ = machine::step(&mut entry.phase, EmbedEvent::HtmlInjected);
+-                        changed = true;
++                #[cfg(desktop_host)]
++                {
++                    if app.use_mock_browser() {
++                        app.workspace_panes.browser.host.set_mock_page(tab_id, &url, "");
++                        if let Some(entry) = app.kernel.slots.get_mut(&EMBEDS).entries.get_mut(embed_id)
++                            && entry.phase.pending_html().is_some()
++                        {
++                            let _ = machine::step(&mut entry.phase, EmbedEvent::HtmlInjected);
++                            changed = true;
++                        }
++                    } else {
++                        app.workspace_panes.browser.host.navigate_with_policy(tab_id, &url, false);
+                     }
+-                } else {
+-                    app.workspace_panes.browser.host.navigate_with_policy(tab_id, &url, false);
+                 }
++                #[cfg(target_os = "android")]
++                {
++                    app.workspace_panes.browser.host.navigate(tab_id, &url);
++                    let _ = embed_id;
++                }
++                #[cfg(not(any(desktop_host, target_os = "android")))]
++                let _ = (embed_id, tab_id, url);
++            }
++            EmbedEffect::ReloadTab(tab_id) => {
++                #[cfg(desktop_host)]
++                app.workspace_panes.browser.host.reload(tab_id);
++                #[cfg(target_os = "android")]
++                app.workspace_panes.browser.host.history_action(tab_id, "reload");
++                #[cfg(not(any(desktop_host, target_os = "android")))]
++                let _ = tab_id;
++            }
++            EmbedEffect::BackTab(tab_id) => {
++                #[cfg(desktop_host)]
++                app.workspace_panes.browser.host.back(tab_id);
++                #[cfg(target_os = "android")]
++                app.workspace_panes.browser.host.history_action(tab_id, "back");
++                #[cfg(not(any(desktop_host, target_os = "android")))]
++                let _ = tab_id;
+             }
+-            eff @ (EmbedEffect::ReloadTab(_) | EmbedEffect::BackTab(_) | EmbedEffect::ForwardTab(_)) => {
+-                apply_tab_nav(app, eff);
++            EmbedEffect::ForwardTab(tab_id) => {
++                #[cfg(desktop_host)]
++                app.workspace_panes.browser.host.forward(tab_id);
++                #[cfg(target_os = "android")]
++                app.workspace_panes.browser.host.history_action(tab_id, "forward");
++                #[cfg(not(any(desktop_host, target_os = "android")))]
++                let _ = tab_id;
+             }
+             EmbedEffect::CloseTab(tab_id) => {
+                 cancel_pending_for_tab(app, tab_id, "Embed closed");
+@@ -289,10 +335,17 @@ pub(super) fn run_effects(app: &mut App, embed_id: &str, effects: Vec<EmbedEffec
+                     ids.retain(|&x| x != tab_id);
+                     !ids.is_empty()
+                 });
++                #[cfg(desktop_host)]
++                {
++                    if app.workspace_panes.browser.host.tab(tab_id).is_some() {
++                        app.workspace_panes.browser.host.close_tab(tab_id);
++                    }
++                    app.sync_visible_browser_tabs();
++                }
++                #[cfg(target_os = "android")]
+                 if app.workspace_panes.browser.host.tab(tab_id).is_some() {
+                     app.workspace_panes.browser.host.close_tab(tab_id);
+                 }
+-                app.sync_visible_browser_tabs();
+             }
+             EmbedEffect::EmitChanged => changed = true,
+         }
+@@ -303,7 +356,7 @@ pub(super) fn run_effects(app: &mut App, embed_id: &str, effects: Vec<EmbedEffec
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(super) fn dispatch_html_injection(app: &mut App, embed_id: &str, tab_id: u64, html: &str) -> bool {
+     if !app.workspace_panes.browser.host.has_live_sidecar() {
+         return false;
+@@ -370,7 +423,10 @@ pub(super) fn cancel_pending_for_tab(app: &mut App, tab_id: u64, reason: &str) {
+             }
+         }
+     }
++    #[cfg(desktop_host)]
+     if cancelled_capture {
+         app.sync_visible_browser_tabs();
+     }
++    #[cfg(not(desktop_host))]
++    let _ = cancelled_capture;
+ }
+diff --git a/apps/desktop/src/plugin_host/native/embeds/poll.rs b/apps/desktop/src/plugin_host/native/embeds/poll.rs
+index d248c7de..dd32c895 100644
+--- a/apps/desktop/src/plugin_host/native/embeds/poll.rs
++++ b/apps/desktop/src/plugin_host/native/embeds/poll.rs
+@@ -1,19 +1,21 @@
+ //! Per-frame polling, mounted visibility tracking, engine-close handling, IME, and lifecycle
+ //! cleanup for plugin-owned embedded web surfaces.
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use opencode_plugin_runtime::js::json_to_data;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ use rune::time::Instant;
+ use rune::Tx;
+ use rune_psychoscript::Data;
+ 
+ use super::machine::{self, EMBEDS, EmbedPhase, PendingEmbedCdpKind};
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ use super::machine::{EmbedEvent, EngineSyncPayload};
+ use super::cancel_pending_for_tab;
+-#[cfg(not(target_arch = "wasm32"))]
+-use super::{dispatch_html_injection, run_effects};
++#[cfg(desktop_host)]
++use super::dispatch_html_injection;
++#[cfg(any(desktop_host, target_os = "android"))]
++use super::run_effects;
+ use crate::App;
+ 
+ /// Whether `tab_id` is a plugin-owned embed tab (strictly hidden from the `Browser` service).
+@@ -25,16 +27,16 @@ pub fn is_embed_tab(app: &App, tab_id: u64) -> bool {
+ /// Embed tab IDs currently mounted in a visible surface (panel, dialog, popover, slot, or open
+ /// auxiliary window) plus embeds currently loading their initial document.
+ pub fn active_mounted_tab_ids(app: &App) -> Vec<u64> {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     let mut out = crate::surfaces::files::pdf::active_visible_tab_ids(app);
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     let mut out = Vec::new();
+     let embeds = app.kernel.slots.get(&EMBEDS);
+     if embeds.entries.is_empty() {
+         return out;
+     }
+     let parent_visible = !app.window.hidden
+-        && { #[cfg(not(target_arch = "wasm32"))] { !app.workspace_panes.browser.visibility.window.is_hidden() } #[cfg(target_arch = "wasm32")] { true } };
++        && { #[cfg(desktop_host)] { !app.workspace_panes.browser.visibility.window.is_hidden() } #[cfg(not(desktop_host))] { true } };
+     for entry in embeds.entries.values() {
+         if let EmbedPhase::Loading { tab_id, .. } = &entry.phase
+             && !out.contains(tab_id)
+@@ -138,7 +140,7 @@ pub fn reap_plugin(app: &mut App, plugin_id: &str, keep_vm: Option<u64>) {
+             if embeds.focused_embed_tab == Some(tid) {
+                 embeds.focused_embed_tab = None;
+             }
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(any(desktop_host, target_os = "android"))]
+             if app.workspace_panes.browser.host.tab(tid).is_some() {
+                 app.workspace_panes.browser.host.close_tab(tid);
+             }
+@@ -150,7 +152,7 @@ pub fn reap_plugin(app: &mut App, plugin_id: &str, keep_vm: Option<u64>) {
+         .surface_embeds
+         .borrow_mut()
+         .retain(|(p, _), _| &**p != plugin_id);
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     app.sync_visible_browser_tabs();
+     crate::plugin_host::bump_scope(crate::plugin_host::SurfaceScope::Panels);
+ }
+@@ -160,7 +162,7 @@ pub fn close_all(app: &mut App) {
+     crate::surfaces::files::pdf::close_all(app);
+     let tabs: Vec<u64> = app.kernel.slots.get(&EMBEDS).tab_to_embed.keys().copied().collect();
+     for _tid in tabs {
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(any(desktop_host, target_os = "android"))]
+         if app.workspace_panes.browser.host.tab(_tid).is_some() {
+             app.workspace_panes.browser.host.close_tab(_tid);
+         }
+@@ -186,12 +188,12 @@ pub fn close_all(app: &mut App) {
+ 
+ /// IME routing for a focused embed surface in the main window.
+ pub fn on_ime(app: &mut App, ime: &rune::Ime) -> bool {
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     {
+         let _ = (app, ime);
+         false
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         if app.composer.focused || crate::plugin_host::field_focused(app) {
+             return false;
+@@ -209,14 +211,117 @@ pub fn on_ime(app: &mut App, ime: &rune::Ime) -> bool {
+     }
+ }
+ 
+-/// Polls live embed tab state, inline HTML injection, and pending `EvalAsync` CDP replies.
++/// Polls live embed tab state, inline HTML injection, and pending `EvalAsync` CDP/RPC replies.
+ pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(any(desktop_host, target_os = "android")))]
+     {
+         let _ = (app, tx);
+         false
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(target_os = "android")]
++    {
++        if app.kernel.slots.untracked(&EMBEDS).entries.is_empty() {
++            return false;
++        }
++        let mut changed = false;
++        let now = Instant::now();
++        let mut to_inject: Vec<(String, u64, String)> = Vec::new();
++        let mut snapshots: Vec<(String, EmbedEvent)> = Vec::new();
++        {
++            let embeds = app.kernel.slots.get(&EMBEDS);
++            let host = &app.workspace_panes.browser.host;
++            for (id, entry) in &embeds.entries {
++                let Some(tid) = entry.phase.tab_id() else { continue };
++                let Some(tab) = host.tab(tid) else { continue };
++                let err = tab.load_error.as_deref();
++                if tab.remote_id.is_some()
++                    && !tab.loading
++                    && tab.url.eq_ignore_ascii_case("about:blank")
++                    && let Some((t, html)) = entry.phase.pending_html()
++                {
++                    to_inject.push((id.clone(), t, html.to_owned()));
++                }
++                if !entry.phase.matches_engine(&tab.url, &tab.title, tab.loading, tab.can_go_back, tab.can_go_forward, err) {
++                    snapshots.push((
++                        id.clone(),
++                        EmbedEvent::EngineSync(Box::new(EngineSyncPayload {
++                            url: tab.url.clone(),
++                            title: tab.title.clone(),
++                            loading: tab.loading,
++                            can_go_back: tab.can_go_back,
++                            can_go_forward: tab.can_go_forward,
++                            error: err.map(str::to_owned),
++                        })),
++                    ));
++                }
++            }
++        }
++        for (id, ev) in snapshots {
++            let effects = match app.kernel.slots.get_mut(&EMBEDS).entries.get_mut(&id) {
++                Some(entry) => {
++                    let prev_url = entry.phase.url().to_owned();
++                    let eff = machine::step(&mut entry.phase, ev);
++                    if matches!(entry.phase, EmbedPhase::Loading { .. }) || entry.phase.url() != prev_url {
++                        entry.synced_ready = false;
++                    }
++                    eff
++                }
++                None => Vec::new(),
++            };
++            if !effects.is_empty() {
++                changed = true;
++                run_effects(app, &id, effects, tx);
++            }
++        }
++        for (id, tid, html) in to_inject {
++            if let Ok(encoded) = serde_json::to_string(&html) {
++                if let Some(entry) = app.kernel.slots.get_mut(&EMBEDS).entries.get_mut(&id) {
++                    let _ = machine::step(&mut entry.phase, EmbedEvent::HtmlInjectionDispatched);
++                }
++                let eid = id.clone();
++                let expr = format!("document.open();document.write({encoded});document.close();true");
++                let _ = app.workspace_panes.browser.host.eval(
++                    tid,
++                    expr,
++                    true,
++                    Some(Box::new(move |s: &mut App, res, _| {
++                        let ev = match res {
++                            Ok(_) => EmbedEvent::HtmlInjected,
++                            Err(err) => EmbedEvent::HtmlInjectFailed(err),
++                        };
++                        if let Some(entry) = s.kernel.slots.get_mut(&EMBEDS).entries.get_mut(&eid) {
++                            let _ = machine::step(&mut entry.phase, ev);
++                            entry.synced_ready = false;
++                        }
++                        crate::plugin_host::bump();
++                    })),
++                );
++                changed = true;
++            }
++        }
++        let unsynced: Vec<String> = app
++            .kernel
++            .slots
++            .get(&EMBEDS)
++            .entries
++            .iter()
++            .filter(|(_, e)| matches!(e.phase, EmbedPhase::Ready { .. }) && !e.synced_ready)
++            .map(|(id, _)| id.clone())
++            .collect();
++        for id in unsynced {
++            super::bridge::sync_ready_embed(app, &id);
++        }
++        if let Some(delay) = super::bridge::poll_message_bridges_android(app, now)
++            .map(|at| at.saturating_duration_since(now).max(std::time::Duration::from_millis(50)))
++        {
++            tx.wake_after(delay);
++        }
++        if changed {
++            crate::plugin_host::bump();
++        }
++        changed
++    }
++    #[cfg(desktop_host)]
+     {
+         let embeds = app.kernel.slots.untracked(&EMBEDS);
+         if embeds.entries.is_empty() && embeds.pending_cdp.is_empty() {
+@@ -369,7 +474,7 @@ pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn extract_eval_error(reply: &Result<serde_json::Value, serde_json::Value>) -> Option<String> {
+     match reply {
+         Err(e) => Some(e["message"].as_str().map(str::to_owned).unwrap_or_else(|| e.to_string())),
+@@ -384,7 +489,7 @@ fn extract_eval_error(reply: &Result<serde_json::Value, serde_json::Value>) -> O
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn decode_eval_reply(reply: Result<serde_json::Value, serde_json::Value>) -> Result<Data, String> {
+     if let Some(err) = extract_eval_error(&reply) {
+         return Err(err);
+@@ -397,7 +502,7 @@ fn decode_eval_reply(reply: Result<serde_json::Value, serde_json::Value>) -> Res
+ 
+ /// Version hash for `Dep::EmbedEngine` (engine availability/status only, decoupled from user tabs).
+ pub fn engine_version(app: &App) -> u64 {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         use std::hash::{Hash, Hasher};
+         let mut h = std::hash::DefaultHasher::new();
+@@ -405,7 +510,16 @@ pub fn engine_version(app: &App) -> u64 {
+         super::super::browser::hash_engine_status(&app.workspace_panes.browser.host.status(), &mut h);
+         h.finish()
+     }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(target_os = "android")]
++    {
++        use std::hash::{Hash, Hasher};
++        let mut h = std::hash::DefaultHasher::new();
++        app.live().hash(&mut h);
++        let active_key = crate::servers::runtime::active(app).as_str();
++        app.workspace_panes.browser.host.has_missing_plugin_server(active_key).hash(&mut h);
++        h.finish()
++    }
++    #[cfg(not(any(desktop_host, target_os = "android")))]
+     {
+         let _ = app;
+         0
+@@ -418,7 +532,7 @@ pub fn version(app: &App, plugin: &str, id: &str) -> u64 {
+         return 0;
+     };
+     let base = entry.phase.version_hash();
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if let Some(tab_id) = entry.phase.tab_id() {
+         use std::hash::{Hash, Hasher};
+         let mut h = std::hash::DefaultHasher::new();
+@@ -427,6 +541,14 @@ pub fn version(app: &App, plugin: &str, id: &str) -> u64 {
+         (base, host.surface_ime_stamp(&key, tab_id)).hash(&mut h);
+         return h.finish();
+     }
++    #[cfg(target_os = "android")]
++    if entry.phase.tab_id().is_some() {
++        use std::hash::{Hash, Hasher};
++        let mut h = std::hash::DefaultHasher::new();
++        let host = &rune::Tracked::untracked(&app.workspace_panes.browser).host;
++        (base, host.generation()).hash(&mut h);
++        return h.finish();
++    }
+     base
+ }
+ 
+diff --git a/apps/desktop/src/plugin_host/native/embeds/service.rs b/apps/desktop/src/plugin_host/native/embeds/service.rs
+index 6c235ed0..18089a98 100644
+--- a/apps/desktop/src/plugin_host/native/embeds/service.rs
++++ b/apps/desktop/src/plugin_host/native/embeds/service.rs
+@@ -3,22 +3,28 @@
+ use std::rc::Rc;
+ 
+ use opencode_plugin_runtime::bindings::{Encoded, TypedCompleter, services::embeds as binding};
++#[cfg(target_os = "android")]
++use opencode_plugin_runtime::js::json_to_data;
+ use opencode_plugin_runtime::js::{
+     Completer, Data, HostCtx, JsResult, Key, Val, async_method, val_to_data,
+ };
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use rune::{Tx, time::Instant};
++#[cfg(target_os = "android")]
++use rune::Tx;
+ 
+ use super::create::create_async;
+ use super::{EMBEDS, EmbedAction, EmbedPhase, bridge, caller_identity};
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use super::{
+     EVAL_TIMEOUT, defer_to_owner,
+     machine::{PendingEmbedCdp, PendingEmbedCdpKind},
+ };
+-#[cfg(target_arch = "wasm32")]
++#[cfg(target_os = "android")]
++use super::defer_to_owner;
++#[cfg(not(any(desktop_host, target_os = "android")))]
+ use super::UNAVAILABLE_MSG;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ use crate::App;
+ use crate::plugin_host::cx::{self, Dep, Request};
+ use crate::plugin_host::services::{lazy_signals, spec_half, with_app};
+@@ -36,11 +42,18 @@ impl EmbedsServiceHost {
+ impl binding::Service for EmbedsServiceHost {
+     fn available(&self, _ctx: &mut HostCtx<'_>) -> JsResult<bool> {
+         cx::read(Dep::EmbedEngine);
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         {
+             with_app("Embeds.Available", |app| Ok(!app.browser_unsupported()))
+         }
+-        #[cfg(target_arch = "wasm32")]
++        #[cfg(target_os = "android")]
++        {
++            with_app("Embeds.Available", |app| {
++                let active_key = crate::servers::runtime::active(app).as_str();
++                Ok(app.live() && !app.workspace_panes.browser.host.has_missing_plugin_server(active_key))
++            })
++        }
++        #[cfg(not(any(desktop_host, target_os = "android")))]
+         {
+             Ok(false)
+         }
+@@ -163,13 +176,53 @@ pub fn build(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, obj: Val) -> JsResult<()> {
+ 
+ fn eval_async(ctx: &mut HostCtx<'_>, embed_id: String, js: String, done: Completer) -> JsResult<()> {
+     let (plugin_id, _) = caller_identity(ctx)?;
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(any(desktop_host, target_os = "android")))]
+     {
+         let _ = (embed_id, js, plugin_id);
+         done.reject(UNAVAILABLE_MSG);
+         Ok(())
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(target_os = "android")]
++    {
++        with_app("Embeds.EvalAsync", |app| {
++            defer_to_owner(app, move |s: &mut App, _: &mut Tx| {
++                let tab_id = match s.kernel.slots.get(&EMBEDS).get_owned(&plugin_id, &embed_id) {
++                    Some(entry) => match entry.phase.tab_id() {
++                        Some(tid) => tid,
++                        None => {
++                            return done.reject(format!(
++                                "Embed {embed_id} is not backed by an active web surface ({}).",
++                                entry.phase.status()
++                            ));
++                        }
++                    },
++                    None => {
++                        return done.reject(format!("Embed {embed_id} was not found or belongs to another plugin."));
++                    }
++                };
++                let slot = std::sync::Arc::new(std::sync::Mutex::new(Some(done)));
++                let slot_cb = slot.clone();
++                if let Err(err) = s.workspace_panes.browser.host.eval(
++                    tab_id,
++                    js,
++                    false,
++                    Some(Box::new(move |_, res, _| {
++                        if let Some(d) = slot_cb.lock().ok().and_then(|mut g| g.take()) {
++                            match res {
++                                Ok(v) => d.complete(json_to_data(&v)),
++                                Err(e) => d.reject(e),
++                            }
++                        }
++                    })),
++                ) && let Some(d) = slot.lock().ok().and_then(|mut g| g.take())
++                {
++                    d.reject(err);
++                }
++            });
++            Ok(())
++        })
++    }
++    #[cfg(desktop_host)]
+     with_app("Embeds.EvalAsync", |app| {
+         defer_to_owner(app, move |s: &mut App, _: &mut Tx| {
+             let tab_id = match s.kernel.slots.get(&EMBEDS).get_owned(&plugin_id, &embed_id) {
+diff --git a/apps/desktop/src/plugin_host/native/embeds/view.rs b/apps/desktop/src/plugin_host/native/embeds/view.rs
+index 904e51ff..9d7d8804 100644
+--- a/apps/desktop/src/plugin_host/native/embeds/view.rs
++++ b/apps/desktop/src/plugin_host/native/embeds/view.rs
+@@ -1,14 +1,14 @@
+ //! `ui.embed` host node rendering: live isolated browser surface (main window or auxiliary
+ //! window forwarding) with clean fallback status frame on unsupported / `wasm32` / error states.
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use rune::el;
+ use rune::{Align, El, col, icon, text};
+ use rune_psychoscript::NodeArgs;
+ use rune_theme_opencode::icons as ic;
+ 
+ use super::{EMBEDS, EmbedPhase, UNAVAILABLE_MSG};
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use crate::App;
+ use crate::palette::Pal;
+ use crate::plugin_host::cx::{self, Dep};
+@@ -39,7 +39,7 @@ pub fn view(a: &mut NodeArgs) -> Result<El, String> {
+             .or_else(|| (!entry.phase.title().is_empty()).then_some(entry.phase.title()))
+             .or_else(|| (!entry.phase.url().is_empty()).then_some(entry.phase.url()))
+             .unwrap_or("Web Embed");
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         {
+             let engine_status = app.workspace_panes.browser.host.status();
+             use browser_pane::EngineStatus as Es;
+@@ -106,6 +106,28 @@ pub fn view(a: &mut NodeArgs) -> Result<El, String> {
+                 return Ok(fallback_frame(&pal, &embed_id, heading, detail, radius, bg));
+             }
+         }
++        #[cfg(target_os = "android")]
++        {
++            if let Some(tab_id) = entry.phase.tab_id()
++                && !matches!(entry.phase, EmbedPhase::Error { .. })
++                && let Some(surface) = crate::surfaces::browser::remote::surface_view(app, &pal, tab_id)
++            {
++                super::note_embed_drawn(tab_id);
++                let mut frame = col()
++                    .key(format!("plugin-embed-wrap-{embed_id}"))
++                    .grow(1.0)
++                    .min_h(0.0)
++                    .w_full()
++                    .fill(bg);
++                if let Some(lbl) = label {
++                    frame = frame.label(lbl);
++                }
++                if radius > 0.0 {
++                    frame = frame.radius(radius).clip_rounded(radius);
++                }
++                return Ok(frame.child(surface));
++            }
++        }
+         let detail = entry.phase.error().unwrap_or(match entry.phase {
+             EmbedPhase::Unavailable { .. } => UNAVAILABLE_MSG,
+             EmbedPhase::Closed => "Embed closed.",
+@@ -118,7 +140,7 @@ pub fn view(a: &mut NodeArgs) -> Result<El, String> {
+ }
+ 
+ /// Runs `f` on the parent window's browser host (aux windows forward every embed input there).
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn on_parent(parent: &rune::AppHandle<App>, f: impl FnOnce(&mut browser_pane::BrowserHost) + Send + 'static) {
+     parent.update_if(move |parent_app: &mut App, _| {
+         f(&mut parent_app.workspace_panes.browser.host);
+@@ -128,7 +150,7 @@ fn on_parent(parent: &rune::AppHandle<App>, f: impl FnOnce(&mut browser_pane::Br
+ 
+ /// Renders an embedded `NativeSurface` inside a plugin auxiliary window, forwarding layout,
+ /// pointer, right-click, wheel, keyboard, clipboard paste, and IME focus back to the parent.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn aux_embed_surface(app: &App, embed_id: &str, tab_id: u64, parent: rune::AppHandle<App>) -> El {
+     let Some(tab) = app.workspace_panes.browser.host.tab(tab_id) else {
+         return el().key(["plugin-embed-aux-", embed_id].concat());
+diff --git a/apps/desktop/src/plugin_host/native/files.rs b/apps/desktop/src/plugin_host/native/files.rs
+index 51c0b7d1..2223787e 100644
+--- a/apps/desktop/src/plugin_host/native/files.rs
++++ b/apps/desktop/src/plugin_host/native/files.rs
+@@ -54,11 +54,11 @@ pub fn on_open_picker(app: &mut App, sid: &str, background: bool) {
+ }
+ 
+ fn capture_tool_scope(ctx: &HostCtx<'_>) -> (Option<Option<String>>, Vec<String>) {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         super::super::commands::current_tool_scope(ctx)
+     }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     {
+         let _ = ctx;
+         (None, Vec::new())
+@@ -76,7 +76,7 @@ fn resolve_confined_session_path(
+     let Some(path) = crate::tool_open::relative(raw_path, &dir) else {
+         return Err(JsError::runtime(format!("{what}: path '{raw_path}' is outside the session folder")));
+     };
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if app.can_reveal_outside() && app.live() && !dir.is_empty() {
+         let abs = opencode_kit::path::absolute(&dir, &path);
+         if browser_policy::verify_within_root(&abs, &dir, false).is_none() {
+@@ -107,7 +107,7 @@ pub(crate) fn open_file_spec(
+     });
+     let preview = o.preview == Some(true);
+     with_app("Workspace.OpenFile", |app| {
+-        #[cfg_attr(target_arch = "wasm32", allow(unused_variables))]
++        #[cfg_attr(not(desktop_host), allow(unused_variables))]
+         let (dir, path) = resolve_confined_session_path(app, "Workspace.OpenFile", &sid, &path, &tool_sid)?;
+         let is_builtin = caller.as_deref().is_some_and(|id| rune::Tracked::untracked(&app.plugins).is_builtin_plugin(id));
+         let in_tool = tool_sid.is_some() || (!is_builtin && !in_flight.is_empty());
+@@ -116,7 +116,7 @@ pub(crate) fn open_file_spec(
+         // marked `agent_driven` (`notes/review-rd281.md` PR 2 2nd read #2). When the session
+         // folder is too broad for browser previews (e.g. `$HOME`), non-hidden HTML files fall
+         // back to the Files source viewer instead of falsely claiming the file is hidden/secret.
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         if is_builtin && in_tool && lines.is_none() && app.opens_as_page(&path) {
+             let win_rules = browser_policy::preview::root_is_windows(&dir);
+             if browser_policy::preview::is_hidden_or_secret_path(&path, win_rules) {
+diff --git a/apps/desktop/src/plugin_host/native/open_in.rs b/apps/desktop/src/plugin_host/native/open_in.rs
+index 37e35a86..665a9ad5 100644
+--- a/apps/desktop/src/plugin_host/native/open_in.rs
++++ b/apps/desktop/src/plugin_host/native/open_in.rs
+@@ -5,17 +5,17 @@
+ use rune::El;
+ use rune_psychoscript::NodeArgs;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use super::p;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use crate::plugin_host::icons::intern;
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ pub fn view(_a: &mut NodeArgs) -> Result<El, String> {
+     Ok(rune::el())
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn view(a: &mut NodeArgs) -> Result<El, String> {
+     let key = intern(a.string("key").unwrap_or("open-in"));
+     let path = a.string("path").unwrap_or_default().to_owned();
+diff --git a/apps/desktop/src/plugin_host/native/tree.rs b/apps/desktop/src/plugin_host/native/tree.rs
+index 2667886a..cc851bc2 100644
+--- a/apps/desktop/src/plugin_host/native/tree.rs
++++ b/apps/desktop/src/plugin_host/native/tree.rs
+@@ -276,7 +276,7 @@ fn workspace(app: &App, p: &Pal, a: &NodeArgs, sid: &str, kinds: Rc<HashMap<Stri
+         // Probe installed external apps off-thread as soon as the tree mounts, matching
+         // Desktop's `PierreFileTree` (`pierre-tree.tsx:162` -> `open-in-app.tsx:86-89`), so
+         // the first right-click already lists VS Code, PowerShell, etc.
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         if app.can_open_in() {
+             let _ = app.kernel.slots.get(&crate::open_in::OPEN_IN).options();
+         }
+@@ -341,7 +341,7 @@ fn picked(row: El, pick: &Option<Press>, path: &str) -> El {
+ }
+ 
+ fn change_tree(app: &App, p: &Pal, sid: &str, kinds: Rc<HashMap<String, String>>, selected: Option<String>, pick: Option<Press>) -> El {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if app.can_open_in() {
+         let _ = app.kernel.slots.get(&crate::open_in::OPEN_IN).options();
+     }
+diff --git a/apps/desktop/src/plugin_host/runtime/app_half.rs b/apps/desktop/src/plugin_host/runtime/app_half.rs
+index 9d1ec800..4ee328f0 100644
+--- a/apps/desktop/src/plugin_host/runtime/app_half.rs
++++ b/apps/desktop/src/plugin_host/runtime/app_half.rs
+@@ -7,7 +7,7 @@ use std::cell::{Cell, RefCell};
+ use std::rc::Rc;
+ use std::sync::{Arc, OnceLock};
+ use std::sync::atomic::{AtomicU64, Ordering};
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use std::time::Duration;
+ 
+ use opencode_plugin_spec::{DisposeReason, Manifest};
+@@ -91,7 +91,7 @@ fn bump_wake_seq() {
+ }
+ 
+ /// Explicit shutdown state machine for the process-wide app halves.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+ enum AppQuitPhase {
+     #[default]
+@@ -100,14 +100,14 @@ enum AppQuitPhase {
+     Disposed,
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ #[derive(Clone, Copy, Debug)]
+ enum AppQuitEvent {
+     BeforeQuit,
+     FinishQuit,
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+ enum AppQuitEffect {
+     None,
+@@ -116,7 +116,7 @@ enum AppQuitEffect {
+     Dispose,
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ impl AppQuitPhase {
+     fn step(self, event: AppQuitEvent) -> (Self, AppQuitEffect) {
+         match (self, event) {
+@@ -150,7 +150,7 @@ thread_local! {
+     /// Hash of all app halves' menubar items after the last refresh.
+     static MENUBAR_SIG: Cell<u64> = const { Cell::new(0) };
+     /// Process-wide shutdown phase so `App.BeforeQuit` and `ctx.Disposing("quit")` fire once.
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     static QUIT_PHASE: Cell<AppQuitPhase> = const { Cell::new(AppQuitPhase::Running) };
+     /// What the menu bar was last built from (`MenubarEpoch`).
+     static MENUBAR_EPOCH: Cell<Option<MenubarEpoch>> = const { Cell::new(None) };
+@@ -182,7 +182,7 @@ pub fn ensure(
+     options: Arc<serde_json::Value>,
+     provenance: Option<String>,
+ ) {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if QUIT_PHASE.get() != AppQuitPhase::Running {
+         return;
+     }
+@@ -309,7 +309,7 @@ pub fn stop(id: &str) {
+ 
+ /// Fires `App.BeforeQuit` once across all running app halves during shutdown, giving plugins a
+ /// bounded synchronous cleanup window and flushing any detached child process spawns.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn before_quit(app: Option<&App>) {
+     let (next, effect) = QUIT_PHASE.get().step(AppQuitEvent::BeforeQuit);
+     QUIT_PHASE.set(next);
+@@ -321,7 +321,7 @@ pub fn before_quit(app: Option<&App>) {
+ /// Completes process-wide plugin shutdown: ensures `App.BeforeQuit` ran, fires
+ /// `ctx.Disposing("quit")` on every app half, reaps non-detached resources, flushes detached
+ /// spawns, and removes per-plugin temp directories.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn finish_quit(app: Option<&App>) {
+     let (next, effect) = QUIT_PHASE.get().step(AppQuitEvent::FinishQuit);
+     QUIT_PHASE.set(next);
+@@ -336,7 +336,7 @@ pub fn finish_quit(app: Option<&App>) {
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn run_before_quit(app: Option<&App>) {
+     HALVES.with_borrow(|halves| {
+         let mut any = false;
+@@ -362,11 +362,11 @@ fn run_before_quit(app: Option<&App>) {
+             }
+         }
+     });
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     opencode_plugin_runtime::process::flush_detached(Duration::from_millis(500));
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn run_dispose_all(app: Option<&App>) {
+     let halves = HALVES.with_borrow_mut(std::mem::take);
+     if !halves.is_empty() {
+@@ -457,7 +457,7 @@ pub(super) fn probe_idle(
+         };
+         let mut clean = menubar_clean
+             && APP_HALF_WAKE_SEQ.load(Ordering::Acquire) == LAST_POLLED_WAKE_SEQ.get();
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         {
+             clean &= !services::askpass::has_listeners();
+         }
+@@ -470,9 +470,9 @@ pub(super) fn probe_idle(
+                 clean &= app_now + 1e-6 < t;
+             }
+             if clean {
+-                #[cfg(not(target_arch = "wasm32"))]
++                #[cfg(desktop_host)]
+                 let procs_clean = !a.half.procs.has_pending();
+-                #[cfg(target_arch = "wasm32")]
++                #[cfg(not(desktop_host))]
+                 let procs_clean = true;
+                 clean = a.updater_rev.get() == updater_rev
+                     && a.half.host_window_closed_seq.get() == cur_closed_seq
+@@ -496,7 +496,7 @@ pub fn poll(app: &App, window_now: f64, tx: &mut Tx) -> bool {
+     }
+     POLLED.set(app_now);
+     let updater_rev = crate::updater::revision_untracked(app);
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     let any_askpass = services::askpass::has_listeners();
+     let cur_closed_seq = services::app_meta::host_window_closed_seq();
+     let cur_removed_seq = services::app_meta::workspace_removed_seq();
+@@ -504,13 +504,13 @@ pub fn poll(app: &App, window_now: f64, tx: &mut Tx) -> bool {
+         halves.iter().fold(false, |changed, a| {
+             let before = a.half.epoch.get();
+             let vm = a.script.vm_id().unwrap_or(0);
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             let mut fired = if a.half.procs.has_pending() {
+                 services::process::drain(&a.half, vm)
+             } else {
+                 Vec::new()
+             };
+-            #[cfg(target_arch = "wasm32")]
++            #[cfg(not(desktop_host))]
+             let mut fired = Vec::new();
+             let watch_more = if a.half.watchers.has_pending() {
+                 let (watches, more) = services::workspace::drain(&a.half, vm);
+@@ -519,7 +519,7 @@ pub fn poll(app: &App, window_now: f64, tx: &mut Tx) -> bool {
+             } else {
+                 false
+             };
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             if any_askpass {
+                 for (name, args) in services::askpass::drain(&a.half, vm) {
+                     if let Some(sig) = a.half.signal(vm, &name) {
+@@ -527,7 +527,7 @@ pub fn poll(app: &App, window_now: f64, tx: &mut Tx) -> bool {
+                     }
+                 }
+             }
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             if a.updater_rev.get() != updater_rev {
+                 a.updater_rev.set(updater_rev);
+                 if let Some(sig) = a.half.signal(vm, "Updater.StateChanged") {
+diff --git a/apps/desktop/src/plugin_host/runtime/boot.rs b/apps/desktop/src/plugin_host/runtime/boot.rs
+index 5dee2daf..8778dc13 100644
+--- a/apps/desktop/src/plugin_host/runtime/boot.rs
++++ b/apps/desktop/src/plugin_host/runtime/boot.rs
+@@ -72,7 +72,7 @@ pub fn setup(app: &mut App, waker: Waker) {
+     let known = ensure_records_known(app);
+     // Plugins resolve commands via the host resolver (`OnceLock` fn pointer, zero threads or
+     // syscalls); the process supervisor queue initializes lazily on the first `Process:Spawn`.
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     services::process::init_resolver();
+     servers::read_own_version(app);
+     // The built-ins this launch's first screen shows start now, the rest after its first frame
+@@ -216,7 +216,7 @@ fn start_later(app: &mut App) {
+         // Stage B is in: what the record couldn't say about overrides and trust, it does now.
+         refresh_records(app);
+         settle_later(app);
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         crate::surfaces::browser::rpc::on_browser_plugin_changed(app);
+         first_screen::start_dormant_app_halves(app);
+         if first_screen::debug_bar_shown() {
+@@ -246,7 +246,7 @@ fn start_later(app: &mut App) {
+         }
+         #[cfg(target_arch = "wasm32")]
+         schedule_page_later(app, page_later::PAGE_LATER_AFTER);
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         start_one_later(app, tx);
+     });
+ }
+@@ -417,7 +417,7 @@ fn start_one_later(app: &mut App, tx: &mut Tx, token: u64) {
+ }
+ 
+ /// Starts the next built-in the first screen didn't show, and queues the one after for the next turn.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn start_one_later(app: &mut App, tx: &mut Tx) {
+     if app.plugins.boot.later().is_empty() {
+         return;
+@@ -453,7 +453,7 @@ fn spawn_read_folders(app: &mut App) {
+ 
+ /// Explicit per-slot compilation state for [`adopt_pipelined`], avoiding nested `Option`s and
+ /// ensuring every slot terminates in either `Ready` or `Failed` so the UI thread can never hang.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ enum CompileSlot {
+     Pending,
+     Failed,
+@@ -462,10 +462,10 @@ enum CompileSlot {
+ 
+ /// Stack size for scoped plugin-compiler workers, matching the main thread's 8 MiB stack
+ /// (`apps/desktop/build.rs`) so deeply nested ASTs never overflow the Windows 1 MiB thread default.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ const COMPILE_WORKER_STACK_BYTES: usize = 8 * 1024 * 1024;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn fail_slot(slot: &(std::sync::Mutex<CompileSlot>, std::sync::Condvar)) {
+     let mut guard = slot.0.lock().unwrap_or_else(|e| e.into_inner());
+     if matches!(*guard, CompileSlot::Pending) {
+@@ -475,7 +475,7 @@ fn fail_slot(slot: &(std::sync::Mutex<CompileSlot>, std::sync::Condvar)) {
+     slot.1.notify_all();
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn fail_remaining_slots(ready: &[(std::sync::Mutex<CompileSlot>, std::sync::Condvar)]) {
+     for slot in ready.iter().skip(1) {
+         fail_slot(slot);
+@@ -490,7 +490,7 @@ fn fail_remaining_slots(ready: &[(std::sync::Mutex<CompileSlot>, std::sync::Cond
+ /// - The main thread compiles `jobs[0]` immediately, then boots VMs in `found` order as each
+ ///   slot's `Compiled` bundle becomes ready — overlapping compilation with VM startup and
+ ///   sharing each plugin's `Compiled` bundle across both app and window halves.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn adopt_pipelined(app: &mut App, found: Vec<sources::Found>) {
+     use std::collections::HashSet;
+     use std::panic::{AssertUnwindSafe, catch_unwind};
+@@ -642,7 +642,7 @@ fn adopt_pipelined(app: &mut App, found: Vec<sources::Found>) {
+ /// may run. One from `--plugin-dir` or an override with a built-in's id replaces the built-in;
+ /// an installed one can't, and shows refused beside it.
+ fn adopt(app: &mut App, found: Vec<sources::Found>) {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if found.len() >= 2 {
+         return adopt_pipelined(app, found);
+     }
+diff --git a/apps/desktop/src/plugin_host/runtime/dormant_sweep/activity.rs b/apps/desktop/src/plugin_host/runtime/dormant_sweep/activity.rs
+index 57d7f24a..993b655f 100644
+--- a/apps/desktop/src/plugin_host/runtime/dormant_sweep/activity.rs
++++ b/apps/desktop/src/plugin_host/runtime/dormant_sweep/activity.rs
+@@ -63,9 +63,9 @@ fn any_app_half(id: &str, mut pred: impl FnMut(&app_half::AppHalf) -> bool) -> b
+ }
+ 
+ fn half_io_busy(half: &plugin::Half) -> bool {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     let native_busy = half.procs.is_busy() || !half.held.borrow().is_empty();
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     let native_busy = false;
+     native_busy || half.sockets.is_busy() || half.watchers.is_busy() || half.has_in_flight_async()
+ }
+@@ -235,12 +235,12 @@ fn usage_badge_visible(app: &App, id: &str) -> bool {
+ }
+ 
+ fn has_native_browser_tabs(app: &App, id: &str) -> bool {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         id == crate::surfaces::browser::PLUGIN
+             && !rune::Tracked::untracked(&app.workspace_panes.browser).host.tabs().is_empty()
+     }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     {
+         let _ = (app, id);
+         false
+diff --git a/apps/desktop/src/plugin_host/runtime/dormant_sweep/mod.rs b/apps/desktop/src/plugin_host/runtime/dormant_sweep/mod.rs
+index 45188477..2467ad70 100644
+--- a/apps/desktop/src/plugin_host/runtime/dormant_sweep/mod.rs
++++ b/apps/desktop/src/plugin_host/runtime/dormant_sweep/mod.rs
+@@ -243,7 +243,7 @@ pub(crate) fn poll_active_sleep(app: &mut App, tx: &Tx) -> bool {
+     if !slept && !reclaimed && !evicted_compiled {
+         return false;
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     crate::purge_free_pages_soft();
+     slept || reclaimed
+ }
+diff --git a/apps/desktop/src/plugin_host/runtime/lifecycle.rs b/apps/desktop/src/plugin_host/runtime/lifecycle.rs
+index 4efeab7d..39b5d3d1 100644
+--- a/apps/desktop/src/plugin_host/runtime/lifecycle.rs
++++ b/apps/desktop/src/plugin_host/runtime/lifecycle.rs
+@@ -61,7 +61,7 @@ fn start(app: &mut App, i: usize) {
+                     crate::plugin_host::contrib::bump();
+                     bump();
+                     poll_state::mark_dirty(app);
+-                    #[cfg(not(target_arch = "wasm32"))]
++                    #[cfg(desktop_host)]
+                     if id == crate::surfaces::browser::PLUGIN { crate::surfaces::browser::rpc::on_browser_plugin_changed(app); }
+                 } else if !app.plugins.list[i].trust.allows() {
+                     app.plugins.list[i].life = Life::AwaitingTrust;
+@@ -126,7 +126,7 @@ fn start_loaded(app: &mut App, i: usize) {
+         crate::plugin_host::contrib::bump();
+         bump();
+         poll_state::mark_dirty(app);
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         if id == crate::surfaces::browser::PLUGIN { crate::surfaces::browser::rpc::on_browser_plugin_changed(app); }
+         return;
+     }
+@@ -190,7 +190,7 @@ fn start_loaded(app: &mut App, i: usize) {
+     if app.plugins.list[i].running() {
+         dormant::note_started(app, i);
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if id == crate::surfaces::browser::PLUGIN { crate::surfaces::browser::rpc::on_browser_plugin_changed(app); }
+ }
+ 
+@@ -210,7 +210,7 @@ pub struct Restarts {
+     count: std::collections::BTreeMap<String, u32>,
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ impl Restarts {
+     /// The window is closing or the app is quitting: no plugin starts again on the way out.
+     pub fn cancel_all(&mut self) { self.due.clear(); }
+@@ -241,17 +241,17 @@ fn poll_restarts(app: &mut App, tx: &mut Tx) -> bool {
+ }
+ 
+ /// Explicit per-window disposal state machine so `ctx.Disposing` fires at most once per window.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+ pub enum WindowDisposePhase { #[default] Running, Disposed }
+ 
+ /// Registered in `PluginHostFeature::register`.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub static WINDOW_DISPOSE: opencode_kernel::Slot<WindowDisposePhase> = opencode_kernel::Slot::new();
+ 
+ /// Fires `ctx.Disposing(reason)` on every running window-half plugin as the host window closes or
+ /// the application quits, then reaps non-detached resources and flushes detached child spawns.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn dispose_window(app: &mut App, reason: opencode_plugin_spec::DisposeReason) {
+     let slot = app.kernel.slots.get_mut(&WINDOW_DISPOSE);
+     if *slot == WindowDisposePhase::Disposed { return; }
+@@ -268,7 +268,7 @@ pub fn dispose_window(app: &mut App, reason: opencode_plugin_spec::DisposeReason
+         services::browser_contract::revoke_half(&half.token, None);
+         half.clear_stopped_vm();
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     opencode_plugin_runtime::process::flush_detached(std::time::Duration::from_millis(300));
+ }
+ 
+@@ -383,7 +383,7 @@ pub fn reload(app: &mut App, i: usize, prepared: Option<hot::Prepared>) {
+     let p = &app.plugins.list[i];
+     let Some(script) = p.script() else { return };
+     let half = p.half.clone();
+-    #[cfg(all(feature = "office", not(target_arch = "wasm32")))]
++    #[cfg(all(feature = "office", desktop_host))]
+     let prev_vm = half.adopted_vm.get();
+     let result = cx::enter(app, || script.reload_compiled(prepared.sources, prepared.compiled, prepared.compile));
+     let vm = script.vm_id();
+@@ -397,7 +397,7 @@ pub fn reload(app: &mut App, i: usize, prepared: Option<hot::Prepared>) {
+         }
+         Err(e) => {
+             half.made.borrow_mut().take();
+-            #[cfg(all(feature = "office", not(target_arch = "wasm32")))]
++            #[cfg(all(feature = "office", desktop_host))]
+             services::office::reap(&half, prev_vm);
+             Err(e.message)
+         }
+@@ -512,14 +512,14 @@ pub fn poll(app: &mut App, fresh: bool, transcript_fresh: bool, watched_stamp: u
+         false
+     };
+     changed |= dormant_woke | poll_restarts(app, tx);
+-    if cfg!(target_arch = "wasm32") || app.plugins.boot.later().is_empty() { dormant::save(app); }
++    if cfg!(not(desktop_host)) || app.plugins.boot.later().is_empty() { dormant::save(app); }
+     changed |= spans::record_opt(perf_spans.as_ref(), spans::POLL_PLUGINS_VM, Some("plugin:app_half"), || app_half::poll(app, now, tx));
+     #[cfg(feature = "alloc-sites")]
+     super::memory::publish_vms(app);
+     project_request::poll(app, tx);
+     // In non-realtime headless `--snap` runs only, settle pending async SVG decodes with a
+     // bounded barrier before polling (without holding the image-store borrow across yields).
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if crate::headless() && !crate::realtime() {
+         let pending = app.plugins.shared.images.borrow().pending_decodes();
+         if !pending.is_empty() {
+@@ -600,9 +600,9 @@ pub fn poll(app: &mut App, fresh: bool, transcript_fresh: bool, watched_stamp: u
+             let run_watches = !half.signals.borrow().is_empty()
+                 && (fresh || (transcript_fresh && half.watches_transcript()) || pre_loop_dirty || epoch() != loop_entry_epoch || services::store::generation() != entry_store_gen || broadcast_pending);
+             let has_catch_up = has_any_catch_up && app.plugins.dormant.catch_up.contains_key(&*half.id);
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             let procs_pending = half.procs.has_pending();
+-            #[cfg(target_arch = "wasm32")]
++            #[cfg(not(desktop_host))]
+             let procs_pending = false;
+             let has_work = run_watches || procs_pending || half.watchers.has_pending()
+                 || half.sockets.has_pending() || has_catch_up
+@@ -616,7 +616,7 @@ pub fn poll(app: &mut App, fresh: bool, transcript_fresh: bool, watched_stamp: u
+             let dctx = VmDispatchCtx {
+                 perf_spans: perf_spans.as_ref(),
+                 label,
+-                #[cfg(not(target_arch = "wasm32"))]
++                #[cfg(desktop_host)]
+                 proc_limit,
+                 active_srv: active_srv.as_deref(),
+                 events: &events,
+@@ -743,6 +743,6 @@ pub fn toggle(app: &mut App, id: &str, tx: &mut Tx) {
+         Life::Discovered | Life::Loading | Life::Refused(_) => return,
+     }
+     save_record(app, id, None);
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if id == crate::surfaces::browser::PLUGIN { crate::surfaces::browser::rpc::on_browser_plugin_changed(app); }
+ }
+diff --git a/apps/desktop/src/plugin_host/runtime/lifecycle/signals.rs b/apps/desktop/src/plugin_host/runtime/lifecycle/signals.rs
+index 7b818a8d..20053d04 100644
+--- a/apps/desktop/src/plugin_host/runtime/lifecycle/signals.rs
++++ b/apps/desktop/src/plugin_host/runtime/lifecycle/signals.rs
+@@ -142,7 +142,7 @@ fn build_event_val(hctx: &mut HostCtx<'_>, srv: &str, ty: &str, data: &serde_jso
+ pub(super) struct VmDispatchCtx<'a> {
+     pub(super) perf_spans: Option<&'a spans::HostSpanHandle>,
+     pub(super) label: Option<&'static str>,
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     pub(super) proc_limit: Option<usize>,
+     pub(super) active_srv: Option<&'a str>,
+     pub(super) events: &'a [(String, String, std::sync::Arc<serde_json::Value>)],
+@@ -162,12 +162,12 @@ pub(super) fn dispatch_vm_work(
+     ctx: &VmDispatchCtx<'_>,
+     tx: &mut Tx,
+ ) -> bool {
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     let _ = tx;
+     let half = app.plugins.list[i].half.clone();
+     spans::record_opt(ctx.perf_spans, spans::POLL_PLUGINS_EVENTS, ctx.label, || {
+         let mut ran = false;
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         let proc_more = {
+             let (proc_events, proc_more) = services::process::drain_bounded(&half, vm, ctx.proc_limit);
+             for (signal, args) in proc_events {
+@@ -185,7 +185,7 @@ pub(super) fn dispatch_vm_work(
+                 vals.extend(payload.into_js_args(hctx));
+             });
+         }
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         if proc_more {
+             tx.wake_after(std::time::Duration::ZERO);
+         }
+diff --git a/apps/desktop/src/plugin_host/runtime/memory/mod.rs b/apps/desktop/src/plugin_host/runtime/memory/mod.rs
+index 6107d39e..a42f7f46 100644
+--- a/apps/desktop/src/plugin_host/runtime/memory/mod.rs
++++ b/apps/desktop/src/plugin_host/runtime/memory/mod.rs
+@@ -15,7 +15,7 @@ use gc_state::{
+ 
+ /// The report as JSON: `footprint`, `footprintPeak`, `resident` and `heap`.
+ pub fn report() -> String {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         let usage = procwatch::usage();
+         let heap = procwatch::alloc::heap().map_or(Value::Null, |h| {
+@@ -30,7 +30,32 @@ pub fn report() -> String {
+         })
+         .to_string()
+     }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(target_os = "android")]
++    {
++        fn parse_status_kib(line: &str) -> Option<u64> {
++            let kb: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
++            Some(kb.saturating_mul(1024))
++        }
++        let mut rss: Option<u64> = None;
++        let mut peak: Option<u64> = None;
++        if let Ok(status) = std::fs::read_to_string("/proc/self/status") {
++            for line in status.lines() {
++                if line.starts_with("VmRSS:") {
++                    rss = parse_status_kib(line);
++                } else if line.starts_with("VmHWM:") {
++                    peak = parse_status_kib(line);
++                }
++            }
++        }
++        json!({
++            "footprint": rss,
++            "footprintPeak": peak,
++            "resident": rss,
++            "heap": Value::Null,
++        })
++        .to_string()
++    }
++    #[cfg(not(any(desktop_host, target_os = "android")))]
+     {
+         json!({
+             "footprint": Value::Null,
+@@ -529,7 +554,7 @@ pub fn publish_vms(app: &crate::App) {
+ 
+ /// A measuring build's heap dumps (procwatch `alloc-sites`) also list each plugin VM's JS heap
+ /// and SQLite's own heap, which the allocator sites can't name by plugin or see at all.
+-#[cfg(all(feature = "alloc-sites", not(target_arch = "wasm32")))]
++#[cfg(all(feature = "alloc-sites", desktop_host))]
+ pub fn register_reports() {
+     opencode_storage::count_sqlite_memory();
+     procwatch::alloc::sites::contribute("plugin-vms", || {
+diff --git a/apps/desktop/src/plugin_host/runtime/plugin.rs b/apps/desktop/src/plugin_host/runtime/plugin.rs
+index 77121f6a..230d8b4c 100644
+--- a/apps/desktop/src/plugin_host/runtime/plugin.rs
++++ b/apps/desktop/src/plugin_host/runtime/plugin.rs
+@@ -71,7 +71,7 @@ pub struct Half {
+     pub reads: RefCell<HashMap<String, Vec<Dep>>>,
+     pub catalogs: Rc<RefCell<crate::plugin_host::Catalogs>>,
+     /// Supervised processes (`Process.Spawn` and `Process.RunAsync`) owned by this half.
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     pub procs: Rc<opencode_plugin_runtime::process::service::Procs>,
+     /// Live client WebSockets (`WebSocket.Connect`) owned by this half.
+     pub sockets: Rc<opencode_plugin_runtime::websocket::WebSockets>,
+@@ -83,7 +83,7 @@ pub struct Half {
+     pub workspace_removed_seq: Cell<u64>,
+     /// What the half holds of the host's process-wide services (display locks, prompt
+     /// listeners), by VM, let go with the half.
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     pub held: RefCell<Vec<(u64, crate::plugin_host::services::Held)>>,
+     /// Bumped when anything a surface may read from this half changes outside a render.
+     pub epoch: Cell<u64>,
+@@ -239,13 +239,13 @@ impl Half {
+             resource_generation: Cell::new(0),
+             reads: RefCell::default(),
+             catalogs: Rc::default(),
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             procs: Rc::default(),
+             sockets: Rc::default(),
+             watchers: Rc::default(),
+             host_window_closed_seq: Cell::new(crate::plugin_host::services::app_meta::host_window_closed_seq()),
+             workspace_removed_seq: Cell::new(crate::plugin_host::services::app_meta::workspace_removed_seq()),
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             held: RefCell::default(),
+             epoch: Cell::new(0),
+             seen: RefCell::default(),
+diff --git a/apps/desktop/src/plugin_host/runtime/poll_state/quiescence.rs b/apps/desktop/src/plugin_host/runtime/poll_state/quiescence.rs
+index 62ff7432..ac784a8c 100644
+--- a/apps/desktop/src/plugin_host/runtime/poll_state/quiescence.rs
++++ b/apps/desktop/src/plugin_host/runtime/poll_state/quiescence.rs
+@@ -56,9 +56,9 @@ fn slot_tv<T: 'static>(app: &App, slot: &'static opencode_kernel::Slot<T>) -> (u
+ 
+ fn capture_zero_vm_stamp(app: &App, tx: &Tx, has_dormant_due: bool) -> ZeroVmStamp {
+     let plugins = Tracked::untracked(&app.plugins);
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     let embeds = slot_tv(app, &crate::plugin_host::native::embeds::machine::EMBEDS);
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     let embeds = (0, 0);
+     let flags = u8::from(app.settings_open())
+         | (u8::from(app.narrow()) << 1)
+@@ -145,9 +145,9 @@ pub(super) struct QuiescentCleanEntry {
+ 
+ #[inline]
+ fn capture_running_vm_cells(app: &App) -> [(u64, u64); 10] {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     let embeds = slot_tv(app, &crate::plugin_host::native::embeds::machine::EMBEDS);
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     let embeds = (0, 0);
+     [
+         cell_tv(&app.plugins), cell_tv(&app.route), cell_tv(&app.tabs),
+@@ -529,9 +529,9 @@ fn scan_vms(plugins: &PluginHost, cur_closed_seq: u64, cur_removed_seq: u64) ->
+             has_running_vm = true;
+             any_watches_raw_transcript |= half.watches_raw_transcript();
+             any_watches_session_transcript |= half.watches_session_transcript();
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             let procs_clean = !half.procs.has_pending();
+-            #[cfg(target_arch = "wasm32")]
++            #[cfg(not(desktop_host))]
+             let procs_clean = true;
+             queues_clean &= procs_clean
+                 && !half.watchers.has_pending()
+@@ -588,11 +588,11 @@ fn host_queues_clean(
+         return false;
+     }
+     let slots = &app.kernel.slots;
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     let embeds_clean = slots
+         .try_untracked(&crate::plugin_host::native::embeds::machine::EMBEDS)
+         .is_none_or(|e| e.entries.is_empty() && e.pending_cdp.is_empty() && e.inbound_messages.is_empty());
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     let embeds_clean = true;
+     embeds_clean
+         && slots
+diff --git a/apps/desktop/src/plugin_host/runtime/sources.rs b/apps/desktop/src/plugin_host/runtime/sources.rs
+index 6be125c2..ec408045 100644
+--- a/apps/desktop/src/plugin_host/runtime/sources.rs
++++ b/apps/desktop/src/plugin_host/runtime/sources.rs
+@@ -172,11 +172,14 @@ pub fn builtins() -> Vec<Found> {
+         let embedded = embedded::BUILTINS
+             .iter()
+             .filter_map(|(_, files, psbc, catalogs)| opencode_plugin_runtime::sources::read_embedded(files, psbc, catalogs));
+-        #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
++        #[cfg(all(debug_assertions, not(target_os = "android")))]
+         let repo = opencode_plugin_runtime::sources::scan(Tier::Bundled, Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../plugins")));
+-        #[cfg(any(not(debug_assertions), target_arch = "wasm32"))]
++        #[cfg(not(all(debug_assertions, not(target_os = "android"))))]
+         let repo = Vec::new();
+-        repo.into_iter().chain(embedded).collect()
++        let all = repo.into_iter().chain(embedded);
++        #[cfg(target_os = "android")]
++        let all = all.filter(|f| !matches!(f.manifest.id.as_str(), "microsoft-office" | "ssh" | "wsl" | "updater" | "pairing"));
++        all.collect()
+     }
+ }
+ 
+@@ -263,8 +266,13 @@ pub fn files_hash(id: &str, origin: &Origin, tier: Tier) -> Option<String> {
+     }?;
+     // The browser plugin registers its MCP tools only on builds with an engine, so an update that
+     // adds or removes the engine source invalidates its dormant contribution record.
+-    #[cfg(not(target_arch = "wasm32"))]
+-    if id == "browser" && !browser_pane::BrowserHost::engine_configured() {
++    #[cfg(desktop_host)]
++    let engine_configured = browser_pane::BrowserHost::engine_configured();
++    #[cfg(target_os = "android")]
++    let engine_configured = true;
++    #[cfg(not(any(desktop_host, target_os = "android")))]
++    let engine_configured = false;
++    if id == "browser" && !engine_configured {
+         return Some(format!("{base}:no-engine"));
+     }
+     Some(base)
+diff --git a/apps/desktop/src/plugin_host/runtime/sync.rs b/apps/desktop/src/plugin_host/runtime/sync.rs
+index 341d7af8..25288a23 100644
+--- a/apps/desktop/src/plugin_host/runtime/sync.rs
++++ b/apps/desktop/src/plugin_host/runtime/sync.rs
+@@ -16,7 +16,7 @@
+ //!   the owner's `PluginAuth` (`disabled` switch or trust state) and never touch higher-priority
+ //!   `Dev`, `Override`, `Bundled`, or `User` plugins.
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ mod imp {
+     use std::sync::Arc;
+ 
+@@ -89,7 +89,7 @@ mod imp {
+ 
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ #[path = "sync"]
+ mod imp {
+     use std::cell::RefCell;
+@@ -769,9 +769,16 @@ mod imp {
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(crate) use imp::{broadcast_package_teardown, has_pending_package_teardown, unregister};
+ pub(crate) use imp::{
+     broadcast_disable, broadcast_enable, broadcast_trust_deferred, broadcast_trust_granted,
+     broadcast_trust_invalidated, has_pending_teardown, is_trust_deferred, poll_window,
+-};
+\ No newline at end of file
++};
++#[cfg(target_os = "android")]
++pub(crate) fn has_pending_package_teardown(_: &str) -> bool { false }
++
++#[cfg(target_os = "android")]
++pub(crate) fn broadcast_package_teardown(_: &crate::App, _: &str, _: bool, _: bool) {
++    // Android hosts a single Rune window. Local teardown already ran.
++}
+diff --git a/apps/desktop/src/plugin_host/scopes.rs b/apps/desktop/src/plugin_host/scopes.rs
+index b452fa78..c73c878a 100644
+--- a/apps/desktop/src/plugin_host/scopes.rs
++++ b/apps/desktop/src/plugin_host/scopes.rs
+@@ -345,6 +345,7 @@ fn surfaces_version_for(app: &App, scope: SurfaceScope, include_titlebar_hover:
+     if matches!(scope, SurfaceScope::Titlebar | SurfaceScope::Sidebar) {
+         // The updater's native progress pill and browser/PWA update pill.
+         crate::updater::progress_pill(app).hash(&mut h);
++        #[cfg(target_arch = "wasm32")]
+         crate::updater::web_update_pill(app).hash(&mut h);
+     }
+     if matches!(scope, SurfaceScope::Titlebar | SurfaceScope::Sidebar) && has_titlebar {
+diff --git a/apps/desktop/src/plugin_host/services/app.rs b/apps/desktop/src/plugin_host/services/app.rs
+index 6bb0a76a..28ad3056 100644
+--- a/apps/desktop/src/plugin_host/services/app.rs
++++ b/apps/desktop/src/plugin_host/services/app.rs
+@@ -117,7 +117,7 @@ impl app_binding::Service for AppHost {
+     }
+ 
+     fn cli_command(&self, _ctx: &mut HostCtx<'_>) -> JsResult<Encoded<Option<spec::CliCommand>>> {
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         {
+             let Some(mut argv) = crate::servers::sidecar::cached_cli_command() else {
+                 return Ok(Encoded::Value(None));
+@@ -128,7 +128,7 @@ impl app_binding::Service for AppHost {
+             let program = argv.remove(0);
+             Ok(Encoded::Value(Some(spec::CliCommand { program, args: argv })))
+         }
+-        #[cfg(target_arch = "wasm32")]
++        #[cfg(not(desktop_host))]
+         {
+             Ok(Encoded::Value(None))
+         }
+@@ -184,7 +184,9 @@ pub fn build(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str, obj: Val) -> JsRe
+         let v_commit = crate::updater::build_commit().map_or(Val::NULL, |s| ctx.new_str(s));
+         ctx.obj_set(obj, app_binding::KEY_COMMIT, v_commit);
+ 
+-        let v_plat = ctx.new_str(if cfg!(target_arch = "wasm32") {
++        let v_plat = ctx.new_str(if cfg!(target_os = "android") {
++            "android"
++        } else if cfg!(target_arch = "wasm32") {
+             "web"
+         } else if cfg!(target_os = "windows") {
+             "windows"
+diff --git a/apps/desktop/src/plugin_host/services/browser_contract.rs b/apps/desktop/src/plugin_host/services/browser_contract.rs
+index 29cc1aea..532a730f 100644
+--- a/apps/desktop/src/plugin_host/services/browser_contract.rs
++++ b/apps/desktop/src/plugin_host/services/browser_contract.rs
+@@ -29,7 +29,7 @@ use super::super::cx::{self, Dep};
+ use super::super::vm::Vmx;
+ use super::{HostCtx, JsResult, Val, method};
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod native {
+     use std::cell::RefCell;
+     use std::collections::VecDeque;
+@@ -597,11 +597,11 @@ mod native {
+ }
+ 
+ pub fn available() -> bool {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         native::available_now()
+     }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     {
+         false
+     }
+@@ -609,9 +609,9 @@ pub fn available() -> bool {
+ 
+ /// Forgets the handles of `half`'s VMs other than `keep_vm` (its reload, stop or window close).
+ pub fn revoke_half(half: &Rc<()>, keep_vm: Option<u64>) {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     native::revoke_half(half, keep_vm);
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     {
+         let _ = (half, keep_vm);
+     }
+@@ -619,7 +619,7 @@ pub fn revoke_half(half: &Rc<()>, keep_vm: Option<u64>) {
+ 
+ /// Revokes this window's `ExperimentalBrowserTab` handles for `host_id` (tab close or address-bar
+ /// takeover, `packages/plugin/src/gui/browser.ts:43`); other takeovers fail `close`'s own check.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn revoke_tab(app: &crate::App, host_id: u64) {
+     native::revoke_tab(app, host_id);
+ }
+@@ -647,11 +647,11 @@ pub fn use_handle(
+         if !window || !available() {
+             return Ok(Val::NULL);
+         }
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         {
+             native::build_value(ctx, &v_get)
+         }
+-        #[cfg(target_arch = "wasm32")]
++        #[cfg(not(desktop_host))]
+         {
+             let _ = (&ctx, &v_get);
+             Ok(Val::NULL)
+diff --git a/apps/desktop/src/plugin_host/services/mod.rs b/apps/desktop/src/plugin_host/services/mod.rs
+index 4f9d40cb..e9ead20a 100644
+--- a/apps/desktop/src/plugin_host/services/mod.rs
++++ b/apps/desktop/src/plugin_host/services/mod.rs
+@@ -6,7 +6,7 @@
+ 
+ pub(super) mod app;
+ pub mod app_meta;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub mod askpass;
+ pub mod audio;
+ pub mod browser_contract;
+@@ -20,11 +20,11 @@ pub mod notifications;
+ #[cfg(all(feature = "office", not(target_arch = "wasm32")))]
+ pub(crate) mod office;
+ mod plugins;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub mod power;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub mod process;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod qr;
+ mod secrets;
+ pub(crate) mod session;
+@@ -34,7 +34,7 @@ pub(crate) mod tabs;
+ pub mod timeline;
+ pub(crate) mod ui;
+ mod ui_bindings;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod updater;
+ pub mod video;
+ mod watch;
+@@ -67,7 +67,7 @@ pub use store::store_version;
+ pub use watch::{fire_watched, sync_editor_watches};
+ pub(crate) use watch::{CachedSessionSweep, SessionInputs};
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub use opencode_plugin_runtime::contribs::Held;
+ 
+ /// Per-VM cache of built host service objects, stored in `Session` user data. Keyed by host
+@@ -78,14 +78,14 @@ struct ServiceCache(FxHashMap<String, JsObj>);
+ /// Lets go of what a half's VMs other than `keep_vm` started or hold: processes, display locks
+ /// and prompt endpoints (the half turned off, failed or reloaded).
+ pub fn reap(half: &Half, keep_vm: Option<u64>) {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     process::reap(half, keep_vm);
+     #[cfg(all(feature = "office", not(target_arch = "wasm32")))]
+     office::reap(half, keep_vm);
+     websocket::reap(half, keep_vm);
+     workspace::reap(half, keep_vm);
+     app_meta::reap_plugin_badge(Rc::as_ptr(&half.token) as usize, keep_vm);
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         let gone: Vec<Held> = {
+             let mut held = half.held.borrow_mut();
+@@ -153,22 +153,22 @@ pub fn get_service(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str) -> JsResult
+         "Secrets" => secrets::build(ctx, vmx, obj)?,
+         "WebSocket" => websocket::build(ctx, vmx, obj)?,
+         "Plugins" => plugins::build(ctx, vmx, obj)?,
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         "Process" => process::build(ctx, vmx, obj)?,
+         "Store" | "Contracts" | "Console" => store::build(ctx, vmx, name, obj)?,
+         "Diagnostics" => diag::build(ctx, vmx, obj)?,
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         "Power" => power::build(ctx, vmx, obj)?,
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         "Qr" => qr::build(ctx, vmx, obj)?,
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         "Askpass" => askpass::build(ctx, vmx, obj)?,
+         "Toast" | "Popover" | "Dialog" | "Menu" | "Layout" | "Links" | "Commands"
+         | "Notifications" => ui::build(ctx, vmx, name, obj)?,
+         "Tabs" => tabs::build(ctx, vmx, obj)?,
+         "App" | "System" => app::build(ctx, vmx, name, obj)?,
+         "I18n" => i18n::build(ctx, vmx, obj)?,
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         "Updater" => updater::build(ctx, vmx, obj)?,
+         "Images" => images::build(ctx, vmx, obj)?,
+         "Video" => video::build(ctx, vmx, obj)?,
+@@ -176,9 +176,9 @@ pub fn get_service(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str) -> JsResult
+         #[cfg(all(feature = "office", not(target_arch = "wasm32")))]
+         "Office" => office::build(ctx, vmx, obj)?,
+         "Diff" | "Terminal" | "Composer" => super::native::build(ctx, vmx, name, obj)?,
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         "Browser" | "Embeds" => super::native::build(ctx, vmx, name, obj)?,
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         "Windows" => super::aux_windows::build(ctx, vmx, obj)?,
+         "Timeline" => timeline::build(ctx, vmx, obj)?,
+         "Comments" => comments::build(ctx, vmx, obj)?,
+diff --git a/apps/desktop/src/plugin_host/services/notifications.rs b/apps/desktop/src/plugin_host/services/notifications.rs
+index 9d96c038..380b01a6 100644
+--- a/apps/desktop/src/plugin_host/services/notifications.rs
++++ b/apps/desktop/src/plugin_host/services/notifications.rs
+@@ -5,7 +5,7 @@
+ use std::cell::RefCell;
+ use std::collections::VecDeque;
+ use std::rc::Rc;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ use std::sync::atomic::{AtomicU64, Ordering};
+ 
+ use opencode_kit::servers::ServerKey;
+@@ -13,7 +13,7 @@ use opencode_plugin_runtime::bindings::{
+     RecordWithRaw, records::notification_spec as notif_keys, services::notifications as binding,
+ };
+ use opencode_plugin_spec as spec;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ use rune::Tx;
+ use rustc_hash::FxHashMap;
+ 
+@@ -24,12 +24,12 @@ use crate::plugin_host::plugin;
+ use crate::plugin_host::vm::Vmx;
+ 
+ /// Maximum pending `onClick` callbacks kept per window (or app half) before oldest eviction.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ const MAX_CALLBACKS: usize = 64;
+ 
+ /// Process-wide monotonic callback ID so notifications posted from different windows never
+ /// share an ID even if one window closes before a click arrives.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ static NEXT_CALLBACK_ID: AtomicU64 = AtomicU64::new(1);
+ 
+ /// Queued `Notifications.Notify` request from either a window or app plugin half.
+@@ -49,9 +49,9 @@ pub struct NotifyRequest {
+ struct ClickCallback {
+     plugin_id: Rc<str>,
+     vm_id: Option<u64>,
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     window_id: Option<String>,
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     func: JsFn,
+ }
+ 
+@@ -63,7 +63,7 @@ pub struct PluginNotifications {
+ }
+ 
+ impl PluginNotifications {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     fn insert(&mut self, cb: ClickCallback) -> u64 {
+         while self.callbacks.len() >= MAX_CALLBACKS
+             && let Some(oldest) = self.order.pop_front()
+@@ -76,7 +76,7 @@ impl PluginNotifications {
+         id
+     }
+ 
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     fn remove(&mut self, id: u64) -> Option<ClickCallback> {
+         self.order.retain(|&k| k != id);
+         self.callbacks.remove(&id)
+@@ -98,7 +98,7 @@ thread_local! {
+     /// Process-wide app-half notification `onClick` callbacks (pruned on `app_half::stop`).
+     static APP_CALLBACKS: RefCell<PluginNotifications> = RefCell::new(PluginNotifications::default());
+     /// Fallback dedup ring on `wasm32` where `features/notifications` is omitted.
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(any(desktop_host, target_os = "android")))]
+     static WASM_CLAIMED: RefCell<VecDeque<String>> = const { RefCell::new(VecDeque::new()) };
+ }
+ 
+@@ -188,7 +188,7 @@ pub fn deliver(app: &mut App, plugin: &Rc<str>, req: NotifyRequest) {
+             crate::sounds::play(clip);
+         }
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     {
+         let window_id = app.window.id.clone();
+         let registered = req.on_click.map(|func| {
+@@ -239,7 +239,7 @@ pub fn deliver(app: &mut App, plugin: &Rc<str>, req: NotifyRequest) {
+             crate::status_toast::say(app, req.title, req.body);
+         }
+     }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(any(desktop_host, target_os = "android")))]
+     {
+         let _ = (req.on_click, req.half_kind, req.vm_id);
+         crate::status_toast::say(app, req.title, req.body);
+@@ -247,11 +247,11 @@ pub fn deliver(app: &mut App, plugin: &Rc<str>, req: NotifyRequest) {
+ }
+ 
+ fn claim_dedup(plugin: &str, dedup_id: &str) -> bool {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     {
+         crate::notifications::claim_plugin_notice(plugin, dedup_id)
+     }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(any(desktop_host, target_os = "android")))]
+     {
+         let key = format!("plugin:{plugin}\0{dedup_id}");
+         WASM_CLAIMED.with_borrow_mut(|c| {
+@@ -268,7 +268,7 @@ fn claim_dedup(plugin: &str, dedup_id: &str) -> bool {
+ }
+ 
+ /// Invokes a registered plugin `onClick` callback after the user clicked its OS notification.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(desktop_host, target_os = "android"))]
+ pub fn on_clicked(app: &mut App, plugin_id: &str, callback_id: &str, tx: &mut Tx) {
+     if let Some(rest) = callback_id.strip_prefix("w:") {
+         let Some((win_id, raw_id)) = rest.rsplit_once(':') else { return };
+@@ -309,7 +309,7 @@ pub fn on_clicked(app: &mut App, plugin_id: &str, callback_id: &str, tx: &mut Tx
+ /// Reaps window-half notification callbacks (and OS toasts on full stop) for `plugin_id`.
+ pub fn reap_window(app: &mut App, plugin_id: &str, keep_vm: Option<u64>) {
+     app.kernel.slots.get_mut(&PLUGIN_NOTIFICATIONS).reap(plugin_id, keep_vm);
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     if keep_vm.is_none() {
+         crate::notifications::clear_plugin_notifications(app, plugin_id);
+     }
+diff --git a/apps/desktop/src/plugin_host/services/process.rs b/apps/desktop/src/plugin_host/services/process.rs
+index 54204a72..9cca4d98 100644
+--- a/apps/desktop/src/plugin_host/services/process.rs
++++ b/apps/desktop/src/plugin_host/services/process.rs
+@@ -10,15 +10,15 @@ use crate::plugin_host::vm::Vmx;
+ /// Installs the desktop process resolver once so plugin child processes resolve bare `"opencode"`
+ /// through `servers::sidecar` (bundled/staged CLI + service env) and inherit the user's Unix
+ /// login-shell environment on GUI launches.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn init_resolver() {
+     opencode_plugin_runtime::process::set_resolver(resolve_program);
+ }
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ pub fn init_resolver() {}
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn resolve_program(program: &str) -> Option<opencode_plugin_runtime::process::Resolved> {
+     if is_bare_opencode(program) {
+         let (command, env) = crate::servers::sidecar::resolve_cli_command();
+@@ -75,6 +75,7 @@ fn resolve_ssh(program: &str) -> Option<String> {
+ }
+ 
+ #[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn is_bare_opencode(program: &str) -> bool {
+     #[cfg(windows)]
+     {
+diff --git a/apps/desktop/src/plugin_host/services/session.rs b/apps/desktop/src/plugin_host/services/session.rs
+index 6a12ec85..121e4823 100644
+--- a/apps/desktop/src/plugin_host/services/session.rs
++++ b/apps/desktop/src/plugin_host/services/session.rs
+@@ -699,7 +699,7 @@ fn own_server_version(app: &App) -> Option<String> {
+     if let Some(ver) = app.plugins.shared.facts.server_version.as_deref().and_then(non_empty) {
+         return Some(ver);
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if crate::servers::sidecar::managed() {
+         return crate::servers::sidecar::cached_cli_version();
+     }
+diff --git a/apps/desktop/src/plugin_host/services/watch/dispatch.rs b/apps/desktop/src/plugin_host/services/watch/dispatch.rs
+index b67224ee..b1c524d6 100644
+--- a/apps/desktop/src/plugin_host/services/watch/dispatch.rs
++++ b/apps/desktop/src/plugin_host/services/watch/dispatch.rs
+@@ -6,7 +6,7 @@ use super::{SessionInputs, observe_payload, observe_version, session_data, with_
+ use crate::App;
+ use crate::plugin_host::fire_named;
+ use crate::plugin_host::services::{app_meta, map, session};
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use crate::plugin_host::{aux_windows, native};
+ 
+ /// Updates `seen[name]` in place without cloning `name` when already present.
+@@ -27,7 +27,7 @@ fn update_seen(seen: &mut HashMap<String, u64>, name: &str, v: u64) -> bool {
+ 
+ /// Reconciles `prefix + id` keys in `seen` against live `items`, pushing `(signal, id)` into
+ /// `to_fire` (closed entries first, then new or changed entries) while reusing `key_buf`.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn diff_prefixed(
+     seen: &mut HashMap<String, u64>,
+     signal: &str,
+@@ -134,7 +134,7 @@ pub fn fire_watched(app: &App, i: usize, vm: u64) -> bool {
+                 continue;
+             }
+             // Each page whose address, title or loading moved, or that closed, by its id.
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             if name == "Browser.Changed" {
+                 const PREFIX: &str = "Browser.Changed:";
+                 let include_find = half.is_builtin("browser");
+@@ -188,7 +188,7 @@ pub fn fire_watched(app: &App, i: usize, vm: u64) -> bool {
+                 }
+                 continue;
+             }
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             if name == "Embeds.Changed" || name == "Windows.Changed" {
+                 let is_embeds = name == "Embeds.Changed";
+                 let prefix = if is_embeds { "Embeds.Changed:" } else { "Windows.Changed:" };
+@@ -246,7 +246,7 @@ pub fn sync_editor_watches(app: &App, p: &crate::plugin_host::Plugin, index: usi
+     if let Some(v) = observe_version(app, &p.half.id, &changed) {
+         update_seen(&mut seen, &changed, v);
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if p.half.is_builtin("browser")
+         && index == 0
+         && let Some(v) = observe_version(app, &p.half.id, "Browser.AddressSelectionChanged")
+@@ -271,14 +271,14 @@ pub fn baseline(app: &App, half: &crate::plugin_host::Half, name: &str) {
+         return;
+     }
+     let mut seen = half.seen.borrow_mut();
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if name == "Embeds.Changed" {
+         for (id, v) in native::embeds::changes(app, &half.id) {
+             seen.entry(format!("Embeds.Changed:{id}")).or_insert(v);
+         }
+         return;
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if name == "Windows.Changed" {
+         for (id, v) in aux_windows::changes(app, &half.id) {
+             seen.entry(format!("Windows.Changed:{id}")).or_insert(v);
+diff --git a/apps/desktop/src/plugin_host/ui/panels.rs b/apps/desktop/src/plugin_host/ui/panels.rs
+index 5d6e8179..f3090c94 100644
+--- a/apps/desktop/src/plugin_host/ui/panels.rs
++++ b/apps/desktop/src/plugin_host/ui/panels.rs
+@@ -495,11 +495,13 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
+     if let Some(nd) = nested_data {
+         hash_json(nd, &mut ph);
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
+-    let _panel_slot = crate::surfaces::browser::view::begin_panel_render(ctx.pane, ctx.mobile);
+-    #[cfg(not(target_arch = "wasm32"))]
+-    let track_surface = (ctx.visible && !ctx.mobile)
+-        .then(|| (plugins.renders.get(), crate::surfaces::browser::poll::begin_panel_surface_render()));
++    #[cfg(desktop_host)]
++    let track_surface = (ctx.visible && !ctx.mobile).then(|| {
++        (
++            plugins.renders.get(),
++            crate::surfaces::browser::poll::begin_panel_surface_render(),
++        )
++    });
+     let body = render_lazy(app, p, i, &surface, &f, ph.finish(), || {
+         let inst_val = if is_instance { Data::String(ctx.tab.id.clone()) } else { Data::Nil };
+         let mut data = map([
+@@ -520,7 +522,7 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
+         }
+         data
+     });
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if let Some((renders_before, guard)) = track_surface {
+         guard.finish(
+             app,
+@@ -530,7 +532,7 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
+         );
+     }
+     let key = if instance.is_empty() || shared_file { format!("plugin-{}-{spec_id}", ctx.plugin) } else { format!("plugin-{}-{spec_id}-{instance}", ctx.plugin) };
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     let review_bar = if ctx.plugin == crate::surfaces::browser::PLUGIN
+         && plugins.is_builtin_plugin(ctx.plugin)
+         && ctx.visible
+@@ -542,7 +544,7 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
+     } else {
+         None
+     };
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     let review_bar: Option<El> = None;
+     // Keep layout/clip modifiers off `body`'s `memo_with_hash` placeholder so Rune's
+     // `same_root_el` flattened-node reuse succeeds on hits. The `"panel-body"` `col()` wrapper
+@@ -675,7 +677,7 @@ pub fn focused(app: &mut App, plugin: &str, session: &str, tab: &str, restored:
+ 
+ /// Tab `tab` left `session`'s strip: its panel's `onClose` runs.
+ pub fn closed(app: &mut App, plugin: &str, session: &str, tab: &str, tx: &mut Tx) {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if plugin == crate::surfaces::browser::PLUGIN
+         && let Ok(id) = tab.parse::<u64>()
+     {
+diff --git a/apps/desktop/src/plugin_host/ui/slots/pills.rs b/apps/desktop/src/plugin_host/ui/slots/pills.rs
+index 1412efa2..24609530 100644
+--- a/apps/desktop/src/plugin_host/ui/slots/pills.rs
++++ b/apps/desktop/src/plugin_host/ui/slots/pills.rs
+@@ -78,6 +78,7 @@ fn titlebar_pills(app: &App, p: &Pal, vertical: bool) -> Vec<El> {
+         })
+         .into_iter()
+         .collect();
++    #[cfg(target_arch = "wasm32")]
+     if let Some(web) = crate::updater::web_update_pill(app) {
+         let icon = (&titlebar_pill::DOWNLOAD).into();
+         let pill = titlebar_pill::Pill {
+diff --git a/apps/desktop/src/plugin_host/ui/surfaces.rs b/apps/desktop/src/plugin_host/ui/surfaces.rs
+index 7c72a0e4..18bbf487 100644
+--- a/apps/desktop/src/plugin_host/ui/surfaces.rs
++++ b/apps/desktop/src/plugin_host/ui/surfaces.rs
+@@ -114,7 +114,7 @@ pub(super) fn render_opt_lazy(
+         let embed_guard = crate::plugin_host::native::embeds::begin_surface_render();
+         let dnd_guard = super::dnd::begin_surface_render(surface);
+         let _split_guard = super::split_pane::begin_surface_render();
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         let _browser_surface_guard = crate::surfaces::browser::view::begin_surface_render();
+         let perf_spans = crate::shell::perf::active_span_handle(app);
+         let perf_label = perf_spans.as_ref().map(|_| crate::shell::perf::spans::bundled_plugin_label(plugin.tier, &plugin.manifest.id));

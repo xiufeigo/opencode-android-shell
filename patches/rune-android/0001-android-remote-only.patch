@@ -1,0 +1,819 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 70256a86..31614e95 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -387,6 +387,12 @@ version = "1.5.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "1fd0f2584146f6f2ef48085050886acf353beff7305ebd1ae69500e27c67f64b"
+ 
++[[package]]
++name = "byteorder-lite"
++version = "0.1.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "8f1fe948ff07f4bd06c30984e69f5b4899c516a3ef74f34df92a2df2ab535495"
++
+ [[package]]
+ name = "bytes"
+ version = "1.12.1"
+@@ -1102,6 +1108,21 @@ dependencies = [
+  "icu_properties",
+ ]
+ 
++[[package]]
++name = "image"
++version = "0.25.10"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "85ab80394333c02fe689eaf900ab500fbd0c2213da414687ebf995a65d5a6104"
++dependencies = [
++ "bytemuck",
++ "byteorder-lite",
++ "moxcms",
++ "num-traits",
++ "png",
++ "zune-core",
++ "zune-jpeg",
++]
++
+ [[package]]
+ name = "indexmap"
+ version = "2.14.2"
+@@ -1153,6 +1174,34 @@ version = "1.0.18"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
+ 
++[[package]]
++name = "jni-sys"
++version = "0.3.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "41a652e1f9b6e0275df1f15b32661cf0d4b78d4d87ddec5e0c3c20f097433258"
++dependencies = [
++ "jni-sys 0.4.1",
++]
++
++[[package]]
++name = "jni-sys"
++version = "0.4.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "c6377a88cb3910bee9b0fa88d4f42e1d2da8e79915598f65fb0c7ee14c878af2"
++dependencies = [
++ "jni-sys-macros",
++]
++
++[[package]]
++name = "jni-sys-macros"
++version = "0.4.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "38c0b942f458fe50cdac086d2f946512305e5631e720728f2a61aabcd47a6264"
++dependencies = [
++ "quote",
++ "syn 2.0.119",
++]
++
+ [[package]]
+ name = "jobserver"
+ version = "0.1.35"
+@@ -1363,6 +1412,16 @@ dependencies = [
+  "windows-sys 0.61.2",
+ ]
+ 
++[[package]]
++name = "moxcms"
++version = "0.8.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "c43bc72de2af4ccf9054523f29f90a5d5358c7fa55b10cbed92de2208ba71191"
++dependencies = [
++ "num-traits",
++ "pxfm",
++]
++
+ [[package]]
+ name = "multiversion_no_op"
+ version = "1.0.0"
+@@ -1658,6 +1717,21 @@ version = "1.21.4"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
+ 
++[[package]]
++name = "opencode-android"
++version = "0.0.1"
++dependencies = [
++ "cc",
++ "jni-sys 0.3.1",
++ "opencode-desktop",
++ "opencode-kit",
++ "opencode-plugin-runtime",
++ "opencode-storage",
++ "opencode-ui",
++ "rune",
++ "serde_json",
++]
++
+ [[package]]
+ name = "opencode-code-view"
+ version = "0.0.1"
+@@ -1685,6 +1759,7 @@ dependencies = [
+  "getrandom 0.4.3",
+  "harness-log",
+  "hex-client",
++ "image",
+  "jpeg-encoder",
+  "js-sys",
+  "libc",
+@@ -2927,6 +3002,12 @@ dependencies = [
+  "unicase",
+ ]
+ 
++[[package]]
++name = "pxfm"
++version = "0.2.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "9d5207175643fe365c695fd1305b42d6092df342c55a9e9468fed7f65b6ad54f"
++
+ [[package]]
+ name = "qrcode"
+ version = "0.14.1"
+@@ -4064,7 +4145,7 @@ version = "1.4.8"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "c4db69cba1110affc0e9f7bcd48bbf87b3f4fc7c61fc9155afd4c469eb3d6c1b"
+ dependencies = [
+- "errno 0.2.8",
++ "errno 0.3.14",
+  "libc",
+ ]
+ 
+@@ -4341,7 +4422,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
+ dependencies = [
+  "fastrand",
+- "getrandom 0.3.4",
++ "getrandom 0.4.3",
+  "once_cell",
+  "rustix",
+  "windows-sys 0.61.2",
+diff --git a/Cargo.toml b/Cargo.toml
+index 25cd9320..99422268 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -1,6 +1,7 @@
+ [workspace]
+ resolver = "3"
+ members = [
++    "apps/android",
+     "apps/desktop",
+     "apps/desktop-library",
+     "apps/desktop-thin",
+@@ -196,6 +197,14 @@ inherits = "release"
+ lto = "thin"
+ codegen-units = 4
+ 
++[profile.release-android]
++inherits = "release"
++opt-level = "s"
++lto = "thin"
++codegen-units = 1
++panic = "abort"
++strip = "symbols"
++
+ [profile.perf]
+ inherits = "release-quick"
+ incremental = false
+diff --git a/apps/desktop/Cargo.toml b/apps/desktop/Cargo.toml
+index 41f212ff..79568e5b 100644
+--- a/apps/desktop/Cargo.toml
++++ b/apps/desktop/Cargo.toml
+@@ -99,17 +99,27 @@ sha2 = "0.10"
+ session-view = { path = "../../crates/session-view" }
+ terminal = { path = "../../crates/terminal" }
+ 
++# Native I/O crates shared by native desktop and native Android (HTTP, TLS, RNG).
++[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
++# Random ids and passwords for plugins (System:RandomId, the askpass token).
++getrandom = "0.4"
++image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
++opencode-feature-notifications = { path = "../../features/notifications" }
++rune-notify.workspace = true
++rune-psychoscript = { workspace = true, default-features = false, features = ["runtime", "compiler", "serde"] }
++ureq = { workspace = true, features = ["rustls"] }
++# The build's identity everywhere; its install, uninstall and update registration on Windows.
++
+ # Native desktop dependencies and Rune's agent tooling (`--snap`, `--tree`, `--script`, `--html`, ...) in
+ # release builds too, as before Rune #834: the harnesses run release builds; `keys-overlay` keeps `--pointer`
+-# and `--keys` there (Rune #857). Not in a page, where they would only add to the module.
+-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
++# and `--keys` there (Rune #857). Not in a page or on Android, where they would only bloat or fail.
++[target.'cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))'.dependencies]
++win-install = { path = "../../crates/win-install" }
+ rune-drive = { path = "../../crates/rune-drive" }
+ browser-extensions = { path = "../../crates/browser-extensions" }
+ browser-pane = { path = "../../crates/browser-pane" }
+ crc32fast = "1"
+ flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+-# Random ids and passwords for plugins (System:RandomId, the askpass token).
+-getrandom = "0.4"
+ hex-client = { path = "../../crates/hex-client" }
+ jpeg-encoder = { version = "0.6", default-features = false, features = ["std"] }
+ png = "0.18"
+@@ -117,23 +127,17 @@ zune-core = { version = "0.5", default-features = false, features = ["std"] }
+ zune-jpeg = { version = "0.5", default-features = false, features = ["std", "x86", "neon"] }
+ opencode-feature-dictation = { path = "../../features/dictation" }
+ opencode-feature-egg = { path = "../../features/egg" }
+-opencode-feature-notifications = { path = "../../features/notifications" }
+ opencode-feature-open-in = { path = "../../features/open-in" }
+ opencode-feature-updater = { path = "../../features/updater" }
+ procwatch.workspace = true
+ rune = { workspace = true, features = ["accessibility", "avif", "bmp", "dbus", "gif", "icc", "ico", "jpeg", "keys-overlay", "metal-backend", "metal-wgsl-compiler", "native-file-dialog", "png", "svg", "svg-raster", "tooling", "webp", "x11"] }
+ rune-mac.workspace = true
+-rune-notify.workspace = true
+-rune-psychoscript = { workspace = true, default-features = false, features = ["runtime", "compiler", "serde"] }
+-ureq = { workspace = true, features = ["rustls"] }
+-# The build's identity everywhere; its install, uninstall and update registration on Windows.
+-win-install = { path = "../../crates/win-install" }
+ 
+ # `mimalloc` stays the global allocator on Linux (and other non-Apple Unix targets); Windows uses
+ # `std::alloc::System` backed by `SegmentHeap` (`apps/desktop/assets/windows/app.manifest`, #2685),
+ # and macOS uses `std::alloc::System` backed by `libmalloc` / `xzone_malloc` so Rust shares one
+ # 16 KiB-scavenging heap with AppKit/CoreText/Metal instead of pinning 64 KiB–4 MiB mimalloc slices.
+-[target.'cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))'.dependencies]
++[target.'cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos", target_os = "android"))))'.dependencies]
+ mimalloc = { version = "0.1", default-features = false }
+ 
+ # Browser (`wasm32`) equivalents used by desktop's own cross-target modules (ureq-web, audio
+diff --git a/apps/desktop/build.rs b/apps/desktop/build.rs
+index 0c51394e..74be182b 100644
+--- a/apps/desktop/build.rs
++++ b/apps/desktop/build.rs
+@@ -19,6 +19,7 @@ fn main() {
+     // before the fast exit (`launch::write_profile`).
+     println!("cargo:rustc-check-cfg=cfg(pgo_generate)");
+     println!("cargo:rustc-check-cfg=cfg(disk_builtins)");
++    println!("cargo:rustc-check-cfg=cfg(desktop_host)");
+     // A packaged macOS app carries its fonts and sounds as files in its bundle (`system::bundle`):
+     // `build-app.sh` sets the variable and copies the files. On Windows, `OPENCODE_RUNE_BUNDLE_ASSETS=1`
+     // only externalizes non-English locales in `crates/opencode-i18n` (`i18n/` beside the exe); fonts
+@@ -51,11 +52,15 @@ fn main() {
+         || env("OPENCODE_RUNE_TRACK_GIT_HEAD").as_deref() == Some("1");
+     let release_profile = std::env::var_os("CARGO_CFG_DEBUG_ASSERTIONS").is_none();
+     let wasm = env("CARGO_CFG_TARGET_ARCH").as_deref() == Some("wasm32");
++    let android = env("CARGO_CFG_TARGET_OS").as_deref() == Some("android");
++    if !wasm && !android {
++        println!("cargo:rustc-cfg=desktop_host");
++    }
+     let office = std::env::var_os("CARGO_FEATURE_OFFICE").is_some();
+     let force_embed = env("OPENCODE_RUNE_EMBED_PLUGINS").as_deref() == Some("1");
+     let rune_pin = embed_rune_pin_commit(manifest_path);
+-    if packaged || release_profile || wasm || force_embed {
+-        embed_js_plugins(manifest_path, out_path, wasm, office, rune_pin.as_deref());
++    if packaged || release_profile || wasm || android || force_embed {
++        embed_js_plugins(manifest_path, out_path, wasm, office, android, rune_pin.as_deref());
+     } else {
+         println!("cargo:rustc-cfg=disk_builtins");
+         write_disk_builtins_stub(out_path);
+@@ -260,6 +265,7 @@ fn embed_js_plugins(
+     out: &std::path::Path,
+     wasm: bool,
+     office: bool,
++    android: bool,
+     rune_pin: Option<&str>,
+ ) {
+     use std::fmt::Write as _;
+@@ -307,6 +313,9 @@ fn embed_js_plugins(
+             continue;
+         }
+         let id = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
++        if android && matches!(id.as_str(), "microsoft-office" | "ssh" | "wsl" | "updater" | "pairing") {
++            continue;
++        }
+         if wasm
+             && (WASM_EXCLUDED_PLUGINS.contains(&id.as_str())
+                 || (id == "microsoft-office" && !office))
+diff --git a/apps/desktop/src/app.rs b/apps/desktop/src/app.rs
+index f2e66d89..19e5aca9 100644
+--- a/apps/desktop/src/app.rs
++++ b/apps/desktop/src/app.rs
+@@ -67,7 +67,7 @@ pub(crate) static CODE_WRAP: Slot<crate::view::CodeWrapState> = Slot::new();
+ /// bitmaps go (`rune_kit::math::Client`).
+ pub(crate) static MATH: Slot<rune_kit::math::Client> = Slot::new();
+ /// Whether AppKit is saving the main window frame yet (`rune_mac::remember_frame`).
+-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
++#[cfg_attr(not(desktop_host), allow(dead_code))]
+ pub(crate) static FRAMED: Slot<bool> = Slot::new();
+ /// Monotonic fixture send counter for synthetic reply/prompt IDs.
+ pub(crate) static FIXTURE_SENDS: Slot<u32> = Slot::new();
+@@ -371,7 +371,7 @@ impl App {
+             }
+         }
+         *self.diag.status = "Fixture".into();
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         {
+             *self.kernel.slots.get_mut(&crate::open_in::OPEN_IN) = crate::open_in::OpenIn::with(std::sync::Arc::new(crate::open_in::Fixed(vec!["vscode", "cursor", "zed", "terminal", "ghostty", "xcode", "powershell"])));
+             self.kernel.slots.get_mut(&crate::open_in::OPEN_IN).detect();
+@@ -397,7 +397,7 @@ impl App {
+         let setting_changed = servers::sync_local_server_disabled(self.settings.disable_local_server, attended());
+         appearance::reconcile_settings_renderer(&mut self.settings, attended());
+         let local_disabled = servers::local_server_disabled();
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         if setting_changed {
+             if local_disabled {
+                 servers::sidecar::disable();
+@@ -405,7 +405,7 @@ impl App {
+                 servers::sidecar::start();
+             }
+         }
+-        #[cfg(target_arch = "wasm32")]
++        #[cfg(not(desktop_host))]
+         let _ = setting_changed;
+         // A headless snapshot reads the server now; a window reads it and probes after its first frame.
+         let deferred = launch::deferred();
+@@ -732,7 +732,7 @@ impl App {
+ 
+     /// Records the window's latest reported display refresh rate (`FrameEncoded::refresh_hz`)
+     /// without invalidating tracked view regions.
+-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
++    #[cfg_attr(not(desktop_host), allow(dead_code))]
+     pub(crate) fn set_display_hz(&self, hz: f64) {
+         if hz.is_finite() && hz > 0.0 {
+             self.kernel.slots.untracked(&DISPLAY_HZ).0.set(Some(hz));
+diff --git a/apps/desktop/src/kernel.rs b/apps/desktop/src/kernel.rs
+index d192868f..fd7dc748 100644
+--- a/apps/desktop/src/kernel.rs
++++ b/apps/desktop/src/kernel.rs
+@@ -228,15 +228,16 @@ pub fn build() -> Kernel<App> {
+     b.with_feature(&crate::surfaces::egg::EggFeature);
+     #[cfg(feature = "office")]
+     b.with_feature(&crate::surfaces::office::OfficeFeature);
++    #[cfg(desktop_host)]
+     b.with_feature(&crate::surfaces::updater::UpdaterFeature);
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     b.with_feature(&crate::surfaces::browser::BrowserFeature);
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     b.with_feature(&crate::surfaces::browser::BrowserRpcFeature);
+     b.with_feature(&crate::line_comments::AnnotationsFeature);
+     b.with_feature(&crate::attachments::ComposerInputFeature);
+     b.with_feature(&crate::connect::ConnectFeature);
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     b.with_feature(&crate::dictation::DictationFeature);
+     b.with_feature(&crate::files::FilesFeature);
+     b.with_feature(&crate::find::FindFeature);
+@@ -249,9 +250,9 @@ pub fn build() -> Kernel<App> {
+     b.with_feature(&crate::mentions::MentionsFeature);
+     b.with_feature(&crate::narrow::NarrowFeature);
+     b.with_feature(&crate::view::tab_preview::TabPreviewFeature);
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     b.with_feature(&crate::notifications::NotificationsFeature);
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     b.with_feature(&crate::open_in::OpenInFeature);
+     b.with_feature(&crate::panels::PanelsFeature);
+     b.with_feature(&crate::projects::ProjectsFeature);
+@@ -371,13 +372,13 @@ pub fn build() -> Kernel<App> {
+         crate::plugin_host::WINDOW_SLOT_REGIONS, crate::shell::view::inbox::AGE_REGIONS, crate::knobs::SAVED_KNOBS,
+         crate::view::splash::SPLASH, crate::view::HEADER_FIT, crate::shell::chrome::forms::DOCK_FACE_CACHE,
+     );
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     b.register_slot(&crate::servers::sidecar::VERSION_NOTICE);
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     b.register_slot(&crate::open_story::OPEN_DEMO);
+     #[cfg(not(target_arch = "wasm32"))]
+     b.register_slot(&crate::session::pages::cold_pack::NATIVE_PACK_GATE);
+-    #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
++    #[cfg(all(desktop_host, feature = "stories"))]
+     b.register_slot(&crate::stories::prototypes::status_activity::LAB);
+     let kernel = b.build();
+     crate::shortcuts::validate(&kernel.commands);
+@@ -426,9 +427,13 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
+         .after("servers.runtime");
+     b.schedule(stage::INGEST_SERVERS, "servers.connect_screen", |s, _, tx| crate::servers::connect_screen::poll(s, tx))
+         .after("servers.health");
++    b.schedule(stage::INGEST_SERVERS, "servers.monitor", |s, _, tx| {
++        crate::shell::view::server_status::poll(s, tx)
++    })
++    .after("servers.health");
+     // Precaution: `launch.poll` mutates `source`, `tabs`, `route`, `sessions`, `projects`, and `transcripts`.
+     b.schedule(stage::INGEST_SERVERS, "launch.poll", |s, _, tx| crate::launch::poll(s, tx))
+-        .after(if cfg!(target_arch = "wasm32") { "project_switcher.poll" } else { "dictation.poll" })
++        .after(if cfg!(not(desktop_host)) { "project_switcher.poll" } else { "dictation.poll" })
+         .per_server(|s, _, tx| { crate::launch::poll(s, tx); false });
+     // Known: `launch.trace` observes `rune::marks` emitted by `launch.poll`.
+     b.schedule(stage::INGEST_SERVERS, "launch.trace", |_, _, tx| { crate::launch::trace::poll(tx); false })
+@@ -447,16 +452,16 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
+     b.schedule(stage::INGEST_LOCAL, "glitch.poll", |s, _, tx| crate::glitch::poll(s, tx)).after("knobs.sync");
+     // Precaution: `egg.poll` reads `reduced_motion`, which `appearance.poll` updates.
+     let appearance_poll = b.schedule(stage::INGEST_LOCAL, "appearance.poll", |s, _, tx| crate::appearance::poll(s, tx));
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     appearance_poll.after("egg.poll");
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     let _ = appearance_poll;
+     b.schedule(stage::INGEST_LOCAL, "text_rendering.poll", |s, _, tx| { crate::text_rendering::poll(s, tx); false });
+     // Precaution: `updater.poll` reads `I18N` via `t!("common.requestFailed")` before locale changes.
+     let language_poll = b.schedule(stage::INGEST_LOCAL, "language.poll", |s, _, tx| crate::language::poll(s, tx));
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     language_poll.after("updater.poll");
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     let _ = language_poll;
+     // Precaution: `export_logs.poll`, `install_cli.poll`, and `diag_capture.poll` format toasts via `I18N`.
+     b.schedule(stage::INGEST_LOCAL, "export_logs.poll", |s, _, _| crate::export_logs::poll(s)).after("language.poll");
+@@ -465,9 +470,9 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
+ 
+     // Precaution: `notifications.poll` can change `route` or answer `pending`/`requests` read by `speech.poll`.
+     let speech_poll = b.schedule(stage::INGEST_DISPATCH, "speech.poll", |s, _, tx| crate::speech::poll(s, tx));
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     speech_poll.after("notifications.poll");
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(any(desktop_host, target_os = "android")))]
+     let _ = speech_poll;
+     // Known: requires `launch.poll` (`INGEST_SERVERS`) for `Source::Live { writes: Some(_) }`;
+     // precaution: mutates `settings_open`, `route`, `tabs`, `projects`, and `composer.focused`.
+@@ -512,7 +517,7 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
+         .after("session_pages.poll");
+     // Precaution: `jobs.poll` executes arbitrary `Apply` closures that can touch any `App` state.
+     b.schedule(stage::INGEST_PAGES, "jobs.poll", |s, _, tx| s.poll_jobs(tx))
+-        .after_all(if cfg!(target_arch = "wasm32") {
++        .after_all(if cfg!(not(desktop_host)) {
+             &["context_window.poll", "inbox.outbox"]
+         } else {
+             &["context_window.poll", "inbox.outbox", "open_in.poll"]
+@@ -573,14 +578,14 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
+ 
+     // ── Phase 3: React ───────────────────────────────────────────────────────────────────────────
+     // Precaution: `browser.poll` fires `Browser.Picked` into plugins; run after review/files/terminal.
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     b.schedule(stage::REACT_PANELS, "browser.poll", |s, _, tx| crate::plugin_host::native::browser::poll(s, tx))
+         .after_all(&["review.poll", "files.poll", "terminal.poll"]);
+     // Known: `plugin_watched_stamp` hashes `review::REVIEW` and `workspace_panes.browser` and `browser.poll`
+     // completes CDP promises / fires `Browser.Picked` before plugin VMs poll.
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     b.schedule(stage::REACT_PANELS, "plugin_host.poll", |s, _, tx| s.poll_plugins(tx)).after("browser.poll");
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(any(desktop_host, target_os = "android")))]
+     b.schedule(stage::REACT_PANELS, "plugin_host.poll", |s, _, tx| s.poll_plugins(tx))
+         .after_all(&["review.poll", "files.poll", "terminal.poll"]);
+     // Precaution: `plugin_host.poll` and `workspace_tools.rune_mcp` (`tools::execute`) can mutate
+diff --git a/apps/desktop/src/lib.rs b/apps/desktop/src/lib.rs
+index 2a7aa129..d7e17cfd 100644
+--- a/apps/desktop/src/lib.rs
++++ b/apps/desktop/src/lib.rs
+@@ -2,11 +2,15 @@
+ //! from a synthetic fixture. Live, it sends prompts, answers permission requests and questions,
+ //! stops runs and starts sessions (`--read-only` turns all of that off).
+ 
++#![recursion_limit = "256"]
++// A missing platform implementation can make a forwarding trait call itself at startup.
++#![cfg_attr(target_os = "android", deny(unconditional_recursion))]
++
+ /// mimalloc commits each medium and large page whole when a thread heap takes it; on demand it
+ /// commits a page only as blocks are carved from it. Every thread that allocates holds such pages
+ /// for its size classes, mostly untouched: on Home this is 60-75 MB of commit charge that is never
+ /// written (private bytes ~205 MB to ~145 MB, the private working set unchanged).
+-#[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++#[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+ #[allow(unsafe_code)]
+ fn commit_pages_on_demand() {
+     unsafe extern "C" {
+@@ -56,7 +60,7 @@ fn on_worker_idle() {
+ /// cross-thread frees and retired pages) and purges free arena slices back to the OS on Linux.
+ /// Called by long-lived worker threads before parking, on tab close, and by active 30-second
+ /// sweeps on heap drops or periodic overhead intervals.
+-#[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++#[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+ #[allow(unsafe_code)]
+ pub(crate) fn collect_thread_heap() {
+     unsafe extern "C" {
+@@ -71,9 +75,17 @@ pub(crate) fn collect_thread_heap() {
+ #[cfg(any(target_os = "windows", target_os = "macos"))]
+ pub(crate) fn collect_thread_heap() {}
+ 
++#[cfg(not(desktop_host))]
++#[allow(dead_code)]
++pub(crate) fn collect_thread_heap() {}
++
++#[cfg(not(desktop_host))]
++#[allow(dead_code)]
++pub(crate) fn purge_free_pages_soft() {}
++
+ /// Non-forced mimalloc thread-heap collection (`mi_collect(false)`) for active periodic sweeps
+ /// on Linux: reclaims abandoned segments without synchronously purging OS pages.
+-#[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++#[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+ #[allow(unsafe_code)]
+ pub(crate) fn purge_free_pages_soft() {
+     unsafe extern "C" {
+@@ -270,7 +282,7 @@ pub(crate) use stories::scenes::open_scene;
+ pub(crate) use tick::{poll, setup, visibility};
+ #[allow(unused_imports)]
+ pub(crate) use exports::*;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub use workspace::lifecycle::launch::last_exit::{OomGuard, alloc_failed};
+ 
+ /// Configures extracted feature crates once per process (native and wasm32).
+@@ -502,7 +514,7 @@ pub(crate) fn rune_app(spec: AppSpec<App>) -> rune::App<App> {
+ }
+ 
+ /// Runs the native desktop application entrypoint.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn run_native() {
+     // Short-lived Windows self-trampoline for detached server spawning: exits before any runtime init.
+     #[cfg(windows)]
+@@ -778,6 +790,283 @@ pub fn run_native() {
+     launch::trace::finish(1);
+ }
+ 
+-#[cfg(target_arch = "wasm32")]
+-#[path = "shell/web_api.rs"]
+-pub mod web_api;
++/// Narrow host boundary for `apps/web` (`wasm32`) and `apps/android` (`target_os = "android"`):
++/// exposes only the bootstrap, poll, lifecycle, storage, and history hooks the remote-only
++/// entrypoints need without leaking desktop internals.
++#[cfg(not(desktop_host))]
++pub mod web_api {
++    use rune::{AppHandle, AppSpec, Tx, Waker};
++
++    use crate::{App, Route};
++
++    #[cfg(target_arch = "wasm32")]
++    pub const LATE_FONTS: &[&str] = crate::LATE_FONTS;
++
++    #[cfg(target_os = "android")]
++    pub use opencode_feature_notifications::{Ask, Choice, Kind, Note, Sink};
++    #[cfg(target_os = "android")]
++    pub use rune_notify::Click;
++
++    #[cfg(feature = "web-preview")]
++    pub const PREVIEW_STORY: &str = crate::stories::COMPOSER_STORY_PATH;
++
++    pub fn arg(name: &str) -> Option<String> { crate::arg(name) }
++    pub fn init_features() { crate::init_features(); }
++    pub fn new_app() -> App { App::new() }
++    #[cfg(feature = "web-preview")]
++    pub fn new_preview_app() -> App { App::new_preview() }
++    pub fn launch_families() -> (&'static str, &'static str) { crate::appearance::launch_families() }
++    pub fn spec(init: fn() -> App) -> AppSpec<App> { crate::spec(init) }
++    pub fn rune_app(spec: AppSpec<App>) -> rune::App<App> { crate::rune_app(spec) }
++    pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool { crate::poll(s, now, tx) }
++    pub fn storage_start() { crate::storage::start(); }
++    #[cfg(not(target_arch = "wasm32"))]
++    pub fn storage_claimed() { crate::storage::claimed(); }
++    #[cfg(not(target_arch = "wasm32"))]
++    pub fn storage_close() { crate::storage::close(); }
++    pub fn storage_presented() { crate::storage::presented(); }
++    pub fn storage_flush(reason: opencode_storage::FlushReason, wait: bool) { crate::storage::flush(reason, wait); }
++    #[cfg(not(target_arch = "wasm32"))]
++    pub fn set_download_dir() { opencode_kit::client::set_download_dir(crate::dirs::downloads()); }
++    #[cfg(not(target_arch = "wasm32"))]
++    pub fn register_worker_idle() { rune::task::on_idle(crate::on_worker_idle); }
++    #[cfg(not(target_arch = "wasm32"))]
++    pub fn warm_native_launch() {
++        crate::glyph_masks::start();
++        std::thread::Builder::new()
++            .name("theme-warm".into())
++            .spawn(|| {
++                for dark in [true, false] {
++                    session_view::palette::kit(&session_view::palette::pal(dark));
++                }
++            })
++            .ok();
++    }
++    pub fn launch_defer() { crate::launch::defer(); }
++    pub fn launch_start_first_reads() {
++        #[cfg(target_arch = "wasm32")]
++        crate::launch::start_first_reads();
++    }
++    pub fn launch_inbox_waker(handle: AppHandle<App>) -> Waker { crate::launch::inbox_waker(handle) }
++    pub fn launch_ready(s: &mut App, tx: &mut Tx) -> bool { crate::launch::ready(s, tx) }
++    pub fn view_scale(s: &App) -> f32 { crate::windows::view_scale(s) }
++    pub fn set_window_scale(s: &mut App, scale: f32) { s.window.scale = scale; }
++    pub fn set_inbox_wake(s: &mut App, wake: Waker) { s.launch.inbox_wake = Some(wake); }
++    pub fn terminal_flush() { crate::terminal::persist::flush(); }
++    pub fn nav_index(s: &App) -> usize { s.nav.index() }
++    pub fn navigate(s: &mut App, forward: bool, tx: &mut Tx) -> bool { s.navigate(forward, tx) }
++    pub fn settings_open(s: &App) -> bool { s.settings_open() }
++
++    pub fn attach_perf(app: rune::App<App>, init: impl FnOnce() -> App + 'static) -> rune::App<App> {
++        let perf = crate::shell::perf::WindowHandle::new();
++        let (perf_init, perf_obs) = (perf.clone(), perf.clone());
++        let display_hz = std::rc::Rc::new(std::cell::Cell::new(None::<f64>));
++        let display_hz_enc = display_hz.clone();
++        app.init(move || {
++            let mut s = init();
++            crate::shell::perf::install(&mut s, perf_init);
++            s
++        })
++        .on_frame_observation_when(perf.gate(), move |ev| perf_obs.observe(ev))
++        .on_frame_encoded(move |f| {
++            if let Some(hz) = f.refresh_hz() {
++                display_hz_enc.set(Some(hz));
++            }
++        })
++        .on_frame_drawn(move |rt| {
++            if let Some(hz) = display_hz.get() {
++                rt.state.set_display_hz(hz);
++                #[cfg(not(target_arch = "wasm32"))]
++                rt.state.workspace_panes.browser.host.set_display_hz(hz);
++            }
++            crate::shell::perf::on_frame_drawn(rt);
++            crate::diag_capture::on_frame_drawn(rt);
++        })
++        .on_rest(App::rest)
++    }
++
++    #[cfg(target_os = "android")]
++    pub fn set_sign_out_handler(handler: fn()) {
++        crate::page_sign_in::set_handler(handler);
++    }
++
++    #[cfg(target_os = "android")]
++    pub fn set_sound_handler(handler: fn(&str)) {
++        crate::sounds::set_android_handler(handler);
++    }
++
++    #[cfg(target_os = "android")]
++    pub fn set_android_focused(focused: bool) {
++        crate::windows::set_android_focused(focused);
++    }
++
++    #[cfg(target_os = "android")]
++    pub fn install_notification_sink(s: &mut App, sink: Box<dyn crate::notifications::Sink>) {
++        crate::notifications::install_android_sink(s, sink);
++    }
++
++    #[cfg(target_os = "android")]
++    pub fn on_notification_action(click: &rune_notify::Click) {
++        crate::notifications::dispatch_android_click(click);
++    }
++
++    #[cfg(target_os = "android")]
++    pub fn set_dictation_handlers(start: fn() -> bool, stop: fn(), cancel: fn()) {
++        crate::dictation::set_android_handlers(start, stop, cancel);
++    }
++
++    #[cfg(target_os = "android")]
++    pub fn on_dictation_event(s: &mut App, kind: &str, payload: &str, tx: &mut Tx) {
++        crate::dictation::on_android_event(s, kind, payload, tx);
++    }
++
++    #[cfg(target_os = "android")]
++    pub fn set_url_opener(handler: fn(&str) -> bool) {
++        crate::open_in::set_android_url_opener(handler);
++    }
++
++    #[cfg(target_os = "android")]
++    pub fn set_file_preview_handler(handler: fn(&str, &str, &[u8]) -> bool) {
++        crate::surfaces::files::set_android_preview_handler(handler);
++    }
++
++    #[cfg(target_os = "android")]
++    static FILE_PATH_OPENER: std::sync::Mutex<Option<fn(&str) -> bool>> =
++        std::sync::Mutex::new(None);
++
++    #[cfg(target_os = "android")]
++    pub fn set_file_path_opener(handler: fn(&str) -> bool) {
++        *FILE_PATH_OPENER
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(handler);
++    }
++
++    #[cfg(target_os = "android")]
++    pub(crate) fn open_android_file_path(path: &str) -> bool {
++        let h = *FILE_PATH_OPENER
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner);
++        h.is_some_and(|f| f(path))
++    }
++
++    #[cfg(target_os = "android")]
++    static PDF_PREVIEW_HANDLER: std::sync::Mutex<Option<fn(&[u8]) -> Option<Vec<u8>>>> =
++        std::sync::Mutex::new(None);
++
++    #[cfg(target_os = "android")]
++    pub fn set_pdf_preview_handler(handler: fn(&[u8]) -> Option<Vec<u8>>) {
++        *PDF_PREVIEW_HANDLER
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(handler);
++    }
++
++    #[cfg(target_os = "android")]
++    pub(crate) fn render_android_pdf_preview(bytes: &[u8]) -> Option<Vec<u8>> {
++        let h = *PDF_PREVIEW_HANDLER
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner);
++        h.and_then(|f| f(bytes))
++    }
++
++    #[cfg(target_os = "android")]
++    static OFFICE_TEXT_HANDLER: std::sync::Mutex<Option<fn(&str, &[u8]) -> Option<String>>> =
++        std::sync::Mutex::new(None);
++
++    #[cfg(target_os = "android")]
++    pub fn set_office_text_handler(handler: fn(&str, &[u8]) -> Option<String>) {
++        *OFFICE_TEXT_HANDLER
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(handler);
++    }
++
++    #[cfg(target_os = "android")]
++    pub(crate) fn extract_android_office_text(ext: &str, bytes: &[u8]) -> Option<String> {
++        let h = *OFFICE_TEXT_HANDLER
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner);
++        h.and_then(|f| f(ext, bytes))
++    }
++
++    #[cfg(target_os = "android")]
++    pub fn open_deep_link(s: &mut App, url: &str, tx: &mut Tx) {
++        crate::deep_links::open(s, url, tx);
++    }
++
++    #[cfg(target_os = "android")]
++    pub fn deliver_shared_text(s: &mut App, text: &str, tx: &mut Tx) {
++        let clean = text.trim();
++        if clean.is_empty() {
++            return;
++        }
++        tx.instant();
++        s.close_settings();
++        if s.composer.text.is_empty() {
++            *s.composer = rune::TextEdit::new(clean.to_owned());
++        } else {
++            let mut joined = s.composer.text.clone();
++            if !joined.ends_with('\n') && !joined.ends_with(' ') {
++                joined.push('\n');
++            }
++            joined.push_str(clean);
++            *s.composer = rune::TextEdit::new(joined);
++        }
++        s.composer.focused = true;
++    }
++
++    #[cfg(target_os = "android")]
++    static SERVER_MANAGER_HANDLER: std::sync::Mutex<Option<fn(Option<&str>)>> =
++        std::sync::Mutex::new(None);
++
++    #[cfg(target_os = "android")]
++    pub fn set_server_manager_handler(handler: fn(Option<&str>)) {
++        *SERVER_MANAGER_HANDLER
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(handler);
++    }
++
++    #[cfg(target_os = "android")]
++    pub(crate) fn open_android_server_manager(edit_url: Option<&str>) -> bool {
++        let h = *SERVER_MANAGER_HANDLER
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner);
++        if let Some(f) = h {
++            f(edit_url);
++            true
++        } else {
++            false
++        }
++    }
++
++    #[cfg(target_os = "android")]
++    pub type AndroidServerEntry = crate::servers::AndroidServerEntry;
++
++    #[cfg(target_os = "android")]
++    pub fn sync_android_servers(
++        s: &mut App,
++        primary_url: &str,
++        entries: Vec<AndroidServerEntry>,
++        switch_selected: bool,
++        tx: &mut Tx,
++    ) {
++        let target = crate::servers::replace_android_list(s, primary_url, entries);
++        if switch_selected && let Some(key) = target {
++            tx.instant();
++            s.close_settings();
++            crate::servers::runtime::switch(s, &key);
++        }
++    }
++
++    pub fn dismiss_touch_keyboard(s: &mut App) -> bool {
++        let changed = s.composer.focused || s.kernel.slots.get(&crate::suggestions::SUGGEST).search.focused;
++        s.composer.focused = false;
++        s.kernel.slots.get_mut(&crate::suggestions::SUGGEST).search.focused = false;
++        changed
++    }
++
++    pub fn active_session_id(s: &App) -> Option<&str> {
++        match &*s.route {
++            Route::Session { id, .. } => Some(id.as_str()),
++            _ => None,
++        }
++    }
++}

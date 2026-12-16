@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import fs from "node:fs"
+import { loadPin as loadAndroidPin } from "./rune-android/build.mjs"
 import { MANIFEST_NAME, listFilesRecursive, loadPin, manifestMismatches, readBuildManifest } from "./rune-web/build.mjs"
 
 const failures = []
@@ -24,7 +25,7 @@ try {
   if (manifest) {
     const recorded = new Set(manifest.files.map((entry) => entry.path))
     if (pin) {
-      for (const key of ["repository", "commit"]) {
+      for (const key of ["repository", "workspace", "commit"]) {
         if (manifest.upstream?.[key] !== pin[key]) failures.push(`${manifestLabel}: upstream.${key} is ${manifest.upstream?.[key]}, upstream-rune.json pins ${pin[key]}`)
       }
       for (const rel of new Set([...pin.web.requiredFiles, ...pin.web.hashedFiles])) {
@@ -39,6 +40,13 @@ try {
     }
   }
   if (fs.existsSync(`${uiDir}/oa`)) failures.push(`${uiDir}/oa: the old vite chunk directory must not ship beside the rune bundle`)
+}
+
+// A source-only checkout has no native bundle. Gradle verifies it for the requested ABIs.
+try {
+  loadAndroidPin()
+} catch (error) {
+  failures.push(`nativeapp: ${error.message}`)
 }
 
 const gradle = read("webapp/build.gradle.kts")
@@ -211,10 +219,10 @@ if (!fs.existsSync("webapp/src/main/java/com/xiufeigo/opencodeshell/web/host/Ime
   for (const needle of ["committedPadPx", "pendingPadPx", "commitResizeRunnable", "fun applyResize", "fun commitResize", "fun resizeTarget"]) {
     if (insetsHost.includes(needle)) failures.push(`InsetsHost owns viewport resize mechanics again: ${needle}`)
   }
-  if (!insetsHost.includes("viewportResize.apply(imeMode, imeBottom, navBottom)")) failures.push("InsetsHost must delegate normalized insets to ImeViewportResizeHost")
+  if (!insetsHost.includes("viewportResize.apply(imeMode, imeBottom, navBottom, bars.top)")) failures.push("InsetsHost must delegate normalized insets to ImeViewportResizeHost")
   if (fs.existsSync(resizeHostPath)) {
     const resizeHost = read(resizeHostPath)
-    for (const needle of ["fun apply(mode: ImeMode, imeBottom: Int, navBottom: Int)", "postDelayed(commitResizeRunnable, ImeResize.COMMIT_DELAY_MS)", "resizeTarget().setBackgroundColor(color)"]) {
+    for (const needle of ["fun apply(mode: ImeMode, imeBottom: Int, navBottom: Int, statusTop: Int)", "postDelayed(commitResizeRunnable, ImeResize.COMMIT_DELAY_MS)", "resizeTarget().setBackgroundColor(color)"]) {
       if (!resizeHost.includes(needle)) failures.push(`ImeViewportResizeHost lost required resize ownership boundary: ${needle}`)
     }
   }

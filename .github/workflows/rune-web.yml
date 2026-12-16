@@ -1,23 +1,29 @@
 name: rune-web
 
-# Builds the pinned anomalyco/opencode-rune web bundle (upstream-rune.json is
+# Builds the pinned Rune web bundle (upstream-rune.json is
 # the single authority for repo + commit + toolchain) and smoke-verifies it in
 # headless Chromium against an official @opencode/cli server. Heavier than the
 # APK pipeline (cold wasm32 release build), so it only runs when the pin or the
-# scripts change, on main, or on demand.
+# patches or scripts change on main or rune, or on demand.
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [main, rune]
     paths:
       - upstream-rune.json
+      - scripts/rune-upstream.mjs
+      - patches/rune-common/**
       - scripts/rune-web/**
+      - patches/rune-web/**
       - .github/workflows/rune-web.yml
   push:
-    branches: [main]
+    branches: [main, rune]
     paths:
       - upstream-rune.json
+      - scripts/rune-upstream.mjs
+      - patches/rune-common/**
       - scripts/rune-web/**
+      - patches/rune-web/**
       - .github/workflows/rune-web.yml
 
 permissions:
@@ -65,7 +71,7 @@ jobs:
             ~/.cargo
             ~/.rustup
             ~/.cache/seer
-            _scratch/rune-web/upstream/target
+            _scratch/rune-web/target
           key: rune-web-${{ runner.os }}-${{ hashFiles('upstream-rune.json') }}
           restore-keys: |
             rune-web-${{ runner.os }}-
@@ -85,6 +91,9 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Build pinned web bundle
+        # Restoring target inside the checkout would create a non-Git directory before clone.
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/_scratch/rune-web/target
         run: node scripts/rune-web/build.mjs
 
       - name: Upload staged file list
@@ -137,6 +146,20 @@ jobs:
           rustup toolchain install 1.99.1 --target wasm32-unknown-unknown
           rustup default 1.99.1
 
+      # web.ps1 bootstraps Binaryen only on Linux. Windows needs wasm-opt for the same size budgets.
+      - name: Install Windows wasm-opt
+        shell: pwsh
+        run: |
+          $tool = (Get-Content -Raw upstream-rune.json | ConvertFrom-Json).web.toolchain
+          $release = $tool.binaryen
+          $archive = Join-Path $env:RUNNER_TEMP "binaryen-$release-x86_64-windows.tar.gz"
+          Invoke-WebRequest "https://github.com/WebAssembly/binaryen/releases/download/$release/binaryen-$release-x86_64-windows.tar.gz" -OutFile $archive
+          if ((Get-FileHash $archive).Hash -ne $tool.binaryenWindowsSha256) { throw 'Binaryen checksum mismatch' }
+          tar -xzf $archive -C $env:RUNNER_TEMP
+          if ($LASTEXITCODE) { throw 'Cannot extract Binaryen' }
+          $optimizer = (Resolve-Path (Join-Path $env:RUNNER_TEMP "binaryen-$release/bin/wasm-opt.exe")).Path
+          "WASM_OPT=$optimizer" >> $env:GITHUB_ENV
+
       # ~/AppData/Local/seer is where crates/terminal/build.rs keeps
       # libghostty-vt and its Zig on Windows (~/.cache/seer elsewhere).
       - name: Cache Rust and upstream build artifacts
@@ -146,7 +169,7 @@ jobs:
             ~/.cargo
             ~/.rustup
             ~/AppData/Local/seer
-            _scratch/rune-web/upstream/target
+            _scratch/rune-web/target
           key: rune-web-${{ runner.os }}-${{ hashFiles('upstream-rune.json') }}
           restore-keys: |
             rune-web-${{ runner.os }}-
@@ -157,6 +180,9 @@ jobs:
           cargo install wasm-bindgen-cli --version "$WBV" --locked
 
       - name: Build pinned web bundle
+        # Restoring target inside the checkout would create a non-Git directory before clone.
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/_scratch/rune-web/target
         run: node scripts/rune-web/build.mjs
 
       - name: Upload staged file list

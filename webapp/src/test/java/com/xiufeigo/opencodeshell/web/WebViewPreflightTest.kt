@@ -281,6 +281,10 @@ class WebViewPreflightTest {
             "G1: 首屏信号走有界 runeDiagnostic，而不是旧 facade",
             TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/host/LegacyBridgeChannel.kt").contains("\"runeDiagnostic\""),
         )
+        assertTrue(
+            "G1: 配对首页也是合法首屏，不得被 12 秒看门狗误杀",
+            src.contains("diagnostic.name == \"pairing.presented\"") && src.contains("startupRecovery.onFirstContent(\"pairing\", diagnostic.atMs)"),
+        )
         // 渲染进程崩溃：reason 与诊断页文案必须就位（宿主侧 override 本轮未接线，
         // 根因未核对 —— 见 WEBVIEW_PREFLIGHT.md §7 未闭环 6）。
         assertNotNull(

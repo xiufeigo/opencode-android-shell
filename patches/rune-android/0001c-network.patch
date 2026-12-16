@@ -1,0 +1,1211 @@
+diff --git a/crates/opencode-kit/src/client.rs b/crates/opencode-kit/src/client.rs
+index b82c99fc..7611dce8 100644
+--- a/crates/opencode-kit/src/client.rs
++++ b/crates/opencode-kit/src/client.rs
+@@ -160,6 +160,7 @@ pub struct Server {
+     /// it bypasses the shared cached agent in [`Server::agent`]).
+     pub base: String,
+     pub(crate) auth: Option<String>,
++    pub(crate) extra_headers: Vec<(String, String)>,
+     pub(crate) media_refs: bool,
+     /// Its files aren't this machine's even on a loopback address (a WSL distro's server, an SSH
+     /// tunnel), as Desktop treats a contributed server.
+@@ -197,6 +198,44 @@ pub(crate) fn base64_into(input: &[u8], out: &mut Vec<u8>) {
+ impl Server {
+     /// Interrupt only sleeping stream retries; healthy streams stay connected.
+     pub fn wake_reconnects() { worker::wake_reconnects(); }
++    fn resolve_username(base: &str) -> String {
++        // Public standalone client API; opencode-kit has no app config.rs layer.
++        #[allow(clippy::disallowed_methods)]
++        if let Some(u) = std::env::var("OPENCODE_SERVER_USERNAME")
++            .ok()
++            .map(|s| s.trim().to_owned())
++            .filter(|s| !s.is_empty())
++        {
++            return u;
++        }
++        #[cfg(any(target_arch = "wasm32", target_os = "android"))]
++        if let Some(u) = crate::local_service::page_username(base) {
++            return u;
++        }
++        let _ = base;
++        "opencode".to_owned()
++    }
++
++    fn resolve_extra_headers(base: &str) -> Vec<(String, String)> {
++        #[cfg(any(target_arch = "wasm32", target_os = "android"))]
++        {
++            crate::local_service::page_headers(base)
++        }
++        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
++        {
++            let _ = base;
++            Vec::new()
++        }
++    }
++
++    fn encode_basic_auth(username: &str, password: &str) -> String {
++        let user = match username.trim() {
++            "" => "opencode",
++            u => u,
++        };
++        format!("Basic {}", base64(format!("{user}:{}", password.trim()).as_bytes()))
++    }
++
+     pub fn new(base: &str) -> Server {
+         let clean = base.trim_end_matches('/').to_owned();
+         // Public standalone client API; opencode-kit has no app config.rs layer.
+@@ -204,16 +243,19 @@ impl Server {
+         let password = std::env::var("OPENCODE_SERVER_PASSWORD")
+             .ok()
+             .or_else(|| crate::local_service::password_for_base(&clean));
++        let username = Self::resolve_username(&clean);
+         let auth = password
+             .filter(|p| !p.is_empty())
+-            .map(|p| format!("Basic {}", base64(format!("opencode:{p}").as_bytes())));
+-        Server { agent: std::sync::Arc::new(std::sync::OnceLock::new()), base: clean, auth, media_refs: false, remote_files: false, scope: None }
++            .map(|p| Self::encode_basic_auth(&username, &p));
++        let extra_headers = Self::resolve_extra_headers(&clean);
++        Server { agent: std::sync::Arc::new(std::sync::OnceLock::new()), base: clean, auth, extra_headers, media_refs: false, remote_files: false, scope: None }
+     }
+ 
+     /// `base` with no password (not even the environment's), for a caller that brings its own.
+     pub fn anonymous(base: &str) -> Server {
+         let clean = base.trim_end_matches('/').to_owned();
+-        Server { agent: std::sync::Arc::new(std::sync::OnceLock::new()), base: clean, auth: None, media_refs: false, remote_files: false, scope: None }
++        let extra_headers = Self::resolve_extra_headers(&clean);
++        Server { agent: std::sync::Arc::new(std::sync::OnceLock::new()), base: clean, auth: None, extra_headers, media_refs: false, remote_files: false, scope: None }
+     }
+ 
+     /// Binds this connection to server scope `scope` (typically `ServerKey::as_str()`) so
+@@ -243,7 +285,23 @@ impl Server {
+ 
+     /// Uses `password` (a token from a connect link, say) in place of the one `new` found.
+     pub fn with_password(self, password: &str) -> Server {
+-        self.with_basic_auth(None, password)
++        let username = Self::resolve_username(&self.base);
++        self.with_basic_auth(Some(&username), password)
++    }
++
++    pub fn with_credentials(self, username: &str, password: &str) -> Server {
++        self.with_basic_auth(Some(username), password)
++    }
++
++    /// Replaces the server's custom request headers after validating and filtering protected names.
++    pub fn with_headers(mut self, headers: Vec<(String, String)>) -> Server {
++        self.extra_headers = crate::local_service::sanitize_custom_headers(headers);
++        self
++    }
++
++    /// Additional sanitized HTTP headers attached to every request for this server.
++    pub fn extra_headers(&self) -> &[(String, String)] {
++        &self.extra_headers
+     }
+ 
+     /// The `Authorization` header value this connection sends, if any.
+@@ -656,6 +714,59 @@ impl Server {
+         out.extend(self.pending_forms(session).unwrap_or_default());
+         out
+     }
++
++    /// Invokes a server-side v2 plugin RPC method (`POST /api/rpc/{plugin_id}/{method}`)
++    /// with optional workspace `location[directory]`, unwrapping `{ data: { output } }` / `{ output }`.
++    pub fn plugin_rpc(
++        &self,
++        plugin_id: &str,
++        method: &str,
++        directory: &str,
++        input: &Value,
++    ) -> Result<Value, WireError> {
++        let mut path = format!(
++            "/api/rpc/{}/{}",
++            encode_component(plugin_id),
++            encode_component(method)
++        );
++        if !directory.trim().is_empty() {
++            path.push_str("?location%5Bdirectory%5D=");
++            path.push_str(&encode_component(directory));
++        }
++        let body = serde_json::to_vec(&serde_json::json!({ "input": input }))
++            .map_err(|e| WireError::new("POST", &path, WireKind::Shape(e.to_string())))?;
++        let answer = self.exchange(
++            "POST",
++            &path,
++            Some(&body),
++            Some(Duration::from_secs(30)),
++            &[],
++        )?;
++        let (value, _, _) = answer.json("POST", &path)?;
++        unwrap_plugin_rpc_value(&path, value)
++    }
++}
++
++pub(crate) fn unwrap_plugin_rpc_value(path: &str, value: Value) -> Result<Value, WireError> {
++    if let Some(err) = value.get("error").filter(|e| !e.is_null()) {
++        let msg = err
++            .get("message")
++            .and_then(Value::as_str)
++            .or_else(|| err.as_str())
++            .map(str::to_owned)
++            .unwrap_or_else(|| err.to_string());
++        return Err(WireError::new("POST", path, WireKind::Shape(msg)));
++    }
++    if let Some(out) = value.pointer("/data/output") {
++        return Ok(out.clone());
++    }
++    if let Some(out) = value.get("output") {
++        return Ok(out.clone());
++    }
++    if let Some(data) = value.get("data") {
++        return Ok(data.clone());
++    }
++    Ok(value)
+ }
+ 
+ /// Non-blocking approximate heap bytes retained by the native shared SSE reactor's active stream
+diff --git a/crates/opencode-kit/src/client/http.rs b/crates/opencode-kit/src/client/http.rs
+index a20c4639..7f4e9e6f 100644
+--- a/crates/opencode-kit/src/client/http.rs
++++ b/crates/opencode-kit/src/client/http.rs
+@@ -377,6 +377,11 @@ impl Server {
+         if let Some(a) = &self.auth {
+             req = req.header("Authorization", a);
+         }
++        for (k, v) in &self.extra_headers {
++            if !headers.iter().any(|(hk, _)| hk.eq_ignore_ascii_case(k)) {
++                req = req.header(k.as_str(), v.as_str());
++            }
++        }
+         for (k, v) in headers {
+             req = req.header(*k, *v);
+         }
+diff --git a/crates/opencode-kit/src/client/preview.rs b/crates/opencode-kit/src/client/preview.rs
+index 77ca9f58..db2337e9 100644
+--- a/crates/opencode-kit/src/client/preview.rs
++++ b/crates/opencode-kit/src/client/preview.rs
+@@ -389,6 +389,11 @@ impl Server {
+             if let Some(auth) = &self.auth {
+                 req = req.header("Authorization", auth);
+             }
++            for (k, v) in &self.extra_headers {
++                if !k.eq_ignore_ascii_case("accept-encoding") && !k.eq_ignore_ascii_case("range") {
++                    req = req.header(k.as_str(), v.as_str());
++                }
++            }
+             if let Some(r) = range {
+                 req = req.header("Range", r);
+             }
+@@ -401,6 +406,11 @@ impl Server {
+             if let Some(auth) = &self.auth {
+                 req = req.header("Authorization", auth);
+             }
++            for (k, v) in &self.extra_headers {
++                if !k.eq_ignore_ascii_case("accept-encoding") && !k.eq_ignore_ascii_case("range") {
++                    req = req.header(k.as_str(), v.as_str());
++                }
++            }
+             if let Some(r) = range {
+                 req = req.header("Range", r);
+             }
+diff --git a/crates/opencode-kit/src/client/sse/dial.rs b/crates/opencode-kit/src/client/sse/dial.rs
+index de65fd90..c87c6aaf 100644
+--- a/crates/opencode-kit/src/client/sse/dial.rs
++++ b/crates/opencode-kit/src/client/sse/dial.rs
+@@ -80,6 +80,15 @@ pub(in crate::client) fn dial_sse(server: &Server) -> Result<ConnectedSse, WireE
+         req.push_str(auth);
+         req.push_str("\r\n");
+     }
++    for (name, value) in &server.extra_headers {
++        if name.eq_ignore_ascii_case("accept") || value.contains('\r') || value.contains('\n') {
++            continue;
++        }
++        req.push_str(name);
++        req.push_str(": ");
++        req.push_str(value);
++        req.push_str("\r\n");
++    }
+     req.push_str("\r\n");
+     write_all_deadline(&mut transport, req.as_bytes(), deadline)?;
+ 
+diff --git a/crates/opencode-kit/src/client/streams.rs b/crates/opencode-kit/src/client/streams.rs
+index 0f3c9394..0f393212 100644
+--- a/crates/opencode-kit/src/client/streams.rs
++++ b/crates/opencode-kit/src/client/streams.rs
+@@ -230,6 +230,9 @@ fn answers(server: &Server) -> Result<bool, WireError> {
+     if let Some(a) = &server.auth {
+         req = req.header("Authorization", a);
+     }
++    for (k, v) in &server.extra_headers {
++        req = req.header(k.as_str(), v.as_str());
++    }
+     req.call()
+         .map(|resp| (200..300).contains(&resp.status().as_u16()))
+         .map_err(|e| WireError::new("GET", "/api/info", transport(e)))
+diff --git a/crates/opencode-kit/src/lib.rs b/crates/opencode-kit/src/lib.rs
+index 8720a179..3db86e53 100644
+--- a/crates/opencode-kit/src/lib.rs
++++ b/crates/opencode-kit/src/lib.rs
+@@ -23,6 +23,8 @@ pub mod project;
+ pub mod prompt;
+ pub mod pty;
+ pub mod quote;
++pub mod release;
++pub mod server_monitor;
+ pub mod servers;
+ mod session_ops;
+ pub mod wire_error;
+diff --git a/crates/opencode-kit/src/local_service.rs b/crates/opencode-kit/src/local_service.rs
+index 9ad0da3c..26954120 100644
+--- a/crates/opencode-kit/src/local_service.rs
++++ b/crates/opencode-kit/src/local_service.rs
+@@ -117,7 +117,7 @@ fn local_port(base: &str) -> Option<u16> {
+ 
+ /// Returns the `service.json` password when `base` targets the same local port.
+ pub fn password_for_base(base: &str) -> Option<String> {
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(any(target_arch = "wasm32", target_os = "android"))]
+     if let Some(password) = page_password(base) {
+         return Some(password);
+     }
+@@ -126,24 +126,143 @@ pub fn password_for_base(base: &str) -> Option<String> {
+     (svc.port == port).then_some(svc.password).flatten()
+ }
+ 
+-/// The passwords a page was handed for its servers (`?password=` in its address), by base: a
+-/// browser has no `service.json` to read them from.
+-#[cfg(target_arch = "wasm32")]
+-static PAGE_PASSWORDS: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
++/// Validates and filters user-configured HTTP headers with the same rules as the pairing UI:
++/// rejects invalid HTTP token names, newline characters in values, and transport/auth/OpenCode
++/// control headers (`Authorization`, `Cookie`, `Host`, `X-OpenCode-*`, etc.).
++pub fn sanitize_custom_headers<I>(headers: I) -> Vec<(String, String)>
++where
++    I: IntoIterator<Item = (String, String)>,
++{
++    let valid_token = |name: &str| {
++        !name.is_empty()
++            && name.bytes().all(|b| {
++                matches!(
++                    b,
++                    b'!' | b'#' | b'$' | b'%' | b'&' | b'\'' | b'*' | b'+' | b'-' | b'.'
++                    | b'^' | b'_' | b'`' | b'|' | b'~' | b'0'..=b'9' | b'A'..=b'Z' | b'a'..=b'z'
++                )
++            })
++    };
++    let has_newline = |value: &str| {
++        value.chars().any(|c| matches!(c, '\n' | '\r' | '\u{000b}' | '\u{000c}' | '\u{0085}' | '\u{2028}' | '\u{2029}'))
++    };
++    let protected = |name: &str| {
++        let lower = name.to_ascii_lowercase();
++        matches!(
++            lower.as_str(),
++            "authorization"
++                | "proxy-authorization"
++                | "cookie"
++                | "host"
++                | "content-length"
++                | "transfer-encoding"
++                | "connection"
++                | "proxy-connection"
++        ) || lower.starts_with("x-opencode-")
++    };
++
++    let mut out: Vec<(String, String)> = Vec::new();
++    for (raw_name, raw_value) in headers {
++        let name = raw_name.trim().to_owned();
++        if !valid_token(&name) || protected(&name) {
++            continue;
++        }
++        let value = raw_value.trim().to_owned();
++        if has_newline(&value) {
++            continue;
++        }
++        out.retain(|(existing, _)| !existing.eq_ignore_ascii_case(&name));
++        out.push((name, value));
++    }
++    out
++}
++
++#[cfg(any(target_arch = "wasm32", target_os = "android"))]
++#[derive(Clone, Default)]
++struct PageEntry {
++    username: Option<String>,
++    password: Option<String>,
++    headers: Vec<(String, String)>,
++}
++
++/// Per-base credentials and custom proxy headers handed to a browser page or native Android shell:
++/// neither has a desktop `service.json` to discover them from.
++#[cfg(any(target_arch = "wasm32", target_os = "android"))]
++static PAGE_ENTRIES: std::sync::Mutex<Vec<(String, PageEntry)>> = std::sync::Mutex::new(Vec::new());
++
++#[cfg(any(target_arch = "wasm32", target_os = "android"))]
++fn update_page_entry(base: &str, f: impl FnOnce(&mut PageEntry)) {
++    let base = base.trim_end_matches('/').to_owned();
++    let mut all = PAGE_ENTRIES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
++    if let Some((_, entry)) = all.iter_mut().find(|(b, _)| *b == base) {
++        f(entry);
++    } else {
++        let mut entry = PageEntry::default();
++        f(&mut entry);
++        all.push((base, entry));
++    }
++}
+ 
+ /// Remembers `password` for the server at `base`, for every [`Server::new`] of it from now on.
+-#[cfg(target_arch = "wasm32")]
++#[cfg(any(target_arch = "wasm32", target_os = "android"))]
+ pub fn remember_page_password(base: &str, password: &str) {
+-    let base = base.trim_end_matches('/').to_owned();
+-    let mut all = PAGE_PASSWORDS.lock().unwrap_or_else(|e| e.into_inner());
+-    all.retain(|(b, _)| *b != base);
+-    all.push((base, password.to_owned()));
++    let pw = password.trim();
++    update_page_entry(base, |e| {
++        e.password = (!pw.is_empty()).then(|| pw.to_owned());
++    });
++}
++
++/// Remembers Basic Auth `username` for the server at `base`, for every [`Server::new`] and
++/// [`Server::with_password`] targeting it. An empty string resets to default `"opencode"`.
++#[cfg(any(target_arch = "wasm32", target_os = "android"))]
++pub fn remember_page_username(base: &str, username: &str) {
++    let user = username.trim();
++    update_page_entry(base, |e| {
++        e.username = (!user.is_empty()).then(|| user.to_owned());
++    });
+ }
+ 
+-#[cfg(target_arch = "wasm32")]
++/// Remembers custom HTTP request headers for `base` after validating and filtering protected names.
++#[cfg(any(target_arch = "wasm32", target_os = "android"))]
++pub fn remember_page_headers(base: &str, headers: Vec<(String, String)>) {
++    let sanitized = sanitize_custom_headers(headers);
++    update_page_entry(base, |e| {
++        e.headers = sanitized;
++    });
++}
++
++#[cfg(any(target_arch = "wasm32", target_os = "android"))]
+ fn page_password(base: &str) -> Option<String> {
+     let base = base.trim_end_matches('/');
+-    PAGE_PASSWORDS.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|(b, _)| b == base).map(|(_, p)| p.clone())
++    PAGE_ENTRIES
++        .lock()
++        .unwrap_or_else(std::sync::PoisonError::into_inner)
++        .iter()
++        .find(|(b, _)| b == base)
++        .and_then(|(_, e)| e.password.clone())
++}
++
++#[cfg(any(target_arch = "wasm32", target_os = "android"))]
++pub fn page_username(base: &str) -> Option<String> {
++    let base = base.trim_end_matches('/');
++    PAGE_ENTRIES
++        .lock()
++        .unwrap_or_else(std::sync::PoisonError::into_inner)
++        .iter()
++        .find(|(b, _)| b == base)
++        .and_then(|(_, e)| e.username.clone())
++}
++
++#[cfg(any(target_arch = "wasm32", target_os = "android"))]
++pub fn page_headers(base: &str) -> Vec<(String, String)> {
++    let base = base.trim_end_matches('/');
++    PAGE_ENTRIES
++        .lock()
++        .unwrap_or_else(std::sync::PoisonError::into_inner)
++        .iter()
++        .find(|(b, _)| b == base)
++        .map(|(_, e)| e.headers.clone())
++        .unwrap_or_default()
+ }
+ 
+ /// Whether `server`, which accepts connections, answers as OpenCode's server
+@@ -245,7 +364,6 @@ pub fn discover_local_reach(default: &Server, registered_up: Option<bool>) -> (S
+         )
+     }
+ }
+-
+ /// Whether a non-empty `OPENCODE_SERVER_URL` names the server, read once at launch: every launch
+ /// and health discovery pass asks. A value that isn't Unicode names none (as `env::var` read it).
+ #[cfg(not(target_arch = "wasm32"))]
+@@ -256,4 +374,3 @@ fn explicit_env_url() -> bool {
+             .is_some_and(|v| v.to_str().is_some_and(|v| !v.trim().is_empty()))
+     })
+ }
+-
+diff --git a/crates/opencode-kit/src/release.rs b/crates/opencode-kit/src/release.rs
+new file mode 100644
+index 00000000..3ebb718b
+--- /dev/null
++++ b/crates/opencode-kit/src/release.rs
+@@ -0,0 +1,122 @@
++//! Pure GitHub release metadata parsing and version comparison for Android updates.
++
++use serde_json::Value;
++
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct ReleaseInfo {
++    pub tag: String,
++    pub version: String,
++    pub html_url: String,
++    pub apk_url: Option<String>,
++}
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++enum ParsedReleaseVersion {
++    Dev(u64, u64),
++    Semver(u64, u64, u64),
++}
++
++fn parse_release_version(raw: &str) -> Option<ParsedReleaseVersion> {
++    let trimmed = raw.trim();
++    let trimmed = trimmed.strip_prefix('v').or_else(|| trimmed.strip_prefix('V')).unwrap_or(trimmed);
++    if trimmed.is_empty() {
++        return None;
++    }
++    let (core, meta) = trimmed.split_once('+').map_or((trimmed, ""), |(a, b)| (a, b));
++    if let Some(dev_str) = core.strip_prefix("0.0.0-dev-") {
++        let dev_digits: String = dev_str.chars().take_while(|c| c.is_ascii_digit()).collect();
++        let dev_num = dev_digits.parse::<u64>().ok()?;
++        let ahead_digits: String = meta.chars().take_while(|c| c.is_ascii_digit()).collect();
++        let ahead = if ahead_digits.is_empty() {
++            0
++        } else {
++            ahead_digits.parse::<u64>().ok().unwrap_or(0)
++        };
++        return Some(ParsedReleaseVersion::Dev(dev_num, ahead));
++    }
++    let base = core.split('-').next().unwrap_or(core);
++    let mut parts = base.split('.');
++    let major = parts.next()?.parse::<u64>().ok()?;
++    let minor = parts.next().unwrap_or("0").parse::<u64>().ok()?;
++    let patch = parts.next().unwrap_or("0").parse::<u64>().ok()?;
++    if parts.next().is_some() {
++        return None;
++    }
++    Some(ParsedReleaseVersion::Semver(major, minor, patch))
++}
++
++pub fn is_newer_release(current: &str, candidate: &str) -> bool {
++    let Some(cur) = parse_release_version(current) else {
++        return false;
++    };
++    let Some(cand) = parse_release_version(candidate) else {
++        return false;
++    };
++    match (cur, cand) {
++        (ParsedReleaseVersion::Dev(cd, ca), ParsedReleaseVersion::Dev(nd, na)) => (nd, na) > (cd, ca),
++        (ParsedReleaseVersion::Dev(..), ParsedReleaseVersion::Semver(maj, min, pat)) => {
++            maj > 0 || min > 0 || pat > 0
++        }
++        (ParsedReleaseVersion::Semver(..), ParsedReleaseVersion::Dev(..)) => false,
++        (ParsedReleaseVersion::Semver(cm, cmi, cp), ParsedReleaseVersion::Semver(nm, nmi, np)) => {
++            (nm, nmi, np) > (cm, cmi, cp)
++        }
++    }
++}
++
++pub fn parse_github_release(body: &str, arch: &str) -> Result<ReleaseInfo, String> {
++    let json: Value =
++        serde_json::from_str(body).map_err(|e| format!("Invalid GitHub release payload: {e}"))?;
++    let tag = json
++        .get("tag_name")
++        .and_then(|v| v.as_str())
++        .map(str::trim)
++        .filter(|s| !s.is_empty())
++        .ok_or_else(|| "Latest GitHub release is missing tag_name".to_owned())?
++        .to_owned();
++    let version = tag
++        .strip_prefix('v')
++        .or_else(|| tag.strip_prefix('V'))
++        .unwrap_or(&tag)
++        .to_owned();
++    let html_url = json
++        .get("html_url")
++        .and_then(|v| v.as_str())
++        .map(str::trim)
++        .filter(|u| u.starts_with("https://"))
++        .ok_or_else(|| "Latest GitHub release is missing an https html_url".to_owned())?
++        .to_owned();
++
++    let abi_patterns: &[&str] = match arch {
++        "aarch64" | "arm64" => &["arm64-v8a", "arm64"],
++        "x86_64" => &["x86_64", "x64"],
++        other => &[other],
++    };
++
++    let assets: Vec<(String, String)> = json
++        .get("assets")
++        .and_then(|v| v.as_array())
++        .map(|arr| {
++            arr.iter()
++                .filter_map(|item| {
++                    let name = item.get("name")?.as_str()?.trim().to_ascii_lowercase();
++                    let url = item.get("browser_download_url")?.as_str()?.trim();
++                    if name.ends_with(".apk") && url.starts_with("https://") {
++                        Some((name, url.to_owned()))
++                    } else {
++                        None
++                    }
++                })
++                .collect()
++        })
++        .unwrap_or_default();
++
++    let apk_url = assets
++        .iter()
++        .find(|(name, _)| name.contains("native") && abi_patterns.iter().any(|abi| name.contains(abi)))
++        .or_else(|| assets.iter().find(|(name, _)| abi_patterns.iter().any(|abi| name.contains(abi))))
++        .or_else(|| assets.iter().find(|(name, _)| name.contains("universal")))
++        .map(|(_, url)| url.clone());
++
++    Ok(ReleaseInfo { tag, version, html_url, apk_url })
++}
+diff --git a/crates/opencode-kit/src/server_monitor.rs b/crates/opencode-kit/src/server_monitor.rs
+new file mode 100644
+index 00000000..25e1d9f4
+--- /dev/null
++++ b/crates/opencode-kit/src/server_monitor.rs
+@@ -0,0 +1,640 @@
++//! Pure server latency & connection route model modeled after `anomalyco/opencode-android`
++//! (`ConnectionHealth`, `BeatShape`, `ConnectionRoute`).
++
++use std::net::{Ipv4Addr, Ipv6Addr};
++
++pub const SLOW_MS: u32 = 300;
++pub const CADENCE_SECS: f64 = 2.0;
++pub const SWEEP_SECS: f64 = 4.5;
++pub const ANSWER_DEADLINE_SECS: f64 = 1.8;
++pub const AVERAGED: usize = 3;
++pub const JUDGED: usize = 5;
++pub const BEAT_LENGTH_SECS: f64 = 2.0;
++pub const MAX_PACKED_BEATS: usize = 6;
++
++/// GPU LED dot-matrix ECG scope fragment shader ported from `ConnectionScopeShaders` +
++/// `ConnectionTraceRaster` (`anomalyco/opencode-android`).
++pub const ECG_SCOPE_WGSL: &str = r#"
++fn get_beat(idx: u32) -> vec4<f32> {
++    switch (idx) {
++        case 0u: { return u_rune.params[5]; }
++        case 1u: { return u_rune.params[6]; }
++        case 2u: { return u_rune.params[7]; }
++        case 3u: { return u_rune.params[8]; }
++        case 4u: { return u_rune.params[9]; }
++        default: { return u_rune.params[10]; }
++    }
++}
++
++fn gauss(x: f32, s: f32) -> f32 {
++    let ratio = x / s;
++    return exp(-0.5 * ratio * ratio);
++}
++
++fn eval_signal(t_rel: f32, is_offline: f32, beat_count: u32) -> vec2<f32> {
++    if (is_offline > 0.5) {
++        return vec2<f32>(0.0, 0.0);
++    }
++    var sum = 0.0;
++    var warm = 0.0;
++    for (var i = 0u; i < 6u; i = i + 1u) {
++        if (i >= beat_count) {
++            break;
++        }
++        let b = get_beat(i);
++        let d = t_rel - b.x;
++        if (d >= 0.0 && d < 2.0) {
++            // P wave (sent request)
++            var v = 0.2 * gauss(d - 0.07, 0.035);
++            let h = b.w;
++            if (h > 0.0) {
++                let gap = b.y;
++                let w = b.z;
++                // Q dip, R spike, S dip, T wave scaled by measured round-trip shape
++                v = v - 0.12 * gauss(d - gap - 0.011 * w, 0.011 * w);
++                v = v + h * gauss(d - gap - 0.034 * w, 0.014 * w);
++                v = v - 0.26 * h * gauss(d - gap - 0.062 * w, 0.014 * w);
++                v = v + 0.28 * h * gauss(d - gap - 0.22 - 0.09 * w, 0.06 * w);
++                let slowness = 1.0 - smoothstep(0.44, 0.76, h);
++                let pulse_env = clamp(abs(v) * 2.5, 0.0, 1.0);
++                warm = max(warm, slowness * pulse_env);
++            }
++            sum = sum + v;
++        }
++    }
++    return vec2<f32>(sum, warm);
++}
++
++fn sample_column(tw: f32, span: f32, is_offline: f32, beat_count: u32) -> vec2<f32> {
++    var best = 0.0;
++    var max_warm = 0.0;
++    for (var k = 0u; k < 8u; k = k + 1u) {
++        let s = eval_signal(tw + (f32(k) / 8.0) * span, is_offline, beat_count);
++        if (abs(s.x) > abs(best)) {
++            best = s.x;
++        }
++        max_warm = max(max_warm, s.y);
++    }
++    return vec2<f32>(best, max_warm);
++}
++
++fn col_tw(col_x: f32, head: f32, cols: f32, t_rel: f32, sweep: f32) -> vec2<f32> {
++    let raw = head - col_x;
++    let behind = raw - cols * floor(raw / cols);
++    let tw = t_rel - (behind / cols) * sweep;
++    return vec2<f32>(tw, behind);
++}
++
++@fragment
++fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
++    let bg = rune_sample_srgb(in.uv);
++    if (bg.a <= 0.001) {
++        return rune_from_srgb(bg);
++    }
++
++    let p0 = u_rune.params[0];
++    let sweep_origin = p0.x;
++    let sweep = max(p0.y, 0.5);
++    let is_dark = p0.z > 0.5;
++    let is_still = p0.w > 0.5;
++
++    let p1 = u_rune.params[1];
++    let main_tint = p1.xyz;
++    let is_offline = p1.w;
++
++    let p2 = u_rune.params[2];
++    let main_core = p2.xyz;
++    let still_time = p2.w;
++
++    let p3 = u_rune.params[3];
++    let slow_tint = p3.xyz;
++    let beat_count = u32(clamp(round(p3.w), 0.0, 6.0));
++
++    let sc = max(u_rune.scale, 1.0);
++    let px_size = max(u_rune.pixel_size, vec2<f32>(1.0));
++    let pitch = max(3.0, round(3.3 * sc));
++
++    var fit_rows = max(5.0, floor(px_size.y / pitch) - 1.0);
++    if (i32(fit_rows) % 2 == 0) {
++        fit_rows = fit_rows - 1.0;
++    }
++    let rows = max(5.0, fit_rows);
++    let cols = max(1.0, floor(px_size.x / pitch));
++
++    let origin = vec2<f32>(
++        floor((px_size.x - cols * pitch) * 0.5),
++        floor((px_size.y - rows * pitch) * 0.5)
++    );
++    let pos_px = in.uv * px_size;
++    let cell = floor((pos_px - origin) / pitch);
++    if (cell.x < 0.0 || cell.y < 0.0 || cell.x >= cols || cell.y >= rows) {
++        return rune_from_srgb(bg);
++    }
++
++    let ctr = origin + (cell + 0.5) * pitch;
++    let dist_px = length(pos_px - ctr);
++
++    // Side & vertical box fade so dots gently dissolve near edges
++    let pt_dp = ctr / sc;
++    let box_dp = px_size / sc;
++    let wx = clamp(min(pt_dp.x - 5.0, (box_dp.x - pt_dp.x) - 5.0) / 8.0, 0.0, 1.0);
++    let win = wx * wx * (3.0 - 2.0 * wx);
++    let yn = abs(pt_dp.y - box_dp.y * 0.5) / max(box_dp.y * 0.5, 1.0);
++
++    let t_rel = select(u_rune.time - sweep_origin, still_time, is_still);
++    let phase = fract(t_rel / sweep);
++    let head = phase * cols;
++    let span = sweep / cols;
++    let gap_cols = select(max(3.0, round(cols * 0.06)), 0.0, is_still);
++
++    let mid = rows * 0.6;
++    let amp = rows * 0.42;
++
++    let info_c = col_tw(cell.x, head, cols, t_rel, sweep);
++    let tw = info_c.x;
++    let behind = info_c.y;
++    let blank = (!is_still) && (behind > (cols - gap_cols));
++
++    var led_p = 0.0;
++    var fresh = 0.0;
++    var warm = 0.0;
++    if (!blank) {
++        let info_l = col_tw(max(0.0, cell.x - 1.0), head, cols, t_rel, sweep);
++        let info_r = col_tw(min(cols - 1.0, cell.x + 1.0), head, cols, t_rel, sweep);
++
++        let sc_c = sample_column(tw, span, is_offline, beat_count);
++        let sc_l = sample_column(info_l.x, span, is_offline, beat_count);
++        let sc_r = sample_column(info_r.x, span, is_offline, beat_count);
++
++        let yc = mid - amp * sc_c.x;
++        let yl = mid - amp * sc_l.x;
++        let yr = mid - amp * sc_r.x;
++        warm = sc_c.y;
++
++        let before = select(yc, (yc + yl) * 0.5, cell.x > 0.0);
++        let after = select(yc, (yc + yr) * 0.5, cell.x < (cols - 1.0));
++        let lo = min(yc, min(before, after));
++        let hi = max(yc, max(before, after));
++
++        let age = behind / cols * sweep;
++        let brightness = 0.28 + 0.72 * exp(-age / 2.2);
++        let d_row = max(max(lo - cell.y, 0.0), max(cell.y - hi, 0.0));
++        var lit = min(1.2, (exp(-(d_row * d_row) / 0.25) + 0.45 * exp(-d_row / 0.8)) * brightness);
++
++        // Glowing pen dot at sweep head
++        if (!is_still && abs(cell.x - floor(head)) < 0.7) {
++            let dy = abs(cell.y - yc);
++            lit = max(lit, 1.35 * exp(-(dy * dy) / 0.35));
++            fresh = 1.0;
++        } else {
++            fresh = exp(-age / 0.35);
++        }
++        led_p = clamp(lit, 0.0, 1.0);
++    }
++
++    // Faint unlit grid + expanded bright trace dots
++    let a0 = select(0.08, 0.07, is_dark) * (1.0 - 0.65 * smoothstep(0.35, 0.95, yn));
++    let top_a = select(1.0, 0.96, is_dark);
++    let curve = select(0.75, 0.9, is_dark) * mix(1.35, 1.0, fresh);
++    var alpha = a0 + (top_a - a0) * pow(max(led_p, 1e-5), curve);
++    let rad = (0.24 + 0.17 * pow(max(led_p, 1e-5), 0.6)) * pitch;
++    let cov = clamp(rad - dist_px + 0.5, 0.0, 1.0);
++    let halo = 0.22 * led_p * led_p * exp(-max(dist_px - rad, 0.0) / (0.12 * pitch)) * (1.0 - cov);
++    alpha = (alpha * cov + halo) * win;
++
++    let core = clamp(led_p * led_p * 1.1, 0.0, 0.9) * mix(0.3, 1.0, fresh);
++    let beat_tint = mix(main_tint, slow_tint, warm * (1.0 - is_offline));
++    let toward = select(0.0, 1.0, is_dark);
++    let k = select(0.3, 0.45, is_dark);
++    let beat_core = mix(beat_tint, vec3<f32>(toward), k);
++    let out_core = mix(main_core, beat_core, warm * (1.0 - is_offline));
++    let dot_rgb = mix(beat_tint, out_core, core);
++    let neutral_rgb = select(vec3<f32>(0.42, 0.44, 0.48), vec3<f32>(0.55, 0.58, 0.64), is_dark);
++    let out_dot = mix(neutral_rgb, dot_rgb, clamp(led_p * 3.0, 0.0, 1.0));
++    let mask = smoothstep(0.0, 0.015, bg.a);
++    let dot_a = clamp(alpha * mask, 0.0, 1.0);
++    let out_a = clamp(dot_a + bg.a * (1.0 - dot_a), 0.0, 1.0);
++    let out_premul = out_dot * dot_a + bg.rgb * (bg.a * (1.0 - dot_a));
++    let out_rgb = select(vec3<f32>(0.0), out_premul / out_a, out_a > 1e-5);
++    return rune_from_srgb(vec4<f32>(out_rgb, out_a));
++}
++"#;
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
++pub enum ConnectionRoute {
++    Tailscale,
++    LocalNetwork,
++    Loopback,
++    Internet,
++}
++
++impl ConnectionRoute {
++    pub fn title(self, zh: bool) -> &'static str {
++        match (self, zh) {
++            (Self::Tailscale, _) => "Tailscale",
++            (Self::LocalNetwork, true) => "局域网",
++            (Self::LocalNetwork, false) => "Local Network",
++            (Self::Loopback, true) => "本机",
++            (Self::Loopback, false) => "Loopback",
++            (Self::Internet, true) => "互联网",
++            (Self::Internet, false) => "Internet",
++        }
++    }
++}
++
++/// Extracts `(display_host, ConnectionRoute)` from a server URL without needing an external URL parser crate.
++pub fn parse_host_and_route(url: &str) -> (String, ConnectionRoute) {
++    let trimmed = url.trim();
++    let (scheme, rest) = match trimmed.split_once("://") {
++        Some((s, r)) => (s.to_ascii_lowercase(), r),
++        None => (String::new(), trimmed),
++    };
++    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
++    let host_port = authority.rsplit('@').next().unwrap_or(authority);
++    if host_port.is_empty() {
++        return (trimmed.to_owned(), ConnectionRoute::Internet);
++    }
++
++    let (bare_host, port_opt) = if let Some(after_open) = host_port.strip_prefix('[') {
++        if let Some((ip_part, tail)) = after_open.split_once(']') {
++            let clean_ip = ip_part.split('%').next().unwrap_or(ip_part).to_ascii_lowercase();
++            let port = tail.strip_prefix(':').filter(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()));
++            (clean_ip, port)
++        } else {
++            (host_port.to_ascii_lowercase(), None)
++        }
++    } else if let Some((h, p)) = host_port.rsplit_once(':')
++        && !h.contains(':')
++        && !p.is_empty()
++        && p.chars().all(|c| c.is_ascii_digit())
++    {
++        (h.to_ascii_lowercase(), Some(p))
++    } else {
++        (host_port.to_ascii_lowercase(), None)
++    };
++
++    let display_host = match port_opt {
++        Some(p) if !((scheme == "https" && p == "443") || (scheme == "http" && p == "80")) => {
++            if bare_host.contains(':') {
++                format!("[{bare_host}]:{p}")
++            } else {
++                format!("{bare_host}:{p}")
++            }
++        }
++        _ => bare_host.clone(),
++    };
++
++    let route = classify_host(&bare_host);
++    (display_host, route)
++}
++
++fn classify_host(host: &str) -> ConnectionRoute {
++    let clean = host.trim_matches(|c| c == '[' || c == ']').split('%').next().unwrap_or(host);
++    if clean == "localhost" {
++        return ConnectionRoute::Loopback;
++    }
++    if let Ok(v4) = clean.parse::<Ipv4Addr>() {
++        let [a, b, _, _] = v4.octets();
++        if a == 127 {
++            return ConnectionRoute::Loopback;
++        }
++        if a == 100 && (64..=127).contains(&b) {
++            return ConnectionRoute::Tailscale;
++        }
++        if a == 10
++            || (a == 172 && (16..=31).contains(&b))
++            || (a == 192 && b == 168)
++            || (a == 169 && b == 254)
++        {
++            return ConnectionRoute::LocalNetwork;
++        }
++        return ConnectionRoute::Internet;
++    }
++    if let Ok(v6) = clean.parse::<Ipv6Addr>() {
++        if v6.is_loopback() {
++            return ConnectionRoute::Loopback;
++        }
++        let segs = v6.segments();
++        if segs[0] == 0xfd7a && segs[1] == 0x115c && segs[2] == 0xa1e0 {
++            return ConnectionRoute::Tailscale;
++        }
++        let octs = v6.octets();
++        let unique_local = (octs[0] & 0xfe) == 0xfc;
++        let link_local = octs[0] == 0xfe && (octs[1] & 0xc0) == 0x80;
++        if unique_local || link_local {
++            return ConnectionRoute::LocalNetwork;
++        }
++        return ConnectionRoute::Internet;
++    }
++    if clean.ends_with(".ts.net") {
++        ConnectionRoute::Tailscale
++    } else if clean.ends_with(".local") {
++        ConnectionRoute::LocalNetwork
++    } else {
++        ConnectionRoute::Internet
++    }
++}
++
++/// Formats an inbox session subtitle as `"<server> : <directory>"`, falling back gracefully
++/// if either side is blank.
++pub fn format_server_directory_subtitle(server_label: &str, directory_label: &str) -> String {
++    let srv = server_label.trim();
++    let dir = directory_label.trim();
++    match (srv.is_empty(), dir.is_empty()) {
++        (false, false) => format!("{srv} : {dir}"),
++        (false, true) => srv.to_owned(),
++        (true, false) => dir.to_owned(),
++        (true, true) => String::new(),
++    }
++}
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
++pub enum MonitorStatus {
++    Checking,
++    Connected,
++    Slow,
++    Unstable,
++    Offline,
++    Unauthorized,
++}
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
++pub enum BeatOutcome {
++    Pending,
++    Answered(u32),
++    Unanswered,
++}
++
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub struct Beat {
++    pub id: u64,
++    pub time: f64,
++    pub outcome: BeatOutcome,
++}
++
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub struct BeatShape {
++    pub gap: f32,
++    pub width: f32,
++    pub height: f32,
++}
++
++impl BeatShape {
++    pub fn from_ms(ms: u32) -> Self {
++        let rtt = ms as f32;
++        let t = (rtt / 420.0).clamp(0.0, 1.0);
++        let width = 1.0 + 3.5 * t;
++        let gap = (0.11 + (rtt / 850.0).min(0.45)).max((rtt / 1000.0).min(0.60) + 0.04);
++        let height = (1.08 - 0.74 * t.powf(0.85)).clamp(0.32, 1.08);
++        Self { gap, width, height }
++    }
++}
++
++#[derive(Clone, Debug)]
++pub struct ServerMonitorState {
++    pub status: MonitorStatus,
++    pub beats: Vec<Beat>,
++    pub recent_ms: Vec<u32>,
++    pub avg_ms: Option<u32>,
++    pub in_flight: Option<(u64, f64)>,
++    pub next_check_at: f64,
++    pub sweep_origin: f64,
++    pub next_id: u64,
++    consecutive_failures: u32,
++}
++
++impl ServerMonitorState {
++    pub fn new(now: f64, initial_offline: bool, initial_unauthorized: bool) -> Self {
++        let status = if initial_unauthorized {
++            MonitorStatus::Unauthorized
++        } else if initial_offline {
++            MonitorStatus::Offline
++        } else {
++            MonitorStatus::Checking
++        };
++        Self {
++            status,
++            beats: Vec::new(),
++            recent_ms: Vec::new(),
++            avg_ms: None,
++            in_flight: None,
++            next_check_at: now,
++            sweep_origin: now - SWEEP_SECS * 0.7,
++            next_id: 0,
++            consecutive_failures: 0,
++        }
++    }
++
++    pub fn reset_sweep(&mut self, now: f64) {
++        self.sweep_origin = now - SWEEP_SECS * 0.7;
++        self.next_check_at = now;
++    }
++
++    pub fn trigger_now(&mut self, now: f64) {
++        self.next_check_at = now;
++    }
++
++    pub fn begin_check(&mut self, now: f64) -> Option<u64> {
++        if self.in_flight.is_some() {
++            return None;
++        }
++        self.next_id += 1;
++        let id = self.next_id;
++        self.beats.push(Beat { id, time: now, outcome: BeatOutcome::Pending });
++        self.in_flight = Some((id, now));
++        self.next_check_at = now + CADENCE_SECS;
++        self.prune_beats(now);
++        Some(id)
++    }
++
++    pub fn record_answer(&mut self, id: u64, ms: u32, now: f64) -> bool {
++        let _prev_status = self.status;
++        let _prev_avg = self.avg_ms;
++        if self.in_flight.is_some_and(|(fid, _)| fid == id) {
++            self.in_flight = None;
++        }
++        let Some(beat) = self.beats.iter_mut().find(|b| b.id == id) else {
++            return false;
++        };
++        if beat.outcome != BeatOutcome::Pending {
++            return false;
++        }
++        if now - beat.time > ANSWER_DEADLINE_SECS {
++            beat.outcome = BeatOutcome::Unanswered;
++            self.consecutive_failures = self.consecutive_failures.saturating_add(1);
++            self.refresh_status();
++            return true;
++        }
++        beat.outcome = BeatOutcome::Answered(ms);
++        self.consecutive_failures = 0;
++        self.recent_ms.push(ms);
++        if self.recent_ms.len() > AVERAGED {
++            let drop_n = self.recent_ms.len() - AVERAGED;
++            self.recent_ms.drain(..drop_n);
++        }
++        self.avg_ms = if self.recent_ms.is_empty() {
++            None
++        } else {
++            let sum: u64 = self.recent_ms.iter().map(|&v| u64::from(v)).sum();
++            Some(((sum + (self.recent_ms.len() as u64) / 2) / (self.recent_ms.len() as u64)) as u32)
++        };
++        self.refresh_status();
++        true
++    }
++
++    pub fn record_failure(&mut self, id: u64, unauthorized: bool, _now: f64) -> bool {
++        let prev_status = self.status;
++        if self.in_flight.is_some_and(|(fid, _)| fid == id) {
++            self.in_flight = None;
++        }
++        let mut updated = false;
++        if let Some(beat) = self.beats.iter_mut().find(|b| b.id == id)
++            && beat.outcome == BeatOutcome::Pending
++        {
++            beat.outcome = BeatOutcome::Unanswered;
++            updated = true;
++        }
++        if unauthorized {
++            self.consecutive_failures = self.consecutive_failures.saturating_add(1);
++            self.status = MonitorStatus::Unauthorized;
++        } else {
++            self.consecutive_failures = self.consecutive_failures.saturating_add(1);
++            self.refresh_status();
++        }
++        updated || self.status != prev_status
++    }
++
++    pub fn advance(&mut self, now: f64) -> bool {
++        let prev_status = self.status;
++        let mut changed = false;
++        for beat in &mut self.beats {
++            if beat.outcome == BeatOutcome::Pending && now - beat.time > ANSWER_DEADLINE_SECS {
++                beat.outcome = BeatOutcome::Unanswered;
++                if self.in_flight.is_some_and(|(fid, _)| fid == beat.id) {
++                    self.in_flight = None;
++                }
++                self.consecutive_failures = self.consecutive_failures.saturating_add(1);
++                changed = true;
++            }
++        }
++        self.prune_beats(now);
++        if changed {
++            self.refresh_status();
++        }
++        changed || self.status != prev_status
++    }
++
++    pub fn due_at(&self) -> f64 {
++        let mut due = self.next_check_at;
++        if let Some((_, started)) = self.in_flight {
++            due = due.min(started + ANSWER_DEADLINE_SECS + 0.01);
++        }
++        due
++    }
++
++    pub fn still_beats(&self, now: f64) -> Vec<[f32; 4]> {
++        if matches!(self.status, MonitorStatus::Offline | MonitorStatus::Unauthorized) {
++            return Vec::new();
++        }
++        let ms = self.avg_ms.unwrap_or(if self.status == MonitorStatus::Slow { 480 } else { 41 });
++        let shape = BeatShape::from_ms(ms);
++        let mut time = now - 0.9;
++        let mut out = Vec::with_capacity(5);
++        for k in 0..5 {
++            let dropped = self.status == MonitorStatus::Unstable && k == 1;
++            let height = if dropped { 0.0 } else { shape.height };
++            out.push([(time - self.sweep_origin) as f32, shape.gap, shape.width, height]);
++            time -= CADENCE_SECS;
++        }
++        out.reverse();
++        out
++    }
++
++    /// Packs up to `MAX_PACKED_BEATS` beats relative to `sweep_origin`:
++    /// `[rel_time, gap, width, height]` (`height == 0.0` draws P wave only).
++    pub fn pack_beats(&self, now: f64, still: bool) -> (u32, [[f32; 4]; MAX_PACKED_BEATS]) {
++        let mut packed = [[0.0f32; 4]; MAX_PACKED_BEATS];
++        if still {
++            let list = self.still_beats(now);
++            let n = list.len().min(MAX_PACKED_BEATS);
++            for (dst, src) in packed.iter_mut().zip(list.into_iter().take(n)) {
++                *dst = src;
++            }
++            return (n as u32, packed);
++        }
++        let cutoff = now - SWEEP_SECS * 1.1 - BEAT_LENGTH_SECS;
++        let recent: Vec<[f32; 4]> = self
++            .beats
++            .iter()
++            .filter(|b| b.time > cutoff)
++            .map(|b| {
++                let rel = (b.time - self.sweep_origin) as f32;
++                match b.outcome {
++                    BeatOutcome::Answered(ms) => {
++                        let shape = BeatShape::from_ms(ms);
++                        [rel, shape.gap, shape.width, shape.height]
++                    }
++                    BeatOutcome::Pending | BeatOutcome::Unanswered => [rel, 0.2, 1.0, 0.0],
++                }
++            })
++            .collect();
++        let start = recent.len().saturating_sub(MAX_PACKED_BEATS);
++        let slice = &recent[start..];
++        for (dst, src) in packed.iter_mut().zip(slice.iter().copied()) {
++            *dst = src;
++        }
++        (slice.len() as u32, packed)
++    }
++
++    fn prune_beats(&mut self, now: f64) {
++        let keep = now - SWEEP_SECS * 2.2;
++        self.beats.retain(|b| b.time >= keep);
++    }
++
++    fn refresh_status(&mut self) {
++        if self.status == MonitorStatus::Unauthorized && self.consecutive_failures > 0 {
++            return;
++        }
++        if self.consecutive_failures >= 2 || (self.consecutive_failures >= 1 && self.recent_ms.is_empty()) {
++            self.status = MonitorStatus::Offline;
++            return;
++        }
++        let resolved: Vec<BeatOutcome> = self
++            .beats
++            .iter()
++            .filter(|b| b.outcome != BeatOutcome::Pending)
++            .map(|b| b.outcome)
++            .collect();
++        let tail = &resolved[resolved.len().saturating_sub(JUDGED)..];
++        if tail.is_empty() {
++            if self.consecutive_failures > 0 {
++                self.status = MonitorStatus::Offline;
++            }
++            return;
++        }
++        if tail.iter().any(|o| *o == BeatOutcome::Unanswered) {
++            self.status = MonitorStatus::Unstable;
++            return;
++        }
++        let mut latest_ms: Vec<u32> = tail
++            .iter()
++            .filter_map(|o| match o {
++                BeatOutcome::Answered(ms) => Some(*ms),
++                _ => None,
++            })
++            .collect();
++        if latest_ms.is_empty() {
++            self.status = MonitorStatus::Checking;
++            return;
++        }
++        let take_start = latest_ms.len().saturating_sub(AVERAGED);
++        let mut last3 = latest_ms.split_off(take_start);
++        last3.sort_unstable();
++        let median = last3[(last3.len() - 1) / 2];
++        self.status = if median >= SLOW_MS {
++            MonitorStatus::Slow
++        } else {
++            MonitorStatus::Connected
++        };
++    }
++}

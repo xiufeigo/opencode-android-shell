@@ -1,0 +1,2924 @@
+diff --git a/apps/desktop/src/dialogs/connect.rs b/apps/desktop/src/dialogs/connect.rs
+index cd1582de..69b49f07 100644
+--- a/apps/desktop/src/dialogs/connect.rs
++++ b/apps/desktop/src/dialogs/connect.rs
+@@ -95,11 +95,11 @@ impl ConnectHost for App {
+     crate::kernel::delegate_app_host_methods!(window_id, can_write, models);
+ 
+     fn console_desktop_return(&self) -> bool {
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         {
+             crate::launch::product().scheme().eq_ignore_ascii_case("opencode")
+         }
+-        #[cfg(target_arch = "wasm32")]
++        #[cfg(not(desktop_host))]
+         {
+             false
+         }
+@@ -258,7 +258,7 @@ impl ConnectHost for App {
+             return;
+         }
+         let dir = connected_start_dir(self);
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         if self.window.is_settings() {
+             let server = crate::servers::runtime::active(self).clone();
+             let key = key.to_owned();
+@@ -334,7 +334,7 @@ impl App {
+         self.forget_server_queues(key);
+         if !old_base.is_empty() { crate::terminal::invalidate_terminal_shell(self, Some(old_base)); }
+         crate::session::meta::flags::connection_replaced(self, key);
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         crate::surfaces::browser::rpc::on_server_replaced(self, key, old_base);
+     }
+ }
+@@ -392,7 +392,7 @@ impl Feature<App> for ConnectFeature {
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod scenes {
+     //! The connect dialog's steps that only a write reaches, as scenes (`--scene connect-models`):
+     //! a run that can't write still shows them. Each sets the step as the simulated server leaves
+diff --git a/apps/desktop/src/dialogs/settings/feature.rs b/apps/desktop/src/dialogs/settings/feature.rs
+index 97e03680..1e868ef3 100644
+--- a/apps/desktop/src/dialogs/settings/feature.rs
++++ b/apps/desktop/src/dialogs/settings/feature.rs
+@@ -91,7 +91,7 @@ impl App {
+     pub(crate) fn apply_local_server_disabled(&mut self, disabled: bool, tx: &mut Tx) {
+         crate::servers::sync_local_server_disabled(disabled, self.persists());
+         if crate::servers::local_server_disabled() {
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             crate::servers::sidecar::disable();
+             crate::servers::runtime::clear_sidecar();
+             crate::launch::clear_sidecar(self);
+@@ -105,7 +105,7 @@ impl App {
+             if crate::servers::runtime::own_server().is_none() {
+                 crate::servers::runtime::set_sidecar(&crate::launch::initial_server());
+             }
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             {
+                 crate::servers::sidecar::start();
+                 if let Some(wake) = (*self.waker).clone() {
+diff --git a/apps/desktop/src/dialogs/settings/mod.rs b/apps/desktop/src/dialogs/settings/mod.rs
+index e9b4b808..fc3706b0 100644
+--- a/apps/desktop/src/dialogs/settings/mod.rs
++++ b/apps/desktop/src/dialogs/settings/mod.rs
+@@ -492,6 +492,10 @@ impl SettingsHost for App {
+     }
+ 
+     fn open_server_dialog(&mut self, edit_url: Option<&str>, tx: &mut Tx) {
++        #[cfg(target_os = "android")]
++        if crate::web_api::open_android_server_manager(edit_url) {
++            return;
++        }
+         crate::servers::dialog::open(self, edit_url, tx);
+     }
+ 
+diff --git a/apps/desktop/src/dialogs/settings/updater_fallback.rs b/apps/desktop/src/dialogs/settings/updater_fallback.rs
+index a1a17378..637da845 100644
+--- a/apps/desktop/src/dialogs/settings/updater_fallback.rs
++++ b/apps/desktop/src/dialogs/settings/updater_fallback.rs
+@@ -34,11 +34,16 @@ pub(super) fn maybe_push(app: &App, p: &Pal, sections: &mut Vec<El>) {
+ }
+ 
+ fn updater_phase(app: &App) -> Option<&'static str> {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         opencode_feature_updater::state_view(app).map(|v| v.phase)
+     }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(target_os = "android")]
++    {
++        let _ = app;
++        Some(crate::updater::android_phase())
++    }
++    #[cfg(all(not(desktop_host), not(target_os = "android")))]
+     {
+         let _ = app;
+         None
+@@ -93,14 +98,14 @@ fn release_notes_enabled() -> bool {
+         .unwrap_or(true)
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn auto_check_enabled() -> bool {
+     crate::plugin_host::stores::text("updater", "plugin.updater", "autoCheck")
+         .and_then(|raw| parse_bool_pref(&raw))
+         .unwrap_or(true)
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn install_on_quit_enabled() -> bool {
+     crate::plugin_host::stores::text("updater", "plugin.updater", "installOnQuit")
+         .and_then(|raw| parse_bool_pref(&raw))
+@@ -110,7 +115,7 @@ fn install_on_quit_enabled() -> bool {
+ /// Why updates are off: the isolated-run text when the updater said so (`ISOLATED`), else the
+ /// package-manager text `action.ts` shows.
+ fn disabled_description(error: Option<&str>) -> String {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if error == Some(opencode_feature_updater::ISOLATED) {
+         return msg("check.isolated", "Updates are off in this isolated run (RUNE_DIRS_ROOT).");
+     }
+@@ -119,11 +124,16 @@ fn disabled_description(error: Option<&str>) -> String {
+ }
+ 
+ fn updater_error(app: &App) -> Option<String> {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         opencode_feature_updater::state_view(app).and_then(|v| v.error)
+     }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(target_os = "android")]
++    {
++        let _ = app;
++        crate::updater::android_error()
++    }
++    #[cfg(all(not(desktop_host), not(target_os = "android")))]
+     {
+         let _ = app;
+         None
+@@ -189,7 +199,7 @@ fn view(app: &App, p: &Pal) -> El {
+     let lit_notes = crate::settings::search::reveal_of(app, "settings-release-notes");
+     let lit_check = crate::settings::search::reveal_of(app, "settings-check-updates");
+     let mut rows = vec![crate::settings::pages::revealed(p, lit_notes, 20.0, notes_row)];
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         let pref_disabled = phase.is_none() || phase == Some("disabled");
+         let auto_on = !pref_disabled && auto_check_enabled();
+@@ -258,10 +268,14 @@ fn view(app: &App, p: &Pal) -> El {
+ }
+ 
+ fn run_action(s: &mut App, tx: &mut Tx, action: &'static str) {
++    if action == "check" && crate::plugin_host::ensure_plugin_running(s, "updater") {
++        crate::plugin_host::run_command(s, "updater.check", tx);
++        return;
++    }
++    #[cfg(desktop_host)]
+     match action {
+         // The host's own check, with its progress toast, as the app menu's.
+         "check" => crate::updater::check_with_dialog(s),
+-        #[cfg(not(target_arch = "wasm32"))]
+         "install" => {
+             let deliver = s.deliverer();
+             opencode_feature_updater::install_with(s, move |err| {
+@@ -274,5 +288,40 @@ fn run_action(s: &mut App, tx: &mut Tx, action: &'static str) {
+         }
+         _ => {}
+     }
++    #[cfg(target_os = "android")]
++    match action {
++        "check" => {
++            let toast_id = crate::status_toast::waiting(s, &msg("action.checking", "Checking…"));
++            crate::updater::check_android_release(s, move |app, _tx, phase, ver, err| {
++                crate::status_toast::dismiss_id(app, toast_id);
++                match phase {
++                    "up-to-date" => {
++                        let current = crate::updater::display_version(app);
++                        let desc = msg("toast.latest.description", "You're running the latest version of OpenCode.")
++                            .replace("{{version}}", &current);
++                        crate::status_toast::succeed(app, msg("toast.latest.title", "You're up to date"), desc);
++                    }
++                    "download-required" => {
++                        let ver = ver.unwrap_or_default();
++                        let desc = msg("dialog.available.message", "OpenCode {{version}} is available to download.")
++                            .replace("{{version}}", &ver);
++                        crate::status_toast::say(app, msg("dialog.available.title", "Update Available"), desc);
++                    }
++                    "error" => crate::status_toast::fail(
++                        app,
++                        msg("common.requestFailed", "Request failed"),
++                        err.unwrap_or_else(|| msg("dialog.checkFailed.message", "Update check failed.")),
++                    ),
++                    _ => {}
++                }
++            });
++        }
++        "install" => {
++            if let Err(err) = crate::updater::open_android_download() {
++                crate::status_toast::fail(s, msg("common.requestFailed", "Request failed"), err);
++            }
++        }
++        _ => {}
++    }
+     tx.animated();
+ }
+diff --git a/apps/desktop/src/session/composer/dictation.rs b/apps/desktop/src/session/composer/dictation.rs
+index 8b3934db..9cd3f6f9 100644
+--- a/apps/desktop/src/session/composer/dictation.rs
++++ b/apps/desktop/src/session/composer/dictation.rs
+@@ -4,29 +4,33 @@
+ //! neither of which exists in a browser; on `wasm32` the feature crate is omitted and the host
+ //! hooks are no-ops.
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub use opencode_feature_dictation::*;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use std::path::PathBuf;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use opencode_kernel::{Feature, KernelBuilder, Slot};
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use rune::{Chord, KeyEvent, TextEdit, Tx, Waker};
+ 
+ use crate::App;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(crate) static DICTATION: Slot<Dictation> = Slot::new();
+ 
+ /// Whether a Hex dictation session is currently active (always `false` on `wasm32`).
+ pub(crate) fn is_active(s: &App) -> bool {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         s.kernel.slots.get(&DICTATION).active()
+     }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(target_os = "android")]
++    {
++        s.kernel.slots.get(&android::DICTATION).active()
++    }
++    #[cfg(not(any(desktop_host, target_os = "android")))]
+     {
+         let _ = s;
+         false
+@@ -35,53 +39,379 @@ pub(crate) fn is_active(s: &App) -> bool {
+ 
+ /// Untracked check for whether `dictation.poll` has active recording, error, or presence work.
+ pub(crate) fn needs_poll(s: &App) -> bool {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         s.kernel.slots.try_untracked(&DICTATION).is_some_and(Dictation::needs_poll)
+     }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     {
+         let _ = s;
+         false
+     }
+ }
+ 
+-#[cfg(target_arch = "wasm32")]
+-pub fn toolbar(_: &App, _: &crate::palette::Pal) -> Option<rune::El> {
+-    None
++#[cfg(target_os = "android")]
++mod android {
++    use std::sync::Mutex;
++
++    use opencode_kernel::{EscapeLayer, Feature, KernelBuilder, Slot};
++    use opencode_ui::focus::FocusExt;
++    use opencode_ui::palette::Pal;
++    use opencode_ui::style::{UI_SMALL, activity_ring_sized};
++    use rune::{El, Icon, MotionIntent, Spring, TextEdit, Tx, el, icon, row, spacer, text};
++
++    use crate::App;
++
++    const MIC: Icon = Icon {
++        name: "outline-mic",
++        view: 16.0,
++        body: r#"<path d="M8 1.5C6.89543 1.5 6 2.39543 6 3.5V8C6 9.10457 6.89543 10 8 10C9.10457 10 10 9.10457 10 8V3.5C10 2.39543 9.10457 1.5 8 1.5Z" stroke="currentColor"/><path d="M3.5 7.5V8C3.5 10.4853 5.51472 12.5 8 12.5C10.4853 12.5 12.5 10.4853 12.5 8V7.5" stroke="currentColor" stroke-linecap="square"/><path d="M8 12.5V14.5" stroke="currentColor" stroke-linecap="square"/>"#,
++    };
++
++    const ERROR_TIMEOUT: f64 = 5.0;
++
++    #[derive(Clone, Copy)]
++    pub(crate) struct Handlers {
++        pub start: fn() -> bool,
++        pub stop: fn(),
++        pub cancel: fn(),
++    }
++
++    static HANDLERS: Mutex<Option<Handlers>> = Mutex::new(None);
++
++    pub(crate) fn set_handlers(handlers: Handlers) {
++        *HANDLERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(handlers);
++    }
++
++    fn handlers() -> Option<Handlers> {
++        *HANDLERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
++    }
++
++    #[derive(Clone, Debug, Default, PartialEq)]
++    enum Phase {
++        #[default]
++        Idle,
++        Listening {
++            partial: String,
++            pending_submit: Option<crate::send::SubmitMode>,
++        },
++        Finishing {
++            partial: String,
++            pending_submit: Option<crate::send::SubmitMode>,
++        },
++        Failed {
++            message: String,
++            until: f64,
++        },
++    }
++
++    #[derive(Default)]
++    pub struct AndroidDictation {
++        phase: Phase,
++    }
++
++    impl AndroidDictation {
++        pub(super) fn active(&self) -> bool {
++            matches!(self.phase, Phase::Listening { .. } | Phase::Finishing { .. })
++        }
++    }
++
++    pub(crate) static DICTATION: Slot<AndroidDictation> = Slot::new();
++
++    fn active_editor_mut(app: &mut App) -> &mut TextEdit {
++        if session_view::dock::question::can_insert_text(app) {
++            session_view::dock::question::active_input_mut(app)
++                .expect("can_insert_text verified focused non-busy question input")
++        } else {
++            &mut app.composer
++        }
++    }
++
++    fn insert_dictated_text(ed: &mut TextEdit, words: &str) {
++        let trimmed = words.trim();
++        if trimmed.is_empty() {
++            return;
++        }
++        let (start, end) = (ed.anchor.min(ed.focus), ed.anchor.max(ed.focus));
++        let before = ed.text[..start.min(ed.text.len())]
++            .chars()
++            .next_back()
++            .is_some_and(|ch| !ch.is_whitespace());
++        let after = ed
++            .text
++            .get(end..)
++            .and_then(|t| t.chars().next())
++            .is_some_and(|ch| !ch.is_whitespace());
++        let mut put = String::with_capacity(trimmed.len() + 2);
++        if before {
++            put.push(' ');
++        }
++        put.push_str(trimmed);
++        if after {
++            put.push(' ');
++        }
++        ed.insert(&put);
++    }
++
++    fn toggle(s: &mut App, tx: &mut Tx) {
++        tx.instant();
++        let Some(h) = handlers() else {
++            s.kernel.slots.get_mut(&DICTATION).phase = Phase::Failed {
++                message: "Voice dictation is unavailable".to_owned(),
++                until: *s.clock + ERROR_TIMEOUT,
++            };
++            return;
++        };
++        let state = &mut s.kernel.slots.get_mut(&DICTATION).phase;
++        match state {
++            Phase::Idle | Phase::Failed { .. } => {
++                if (h.start)() {
++                    *state = Phase::Listening { partial: String::new(), pending_submit: None };
++                } else {
++                    *state = Phase::Failed {
++                        message: "Microphone permission or Speech service unavailable".to_owned(),
++                        until: *s.clock + ERROR_TIMEOUT,
++                    };
++                }
++            }
++            Phase::Listening { partial, pending_submit } => {
++                let p = std::mem::take(partial);
++                let sub = *pending_submit;
++                *state = Phase::Finishing { partial: p, pending_submit: sub };
++                (h.stop)();
++            }
++            Phase::Finishing { .. } => {}
++        }
++    }
++
++    pub fn toolbar(host: &App, p: &Pal) -> Option<El> {
++        let phase = &host.kernel.slots.get(&DICTATION).phase;
++        let finishing = matches!(phase, Phase::Finishing { .. });
++        let still = Spring::NONE;
++        let mut b = el()
++            .key("mic")
++            .role("button")
++            .size(28.0, 28.0)
++            .radius(6.0)
++            .center()
++            .motion(still)
++            .motion_intent(MotionIntent::CUT)
++            .preserve_focus_on_press(true)
++            .tab_index(-1)
++            .focus_inset(p);
++        b = match phase {
++            Phase::Idle | Phase::Failed { .. } => b
++                .label_static(opencode_i18n::t!("rune.command.prompt.dictate"))
++                .help(opencode_i18n::t!("rune.command.prompt.dictate"))
++                .child(icon(&MIC, 16.0).color(p.icon_muted).motion(still)),
++            Phase::Finishing { .. } => b
++                .label_static(opencode_i18n::t!("rune.dictation.finishing"))
++                .fill(p.layer2)
++                .child(activity_ring_sized(p, 14.0)),
++            Phase::Listening { .. } => b
++                .label_static(opencode_i18n::t!("rune.dictation.stop"))
++                .help(opencode_i18n::t!("rune.dictation.stop"))
++                .fill(p.layer2)
++                .child(el().key("stop-glyph").size(10.0, 10.0).radius(2.0).fill(p.text).motion(still)),
++        };
++        if !finishing {
++            b = b.hover(p.hover).press(p.pressed).on_press(|s: &mut App, tx: &mut Tx| toggle(s, tx));
++        }
++        Some(el().key("mic-slot").size(28.0, 28.0).mr(4.0).child(b))
++    }
++
++    pub fn status(host: &App, p: &Pal) -> Option<El> {
++        let line = row().key("dictation-status").px(16.0).pb(12.0).gap(8.0).center_y();
++        match &host.kernel.slots.get(&DICTATION).phase {
++            Phase::Listening { partial, .. } if partial.is_empty() => Some(
++                line.child(activity_ring_sized(p, 12.0))
++                    .child(text(opencode_i18n::t!("rune.dictation.preparing")).font(UI_SMALL).color(p.muted)),
++            ),
++            Phase::Listening { partial, .. } | Phase::Finishing { partial, .. } => {
++                Some(line.child(text(partial.clone()).font(UI_SMALL).color(p.muted).shrink()))
++            }
++            Phase::Failed { message, .. } => Some(
++                line.child(text(message.clone()).font(UI_SMALL).color(p.danger).shrink())
++                    .child(spacer())
++                    .child(
++                        el().key("dictation-dismiss")
++                            .role("button")
++                            .px(6.0)
++                            .py(2.0)
++                            .radius(4.0)
++                            .hover(p.hover)
++                            .on_press(|s: &mut App, tx: &mut Tx| {
++                                tx.instant();
++                                dismiss_error(s);
++                            })
++                            .child(text("×").font(UI_SMALL).color(p.muted)),
++                    ),
++            ),
++            Phase::Idle => None,
++        }
++    }
++
++    pub fn dismiss_error(s: &mut App) -> bool {
++        let d = s.kernel.slots.get_mut(&DICTATION);
++        if matches!(d.phase, Phase::Failed { .. }) {
++            d.phase = Phase::Idle;
++            true
++        } else {
++            false
++        }
++    }
++
++    pub(crate) fn submit_mode(s: &mut App, mode: crate::send::SubmitMode, _tx: &mut Tx) -> bool {
++        let slot = s.kernel.slots.get_mut(&DICTATION);
++        if let Phase::Listening { partial, .. } = &mut slot.phase {
++            let p = std::mem::take(partial);
++            slot.phase = Phase::Finishing { partial: p, pending_submit: Some(mode) };
++            if let Some(h) = handlers() {
++                (h.stop)();
++            }
++            true
++        } else {
++            matches!(slot.phase, Phase::Finishing { .. })
++        }
++    }
++
++    pub fn cancel(s: &mut App) {
++        if let Some(h) = handlers() {
++            (h.cancel)();
++        }
++        s.kernel.slots.get_mut(&DICTATION).phase = Phase::Idle;
++    }
++
++    pub fn on_event(s: &mut App, kind: &str, payload: &str, tx: &mut Tx) {
++        tx.instant();
++        match kind {
++            "partial" => {
++                if let Phase::Listening { partial, .. } | Phase::Finishing { partial, .. } =
++                    &mut s.kernel.slots.get_mut(&DICTATION).phase
++                {
++                    *partial = payload.to_owned();
++                }
++            }
++            "result" => {
++                let prev = std::mem::take(&mut s.kernel.slots.get_mut(&DICTATION).phase);
++                let pending_submit = match prev {
++                    Phase::Listening { pending_submit, .. }
++                    | Phase::Finishing { pending_submit, .. } => pending_submit,
++                    Phase::Idle | Phase::Failed { .. } => None,
++                };
++                if !payload.trim().is_empty() {
++                    insert_dictated_text(active_editor_mut(s), payload);
++                }
++                if let Some(mode) = pending_submit {
++                    App::submit_mode(s, mode, tx);
++                }
++            }
++            "error" => {
++                let msg = payload.trim();
++                let clock = *s.clock;
++                s.kernel.slots.get_mut(&DICTATION).phase = if msg.is_empty() {
++                    Phase::Idle
++                } else {
++                    Phase::Failed { message: msg.to_owned(), until: clock + ERROR_TIMEOUT }
++                };
++            }
++            _ => {}
++        }
++    }
++
++    pub struct DictationFeature;
++
++    impl Feature<App> for DictationFeature {
++        fn id(&self) -> &'static str {
++            "feature.dictation"
++        }
++
++        fn register(&self, builder: &mut KernelBuilder<App>) {
++            builder.register_slot(&DICTATION);
++            builder.register_escape_layer(
++                EscapeLayer::<App>::new(
++                    "escape.dictation_error",
++                    crate::overlays::escape_band::FALLBACK,
++                    |s| matches!(s.kernel.slots.get(&DICTATION).phase, Phase::Failed { .. }),
++                    |s, _, tx| {
++                        if dismiss_error(s) {
++                            tx.instant();
++                        }
++                    },
++                )
++                .after("escape.toast"),
++            );
++            builder.schedule(crate::tick::stage::INGEST_SERVERS, "dictation.poll", |s, now, _| {
++                let expired = matches!(
++                    s.kernel.slots.get(&DICTATION).phase,
++                    Phase::Failed { until, .. } if now >= until
++                );
++                if expired {
++                    s.kernel.slots.get_mut(&DICTATION).phase = Phase::Idle;
++                    true
++                } else {
++                    false
++                }
++            });
++        }
++    }
+ }
+ 
+-#[cfg(target_arch = "wasm32")]
+-pub fn preview(_: &App, _: &crate::palette::Pal) -> Option<rune::El> {
++#[cfg(target_os = "android")]
++pub use android::{DictationFeature, dismiss_error, on_event as on_android_event, status, toolbar};
++#[cfg(target_os = "android")]
++pub(crate) fn set_android_handlers(start: fn() -> bool, stop: fn(), cancel: fn()) {
++    android::set_handlers(android::Handlers { start, stop, cancel });
++}
++#[cfg(target_os = "android")]
++pub fn key(s: &mut App, ev: &rune::KeyEvent, tx: &mut rune::Tx) -> bool {
++    if is_active(s) && matches!(ev.key, rune::Key::Escape) {
++        tx.instant();
++        android::cancel(s);
++        return true;
++    }
++    false
++}
++#[cfg(target_os = "android")]
++pub fn key_up(_: &mut App, _: &rune::KeyEvent, _: &mut rune::Tx) -> bool {
++    false
++}
++#[cfg(target_os = "android")]
++pub(crate) fn submit_mode(s: &mut App, mode: crate::send::SubmitMode, tx: &mut rune::Tx) -> bool {
++    android::submit_mode(s, mode, tx)
++}
++
++#[cfg(not(any(desktop_host, target_os = "android")))]
++pub fn toolbar(_: &App, _: &crate::palette::Pal) -> Option<rune::El> {
+     None
+ }
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(any(desktop_host, target_os = "android")))]
+ pub fn status(_: &App, _: &crate::palette::Pal) -> Option<rune::El> {
+     None
+ }
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(any(desktop_host, target_os = "android")))]
+ pub fn key(_: &mut App, _: &rune::KeyEvent, _: &mut rune::Tx) -> bool {
+     false
+ }
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(any(desktop_host, target_os = "android")))]
+ pub fn key_up(_: &mut App, _: &rune::KeyEvent, _: &mut rune::Tx) -> bool {
+     false
+ }
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(any(desktop_host, target_os = "android")))]
+ pub fn dismiss_error(_: &mut App) -> bool {
+     false
+ }
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(any(desktop_host, target_os = "android")))]
+ pub(crate) fn submit_mode(_: &mut App, _: crate::send::SubmitMode, _: &mut rune::Tx) -> bool {
+     false
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(crate) fn submit_mode(s: &mut App, mode: crate::send::SubmitMode, tx: &mut Tx) -> bool {
+     let kind = match mode {
+         crate::send::SubmitMode::Default => SubmitKind::Default,
+@@ -95,7 +425,7 @@ pub(crate) fn submit_mode(s: &mut App, mode: crate::send::SubmitMode, tx: &mut T
+ /// Resolves the specific `Bind::Dictate` chord (single-stroke alternative or final stroke of a
+ /// multi-stroke sequence) that matched `ev`, falling back to the first bound chord if fired
+ /// synthetically through `sequence::with_fired`.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn matched_dictate_chord(ev: &KeyEvent, tx: &Tx) -> Option<Chord> {
+     if let Some(chord) = crate::keymap::sequence::fired_chord(crate::keymap::Bind::Dictate.id()) {
+         return Some(chord);
+@@ -116,16 +446,7 @@ fn matched_dictate_chord(ev: &KeyEvent, tx: &Tx) -> Option<Chord> {
+         .or_else(|| defaults.first().copied())
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
+-fn dock_visible(s: &App) -> bool {
+-    !s.plugins.window_blurred.get() && crate::plugin_host::services::app_meta::window_visible(s)
+-        && !s.window.is_settings() && !s.settings_open()
+-        && !crate::servers::connect_screen::should_show(s)
+-        && (!s.narrow() || s.narrow_view() == crate::narrow::CONVERSATION)
+-        && !crate::plugin_host::services::ui::any_dialog_open(s)
+-}
+-
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ impl DictationHost for App {
+     fn dictation(&self) -> &Dictation {
+         self.kernel.slots.get(&DICTATION)
+@@ -260,10 +581,10 @@ impl DictationHost for App {
+ }
+ 
+ /// Kernel feature registration for Hex voice dictation.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub struct DictationFeature;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ impl Feature<App> for DictationFeature {
+     fn id(&self) -> &'static str {
+         "feature.dictation"
+@@ -297,7 +618,7 @@ impl Feature<App> for DictationFeature {
+     }
+ }
+ 
+-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
++#[cfg(desktop_host)]
+ mod stories {
+     //! The storybook's "Composer › Dictation", on the fake Hex.
+ 
+@@ -395,3 +716,6 @@ mod stories {
+         Story::composer("Composer/Dictation", STORY_KEYS),
+     ]);
+ }
++
++#[cfg(target_os = "android")]
++pub(crate) fn preview(_: &App, _: &crate::palette::Pal) -> Option<rune::El> { None }
+diff --git a/apps/desktop/src/session/composer/dropzone.rs b/apps/desktop/src/session/composer/dropzone.rs
+index 91b55b27..d36748da 100644
+--- a/apps/desktop/src/session/composer/dropzone.rs
++++ b/apps/desktop/src/session/composer/dropzone.rs
+@@ -59,7 +59,7 @@ fn accepts_drop(s: &App) -> bool {
+ 
+ /// Only the page takes workspace tree drags, so starting a drag in Files or Review
+ /// doesn't immediately offer to mention the file in its own pane.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn tree_drag(s: &App, paths: &[PathBuf]) -> bool {
+     paths.len() == 1 && s.kernel.slots.untracked(&crate::open_in::OPEN_IN).is_dragged_path(&paths[0])
+ }
+@@ -68,7 +68,7 @@ pub(crate) fn screen(el: El, covered: bool) -> El {
+     el.on_drop_files(drop)
+         .accepts_files(|path| !session_view::images::drag::is_own(path))
+         .accepts_drag(move |s: &App, _paths| {
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             {
+                 // Captures open even without a composer. A tree drag of a .runecap
+                 // stays a mention and doesn't fall back to the diagnostic viewer.
+@@ -92,19 +92,24 @@ pub(crate) fn composer(el: El) -> El {
+ }
+ 
+ pub fn hover(s: &mut App, over: bool, tx: &mut Tx) {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     let over = over && !tx.drag_paths().is_some_and(|paths| crate::diag_viewer::is_single_external_runecap_for(s, paths));
+     opencode_feature_composer_input::dropzone::hover(s, over, tx);
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
+-pub(crate) fn page(el: El) -> El {
+-    el.on_drop_files(mention)
+-        .accepts_drag(|s: &App, paths| tree_drag(s, paths) && accepts_drop(s))
+-        .on_drop_hover(hover)
++fn take_dragged_tree_file(s: &App, path: &Path) -> Option<String> {
++    #[cfg(desktop_host)]
++    {
++        s.kernel.slots.get(&crate::open_in::OPEN_IN).take_dragged_rel(path)
++    }
++    #[cfg(not(desktop_host))]
++    {
++        let _ = (s, path);
++        None
++    }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn mention(s: &mut App, paths: &[PathBuf], tx: &mut Tx) {
+     if let Some(rel) = s.kernel.slots.get(&crate::open_in::OPEN_IN).take_dragged_rel(&paths[0]) {
+         opencode_feature_composer_input::dropzone::drop(s, &[], tx);
+@@ -121,7 +126,7 @@ fn mention(s: &mut App, paths: &[PathBuf], tx: &mut Tx) {
+ }
+ 
+ pub fn drop(s: &mut App, paths: &[PathBuf], tx: &mut Tx) {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if crate::diag_viewer::try_open_dropped_paths(s, paths, tx) {
+         return;
+     }
+diff --git a/apps/desktop/src/session/composer/quote/mod.rs b/apps/desktop/src/session/composer/quote/mod.rs
+index fe5a3663..e5a0dd60 100644
+--- a/apps/desktop/src/session/composer/quote/mod.rs
++++ b/apps/desktop/src/session/composer/quote/mod.rs
+@@ -207,7 +207,7 @@ impl QuoteHost for App {
+     }
+ 
+     fn open_note_card(&mut self, origin: &str, href: &str, tx: &mut Tx) {
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         if origin == "browser" {
+             self.reveal_browser_note_href(href, tx);
+         }
+diff --git a/apps/desktop/src/session/events/incoming.rs b/apps/desktop/src/session/events/incoming.rs
+index 3573a8ea..31d7f334 100644
+--- a/apps/desktop/src/session/events/incoming.rs
++++ b/apps/desktop/src/session/events/incoming.rs
+@@ -216,11 +216,8 @@ fn message(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
+             s.kernel.slots.get_mut(&crate::mentions::SESSION_REFS).clear();
+             crate::settings::pages::extensions::on_server_reconnected(s, &active_server);
+             crate::session::meta::flags::reset_server(s);
+-            #[cfg(not(target_arch = "wasm32"))]
+-            {
+-                crate::surfaces::browser::rpc::on_sse_connected(s, &active_server);
+-                if crate::servers::runtime::is_local_sidecar(&active_server) { crate::plugin_host::on_sidecar_plugins_updated(s, &active_server); }
+-            }
++            #[cfg(desktop_host)]
++            crate::surfaces::browser::rpc::on_sse_connected(s, &active_server);
+             // A restarted server forgets its file watches (`server.connected` in Desktop), and a
+             // change made meanwhile went unreported.
+             crate::files::watch::connected(s);
+@@ -236,7 +233,7 @@ fn message(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
+             crate::start_location::ask(s);
+             s.reconnected_starts(tx);
+             crate::files::watch::connected(s);
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             crate::surfaces::browser::rpc::on_sse_connected(s, &active_server);
+         }
+         Incoming::Status(e) => status_toast::from_server(s, e),
+@@ -244,7 +241,7 @@ fn message(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
+         Incoming::ActiveFailed(e) => reconnect::active_failed(s, &e, tx),
+         Incoming::StreamDown(e) => {
+             let active_server = crate::servers::runtime::active(s).clone();
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             crate::surfaces::browser::rpc::on_sse_disconnected(s, &active_server);
+             crate::plugin_host::bridge::servers::on_stream_down(s, &active_server, tx);
+             reconnect::stream_down(s, e, tx);
+@@ -704,11 +701,15 @@ pub(crate) fn reply(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
+             failed(s, error, tx);
+         }
+         Incoming::Settled { ticket, result } => settled(s, ticket, result, tx),
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         Incoming::PromptGate { session, directory, release } => {
+             crate::surfaces::browser::rpc::hold_start_gate(s, &session, &directory, release);
+             return false;
+         }
++        #[cfg(not(desktop_host))]
++        Incoming::PromptGate { .. } => {
++            return false;
++        }
+         Incoming::Created(mut info) => {
+             if let Some(changed) = s.created_ack(&mut info, tx) { return changed; }
+             let id = info.id.clone();
+diff --git a/apps/desktop/src/session/events/mod.rs b/apps/desktop/src/session/events/mod.rs
+index 5e20fb6b..144729ed 100644
+--- a/apps/desktop/src/session/events/mod.rs
++++ b/apps/desktop/src/session/events/mod.rs
+@@ -77,7 +77,7 @@ pub struct StreamEvent {
+     pub raw_usage: Option<Box<StreamUsageUpdated>>,
+     pub done: Done,
+     /// The notification and the sound the event calls for, which one window posts or plays.
+-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
++    #[cfg_attr(not(desktop_host), allow(dead_code))]
+     pub notice: Cell<Claim>,
+     pub sound: Cell<Claim>,
+ }
+diff --git a/apps/desktop/src/session/events/react.rs b/apps/desktop/src/session/events/react.rs
+index 96504a96..9a9d7047 100644
+--- a/apps/desktop/src/session/events/react.rs
++++ b/apps/desktop/src/session/events/react.rs
+@@ -480,7 +480,7 @@ impl App {
+                 data["eventLocation"]["directory"].as_str(),
+             );
+         }
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         match ty {
+             "plugin.updated" => {
+                 // `active(self)` also resolves to the parked server during `servers::runtime::poll_background`.
+diff --git a/apps/desktop/src/session/inbox/model.rs b/apps/desktop/src/session/inbox/model.rs
+index f9cca486..a814e8c2 100644
+--- a/apps/desktop/src/session/inbox/model.rs
++++ b/apps/desktop/src/session/inbox/model.rs
+@@ -24,7 +24,7 @@ pub(crate) use self::archived::{ARCHIVED_LIMIT, Archive, parked_archived_readine
+ pub use self::sections::Sections;
+ 
+ /// Recent shows this many before Show more (`RECENT_LIMIT`).
+-pub const RECENT_LIMIT: usize = 10;
++pub const RECENT_LIMIT: usize = 5;
+ 
+ /// What a root session needs from a person, across its subagent family.
+ #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+diff --git a/apps/desktop/src/session/inbox/send.rs b/apps/desktop/src/session/inbox/send.rs
+index 8270d389..60b7d5bd 100644
+--- a/apps/desktop/src/session/inbox/send.rs
++++ b/apps/desktop/src/session/inbox/send.rs
+@@ -376,7 +376,7 @@ impl App {
+         };
+         // The person's prompt goes out from this window, so its session's browser is this
+         // window's (`packages/gui-plugins/src/browser/model.ts` `ready`).
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         if let Route::Session { id, .. } = (*self.route).clone() {
+             crate::surfaces::browser::rpc::person_came(self, &id);
+         }
+diff --git a/apps/desktop/src/session/inbox/send_failed/mod.rs b/apps/desktop/src/session/inbox/send_failed/mod.rs
+index 67b74d96..d524030c 100644
+--- a/apps/desktop/src/session/inbox/send_failed/mod.rs
++++ b/apps/desktop/src/session/inbox/send_failed/mod.rs
+@@ -174,7 +174,7 @@ impl SendFailedHost for App {
+         for recorded in recorded_sidecar_urls() {
+             push(&recorded);
+         }
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         {
+             if let Some(actual) = crate::servers::sidecar::current() && actual.is_local() {
+                 push(&actual.base);
+diff --git a/apps/desktop/src/session/menu.rs b/apps/desktop/src/session/menu.rs
+index 83eea1e0..0a2ad2c9 100644
+--- a/apps/desktop/src/session/menu.rs
++++ b/apps/desktop/src/session/menu.rs
+@@ -316,6 +316,37 @@ impl SessionMenuHost for App {
+         #[cfg(target_arch = "wasm32")]
+         let _ = (options, tx, on_done);
+     }
++
++    #[cfg(target_os = "android")]
++    fn save_file_bytes(&mut self, options: FileDialogOptions, bytes: Vec<u8>, tx: &mut Tx, on_done: opencode_feature_session_menu::SaveFileBytesDone) {
++        let mut payload = Some((bytes, on_done));
++        tx.pick_save_file(options, move |s: &mut App, answer, tx| {
++            let Some((bytes, on_done)) = payload.take() else { return };
++            match answer {
++                Ok(None) => on_done(s, Ok(None), tx),
++                Err(e) => on_done(s, Err(e.0), tx),
++                Ok(Some(handle)) => {
++                    let deliver = App::deliverer(s);
++                    let display_name = handle.name().to_owned();
++                    let slot = std::sync::Arc::new(std::sync::Mutex::new(Some(on_done)));
++                    let slot_bg = std::sync::Arc::clone(&slot);
++                    if let Err(e) = rune::task::spawn("android-export-save", move || {
++                        let write_res = handle.write_bytes(&bytes).map_err(|err| err.to_string());
++                        deliver(Box::new(move |app: &mut App, tx: &mut Tx| {
++                            if let Some(cb) = slot_bg.lock().ok().and_then(|mut g| g.take()) {
++                                match write_res {
++                                    Ok(()) => cb(app, Ok(Some(display_name)), tx),
++                                    Err(err) => cb(app, Err(err), tx),
++                                }
++                            }
++                        }));
++                    }) && let Some(cb) = slot.lock().ok().and_then(|mut g| g.take()) {
++                        cb(s, Err(e.to_string()), tx);
++                    }
++                }
++            }
++        });
++    }
+ }
+ 
+ impl App {
+diff --git a/apps/desktop/src/session/pages/early.rs b/apps/desktop/src/session/pages/early.rs
+index 3ff2dd25..43e9a0a5 100644
+--- a/apps/desktop/src/session/pages/early.rs
++++ b/apps/desktop/src/session/pages/early.rs
+@@ -67,6 +67,7 @@ impl Early {
+         std::thread::Builder::new()
+             .name("opencode-first-page".into())
+             .spawn(move || {
++                #[cfg(desktop_host)]
+                 procwatch::alloc::tag_thread("desktop.pages");
+                 let _worker_guard = EarlyWorkerGuard(worker_ref);
+                 let answer = server.read_early_message_page(&asked_path).ok();
+diff --git a/apps/desktop/src/session/pages/worker/pool.rs b/apps/desktop/src/session/pages/worker/pool.rs
+index ea577958..dc3870b2 100644
+--- a/apps/desktop/src/session/pages/worker/pool.rs
++++ b/apps/desktop/src/session/pages/worker/pool.rs
+@@ -326,6 +326,7 @@ fn take_next(state: &mut PoolState, foreground: bool, at: Instant) -> (NextWork,
+ }
+ 
+ fn worker_loop(foreground: bool) {
++    #[cfg(desktop_host)]
+     procwatch::alloc::tag_thread("desktop.pages");
+     let pool = global();
+     let mut exit_guard = WorkerGuard { foreground, armed: true };
+diff --git a/apps/desktop/src/shell/chrome/compositor.rs b/apps/desktop/src/shell/chrome/compositor.rs
+index f2136063..58a9695f 100644
+--- a/apps/desktop/src/shell/chrome/compositor.rs
++++ b/apps/desktop/src/shell/chrome/compositor.rs
+@@ -31,9 +31,9 @@ pub struct AppCompositor {
+     office_marks: Vec<OfficeMarkStamp>,
+     #[cfg(feature = "office")]
+     office_env: Option<OfficeEnvStamp>,
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     egg: crate::egg::gpu::EggGpu,
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     had_egg: bool,
+ }
+ 
+@@ -101,7 +101,7 @@ impl rune::Compositor<App> for AppCompositor {
+         if self.office.draws_own() {
+             return true;
+         }
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         if self.egg.draws_own() {
+             return true;
+         }
+@@ -117,7 +117,7 @@ impl rune::Compositor<App> for AppCompositor {
+     }
+ 
+     fn render(&mut self, f: &mut Frame<'_, App>) {
+-        #[cfg(any(feature = "office", not(target_arch = "wasm32")))]
++        #[cfg(any(feature = "office", desktop_host))]
+         {
+             #[cfg(feature = "office")]
+             let office = self.office.prepare(f);
+@@ -128,7 +128,7 @@ impl rune::Compositor<App> for AppCompositor {
+             #[cfg(not(feature = "office"))]
+             let office_clean = false;
+ 
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             let (egg, egg_blocking) = {
+                 use crate::egg::EggHost as _;
+                 let drew = self.egg.prepare(f);
+@@ -137,7 +137,7 @@ impl rune::Compositor<App> for AppCompositor {
+                 self.had_egg = live_active;
+                 (drew, blocking)
+             };
+-            #[cfg(target_arch = "wasm32")]
++            #[cfg(not(desktop_host))]
+             let (egg, egg_blocking) = (false, false);
+ 
+             if !office && !egg {
+@@ -155,10 +155,10 @@ impl rune::Compositor<App> for AppCompositor {
+             let (queue, device) = (f.queue, f.device);
+             #[cfg(feature = "office")]
+             let pages = &mut self.office;
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             let egg = &mut self.egg;
+             f.ui.draw_with(f.encoder, f.target, clear, &mut |pass, site| {
+-                #[cfg(not(target_arch = "wasm32"))]
++                #[cfg(desktop_host)]
+                 if crate::egg::gpu::is_mark(site.mark) {
+                     egg.draw(pass, site, queue, device);
+                     #[cfg(feature = "office")]
+@@ -168,7 +168,7 @@ impl rune::Compositor<App> for AppCompositor {
+                 pages.draw(pass, site, queue, device);
+             });
+         }
+-        #[cfg(all(not(feature = "office"), target_arch = "wasm32"))]
++        #[cfg(all(not(feature = "office"), not(desktop_host)))]
+         f.draw_ui();
+     }
+ 
+@@ -177,7 +177,7 @@ impl rune::Compositor<App> for AppCompositor {
+         if self.office.animating() {
+             return true;
+         }
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         if self.egg.animating() {
+             return true;
+         }
+diff --git a/apps/desktop/src/shell/chrome/status_toast.rs b/apps/desktop/src/shell/chrome/status_toast.rs
+index dc5d0f0e..76040a8f 100644
+--- a/apps/desktop/src/shell/chrome/status_toast.rs
++++ b/apps/desktop/src/shell/chrome/status_toast.rs
+@@ -12,7 +12,7 @@ pub use opencode_ui::toast::{
+ pub(crate) use opencode_ui::toast::noted;
+ 
+ use std::path::Path;
+-#[cfg(all(not(target_arch = "wasm32"), feature = "perf-monitor"))]
++#[cfg(all(desktop_host, feature = "perf-monitor"))]
+ use std::path::PathBuf;
+ 
+ use rune::{El, LiveRegion, Tx};
+@@ -64,10 +64,10 @@ pub enum DesktopToastAction {
+     /// A button of the toast a check for updates ends in (`crate::updater`).
+     Updater(crate::updater::UpdateButton),
+     /// Stops an adopted mismatched local background service and starts the bundled CLI.
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     RestartLocalServer,
+     /// Copies a saved local file to the OS clipboard when the user clicks the toast button.
+-    #[cfg(all(not(target_arch = "wasm32"), feature = "perf-monitor"))]
++    #[cfg(all(desktop_host, feature = "perf-monitor"))]
+     CopyFile(PathBuf),
+     /// Plugin toast button.
+     Plugin(PluginButton),
+@@ -154,13 +154,13 @@ impl ToastHost for App {
+             DesktopToastAction::Native(_) | DesktopToastAction::Plugin(_) | DesktopToastAction::Updater(_) => {
+                 ActionMeta { key: "toast-action", label: String::new(), dedup: String::new() }
+             }
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             DesktopToastAction::RestartLocalServer => ActionMeta {
+                 key: "toast-restart-local-server",
+                 label: opencode_i18n::t!("rune.sidecar.versionMismatch.restart").to_owned(),
+                 dedup: "restart-local-server".to_owned(),
+             },
+-            #[cfg(all(not(target_arch = "wasm32"), feature = "perf-monitor"))]
++            #[cfg(all(desktop_host, feature = "perf-monitor"))]
+             DesktopToastAction::CopyFile(_) => ActionMeta {
+                 key: "toast-copy-file",
+                 label: "Copy file".to_owned(),
+@@ -194,9 +194,9 @@ impl ToastHost for App {
+                 NativeButton::ExportLogs => self.export_logs(),
+             },
+             DesktopToastAction::Updater(button) => crate::updater::toast_pressed(self, id, button, tx),
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             DesktopToastAction::RestartLocalServer => crate::servers::sidecar::restart_from_toast(self, tx),
+-            #[cfg(all(not(target_arch = "wasm32"), feature = "perf-monitor"))]
++            #[cfg(all(desktop_host, feature = "perf-monitor"))]
+             DesktopToastAction::CopyFile(path) => {
+                 dismiss_id(self, id);
+                 tx.copy_formats(rune::ClipboardOffer::new().files([path]));
+@@ -233,7 +233,7 @@ impl ToastHost for App {
+         crate::undo::toast_closed(self, id);
+         crate::crash_notice::toast_closed(self, id);
+         crate::updater::toast_closed(self, id);
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         crate::servers::sidecar::toast_closed(self, id);
+     }
+ 
+@@ -301,7 +301,7 @@ pub fn crash_notice(
+ 
+ /// Shows `title` for [`DURATION`] s with a "Copy file" button that copies `path` to the OS
+ /// clipboard when clicked.
+-#[cfg(all(not(target_arch = "wasm32"), feature = "perf-monitor"))]
++#[cfg(all(desktop_host, feature = "perf-monitor"))]
+ pub fn say_copy_file(s: &mut App, title: impl Into<String>, path: PathBuf) -> u64 {
+     let (title, description) = noted(s, title.into(), String::new());
+     let e = Entry {
+diff --git a/apps/desktop/src/shell/diag/viewer/paths.rs b/apps/desktop/src/shell/diag/viewer/paths.rs
+index 7da8a081..43c6c9d0 100644
+--- a/apps/desktop/src/shell/diag/viewer/paths.rs
++++ b/apps/desktop/src/shell/diag/viewer/paths.rs
+@@ -24,12 +24,18 @@ pub(crate) fn is_single_external_runecap(paths: &[PathBuf]) -> bool {
+ /// Non-destructive drag predicate for root/modal `accepts_drag`: matches a single external
+ /// `.runecap` while leaving internal Files/Review tree drags on their mention route.
+ pub(crate) fn is_single_external_runecap_for(s: &App, paths: &[PathBuf]) -> bool {
+-    is_single_external_runecap(paths)
+-        && !s
+-            .kernel
+-            .slots
+-            .untracked(&crate::open_in::OPEN_IN)
+-            .is_dragged_path(&paths[0])
++    #[cfg(desktop_host)]
++    let is_dragged = s
++        .kernel
++        .slots
++        .untracked(&crate::open_in::OPEN_IN)
++        .is_dragged_path(&paths[0]);
++    #[cfg(not(desktop_host))]
++    let is_dragged = {
++        let _ = s;
++        false
++    };
++    is_single_external_runecap(paths) && !is_dragged
+ }
+ 
+ /// Routes a single external `.runecap` drop to the offline viewer; returns `true` when consumed.
+diff --git a/apps/desktop/src/shell/input/escape.rs b/apps/desktop/src/shell/input/escape.rs
+index bdfcb7de..cdf4027e 100644
+--- a/apps/desktop/src/shell/input/escape.rs
++++ b/apps/desktop/src/shell/input/escape.rs
+@@ -39,7 +39,7 @@ pub(crate) fn key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
+         return true;
+     }
+     if secret(s, ev, tx) { return true; }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if !(ev.mods.ctrl || ev.mods.cmd || ev.mods.alt || ev.mods.shift) {
+         if s.workspace_panes.browser.host.popup_tab_id().is_some() {
+             crate::surfaces::browser::extensions::dismiss_popup_preserving_focus(s, tx.focused());
+diff --git a/apps/desktop/src/shell/memory_reclaim.rs b/apps/desktop/src/shell/memory_reclaim.rs
+index 2b1404a3..6d629f80 100644
+--- a/apps/desktop/src/shell/memory_reclaim.rs
++++ b/apps/desktop/src/shell/memory_reclaim.rs
+@@ -16,7 +16,7 @@ use self::keep::{
+     UserRetainEvent, UserRetainState, collect_active_candidates, hash_transcript_key,
+     retain_global_user_messages, run_user_retain, step_user_retain,
+ };
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ use self::maintenance::drop_transcripts_now as drop_transcripts_sync;
+ use self::maintenance::{
+     MaintenanceState, SweepMode, commit_phase, drop_transcripts_off_ui as offload_transcripts,
+@@ -38,7 +38,7 @@ use crate::{App, Route, files, windows};
+ /// (off-UI `HeapOptimizeResources + HeapCompact` gated in `maintenance::win_optimize`, plus
+ /// all-windows-idle `App::on_rest`; PR #2496, #2685, #2712) and macOS relies on `libmalloc`
+ /// auto-scavenging (PR #2814).
+-#[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++#[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+ mod linux_purge;
+ #[cfg(all(target_os = "linux", target_env = "gnu"))]
+ pub(crate) use self::linux_purge::bound_glibc_arenas;
+@@ -90,7 +90,7 @@ fn run_periodic_sweep(s: &mut App, tx: &mut rune::Tx, now: f64, input_waiting: b
+         SweepMode::Maintenance => slice::start_maintenance(s, tx, now, input_waiting),
+         mode => {
+             sweep_all(s, mode, now, input_waiting);
+-            #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++            #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+             linux_purge::run_active_purge(linux_purge::SweepKind::Periodic);
+         }
+     }
+@@ -111,7 +111,7 @@ pub(crate) fn active_trim(s: &mut App, tx: &mut rune::Tx) -> bool {
+     let effect = step_sweep(&mut next, SweepEvent::ActiveTrim { now, last_input });
+     if next != prev { commit_phase(s, prev, next, now); }
+     if matches!(effect, SweepEffect::Run) {
+-        #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++        #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+         if matches!(prev, MemorySweep::DropScheduled { .. }) { linux_purge::cancel_fast_sweep(); }
+         run_periodic_sweep(s, tx, now, false);
+     }
+@@ -153,7 +153,7 @@ pub(crate) fn poll(s: &mut App, tx: &mut rune::Tx, changed: bool) {
+     if let Some(prev) = quiet_scheduled {
+         #[cfg(target_os = "windows")]
+         maintenance::poll_windows_post_boot(s, now, false);
+-        #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++        #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+         if linux_purge::observe_live_heap()
+             && matches!(prev, MemorySweep::Scheduled { due } if now + linux_purge::FAST_DROP_DELAY_SECS + 1e-6 < due)
+             && let Some(epoch) = linux_purge::try_arm_fast_sweep()
+@@ -185,7 +185,7 @@ pub(crate) fn poll(s: &mut App, tx: &mut rune::Tx, changed: bool) {
+         active,
+         last_input,
+     });
+-    #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++    #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+     let effect = if (active || !matches!(prev, MemorySweep::Rested))
+         && linux_purge::observe_live_heap()
+         && matches!(effect, SweepEffect::None)
+@@ -206,15 +206,15 @@ pub(crate) fn poll(s: &mut App, tx: &mut rune::Tx, changed: bool) {
+             slice::start_maintenance(s, tx, now, false);
+         }
+         SweepEffect::None => {}
+-        #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++        #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+         SweepEffect::Schedule(due) => tx.wake_at(due),
+         SweepEffect::Run => run_periodic_sweep(s, tx, now, input_waiting),
+-        #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++        #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+         SweepEffect::RunFastDrop { epoch } if linux_purge::claim_fast_sweep(epoch) => {
+             sweep_all(s, SweepMode::Active, now, input_waiting);
+             linux_purge::run_active_purge(linux_purge::SweepKind::FastDrop);
+         }
+-        #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++        #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+         SweepEffect::RunFastDrop { .. } => {}
+     }
+ }
+@@ -222,7 +222,7 @@ pub(crate) fn poll(s: &mut App, tx: &mut rune::Tx, changed: bool) {
+ /// Whether this window is currently hidden (updated by `plugin_host.visibility` before
+ /// `tick::visibility` invokes `rest_all` on `wasm32`), distinguishing immediate tab-hide /
+ /// screen-lock reclaim from visible foreground idle rest without modifying `tick.rs`.
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ fn is_window_hidden(s: &App) -> bool {
+     s.kernel
+         .slots
+@@ -254,7 +254,7 @@ pub(crate) fn rest_all(s: &mut App, tx: &mut rune::Tx) -> bool {
+     crate::view::sidebar::recent::rest_trim();
+     trim_view_tls_and_web_fetch(s);
+     opencode_storage::trim_cold();
+-    #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++    #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+     {
+         crate::purge_free_pages();
+         linux_purge::note_full_rest();
+@@ -356,7 +356,7 @@ fn sweep_code_view_after_close(s: &App, files_vis: bool, review_vis: bool) {
+ fn reclaim_heap_on_close() {
+     #[cfg(target_os = "windows")]
+     maintenance::on_windows_view_closed();
+-    #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++    #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+     {
+         crate::collect_thread_heap();
+         linux_purge::note_external_purge();
+diff --git a/apps/desktop/src/shell/memory_reclaim/maintenance.rs b/apps/desktop/src/shell/memory_reclaim/maintenance.rs
+index bac74392..0d24cd72 100644
+--- a/apps/desktop/src/shell/memory_reclaim/maintenance.rs
++++ b/apps/desktop/src/shell/memory_reclaim/maintenance.rs
+@@ -10,7 +10,7 @@
+ //! # Safety Matrix (`full_rest`-only targets)
+ //!
+ //! Included on the 5-minute quiet maintenance cadence (only when the owning UI surface is inactive):
+-//! 1. **`HistoryStore::evict_index()`** (`#[cfg(not(target_arch = "wasm32"))]`) — drops the lazy
++//! 1. **`HistoryStore::evict_index()`** (`#[cfg(desktop_host)]`) — drops the lazy
+ //!    in-memory browser SQLite omnibox `PageIndex` (`~2 MiB` at `10,000` hot rows; `history.sqlite`
+ //!    is untouched and reloaded on demand). Guard: no visible browser tab (`visible_tabs().is_empty()`)
+ //!    and no focused browser plugin editor (covering blank new-tab address bars). Never detaches
+@@ -101,7 +101,7 @@ use rune::Tracked;
+ 
+ use crate::{App, Route};
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ pub(super) use media::drop_transcripts_now;
+ pub(super) use media::{
+     drop_transcripts_off_ui, on_tab_switched, sweep_media_store, trim_media_after_tab_close,
+@@ -122,17 +122,17 @@ pub(super) enum SweepMode {
+     FullRest,
+     /// `wasm32` tab-hide / screen-lock rest pass: `0 B` decoded thumbnail pixels, `1 MiB`
+     /// active-session `ref_bytes` cap, and synchronous heap release before browser suspension.
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     HiddenRest,
+ }
+ 
+ impl SweepMode {
+     pub(super) fn is_full_rest(self) -> bool {
+-        #[cfg(target_arch = "wasm32")]
++        #[cfg(not(desktop_host))]
+         {
+             matches!(self, Self::FullRest | Self::HiddenRest)
+         }
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         {
+             self == Self::FullRest
+         }
+@@ -142,7 +142,7 @@ impl SweepMode {
+         self != Self::Active
+     }
+ 
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     pub(super) fn is_hidden_rest(self) -> bool {
+         self == Self::HiddenRest
+     }
+@@ -316,7 +316,7 @@ pub(super) fn run_tail_hooks(
+     if mode.is_rest_or_maintenance() {
+         Tracked::untracked(&s.appearance_state.icons).trim_unused();
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     crate::surfaces::browser::rpc::trim_reconcile_scratch(s);
+     match mode {
+         SweepMode::FullRest => {
+@@ -325,7 +325,7 @@ pub(super) fn run_tail_hooks(
+             rune_kit::markdown::trim_unused();
+             rune_kit::syntax::trim_unused();
+             let _ = crate::plugin_host::runtime::precompile::evict_unused_ready(s, true);
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             {
+                 if let Ok(mut h) = Tracked::untracked(&s.workspace_panes.browser).history.try_borrow_mut()
+                     && let Some(store) = h.as_mut()
+@@ -340,7 +340,7 @@ pub(super) fn run_tail_hooks(
+                 scheduler.run_rest(s, &|id| kept_ids.contains(id));
+             }
+         }
+-        #[cfg(target_arch = "wasm32")]
++        #[cfg(not(desktop_host))]
+         SweepMode::HiddenRest => {
+             storage_cold_trim::mark_trimmed();
+             trim_session_view_tls(s, true);
+@@ -396,7 +396,7 @@ pub(super) fn run_maintenance_quiet_tail(s: &mut App, tx: &mut rune::Tx) {
+     super::trim::trim_caches_post_sweep(s, SweepMode::Maintenance);
+     crate::panels::trim_panel_root_cache(s, true);
+     Tracked::untracked(&s.appearance_state.icons).trim_unused();
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     crate::surfaces::browser::rpc::trim_reconcile_scratch(s);
+     run_quiet_tail_body(s);
+     tx.request_cold_trim();
+@@ -419,7 +419,7 @@ pub(super) fn run_maintenance_gc_and_heap(s: &mut App, now: f64, input_waiting:
+ /// via a single-flight `AtomicBool` so back-to-back sweeps never stack), and runs it inline on
+ /// `wasm32` where storage lives on the single browser thread.
+ pub(super) fn dispatch_storage_trim_cold() {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         use std::sync::atomic::{AtomicBool, Ordering};
+         static IN_FLIGHT: AtomicBool = AtomicBool::new(false);
+@@ -442,7 +442,7 @@ pub(super) fn dispatch_storage_trim_cold() {
+             opencode_storage::trim_cold();
+         }
+     }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     {
+         opencode_storage::trim_cold();
+     }
+@@ -451,7 +451,7 @@ pub(super) fn dispatch_storage_trim_cold() {
+ /// Runs window-level, strictly non-disruptive cleanups whose owning UI surface is closed/inactive.
+ fn run_quiet_cleanups(s: &mut App) {
+     let _ = s;
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         let browser = Tracked::untracked(&s.workspace_panes.browser);
+         if browser.host.visible_tabs().is_empty()
+@@ -585,7 +585,7 @@ fn trim_session_view_tls(s: &App, full_rest: bool) {
+     if let Route::Session { id, .. } = Tracked::untracked(&s.route) {
+         active.push(id.clone());
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         // INVARIANT (Desktop open-tab residency): Retain every open non-draft session tab across
+         // both active and parked servers in `session-view` TLS caches (`Projection`, `stamp_cache`,
+diff --git a/apps/desktop/src/shell/memory_reclaim/maintenance/media.rs b/apps/desktop/src/shell/memory_reclaim/maintenance/media.rs
+index b593e863..90883e11 100644
+--- a/apps/desktop/src/shell/memory_reclaim/maintenance/media.rs
++++ b/apps/desktop/src/shell/memory_reclaim/maintenance/media.rs
+@@ -85,7 +85,7 @@ pub(in super::super) fn drop_transcripts_off_ui(mut transcripts: Vec<opencode_ki
+ 
+ /// Synchronous drop variant used on `wasm32` tab hide so hibernated transcripts and attachment
+ /// buffers free Wasm linear memory immediately before iOS Safari suspends the event loop.
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ pub(in super::super) fn drop_transcripts_now(mut transcripts: Vec<opencode_kit::model::Transcript>) {
+     let bg_files = prepare_transcripts_for_drop(&mut transcripts);
+     drop((transcripts, bg_files));
+@@ -168,7 +168,7 @@ fn collect_inbox_media(
+ pub(in super::super) fn on_tab_switched(s: &mut App, incoming_session: Option<&str>) {
+     // Native keeps the open viewer pinned through the handoff; release the
+     // full-resolution handle immediately after trimming the thumbnail cache.
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     if Tracked::untracked(&s.composer_ext.attach.store).viewing.is_some() {
+         s.composer_ext.attach.store.clear_viewing();
+     }
+@@ -180,12 +180,12 @@ pub(in super::super) fn on_tab_switched(s: &mut App, incoming_session: Option<&s
+         if let Some(t) = Tracked::untracked(&s.transcripts).get(sid) {
+             // Match transcript_ready's opening window. Older inline bytes live on their
+             // attachments; demoted refs stay encoded or refetch on scroll-back.
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             {
+                 let start = t.messages.len().saturating_sub(session_view::images::LATEST);
+                 collect_messages_media(&t.messages[start..], &mut ref_hashes, Some(&mut inline_keys));
+             }
+-            #[cfg(target_arch = "wasm32")]
++            #[cfg(not(desktop_host))]
+             collect_transcript_media(t, &mut ref_hashes, Some(&mut inline_keys));
+         }
+         if let Some(inbox) = Tracked::untracked(&s.inboxes).get(sid) {
+@@ -199,7 +199,7 @@ pub(in super::super) fn on_tab_switched(s: &mut App, incoming_session: Option<&s
+     } else {
+         store.trim_on_tab_switch(pinned, None, None);
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if store.viewing.is_some() {
+         s.composer_ext.attach.store.clear_viewing();
+     }
+diff --git a/apps/desktop/src/shell/memory_reclaim/slice.rs b/apps/desktop/src/shell/memory_reclaim/slice.rs
+index 6a5d8f11..873a6036 100644
+--- a/apps/desktop/src/shell/memory_reclaim/slice.rs
++++ b/apps/desktop/src/shell/memory_reclaim/slice.rs
+@@ -18,7 +18,7 @@ use super::keep::{
+     ServerKeep, collect_all_kept, hash_transcript_key, push_surviving_hashes, run_user_retain,
+     stale_slot_keys,
+ };
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ use super::maintenance::drop_transcripts_now as drop_transcripts_sync;
+ use super::maintenance::{
+     SweepMode, begin_maintenance_reclaim, drop_transcripts_off_ui as offload_transcripts,
+@@ -522,7 +522,7 @@ fn execute_slice(
+         MaintenanceSlice::PluginGcAndHeap { .. } => {
+             run_maintenance_gc_and_heap(s, now, false);
+             #[cfg(all(
+-                not(target_arch = "wasm32"),
++                desktop_host,
+                 not(any(target_os = "windows", target_os = "macos"))
+             ))]
+             super::linux_purge::run_active_purge(super::linux_purge::SweepKind::Periodic);
+@@ -613,7 +613,7 @@ pub(super) fn sweep_current_server(
+         if mode.is_rest_or_maintenance() || !gone.is_empty() {
+             #[cfg(target_arch = "wasm32")]
+             if mode.is_hidden_rest() { s.pages.rest_with_now(&keep_id, !is_initial); } else { s.pages.rest_with(&keep_id, !is_initial); }
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             s.pages.rest_with(&keep_id, !is_initial);
+             s.context_windows.retain(active_server.as_str(), &keep_id);
+             if mode.is_rest_or_maintenance() {
+@@ -664,9 +664,9 @@ pub(super) fn sweep_current_server(
+     }
+     acc.removed_any |= !gone.is_empty();
+     let dropped_transcripts: Vec<_> = gone.iter().filter_map(|id| s.transcript_edits.remove(&mut s.transcripts, id)).collect();
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     if mode.is_hidden_rest() { drop_transcripts_sync(dropped_transcripts); } else { offload_transcripts(dropped_transcripts); }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     offload_transcripts(dropped_transcripts);
+     soak::prune_server_inboxes(s, &active_server, other_unreported, &other_shown, |id| {
+         kept_inboxes.iter().any(|k| k == id)
+diff --git a/apps/desktop/src/shell/memory_reclaim/soak.rs b/apps/desktop/src/shell/memory_reclaim/soak.rs
+index cf248785..0083aad2 100644
+--- a/apps/desktop/src/shell/memory_reclaim/soak.rs
++++ b/apps/desktop/src/shell/memory_reclaim/soak.rs
+@@ -554,6 +554,6 @@ pub(super) fn prune_maintenance_maps(
+         &|srv| keep_servers.contains(srv),
+         &|id| kept_ids.contains(id),
+     );
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     crate::plugin_host::native::browser::github_pr::prune_expired();
+ }
+diff --git a/apps/desktop/src/shell/memory_reclaim/sweep.rs b/apps/desktop/src/shell/memory_reclaim/sweep.rs
+index 109be8a7..f297ae45 100644
+--- a/apps/desktop/src/shell/memory_reclaim/sweep.rs
++++ b/apps/desktop/src/shell/memory_reclaim/sweep.rs
+@@ -24,12 +24,12 @@ const INPUT_RETENTION_SECS: f64 = 2.0;
+ const INPUT_RETENTION_SECS: f64 = INPUT_QUIET_SECS;
+ 
+ /// Debounce delay (seconds) before running an accelerated post-drop sweep.
+-#[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++#[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+ pub(super) const FAST_DROP_DELAY_SECS: f64 = 5.0;
+ 
+ /// Minimum interval between process-wide periodic `mimalloc` purges across open windows, matching
+ /// `APP_HALF_MIN_SAMPLE_GAP` (`25 s`) so multi-window `on_active_trim` callbacks do not double-step.
+-#[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++#[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+ const PERIODIC_PURGE_MIN_GAP: std::time::Duration = std::time::Duration::from_secs(25);
+ 
+ /// Explicit per-window recent-input state stored in a `Cell` on `SweepSlot` so keystrokes never
+@@ -79,7 +79,7 @@ pub(super) fn step_input_activity(state: &mut InputActivity, event: InputEvent)
+ }
+ 
+ /// Process-wide (UI-thread) gate deduplicating periodic Linux `mimalloc` purges across windows.
+-#[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++#[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+ #[derive(Clone, Copy, Debug, Default)]
+ pub(super) enum PeriodicPurgeGate {
+     #[default]
+@@ -89,7 +89,7 @@ pub(super) enum PeriodicPurgeGate {
+     },
+ }
+ 
+-#[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++#[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+ #[derive(Clone, Copy, Debug)]
+ pub(super) enum PeriodicPurgeEvent {
+     Claim { now: rune::time::Instant },
+@@ -97,7 +97,7 @@ pub(super) enum PeriodicPurgeEvent {
+     FullRest,
+ }
+ 
+-#[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++#[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+ pub(super) fn step_periodic_purge(state: &mut PeriodicPurgeGate, event: PeriodicPurgeEvent) -> bool {
+     match (*state, event) {
+         (PeriodicPurgeGate::Cooling { until }, PeriodicPurgeEvent::Claim { now })
+@@ -133,20 +133,20 @@ pub(crate) enum MemorySweep {
+     /// (preventing mid-burst trims during typing and stalls on `only_loops` windows that skip `poll`).
+     DeferredTrim,
+     /// Accelerated post-drop sweep armed after a sharp live-heap drop (>= 16 MiB).
+-    #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++    #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+     DropScheduled { due: f64, epoch: u64 },
+ }
+ 
+ impl MemorySweep {
+     pub(super) fn is_scheduled(self) -> bool {
+         #[cfg(all(
+-            not(target_arch = "wasm32"),
++            desktop_host,
+             not(any(target_os = "windows", target_os = "macos"))
+         ))]
+         {
+             matches!(self, Self::Scheduled { .. } | Self::DropScheduled { .. })
+         }
+-        #[cfg(any(target_arch = "wasm32", target_os = "windows", target_os = "macos"))]
++        #[cfg(any(not(desktop_host), target_os = "windows", target_os = "macos"))]
+         {
+             matches!(self, Self::Scheduled { .. })
+         }
+@@ -156,7 +156,7 @@ impl MemorySweep {
+         match self {
+             Self::Scheduled { due } => Some(due),
+             #[cfg(all(
+-                not(target_arch = "wasm32"),
++                desktop_host,
+                 not(any(target_os = "windows", target_os = "macos"))
+             ))]
+             Self::DropScheduled { due, .. } => Some(due),
+@@ -175,7 +175,7 @@ pub(super) enum SweepEvent {
+         now: f64,
+         last_input: InputActivity,
+     },
+-    #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++    #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+     SharpDrop {
+         now: f64,
+         epoch: u64,
+@@ -185,10 +185,10 @@ pub(super) enum SweepEvent {
+ 
+ pub(super) enum SweepEffect {
+     None,
+-    #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++    #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+     Schedule(f64),
+     Run,
+-    #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++    #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+     RunFastDrop {
+         epoch: u64,
+     },
+@@ -221,7 +221,7 @@ pub(super) fn step_sweep(state: &mut MemorySweep, event: SweepEvent) -> SweepEff
+         {
+             finish_due_run(state, now, active)
+         }
+-        #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++        #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+         (MemorySweep::DropScheduled { due, epoch }, SweepEvent::Poll { now, active, .. })
+             if now + 1e-6 >= due =>
+         {
+@@ -234,9 +234,9 @@ pub(super) fn step_sweep(state: &mut MemorySweep, event: SweepEvent) -> SweepEff
+         }
+         // Already tracking an active window; do not arm a new wake timer on every poll.
+         (MemorySweep::Scheduled { .. }, SweepEvent::Poll { .. }) => SweepEffect::None,
+-        #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++        #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+         (MemorySweep::DropScheduled { .. }, SweepEvent::Poll { .. }) => SweepEffect::None,
+-        #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++        #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+         (MemorySweep::DropScheduled { .. }, SweepEvent::ActiveTrim { now, last_input })
+             if last_input.is_recent(now) =>
+         {
+@@ -256,7 +256,7 @@ pub(super) fn step_sweep(state: &mut MemorySweep, event: SweepEvent) -> SweepEff
+             *state = MemorySweep::Scheduled { due: now + SWEEP_INTERVAL_SECS };
+             SweepEffect::Run
+         }
+-        #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++        #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+         (MemorySweep::Scheduled { due }, SweepEvent::SharpDrop { now, epoch })
+             if now + FAST_DROP_DELAY_SECS + 1e-6 < due =>
+         {
+@@ -264,7 +264,7 @@ pub(super) fn step_sweep(state: &mut MemorySweep, event: SweepEvent) -> SweepEff
+             *state = MemorySweep::DropScheduled { due: fast_due, epoch };
+             SweepEffect::Schedule(fast_due)
+         }
+-        #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++        #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+         (_, SweepEvent::SharpDrop { .. }) => SweepEffect::None,
+         (_, SweepEvent::Rested) => {
+             *state = MemorySweep::Rested;
+diff --git a/apps/desktop/src/shell/memory_reclaim/trim.rs b/apps/desktop/src/shell/memory_reclaim/trim.rs
+index 458b6397..8d00a027 100644
+--- a/apps/desktop/src/shell/memory_reclaim/trim.rs
++++ b/apps/desktop/src/shell/memory_reclaim/trim.rs
+@@ -44,7 +44,7 @@ fn step_closed_review(state: &mut ClosedReviewState, event: ClosedReviewEvent) -
+             *state = ClosedReviewState::Cooled { seq };
+             ReviewSweepMode::ClosedRelease
+         }
+-        #[cfg(target_arch = "wasm32")]
++        #[cfg(not(desktop_host))]
+         (_, ClosedReviewEvent::Sweep { mode: SweepMode::HiddenRest, seq, .. }) => {
+             *state = ClosedReviewState::Cooled { seq };
+             ReviewSweepMode::ClosedRelease
+@@ -150,7 +150,7 @@ pub(super) fn review_sweep_plan(s: &mut App, mode: SweepMode) -> ReviewSweepPlan
+     }
+     let check = match mode {
+         SweepMode::Maintenance | SweepMode::FullRest => true,
+-        #[cfg(target_arch = "wasm32")]
++        #[cfg(not(desktop_host))]
+         SweepMode::HiddenRest => true,
+         SweepMode::Active if !review_mode.is_shown() => {
+             let (sid, dir, srv) = active_session_dir_server(s);
+@@ -319,7 +319,7 @@ pub(super) fn prune_files(s: &mut App, mode: SweepMode) {
+         SweepMode::Active => crate::files::FilesSweepMode::ActiveClosed,
+         SweepMode::Maintenance => crate::files::FilesSweepMode::Maintenance,
+         SweepMode::FullRest => crate::files::FilesSweepMode::FullRest,
+-        #[cfg(target_arch = "wasm32")]
++        #[cfg(not(desktop_host))]
+         SweepMode::HiddenRest => crate::files::FilesSweepMode::FullRest,
+     };
+     let should_sweep = match s.kernel.slots.try_untracked(&crate::files::FILES) {
+diff --git a/apps/desktop/src/shell/menus/app_menu.rs b/apps/desktop/src/shell/menus/app_menu.rs
+index 80046d32..ac566a21 100644
+--- a/apps/desktop/src/shell/menus/app_menu.rs
++++ b/apps/desktop/src/shell/menus/app_menu.rs
+@@ -151,6 +151,11 @@ pub fn button(s: &App, p: &Pal) -> El {
+     rune::row().key("app-menu-slot").size(36.0, 28.0).center().child(glyph_button(s, p))
+ }
+ 
++/// Compact 28×28 variant matching the sidebar toggle slot on Android.
++pub fn compact_button(s: &App, p: &Pal) -> El {
++    glyph_button(s, p)
++}
++
+ fn glyph_button(s: &App, p: &Pal) -> El {
+     let open = s.popup.open_at(KEY);
+     rune::el()
+@@ -334,7 +339,7 @@ fn close_tab_blocked_by_modal(s: &App) -> bool {
+     {
+         return true;
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if s.kernel
+         .slots
+         .try_untracked(&crate::surfaces::browser::prompts::BROWSER_PROMPTS)
+@@ -354,6 +359,7 @@ fn enabled(s: &App, act: Act) -> bool {
+         Act::CloseTab => !close_tab_blocked_by_modal(s),
+         // Off where no updater runs, as the app menu's item is (`main.ts:123`).
+         Act::CheckForUpdates => crate::updater::shared_enabled(),
++        Act::NewWindow | Act::Minimize | Act::Maximize | Act::FullScreen if cfg!(target_os = "android") => false,
+         _ => true,
+     }
+ }
+diff --git a/apps/desktop/src/shell/nav/route.rs b/apps/desktop/src/shell/nav/route.rs
+index 4f77fe38..db4fba5f 100644
+--- a/apps/desktop/src/shell/nav/route.rs
++++ b/apps/desktop/src/shell/nav/route.rs
+@@ -18,7 +18,8 @@ impl crate::App {
+             self.select_tab(&tab.uid(), tx);
+             return true;
+         }
+-        if crate::view::home::connection_required(self) {
++        // Keep the server and session list available on mobile when no tab was restored.
++        if cfg!(any(target_os = "android", target_arch = "wasm32")) || crate::view::home::connection_required(self) {
+             return false;
+         }
+         if self.default_dir.is_empty() && let Some(dir) = crate::start_location::server_directory(self) {
+diff --git a/apps/desktop/src/shell/panels.rs b/apps/desktop/src/shell/panels.rs
+index 3d99f739..6bd5f6cc 100644
+--- a/apps/desktop/src/shell/panels.rs
++++ b/apps/desktop/src/shell/panels.rs
+@@ -248,7 +248,7 @@ impl PanelsHost for App {
+     }
+ 
+     fn panel_tab_extra_w(&self, plugin: &str, tab: &PanelTabDesc) -> f32 {
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         if plugin == crate::surfaces::browser::PLUGIN
+             && tab
+                 .id
+@@ -275,7 +275,7 @@ impl PanelsHost for App {
+     }
+ 
+     fn on_side_tab_selected(&mut self, key: &str) {
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         if let Some(tid) = key.strip_prefix("browser:").and_then(|s| s.parse::<u64>().ok()) {
+             crate::surfaces::browser::rpc::on_user_selected_tab(self, tid);
+         }
+diff --git a/apps/desktop/src/shell/panels/fast_keys.rs b/apps/desktop/src/shell/panels/fast_keys.rs
+index 377dc79c..c548319d 100644
+--- a/apps/desktop/src/shell/panels/fast_keys.rs
++++ b/apps/desktop/src/shell/panels/fast_keys.rs
+@@ -21,9 +21,9 @@ fn mix_u64(acc: u64, v: u64) -> u64 {
+     acc.rotate_left(13) ^ v.wrapping_mul(0x9e37_79b9_7f4a_7c15)
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ type BrowserDepStamp = Option<crate::surfaces::browser::poll_fast::BrowserVersionStamp>;
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ type BrowserDepStamp = Option<()>;
+ 
+ /// Zero-borrow guard key covering every input hashed by `App::panel_tabs_stamp` when no
+@@ -281,14 +281,14 @@ fn slot_stamp<T: 'static>(app: &App, slot: &'static Slot<T>) -> (u64, u64) {
+ 
+ #[inline]
+ fn embeds_stamp(app: &App) -> (u64, u64) {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         app.kernel
+             .slots
+             .try_tracked(&crate::plugin_host::native::embeds::machine::EMBEDS)
+             .map_or((0, 0), tracked_stamp)
+     }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     {
+         let _ = app;
+         (0, 0)
+@@ -297,14 +297,14 @@ fn embeds_stamp(app: &App) -> (u64, u64) {
+ 
+ #[inline]
+ fn pdf_previews_stamp(app: &App) -> (u64, u64) {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         app.kernel
+             .slots
+             .try_tracked(&crate::surfaces::files::pdf::PDF_PREVIEWS)
+             .map_or((0, 0), tracked_stamp)
+     }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     {
+         let _ = app;
+         (0, 0)
+diff --git a/apps/desktop/src/shell/perf/breakdown/mod.rs b/apps/desktop/src/shell/perf/breakdown/mod.rs
+index 6896eac5..74315969 100644
+--- a/apps/desktop/src/shell/perf/breakdown/mod.rs
++++ b/apps/desktop/src/shell/perf/breakdown/mod.rs
+@@ -135,7 +135,7 @@ pub(super) fn collect(app: &App, now: Instant, has_rune_rewind: bool) -> Breakdo
+     // `SyntaxSession` lexer arenas and raw-token scratch are reported under `rune.kit.syntax`.
+     push("app.code_view.syntax_pool_meta", opencode_code_view::syntax_pool_overhead_bytes());
+ 
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         if let Some(rpc) = slots.try_untracked(&crate::browser::rpc::BROWSER_RPC) {
+             let (captures, diagnostics) = rpc.estimated_bytes();
+@@ -788,3 +788,30 @@ pub(super) fn data_bytes(root: &Data) -> usize {
+     }
+     total
+ }
++
++#[cfg(desktop_host)]
++fn browser_pane_bytes(browser: &crate::browser::BrowserPane) -> usize {
++    let mut total = browser
++        .host
++        .estimated_bytes()
++        .saturating_add(string_map_bytes(&browser.session_tabs))
++        .saturating_add(table_bytes::<u64, crate::browser::PendingDevtools>(browser.devtools.capacity()))
++        .saturating_add(table_bytes::<u64, crate::browser::preview::PreviewTabBinding>(browser.preview_bindings.capacity()))
++        .saturating_add(table_bytes::<u64, String>(browser.proxy_wake_tried.capacity()))
++        .saturating_add(table_bytes::<u64, ()>(browser.unseen_tabs.capacity()))
++        .saturating_add(table_bytes::<u64, ()>(browser.closing_tabs.capacity()))
++        .saturating_add(table_bytes::<u64, ()>(browser.page_opened_tabs.capacity()))
++        .saturating_add(sat_sum(browser.session_tabs.values().map(vec_bytes)))
++        .saturating_add(sat_sum(browser.proxy_wake_tried.values().map(String::capacity)));
++    if let Ok(ps) = browser.panel_surfaces.try_borrow() {
++        total = total.saturating_add(table_bytes::<(String, String), Vec<u64>>(ps.capacity()));
++        for ((sid, key), ids) in ps.iter() {
++            total = total
++                .saturating_add(sid.capacity())
++                .saturating_add(key.capacity())
++                .saturating_add(ids.capacity().saturating_mul(size_of::<u64>()));
++        }
++    }
++    total
++}
++
+diff --git a/apps/desktop/src/shell/tab_hibernate/sweep.rs b/apps/desktop/src/shell/tab_hibernate/sweep.rs
+index edf5cf33..e8184a94 100644
+--- a/apps/desktop/src/shell/tab_hibernate/sweep.rs
++++ b/apps/desktop/src/shell/tab_hibernate/sweep.rs
+@@ -255,7 +255,7 @@ pub(super) fn run_all_servers(
+     if evicted_subagents && !policy.immediate_idle() {
+         s.later(Box::new(|_: &mut App, tx: &mut rune::Tx| tx.request_cold_trim()));
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     crate::purge_free_pages_soft();
+     earliest
+ }
+diff --git a/apps/desktop/src/shell/tick_cadence/browser.rs b/apps/desktop/src/shell/tick_cadence/browser.rs
+index 31a05d62..bb61b8e4 100644
+--- a/apps/desktop/src/shell/tick_cadence/browser.rs
++++ b/apps/desktop/src/shell/tick_cadence/browser.rs
+@@ -49,7 +49,7 @@ pub(crate) fn step_browser_dormancy(state: &mut BrowserDormancy, event: BrowserD
+     };
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ #[inline]
+ fn capture_dormancy_key(
+     s: &App,
+@@ -72,7 +72,7 @@ fn capture_dormancy_key(
+ }
+ 
+ /// Lock-free O(1) browser dormancy / liveness signature read by `CadenceCleanCert`.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ #[inline]
+ pub(super) fn dormancy_sig(s: &App, host_inbox_mail_seq: u64, dormancy: BrowserDormancy) -> u64 {
+     let b = rune::Tracked::untracked(&s.workspace_panes.browser);
+@@ -91,7 +91,7 @@ pub(super) fn dormancy_sig(s: &App, host_inbox_mail_seq: u64, dormancy: BrowserD
+         ^ host_inbox_mail_seq.rotate_left(37)
+ }
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ #[inline]
+ pub(super) fn dormancy_sig(_: &App, _: u64, _: BrowserDormancy) -> u64 {
+     0
+@@ -100,7 +100,7 @@ pub(super) fn dormancy_sig(_: &App, _: u64, _: BrowserDormancy) -> u64 {
+ /// Evaluates `"browser.poll"` activity and updates [`BrowserDormancy`], returning
+ /// `(browser_active, browser_dormant_certified)`. On a certified dormant hit, skips
+ /// `Instant::now()`, `host.quiet_snapshot()`, and `try_recv()` completely.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(super) fn probe(
+     s: &App,
+     now_clock: f64,
+@@ -138,14 +138,14 @@ pub(super) fn probe(
+     }
+ }
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ pub(super) fn probe(_: &App, _: f64, _: u64, dormancy: &mut BrowserDormancy) -> (bool, bool) {
+     step_browser_dormancy(dormancy, BrowserDormancyEvent::MarkActive);
+     (false, false)
+ }
+ 
+ /// Cheap O(1) post-tick check for whether `"browser.poll"` became active while skipped.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(super) fn is_active(s: &App, now_clock: f64) -> bool {
+     let b = rune::Tracked::untracked(&s.workspace_panes.browser);
+     let (connected, ready) = b.host.engine_state_flags();
+@@ -155,12 +155,12 @@ pub(super) fn is_active(s: &App, now_clock: f64) -> bool {
+     is_active_slow(s, b, now_clock, connected, ready)
+ }
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ pub(super) fn is_active(_: &App, _: f64) -> bool {
+     false
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn is_active_slow(
+     s: &App,
+     b: &crate::surfaces::browser::BrowserPane,
+diff --git a/apps/desktop/src/shell/tick_cadence/cert.rs b/apps/desktop/src/shell/tick_cadence/cert.rs
+index c44d2605..f1f66a9b 100644
+--- a/apps/desktop/src/shell/tick_cadence/cert.rs
++++ b/apps/desktop/src/shell/tick_cadence/cert.rs
+@@ -13,7 +13,7 @@ use super::background::BgServerCadence;
+ use super::browser::{BrowserDormancy, dormancy_sig};
+ use super::inputs::str_hash;
+ use super::rpc::{LINE_REVEAL_EARLY_WAKE_GUARD, LINE_REVEAL_MAX_ARMED_SPAN};
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use super::skip_flags::{SKIP_BROWSER_IDLE, SKIP_BROWSER_RPC_QUIET};
+ use super::skip_flags::{
+     SKIP_BG_SERVERS_QUIESCENT, SKIP_FILES_QUIET, SKIP_HOME_IDLE, SKIP_LAYOUT_QUIET,
+@@ -93,7 +93,7 @@ pub(crate) struct PreambleCache {
+     history: Option<HistoryKey>,
+     last_clock_sec: Option<i64>,
+     inbox_wake_wrap: (usize, u64),
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     browser_wake_wrap: (usize, u64),
+ }
+ 
+@@ -129,7 +129,7 @@ pub(crate) fn ensure_wrapped_inbox_wake(
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn ensure_wrapped_browser_waker(
+     cache: &mut PreambleCache,
+     s: &mut App,
+@@ -172,9 +172,9 @@ pub(crate) fn run_preamble(
+     host_inbox_mail_seq: &Arc<AtomicU64>,
+ ) -> bool {
+     ensure_wrapped_inbox_wake(cache, s, parked_wake_seq);
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     ensure_wrapped_browser_waker(cache, s, host_inbox_mail_seq);
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     let _ = host_inbox_mail_seq;
+ 
+     let win = Tracked::untracked(&s.window);
+@@ -299,17 +299,17 @@ fn capture_cert_key(
+     dormancy: BrowserDormancy,
+ ) -> CadenceCertKey {
+     let plugins = Tracked::untracked(&s.plugins);
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     let (conn_ver, outbound_ver) = s.browser_rpc_cert_epochs();
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     let (conn_ver, outbound_ver) = (0_u64, 0_u64);
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     let sidecar_pub = crate::servers::sidecar::published_version();
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     let sidecar_pub = 0_u64;
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     let egg_cap = crate::egg::sound::capturing();
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     let egg_cap = false;
+     let flags = u32::from(tx.window_visible())
+         | (u32::from(plugins.window_blurred.get()) << 1)
+@@ -407,11 +407,11 @@ fn cert_queues_clean(s: &App, tx: &Tx, skip_mask: u64, dormancy: BrowserDormancy
+     if (skip_mask & SKIP_SWITCHER_IDLE) != 0 && s.session_search.has_pending_work() {
+         return false;
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if (skip_mask & SKIP_BROWSER_IDLE) != 0 && !matches!(dormancy, BrowserDormancy::Dormant { .. }) {
+         return false;
+     }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     let _ = dormancy;
+     true
+ }
+@@ -552,7 +552,7 @@ pub(super) fn try_certify(
+         };
+         next_due = next_due.min(p_due - 1e-6);
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if (skip_mask & SKIP_BROWSER_RPC_QUIET) != 0 {
+         let Some(b_due) = s.browser_rpc_next_due_clock(now) else {
+             step_cadence_cert(cert_state, CadenceCertEvent::Invalidate);
+diff --git a/apps/desktop/src/shell/tick_cadence/inputs.rs b/apps/desktop/src/shell/tick_cadence/inputs.rs
+index 66bb3e59..109637e3 100644
+--- a/apps/desktop/src/shell/tick_cadence/inputs.rs
++++ b/apps/desktop/src/shell/tick_cadence/inputs.rs
+@@ -35,9 +35,9 @@ pub(crate) fn capture_idle_activity(s: &App) -> IdleActivity {
+         find: slot_is(sl, &crate::find::FIND, |f| f.is_open()),
+         model_picker: s.composer_ext.pickers.open() == Some(crate::pickers::Kind::Model),
+         dictation: crate::dictation::needs_poll(s),
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         egg: slot_is(sl, &crate::egg::EGG, |e| e.live.is_some()) || crate::egg::sound::capturing(),
+-        #[cfg(target_arch = "wasm32")]
++        #[cfg(not(desktop_host))]
+         egg: false,
+         hover_prefetch: slot_is(sl, &crate::session::pages::HOVER_PREFETCH, |hp| hp.is_pending()),
+     }
+diff --git a/apps/desktop/src/shell/tick_cadence/rpc.rs b/apps/desktop/src/shell/tick_cadence/rpc.rs
+index d18e71c0..7ade91d5 100644
+--- a/apps/desktop/src/shell/tick_cadence/rpc.rs
++++ b/apps/desktop/src/shell/tick_cadence/rpc.rs
+@@ -7,13 +7,13 @@ use rune::{Tracked, Tx};
+ use crate::App;
+ 
+ /// O(1) quiet-settled predicate for `"browser_rpc.poll"` (`SKIP_BROWSER_RPC_QUIET`).
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ #[inline]
+ pub(super) fn is_browser_rpc_quiet_settled(s: &App, browser_dormant: bool) -> bool {
+     s.is_browser_rpc_quiet_settled(browser_dormant)
+ }
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ #[inline]
+ pub(super) fn is_browser_rpc_quiet_settled(_: &App, _: bool) -> bool {
+     false
+diff --git a/apps/desktop/src/shell/tick_cadence/skip_flags.rs b/apps/desktop/src/shell/tick_cadence/skip_flags.rs
+index 92997347..9f019f2f 100644
+--- a/apps/desktop/src/shell/tick_cadence/skip_flags.rs
++++ b/apps/desktop/src/shell/tick_cadence/skip_flags.rs
+@@ -66,9 +66,9 @@ pub(crate) fn should_skip_system(s: &crate::App, flags: u64, mask: u64) -> bool
+     if hit == 0 {
+         return false;
+     }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     let _ = s;
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if hit == SKIP_BROWSER_RPC_QUIET && crate::surfaces::browser::rpc::has_same_tick_browser_events(s) {
+         return false;
+     }
+diff --git a/apps/desktop/src/shell/view/composer/dock.rs b/apps/desktop/src/shell/view/composer/dock.rs
+index 5523794e..e34cb501 100644
+--- a/apps/desktop/src/shell/view/composer/dock.rs
++++ b/apps/desktop/src/shell/view/composer/dock.rs
+@@ -245,11 +245,11 @@ fn composer_attachments_stamp(s: &App, session_id: Option<&str>) -> u64 {
+ }
+ 
+ pub(super) fn dictation_stamp(s: &App) -> u64 {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         s.kernel.slots.version(&crate::dictation::DICTATION)
+     }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     {
+         let _ = s;
+         0
+diff --git a/apps/desktop/src/shell/view/home/fold.rs b/apps/desktop/src/shell/view/home/fold.rs
+index 6fc0c515..33e394b2 100644
+--- a/apps/desktop/src/shell/view/home/fold.rs
++++ b/apps/desktop/src/shell/view/home/fold.rs
+@@ -68,7 +68,7 @@ pub(super) fn view(p: &Pal, day: &str, f: &Fold<'_>, open: bool, rows: Vec<El>,
+ 
+ /// `n` sessions Flow made among the fixture's, a minute or so apart through today, the first
+ /// `running` of them still working: Home on a day Flow runs.
+-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
++#[cfg(all(desktop_host, feature = "stories"))]
+ pub(crate) fn add_flow(s: &mut App, n: usize, running: usize) {
+     let Some(base) = s.sessions.iter().find(|x| x.parent.is_none()).cloned() else { return };
+     let tasks = ["r1-blood-b6-islands", "r1-rust-b1-logagg", "r1-blood-b5-ranges", "r1-blood-b7-tsvjoin", "envcheck-rust", "envcheck-blood-shipped"];
+@@ -86,7 +86,7 @@ pub(crate) fn add_flow(s: &mut App, n: usize, running: usize) {
+     }
+ }
+ 
+-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
++#[cfg(all(desktop_host, feature = "stories"))]
+ mod story {
+     use rune::{El, Play, col};
+ 
+diff --git a/apps/desktop/src/shell/view/server_status.rs b/apps/desktop/src/shell/view/server_status.rs
+new file mode 100644
+index 00000000..5e625155
+--- /dev/null
++++ b/apps/desktop/src/shell/view/server_status.rs
+@@ -0,0 +1,500 @@
++//! Collapsible sidebar "Server status" section with live dot-matrix ECG heartbeat cards
++//! modeled after `anomalyco/opencode-android` (`ConnectionCard`, `ConnectionScope`,
++//! `ConnectionHealth`).
++
++use std::cell::RefCell;
++use std::collections::{HashMap, HashSet};
++use std::sync::LazyLock;
++use std::sync::mpsc::{Receiver, Sender, channel};
++use std::time::{Duration, Instant};
++
++use opencode_kit::server_monitor::{
++    ANSWER_DEADLINE_SECS, ECG_SCOPE_WGSL, MonitorStatus, SWEEP_SECS, ServerMonitorState,
++    parse_host_and_route,
++};
++use opencode_kit::servers::ServerKey;
++use opencode_kit::servers::probe::ServerInfo;
++use opencode_servers::health::{Health, ProbeResult};
++use rune::{Align, Color, ElementShader, Icon, ShaderSpec, ShaderUniforms, TextStyle, Tx, col, el, icon, row, text};
++
++use super::*;
++use crate::App;
++
++const PROBE_TIMEOUT: Duration = Duration::from_millis(3500);
++const CARD_H: f32 = 119.0;
++const CARD_GAP: f32 = 6.0;
++const DEFAULT_VISIBLE_CARDS: usize = 2;
++const TWO_CARDS_MAX_H: f32 =
++    CARD_H * DEFAULT_VISIBLE_CARDS as f32 + CARD_GAP * (DEFAULT_VISIBLE_CARDS - 1) as f32;
++
++/// Material Symbols Rounded `ms_monitor_heart` glyph matching `anomalyco/opencode-android`.
++static MONITOR_HEART: Icon = Icon::svg(
++    "monitor-heart",
++    r#"<svg viewBox="0 0 960 960"><g transform="translate(0 960)"><path fill="currentColor" d="M80-720q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v80q0 17-11.5 28.5T840-600q-17 0-28.5-11.5T800-640v-80H160v80q0 17-11.5 28.5T120-600q-17 0-28.5-11.5T80-640v-80Zm80 560q-33 0-56.5-23.5T80-240v-80q0-17 11.5-28.5T120-360q17 0 28.5 11.5T160-320v80h640v-80q0-17 11.5-28.5T840-360q17 0 28.5 11.5T880-320v80q0 33-23.5 56.5T800-160H160Zm261-125.5q10-5.5 15-16.5l124-248 44 88q5 11 15 16.5t21 5.5h200q17 0 28.5-11.5T880-480q0-17-11.5-28.5T840-520H665l-69-138q-5-11-15-15.5t-21-4.5q-11 0-21 4.5T524-658L400-410l-44-88q-5-11-15-16.5t-21-5.5H120q-17 0-28.5 11.5T80-480q0 17 11.5 28.5T120-440h175l69 138q5 11 15 16.5t21 5.5q11 0 21-5.5ZM480-480Z"/></g></svg>"#,
++);
++
++/// GPU LED dot-matrix ECG scope fragment shader ported from `ConnectionScopeShaders` +
++/// `ConnectionTraceRaster` (`anomalyco/opencode-android`).
++static ECG_SCOPE_SHADER: LazyLock<ShaderSpec> = LazyLock::new(|| ShaderSpec::new(ECG_SCOPE_WGSL));
++
++struct ProbeReply {
++    key: ServerKey,
++    beat_id: u64,
++    result: Result<u32, bool>,
++}
++
++struct Runtime {
++    expanded: bool,
++    monitors: HashMap<ServerKey, ServerMonitorState>,
++    answers: (Sender<ProbeReply>, Receiver<ProbeReply>),
++    version: u64,
++    armed_wake: Option<f64>,
++}
++
++impl Default for Runtime {
++    fn default() -> Self {
++        Self {
++            expanded: false,
++            monitors: HashMap::new(),
++            answers: channel(),
++            version: 1,
++            armed_wake: None,
++        }
++    }
++}
++
++thread_local! {
++    static SERVER_STATUS: RefCell<Runtime> = RefCell::default();
++}
++
++pub(crate) fn version() -> u64 {
++    SERVER_STATUS.with_borrow(|rt| rt.version)
++}
++
++pub(crate) fn toggle(s: &App, tx: &mut Tx) {
++    let now = *s.clock;
++    SERVER_STATUS.with_borrow_mut(|rt| {
++        rt.expanded = !rt.expanded;
++        if rt.expanded {
++            for mon in rt.monitors.values_mut() {
++                mon.reset_sweep(now);
++            }
++        } else {
++            rt.armed_wake = None;
++        }
++        rt.version = rt.version.saturating_add(1);
++    });
++    tx.instant();
++}
++
++pub(crate) fn retry_server(s: &App, key: &ServerKey, tx: &mut Tx) {
++    let now = *s.clock;
++    SERVER_STATUS.with_borrow_mut(|rt| {
++        if let Some(mon) = rt.monitors.get_mut(key) {
++            mon.trigger_now(now);
++            rt.armed_wake = None;
++            rt.version = rt.version.saturating_add(1);
++        }
++    });
++    tx.instant();
++}
++
++pub(crate) fn poll(s: &App, tx: &mut Tx) -> bool {
++    let now = *s.clock;
++    let replies: Vec<ProbeReply> = SERVER_STATUS.with_borrow(|rt| rt.answers.1.try_iter().collect());
++    let mut changed = false;
++
++    SERVER_STATUS.with_borrow_mut(|rt| {
++        for reply in replies {
++            if let Some(mon) = rt.monitors.get_mut(&reply.key) {
++                changed |= match reply.result {
++                    Ok(ms) => mon.record_answer(reply.beat_id, ms, now),
++                    Err(unauthorized) => mon.record_failure(reply.beat_id, unauthorized, now),
++                };
++            }
++        }
++        if !rt.expanded || !s.live() || (!*s.sidebar_open && !s.peek_state().shown()) {
++            rt.armed_wake = None;
++            if changed {
++                rt.version = rt.version.saturating_add(1);
++            }
++            return;
++        }
++    });
++
++    let active_poll = SERVER_STATUS.with_borrow(|rt| rt.expanded)
++        && s.live()
++        && (*s.sidebar_open || s.peek_state().shown());
++    if !active_poll {
++        if changed {
++            tx.instant();
++        }
++        return changed;
++    }
++
++    let entries = crate::servers::registry::visible(s);
++    let mut keep_keys: HashSet<ServerKey> = HashSet::with_capacity(entries.len());
++    let mut to_spawn: Vec<(ServerKey, u64, opencode_kit::client::Server)> = Vec::new();
++    let mut next_due: Option<f64> = None;
++
++    SERVER_STATUS.with_borrow_mut(|rt| {
++        for entry in &entries {
++            let key = entry.key();
++            keep_keys.insert(key.clone());
++            if !rt.monitors.contains_key(&key) {
++                let h = crate::servers::health::get(&key);
++                let offline = matches!(h, Some(Health::Probe(ProbeResult::Unreachable)));
++                let unauth = matches!(h, Some(Health::Probe(ProbeResult::Unauthorized)));
++                rt.monitors.insert(key.clone(), ServerMonitorState::new(now, offline, unauth));
++                changed = true;
++            }
++        }
++        let prev_len = rt.monitors.len();
++        rt.monitors.retain(|k, _| keep_keys.contains(k));
++        if rt.monitors.len() != prev_len {
++            changed = true;
++        }
++
++        for entry in &entries {
++            let key = entry.key();
++            let Some(mon) = rt.monitors.get_mut(&key) else { continue };
++            changed |= mon.advance(now);
++            if mon.in_flight.is_none()
++                && mon.next_check_at <= now + 0.005
++                && let Some(srv) = crate::servers::registry::server_for(&entry.conn)
++                && let Some(beat_id) = mon.begin_check(now)
++            {
++                changed = true;
++                to_spawn.push((key.clone(), beat_id, srv));
++            }
++            let d = mon.due_at();
++            next_due = Some(next_due.map_or(d, |cur: f64| cur.min(d)));
++        }
++
++        if changed {
++            rt.version = rt.version.saturating_add(1);
++        }
++        if let Some(due) = next_due {
++            let need_arm = rt.armed_wake.is_none_or(|prev| prev <= now + 1e-6 || due + 1e-6 < prev);
++            if need_arm {
++                rt.armed_wake = Some(due);
++                tx.wake_at(due);
++            }
++        } else {
++            rt.armed_wake = None;
++        }
++    });
++
++    if !to_spawn.is_empty() {
++        let wake = s.launch.inbox_wake.clone().or_else(|| (*s.waker).clone());
++        let tx_reply = SERVER_STATUS.with_borrow(|rt| rt.answers.0.clone());
++        for (key, beat_id, server) in to_spawn {
++            let sender = tx_reply.clone();
++            let waker = wake.clone();
++            let _ = rune::task::spawn("server-status-probe", move || {
++                let start = Instant::now();
++                let res = match server.get_within("/api/info", PROBE_TIMEOUT) {
++                    Ok(val) => match ServerInfo::from_json(&val) {
++                        Some(_) => {
++                            let ms = start.elapsed().as_secs_f64() * 1000.0;
++                            Ok(ms.round().clamp(1.0, 99_999.0) as u32)
++                        }
++                        None => Err(false),
++                    },
++                    Err(e) if e.status() == Some(401) => Err(true),
++                    Err(_) => Err(false),
++                };
++                let _ = sender.send(ProbeReply { key, beat_id, result: res });
++                if let Some(w) = &waker {
++                    w();
++                }
++            });
++        }
++    }
++
++    let _ = ANSWER_DEADLINE_SECS;
++    if changed {
++        tx.instant();
++    }
++    changed
++}
++
++fn scope_colors(status: MonitorStatus, dark: bool) -> ([f32; 3], [f32; 3]) {
++    let main = match status {
++        MonitorStatus::Connected => {
++            if dark { [48.0 / 255.0, 209.0 / 255.0, 88.0 / 255.0] } else { [36.0 / 255.0, 138.0 / 255.0, 61.0 / 255.0] }
++        }
++        MonitorStatus::Slow | MonitorStatus::Unstable => {
++            if dark { [255.0 / 255.0, 159.0 / 255.0, 10.0 / 255.0] } else { [201.0 / 255.0, 52.0 / 255.0, 0.0] }
++        }
++        MonitorStatus::Checking => {
++            if dark { [0.70, 0.75, 0.84] } else { [0.27, 0.32, 0.42] }
++        }
++        MonitorStatus::Offline | MonitorStatus::Unauthorized => {
++            if dark { [1.0, 0.36, 0.33] } else { [0.85, 0.17, 0.12] }
++        }
++    };
++    let toward = if dark { 1.0 } else { 0.0 };
++    let k = if dark { 0.45 } else { 0.3 };
++    let core = [
++        main[0] + (toward - main[0]) * k,
++        main[1] + (toward - main[1]) * k,
++        main[2] + (toward - main[2]) * k,
++    ];
++    (main, core)
++}
++
++fn scope_uniforms(state: &ServerMonitorState, now: f64, dark: bool, still: bool) -> ShaderUniforms {
++    let (main, core) = scope_colors(state.status, dark);
++    let slow = if dark {
++        [255.0 / 255.0, 159.0 / 255.0, 10.0 / 255.0]
++    } else {
++        [201.0 / 255.0, 52.0 / 255.0, 0.0]
++    };
++    let is_offline = if matches!(state.status, MonitorStatus::Offline | MonitorStatus::Unauthorized) { 1.0 } else { 0.0 };
++    let (beat_count, beats) = state.pack_beats(now, still);
++    let still_time = (now - state.sweep_origin) as f32;
++
++    let mut u = ShaderUniforms::new()
++        .vec4([state.sweep_origin as f32, SWEEP_SECS as f32, if dark { 1.0 } else { 0.0 }, if still { 1.0 } else { 0.0 }])
++        .vec4([main[0], main[1], main[2], is_offline])
++        .vec4([core[0], core[1], core[2], still_time])
++        .vec4([slow[0], slow[1], slow[2], beat_count as f32])
++        .vec4([0.0, 0.0, 0.0, 0.0]);
++    for slot in beats {
++        u = u.vec4(slot);
++    }
++    u
++}
++
++fn status_text(state: &ServerMonitorState, zh: bool) -> (String, bool) {
++    match state.status {
++        MonitorStatus::Connected | MonitorStatus::Slow | MonitorStatus::Unstable => {
++            if let Some(ms) = state.avg_ms {
++                let s = if zh { format!("{ms} 毫秒") } else { format!("{ms} ms") };
++                return (s, false);
++            }
++            let s = if zh { "已连接".to_owned() } else { "Connected".to_owned() };
++            (s, false)
++        }
++        MonitorStatus::Checking => (if zh { "检测中…".to_owned() } else { "Checking…".to_owned() }, false),
++        MonitorStatus::Offline => (if zh { "离线".to_owned() } else { "Offline".to_owned() }, true),
++        MonitorStatus::Unauthorized => (if zh { "认证失败".to_owned() } else { "Unauthorized".to_owned() }, true),
++    }
++}
++
++fn server_card(
++    _s: &App,
++    p: &Pal,
++    entry: &crate::servers::registry::Entry,
++    active_key: &ServerKey,
++    now: f64,
++    still: bool,
++    zh: bool,
++) -> El {
++    let key = entry.key();
++    let active = key == *active_key;
++    let display_name = {
++        let lbl = crate::servers::registry::label(&entry.conn);
++        if lbl.is_empty() { key.as_str().to_owned() } else { lbl }
++    };
++    let raw_url = entry.conn.http().map_or("", |h| h.url.as_str());
++    let (host, route) = if raw_url.is_empty() {
++        (key.as_str().to_owned(), opencode_kit::server_monitor::ConnectionRoute::Loopback)
++    } else {
++        parse_host_and_route(raw_url)
++    };
++    let state = SERVER_STATUS.with_borrow(|rt| {
++        rt.monitors.get(&key).cloned().unwrap_or_else(|| ServerMonitorState::new(now, false, false))
++    });
++
++    let (stat_label, is_alert) = status_text(&state, zh);
++    let stat_color = if is_alert { p.danger } else { p.muted };
++    let uniforms = scope_uniforms(&state, now, p.dark, still);
++
++    let well_bg = if p.dark { Color { r: 0.0, g: 0.0, b: 0.0, a: 0.28 } } else { Color { r: 0.0, g: 0.0, b: 0.0, a: 0.025 } };
++    let well_edge = if p.dark { Color { r: 1.0, g: 1.0, b: 1.0, a: 0.08 } } else { Color { r: 0.0, g: 0.0, b: 0.0, a: 0.06 } };
++    let card_border = if active { Color { r: p.accent.r, g: p.accent.g, b: p.accent.b, a: 0.45 } } else { p.border };
++
++    let scope = el()
++        .key(format!("server-scope-{}", key.as_str()))
++        .w_full()
++        .h(66.0)
++        .radius(6.0)
++        .fill(well_bg)
++        .border(0.5, well_edge)
++        .clip_soft(0.0)
++        .shader(
++            ElementShader::new(&*ECG_SCOPE_SHADER)
++                .uniforms(uniforms)
++                .clock(!still),
++        );
++
++    let title_row = row()
++        .w_full()
++        .gap(8.0)
++        .align(Align::Center)
++        .child(
++            text(display_name)
++                .font(TextStyle::new(13.0, 600.0).lh(17.0))
++                .color(p.text)
++                .truncate()
++                .grow(1.0)
++                .shrink()
++                .min_w(0.0),
++        )
++        .child(
++            row()
++                .gap(4.0)
++                .align(Align::Center)
++                .child(icon(&MONITOR_HEART, 13.0).color(stat_color))
++                .child(
++                    text(stat_label)
++                        .font(TextStyle::new(12.0, 500.0).lh(16.0).features("\"tnum\""))
++                        .color(stat_color),
++                ),
++        );
++
++    let subtitle_row = row()
++        .w_full()
++        .align(Align::Center)
++        .child(
++            text(host)
++                .font(TextStyle::new(11.0, 400.0).lh(14.0).mono())
++                .color(p.faint)
++                .truncate()
++                .shrink()
++                .min_w(0.0),
++        )
++        .child(
++            text(format!(" · {}", route.title(zh)))
++                .font(TextStyle::new(11.0, 400.0).lh(14.0).mono())
++                .color(p.faint),
++        );
++
++    let key_press = key.clone();
++    let url_press = raw_url.to_owned();
++    let unauth = state.status == MonitorStatus::Unauthorized;
++    let key_menu = key.clone();
++    let url_menu = raw_url.to_owned();
++
++    col()
++        .key(format!("server-status-card-{}", key.as_str()))
++        .role("button")
++        .w_full()
++        .h(CARD_H)
++        .radius(10.0)
++        .fill(p.bg_base)
++        .hover(p.hover)
++        .press(p.pressed)
++        .border(1.0, card_border)
++        .pt(5.0)
++        .px(5.0)
++        .pb(0.0)
++        .on_press(move |s: &mut App, tx: &mut Tx| {
++            if unauth {
++                #[cfg(target_os = "android")]
++                crate::web_api::open_android_server_manager(Some(&url_press));
++                #[cfg(not(target_os = "android"))]
++                let _ = &url_press;
++            } else {
++                retry_server(s, &key_press, tx);
++            }
++        })
++        .on_secondary_press(move |s: &mut App, press, tx| {
++            let key_retry = key_menu.clone();
++            let url_edit = url_menu.clone();
++            let retry_lbl = if zh { "立即检测" } else { "Check now" };
++            let manage_lbl = opencode_i18n::t!("settings.tab.servers");
++            let menu = crate::popup::Menu::new("")
++                .item(crate::popup::Item::new("check", retry_lbl).icon(&MONITOR_HEART))
++                .item(crate::popup::Item::new("manage", manage_lbl).icon(&ic::SETTINGS_GEAR));
++            crate::popup::open(s, menu, press, tx, move |s, picked, tx| match picked {
++                Some("check") => retry_server(s, &key_retry, tx),
++                Some("manage") => {
++                    #[cfg(target_os = "android")]
++                    crate::web_api::open_android_server_manager((!url_edit.is_empty()).then_some(url_edit.as_str()));
++                    #[cfg(not(target_os = "android"))]
++                    let _ = (s, tx, &url_edit);
++                }
++                _ => {}
++            });
++        })
++        .child(scope)
++        .child(
++            col()
++                .w_full()
++                .px(7.0)
++                .pt(7.0)
++                .pb(8.0)
++                .gap(2.0)
++                .child(title_row)
++                .child(subtitle_row),
++        )
++}
++
++/// Renders the collapsible "服务器状态" row and (when expanded) one ECG latency card per server.
++pub(super) fn section(s: &App, p: &Pal) -> El {
++    let zh = opencode_i18n::locale().id().starts_with("zh");
++    let title = if zh { "服务器状态" } else { "Server status" };
++    let expanded = SERVER_STATUS.with_borrow(|rt| rt.expanded);
++    let chevron = if expanded { &ic::CHEVRON_DOWN } else { &ic::CHEVRON_RIGHT };
++
++    let header = row()
++        .key("server-status-toggle")
++        .role("button")
++        .label(title)
++        .h(28.0)
++        .w_full()
++        .px(8.0)
++        .gap(8.0)
++        .center_y()
++        .radius(6.0)
++        .focus_inset(p)
++        .hover_group_focus()
++        .hover(if expanded { Color::TRANSPARENT } else { p.hover })
++        .press(p.pressed)
++        .hover_motion(INSTANT, INSTANT)
++        .on_press(|s: &mut App, tx: &mut Tx| {
++            toggle(s, tx);
++        })
++        .child(icon(&MONITOR_HEART, 16.0).color(if expanded { p.text } else { p.faint }).group_color(p.text))
++        .child(
++            text(title)
++                .font(TextStyle::new(13.0, 440.0).lh(16.0))
++                .color(if expanded { p.text } else { p.faint })
++                .group_color(p.text)
++                .truncate()
++                .grow(1.0)
++                .shrink()
++                .min_w(0.0),
++        )
++        .child(icon(chevron, 14.0).color(p.faint).group_color(p.text));
++
++    let mut out = col().key("sidebar-server-status").w_full().mt(3.0).gap(6.0).child(header);
++    if !expanded {
++        return out;
++    }
++
++    let entries = crate::servers::registry::visible(s);
++    let active_key = crate::servers::runtime::active(s);
++    let now = *s.clock;
++    let still = *s.appearance_state.reduced_motion;
++
++    let mut cards_col = col().key("server-status-cards").w_full().gap(CARD_GAP);
++    for entry in &entries {
++        cards_col = cards_col.child(server_card(s, p, entry, active_key, now, still, zh));
++    }
++
++    if entries.len() > DEFAULT_VISIBLE_CARDS {
++        let viewport = col().w_full().max_h(TWO_CARDS_MAX_H);
++        let scroll = opencode_ui::scroller::scroller("sidebar-server-status-scroll")
++            .bar(opencode_ui::scroller::Bar::ScrollView)
++            .always_visible()
++            .build::<App>(p, viewport, cards_col);
++        out = out.child(scroll);
++    } else {
++        out = out.child(cards_col);
++    }
++    out
++}
+diff --git a/apps/desktop/src/shell/view/server_unavailable.rs b/apps/desktop/src/shell/view/server_unavailable.rs
+index 517b808c..1a81248b 100644
+--- a/apps/desktop/src/shell/view/server_unavailable.rs
++++ b/apps/desktop/src/shell/view/server_unavailable.rs
+@@ -279,9 +279,9 @@ pub fn recover_signed_out(s: &mut App, server: &ServerKey, tx: &mut Tx) {
+     Recovery::for_server(server).run(s, tx);
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn is_managed_sidecar() -> bool { crate::servers::sidecar::managed() }
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ fn is_managed_sidecar() -> bool { false }
+ 
+ fn is_plugin_server(key: &ServerKey) -> bool {
+diff --git a/features/composer-input/src/attachments/mod.rs b/features/composer-input/src/attachments/mod.rs
+index 4d9fa09d..919e633c 100644
+--- a/features/composer-input/src/attachments/mod.rs
++++ b/features/composer-input/src/attachments/mod.rs
+@@ -474,6 +474,37 @@ pub fn handle_picked_attachment(host: &mut dyn AttachmentsHost, result: Result<O
+     handle_picked_attachments(host, result.map(|opt| opt.map(|p| vec![p])), tx);
+ }
+ 
++/// Sanitizes an Android SAF document display name into a single safe filename component.
++pub fn sanitize_android_filename(raw: &str) -> String {
++    let base = raw
++        .rsplit(['/', '\\'])
++        .next()
++        .unwrap_or("")
++        .chars()
++        .filter(|&c| !c.is_control() && !matches!(c, '/' | '\\' | '\0'))
++        .collect::<String>();
++    let trimmed = base.trim();
++    if trimmed.is_empty() || trimmed == "." || trimmed == ".." {
++        "attachment.bin".to_owned()
++    } else {
++        trimmed.to_owned()
++    }
++}
++
++/// Materializes an Android SAF `FileHandle` into an app-private temp file so upload and MIME
++/// detection pipelines can read it as a regular path.
++pub fn stage_android_handle(handle: &rune::FileHandle) -> Result<PathBuf, String> {
++    static PICK_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
++    let bytes = handle.read_bytes().map_err(|e| format!("{}: {e}", handle.name()))?;
++    let safe_name = sanitize_android_filename(handle.name());
++    let seq = PICK_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++    let dir = std::env::temp_dir().join("opencode-picked").join(format!("{}-{seq}", std::process::id()));
++    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
++    let out = dir.join(safe_name);
++    std::fs::write(&out, bytes).map_err(|e| format!("{}: {e}", out.display()))?;
++    Ok(out)
++}
++
+ /// Handles the multi-select handle result of the system file picker opened by [`pick_attachment`].
+ pub fn handle_picked_file_handles(
+     host: &mut dyn AttachmentsHost,
+@@ -502,6 +533,22 @@ pub fn handle_picked_file_handles(
+ /// ⌘U and the + menu's first item: the system's multi-select file picker, then the chosen files.
+ pub fn pick_attachment<H: AttachmentsHost + 'static>(host: &mut H, tx: &mut Tx) {
+     let options = pick_attachment_options(host);
++    #[cfg(target_os = "android")]
++    {
++        tx.pick_files(options, |s: &mut H, result, tx: &mut Tx| match result {
++            Ok(Some(handles)) => {
++                for handle in handles {
++                    match stage_android_handle(&handle) {
++                        Ok(staged) => handle_picked_attachment(s, Ok(Some(staged)), tx),
++                        Err(e) => handle_picked_attachment(s, Err(e), tx),
++                    }
++                }
++            }
++            Ok(None) => handle_picked_attachment(s, Ok(None), tx),
++            Err(e) => handle_picked_attachment(s, Err(e.to_string()), tx),
++        });
++    }
++    #[cfg(not(target_os = "android"))]
+     tx.pick_files(options, |s: &mut H, result, tx: &mut Tx| {
+         handle_picked_file_handles(s, result.map_err(|e| e.to_string()), tx);
+     });
+diff --git a/features/files/src/host.rs b/features/files/src/host.rs
+index 050bee87..92d017ee 100644
+--- a/features/files/src/host.rs
++++ b/features/files/src/host.rs
+@@ -230,6 +230,10 @@ pub trait FilesHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback {
+         let _ = (ns, key, value);
+     }
+ 
++    /// Host hook invoked when a session workspace file is requested (`ensure_file_loaded`),
++    /// allowing platform hosts to prefetch binary/document previews (e.g., PDF/Office on Android).
++    fn on_file_ensure(&mut self, _sid: &str, _dir: &str, _path: &str) {}
++
+     /// Opens an external web or app URL (`https:`, `mailto:`, etc.).
+     fn open_external(&mut self, url: &str, tx: &mut Tx) {
+         harness_log::open_url(tx, url);
+@@ -493,4 +497,16 @@ pub trait FilesHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback {
+     fn can_quote_markdown_selection(&self, _sid: &str, _path: &str, _selected: &str) -> bool { false }
+     /// Quotes `selected` prose from rendered Markdown file `(sid, path)` into the composer.
+     fn quote_markdown_selection(&mut self, _sid: &str, _path: &str, _selected: &str, _tx: &mut Tx) {}
++
++    /// Saves `bytes` via an interactive handle-based save dialog (Android SAF). Returns `true`
++    /// when the host handled saving asynchronously so callers skip `save_download`.
++    fn save_downloaded_bytes(&mut self, name: String, bytes: Vec<u8>, tx: &mut Tx) -> bool {
++        let _ = (name, bytes, tx);
++        false
++    }
++
++    /// Quotes workspace-relative `path` as a `@file` pill into the active composer.
++    fn mention_file(&mut self, path: &str, tx: &mut Tx) {
++        let _ = (path, tx);
++    }
+ }
+diff --git a/features/files/src/ops.rs b/features/files/src/ops.rs
+index 9a33a010..c89b6de8 100644
+--- a/features/files/src/ops.rs
++++ b/features/files/src/ops.rs
+@@ -272,6 +272,14 @@ pub fn toggle_workspace_dir(host: &mut dyn FilesHost, dir_path: &str) {
+ 
+ pub fn ensure_file_loaded(host: &mut dyn FilesHost, session_id: &str, path: &str) {
+     ensure_workspace_files(host, session_id);
++    if host.live_server().is_some()
++        && let Some(dir) = host
++            .session_directory(session_id)
++            .filter(|d| !d.is_empty())
++            .map(str::to_owned)
++    {
++        host.on_file_ensure(session_id, &dir, path);
++    }
+     let already = host.files().sessions.get(session_id).and_then(|w| w.docs.get(path))
+         // One still loading asks again (it joins the read in flight), one whose read failed
+         // reads again, and one a change left stale reads again.
+diff --git a/features/files/src/viewer/toolbar.rs b/features/files/src/viewer/toolbar.rs
+index 8ab1630d..e1aac9bf 100644
+--- a/features/files/src/viewer/toolbar.rs
++++ b/features/files/src/viewer/toolbar.rs
+@@ -224,10 +224,14 @@ fn open_artifact_menu(
+                     else {
+                         return;
+                     };
++                    if h.save_downloaded_bytes(name.clone(), text.as_bytes().to_vec(), tx) {
++                        return;
++                    }
+                     if let Err(e) = opencode_kit::client::save_download(&name, &text) {
+                         h.toast_fail(opencode_i18n::t!("common.requestFailed").to_owned(), plain_error(&e));
+                     }
+                 }
++                Some("mention") => h.mention_file(&at, tx),
+                 Some("mode") => markdown::toggle_rendered(h, &sid, &at, tx),
+                 Some("open-browser") => crate::ops::open_html_in_browser(h, &sid, &at, tx),
+                 // A file outside the session's folder: shown in the file manager, never opened
+@@ -290,6 +294,17 @@ pub(super) fn artifact_toolbar<H: FilesHost + PopupHost + 'static>(
+         opencode_i18n::t!("plugin.file.view.viewPreview")
+     };
+     let mut actions = row().key("files-artifact-actions").gap(8.0).center_y();
++    #[cfg(target_os = "android")]
++    {
++        let at = path.to_owned();
++        actions = actions.child(action::<H>(
++            p,
++            "files-quote-composer",
++            &ic::PLUS,
++            opencode_i18n::t!("command.context.addSelection"),
++            move |s: &mut H, tx: &mut Tx| s.mention_file(&at, tx),
++        ));
++    }
+     if previewable {
+         let (sid, at) = (session_id.to_owned(), path.to_owned());
+         actions = actions.child(action::<H>(
+@@ -408,6 +423,10 @@ fn artifact_menu(host: &dyn FilesHost, path: &str, source: bool, previewable: bo
+         ));
+     }
+     menu = menu.item(Item::new("copy", opencode_i18n::t!("plugin.file.open.copyPath")));
++    #[cfg(target_os = "android")]
++    {
++        menu = menu.item(Item::new("mention", opencode_i18n::t!("command.context.addSelection")));
++    }
+     if !outside && host.can_open_in() {
+         menu = menu.submenu("open-in", opencode_i18n::t!("plugin.file.open.in"), open_in_apps_menu(host));
+     }
+diff --git a/features/notifications/src/lib.rs b/features/notifications/src/lib.rs
+index 9bb0e281..e4c65671 100644
+--- a/features/notifications/src/lib.rs
++++ b/features/notifications/src/lib.rs
+@@ -271,6 +271,26 @@ impl Notifier {
+         matches!(self.state, SinkState::Ready(_))
+     }
+ 
++    /// Installs or clears a custom notification sink and registers `waker` for click wakeups.
++    pub fn set_sink(&mut self, sink: Option<Box<dyn Sink>>, waker: Option<Waker>) {
++        if self.waker.is_none()
++            && let Some(waker) = waker
++        {
++            let id = NEXT_WAKER_ID.fetch_add(1, Ordering::Relaxed);
++            let weak = Arc::downgrade(&waker);
++            {
++                let mut all = WAKERS.lock().unwrap_or_else(|e| e.into_inner());
++                all.retain(|(_, existing)| existing.strong_count() > 0);
++                all.push((id, weak));
++            }
++            self.waker = Some((id, waker));
++        }
++        self.state = match sink {
++            Some(sink) => SinkState::Ready(sink),
++            None => SinkState::Unavailable,
++        };
++    }
++
+     /// A click on a notification, from any thread: it waits for its window's poll.
+     fn click(click: rune_notify::Click) {
+         CLICKS.lock().unwrap_or_else(|e| e.into_inner()).push(click);
+@@ -633,6 +653,7 @@ pub fn clicked(click: &rune_notify::Click) {
+ /// the app's name and icon. On Windows, the setup registered the toasts' name and icon and the
+ /// app's URL scheme for the install (`win_install::register`), and [`settle_identity`] finds out
+ /// after the first frame whether this is that install. macOS takes all of it from the bundle.
++#[cfg(not(target_os = "android"))]
+ pub fn identify(product: &win_install::Product, headless: bool) {
+     if headless {
+         return;
+@@ -660,6 +681,7 @@ pub fn identify(product: &win_install::Product, headless: bool) {
+ /// build folder, a harness run) reads only, and its clicks reach it while it runs. Only the
+ /// registered install writes, and only its own scheme when it went missing (`repair_scheme`). Then the toast activator is served (`rune_notify::serve_activations`).
+ #[cfg(target_os = "windows")]
++#[cfg(not(target_os = "android"))]
+ pub fn settle_identity(product: &win_install::Product, headless: bool) {
+     static SETTLED: std::sync::Once = std::sync::Once::new();
+     if headless {
+@@ -701,6 +723,7 @@ fn settle_once(product: win_install::Product) {
+ }
+ 
+ #[cfg(not(target_os = "windows"))]
++#[cfg(not(target_os = "android"))]
+ pub fn settle_identity(product: &win_install::Product, headless: bool) {
+     let _ = (product, headless);
+ }
+@@ -710,6 +733,7 @@ pub fn settle_identity(product: &win_install::Product, headless: bool) {
+ /// activation (a few ms after the class is up) and starts as the app does, its first window
+ /// answering the click. The app's own server ended with it, so its requests did too; a request
+ /// the window no longer finds opens its session instead.
++#[cfg(not(target_os = "android"))]
+ pub fn take_activation(args: &[String], product: &win_install::Product) {
+     if !args.iter().any(|a| a == "--toast-activated" || a.eq_ignore_ascii_case("-Embedding")) {
+         return;
+diff --git a/features/session-menu/src/export.rs b/features/session-menu/src/export.rs
+index 5f9608de..fb456147 100644
+--- a/features/session-menu/src/export.rs
++++ b/features/session-menu/src/export.rs
+@@ -113,7 +113,7 @@ fn saved(host: &mut dyn SessionMenuHost, target: &ExportTarget, name: &str) {
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ fn save(host: &mut dyn SessionMenuHost, tx: &mut Tx, target: ExportTarget, name: String, json: String) {
+     let opts = rune::FileDialogOptions { title: t!("desktop.dialog.saveFile").into(), file_name: Some(name.clone()), ..Default::default() }
+         .filter("JSON", &["json"]);
+@@ -149,6 +149,23 @@ fn save(host: &mut dyn SessionMenuHost, tx: &mut Tx, target: ExportTarget, name:
+     );
+ }
+ 
++#[cfg(target_os = "android")]
++fn save(host: &mut dyn SessionMenuHost, tx: &mut Tx, target: ExportTarget, name: String, json: String) {
++    let opts = rune::FileDialogOptions { title: t!("desktop.dialog.saveFile").into(), file_name: Some(name.clone()), ..Default::default() };
++    host.save_file_bytes(
++        opts,
++        json.into_bytes(),
++        tx,
++        Box::new(move |h, answer, _| match answer {
++            Ok(None) => {
++                h.menus_mut().exports.step(&target, Event::Finished);
++            }
++            Ok(Some(display_name)) => saved(h, &target, &display_name),
++            Err(e) => failed(h, &target, e),
++        }),
++    );
++}
++
+ #[cfg(target_arch = "wasm32")]
+ fn save(host: &mut dyn SessionMenuHost, _: &mut Tx, target: ExportTarget, name: String, json: String) {
+     match opencode_kit::client::save_download(&name, &json) {
+diff --git a/features/session-menu/src/host.rs b/features/session-menu/src/host.rs
+index af1ac42e..1bae7ac1 100644
+--- a/features/session-menu/src/host.rs
++++ b/features/session-menu/src/host.rs
+@@ -54,6 +54,9 @@ pub type HostDeliverer = Box<dyn Fn(HostAction) + Send + 'static>;
+ /// Callback invoked once a native save-file dialog completes (`Ok(None)` when cancelled).
+ pub type SaveFileDone = Box<dyn FnOnce(&mut dyn SessionMenuHost, Result<Option<PathBuf>, String>, &mut Tx) + Send>;
+ 
++/// Callback invoked once a handle-based save-file write completes (`Ok(Some(display_name))` or `Ok(None)` when cancelled).
++pub type SaveFileBytesDone = Box<dyn FnOnce(&mut dyn SessionMenuHost, Result<Option<String>, String>, &mut Tx) + Send>;
++
+ /// Object-safe host boundary for session context menus, inline/dialog rename, undoable delete,
+ /// session export, manual unread marks, and per-session hide/mute preferences.
+ pub trait SessionMenuHost: opencode_kernel::AppEnv + opencode_kernel::AppOverlays {
+@@ -357,6 +360,10 @@ pub trait SessionMenuHost: opencode_kernel::AppEnv + opencode_kernel::AppOverlay
+     fn save_file(&mut self, options: FileDialogOptions, tx: &mut Tx, on_done: SaveFileDone) {
+         drop((options, tx, on_done));
+     }
++    /// Opens a handle-based save-file dialog (Android SAF), writes `bytes`, and delivers the result to `on_done`.
++    fn save_file_bytes(&mut self, options: FileDialogOptions, bytes: Vec<u8>, tx: &mut Tx, on_done: SaveFileBytesDone) {
++        drop((options, bytes, tx, on_done));
++    }
+ }
+ 
+ /// Runs `f` checked out on `server`, returning `None` if `host` has no half of `server`.
+diff --git a/features/session-menu/src/lib.rs b/features/session-menu/src/lib.rs
+index dd106c9d..f164198b 100644
+--- a/features/session-menu/src/lib.rs
++++ b/features/session-menu/src/lib.rs
+@@ -39,7 +39,10 @@ use rune::{El, Key, KeyEvent, PointerPress, PopupAnchor, TextEdit, Tx};
+ 
+ pub use delete::{ask_delete, ask_delete_on, cancel_delete, delete_session, poll_delete, send_delete, send_deletes, undelete};
+ pub use export::{export_session_on, exporting};
+-pub use host::{HostAction, HostDeliverer, MenuPick, Offered, SaveFileDone, SessionMarks, SessionMenuHost, TabSummary};
++pub use host::{
++    HostAction, HostDeliverer, MenuPick, Offered, SaveFileBytesDone, SaveFileDone, SessionMarks,
++    SessionMenuHost, TabSummary,
++};
+ pub use rename::{begin_rename, finish_rename, poll_rename, rename_session};
+ pub use rename_dialog::{cancel as close_rename_dialog, open as open_rename_dialog};
+ 

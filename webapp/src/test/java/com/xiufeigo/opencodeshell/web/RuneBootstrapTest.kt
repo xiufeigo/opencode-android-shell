@@ -23,6 +23,10 @@ class RuneBootstrapTest {
             RuneDiagnostic.parse("""[{"kind":"stage","name":"compiled","atMs":685}]"""),
         )
         assertEquals(
+            RuneDiagnostic.Stage("pairing.presented", 120),
+            RuneDiagnostic.parse("""[{"kind":"stage","name":"pairing.presented","atMs":120}]"""),
+        )
+        assertEquals(
             RuneDiagnostic.PageError("TypeError", "say \"hi\""),
             RuneDiagnostic.parse("""[{"kind":"error","name":"TypeError","message":"say \"hi\""}]"""),
         )

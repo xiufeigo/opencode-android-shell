@@ -1,0 +1,83 @@
+{
+  "/api/project": {
+    "type": "array",
+    "len": 38,
+    "itemKeys": [
+      "canonical",
+      "id",
+      "sandboxes",
+      "time",
+      "vcs"
+    ]
+  },
+  "/api/session?parentID=null&archived=false&order=desc&limit=500": {
+    "type": "NoneType"
+  },
+  "/api/model": {
+    "type": "object",
+    "keys": [
+      "data",
+      "location"
+    ],
+    "dataListLen": 0,
+    "dataItemKeys": null,
+    "locationKeys": [
+      "directory"
+    ]
+  },
+  "/api/agent": {
+    "type": "object",
+    "keys": [
+      "data",
+      "location"
+    ],
+    "dataListLen": 7,
+    "dataItemKeys": [
+      "description",
+      "hidden",
+      "id",
+      "mode",
+      "name",
+      "permissions",
+      "request"
+    ],
+    "locationKeys": [
+      "directory"
+    ]
+  },
+  "/api/provider": {
+    "type": "object",
+    "keys": [
+      "data",
+      "location"
+    ],
+    "dataListLen": 9,
+    "dataItemKeys": [
+      "activation",
+      "id",
+      "integrationID",
+      "name",
+      "package",
+      "settings"
+    ],
+    "locationKeys": [
+      "directory"
+    ]
+  },
+  "/api/session/active": {
+    "type": "object",
+    "keys": [
+      "data"
+    ],
+    "dataKeys": []
+  },
+  "/api/config": {
+    "type": "array",
+    "len": 2,
+    "itemKeys": [
+      "info",
+      "path",
+      "type"
+    ]
+  }
+}

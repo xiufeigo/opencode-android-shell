@@ -206,7 +206,7 @@ class InsetsHost(
             put("scheme", if (dark) "dark" else "light")
         }
 
-        viewportResize.apply(imeMode, imeBottom, navBottom)
+        viewportResize.apply(imeMode, imeBottom, navBottom, bars.top)
 
         if (payload.toString() != last?.toString()) {
             last = payload

@@ -1,0 +1,8 @@
+{
+  "serverVersion": "2.4.3",
+  "path": "/api/event",
+  "firstBytes": 143,
+  "sawServerConnected": true,
+  "sawHeartbeat": true,
+  "sample": "data: {\"id\":\"evt_2415e7008001LzQ06iEtuKEwEo\",\"type\":\"server.connected\",\"data\":{\"stream\":\"4f1ec749-b96e-4330-a76e-08446798dd97\"}}\n\n: heartbeat\n\n"
+}

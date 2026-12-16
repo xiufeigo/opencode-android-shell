@@ -1,0 +1,1797 @@
+diff --git a/apps/android/Cargo.toml b/apps/android/Cargo.toml
+new file mode 100644
+index 00000000..37e310fc
+--- /dev/null
++++ b/apps/android/Cargo.toml
+@@ -0,0 +1,30 @@
++[package]
++name = "opencode-android"
++version = "0.0.1"
++description = "OpenCode (Rune) native Android client: thin remote-only cdylib entry over opencode-desktop"
++edition.workspace = true
++license.workspace = true
++publish = false
++
++[lib]
++name = "opencode_android"
++path = "src/lib.rs"
++crate-type = ["cdylib"]
++test = false
++doctest = false
++
++[target.'cfg(target_os = "android")'.dependencies]
++jni-sys = "0.3"
++opencode-desktop = { path = "../desktop", default-features = false }
++opencode-kit = { path = "../../crates/opencode-kit" }
++opencode-plugin-runtime = { path = "../../crates/opencode-plugin-runtime" }
++opencode-storage = { path = "../../crates/opencode-storage" }
++opencode-ui = { path = "../../crates/opencode-ui" }
++rune = { workspace = true, features = ["avif"] }
++serde_json = { workspace = true }
++
++[build-dependencies]
++cc = "1"
++
++[lints]
++workspace = true
+diff --git a/apps/android/src/lib.rs b/apps/android/src/lib.rs
+new file mode 100644
+index 00000000..03adb904
+--- /dev/null
++++ b/apps/android/src/lib.rs
+@@ -0,0 +1,1466 @@
++//! Native Android entry for OpenCode (Rune): compiles `opencode-desktop` as a remote-only
++//! shared library (`libopencode_android.so`) loaded by `dev.rune.RuneActivity`.
++
++#[cfg(target_os = "android")]
++#[allow(unsafe_code)]
++mod jni_host {
++    use std::collections::HashMap;
++    use std::ffi::c_void;
++    use std::ptr;
++    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
++    use std::sync::{Arc, Mutex};
++    use std::time::Duration;
++
++    use jni_sys::{
++        JNI_EDETACHED, JNI_FALSE, JNI_OK, JNI_TRUE, JNI_VERSION_1_6, JNIEnv, JavaVM, jboolean,
++        jbyte, jbyteArray, jclass, jlong, jmethodID, jobject, jshortArray, jsize, jstring, jvalue,
++    };
++    use opencode_desktop::web_api;
++    use opencode_plugin_runtime::audio::{
++        AndroidAudioCaptureBackend, AndroidCaptureSession, AndroidNativeAudioBackend,
++        AndroidVoiceInfo, CaptureDeviceInfo,
++    };
++    use opencode_plugin_runtime::secrets::AndroidSecretsBackend;
++
++    struct HostCallback {
++        vm: *mut JavaVM,
++        activity: jobject,
++        on_sign_out: jmethodID,
++        play_sound: jmethodID,
++        post_notification: jmethodID,
++        cancel_notification: jmethodID,
++        start_dictation: jmethodID,
++        stop_dictation: jmethodID,
++        cancel_dictation: jmethodID,
++        list_audio_inputs: jmethodID,
++        start_audio_capture: jmethodID,
++        stop_audio_capture: jmethodID,
++        list_tts_voices: jmethodID,
++        speak_tts: jmethodID,
++        stop_tts: jmethodID,
++        play_audio_source: jmethodID,
++        stop_audio_source: jmethodID,
++        open_external_url: jmethodID,
++        open_file_preview: jmethodID,
++        open_file_path: jmethodID,
++        render_pdf_preview: jmethodID,
++        extract_office_text: jmethodID,
++        open_server_manager: jmethodID,
++        secret_get: jmethodID,
++        secret_set: jmethodID,
++        secret_delete: jmethodID,
++        set_keep_screen_on: jmethodID,
++    }
++
++    // SAFETY: `JavaVM*`, `GlobalRef` (`activity`), and `jmethodID`s are process-wide and accessed
++    // only after attaching the current thread to `JavaVM*`.
++    unsafe impl Send for HostCallback {}
++    // SAFETY: Concurrent access goes through thread-local `JNIEnv*` attached via `GetEnv`/`AttachCurrentThread`.
++    unsafe impl Sync for HostCallback {}
++
++    impl Drop for HostCallback {
++        fn drop(&mut self) {
++            if self.vm.is_null() || self.activity.is_null() {
++                return;
++            }
++            with_vm_raw(self.vm, |env| {
++                // SAFETY: `env` is a valid JNIEnv* for the current thread and `self.activity` is a GlobalRef.
++                unsafe { delete_global_ref(env, self.activity) };
++            });
++        }
++    }
++
++    static CALLBACK: Mutex<Option<Arc<HostCallback>>> = Mutex::new(None);
++    static APP_HANDLE: Mutex<Option<rune::AppHandle<opencode_desktop::App>>> = Mutex::new(None);
++    // The JVM and the translated Android ABI may use different libc environments.
++    // Transfer launch values before RuneView.nativeInit, then consume them once.
++    static LAUNCH: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
++
++    #[unsafe(no_mangle)]
++    pub unsafe extern "system" fn Java_com_xiufeigo_opencodeshell_nativeapp_OpenCodeRuneActivity_nativeSetLaunchConfig(
++        env: *mut JNIEnv,
++        _activity: jobject,
++        json: jstring,
++    ) -> jboolean {
++        // SAFETY: `json` is a local JNI reference valid for this call.
++        let Some(raw) = (unsafe { from_jstring(env, json) }) else { return JNI_FALSE };
++        let Ok(config) = serde_json::from_str(&raw) else { return JNI_FALSE };
++        *LAUNCH.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(config);
++        JNI_TRUE
++    }
++
++    pub fn take_launch_config() -> HashMap<String, String> {
++        LAUNCH.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take().unwrap_or_default()
++    }
++
++    static PRIMARY_SERVER_URL: Mutex<String> = Mutex::new(String::new());
++    static NEXT_CAPTURE_SESSION_ID: AtomicU64 = AtomicU64::new(1);
++    static CAPTURE_SESSIONS: Mutex<Option<HashMap<u64, Arc<AndroidCaptureSession>>>> =
++        Mutex::new(None);
++
++    pub fn set_app_handle(handle: rune::AppHandle<opencode_desktop::App>) {
++        *APP_HANDLE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(handle);
++    }
++
++    pub fn set_primary_server_url(url: String) {
++        *PRIMARY_SERVER_URL
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner) = url;
++    }
++
++    fn wake_app() {
++        let handle = APP_HANDLE
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner)
++            .clone();
++        if let Some(h) = handle {
++            h.wake();
++        }
++    }
++
++    unsafe fn clear_exception(env: *mut JNIEnv) -> bool {
++        if env.is_null() {
++            return false;
++        }
++        // SAFETY: `env` is a valid JNIEnv pointer on the current thread.
++        unsafe {
++            if let Some(check) = (**env).ExceptionCheck
++                && check(env) != JNI_FALSE
++            {
++                if let Some(clear) = (**env).ExceptionClear {
++                    clear(env);
++                }
++                return true;
++            }
++        }
++        false
++    }
++
++    unsafe fn delete_global_ref(env: *mut JNIEnv, obj: jobject) {
++        if env.is_null() || obj.is_null() {
++            return;
++        }
++        // SAFETY: `env` is valid and `obj` is a GlobalRef created with `NewGlobalRef`.
++        unsafe {
++            if let Some(del) = (**env).DeleteGlobalRef {
++                del(env, obj);
++            }
++        }
++    }
++
++    unsafe fn delete_local_ref(env: *mut JNIEnv, obj: jobject) {
++        if env.is_null() || obj.is_null() {
++            return;
++        }
++        // SAFETY: `env` is valid and `obj` is a LocalRef on the current frame.
++        unsafe {
++            if let Some(del) = (**env).DeleteLocalRef {
++                del(env, obj);
++            }
++        }
++    }
++
++    unsafe fn to_jstring(env: *mut JNIEnv, s: &str) -> jstring {
++        if env.is_null() {
++            return ptr::null_mut();
++        }
++        let utf16: Vec<u16> = s.encode_utf16().collect();
++        // SAFETY: `env` is valid and `utf16` stays alive across `NewString`.
++        unsafe {
++            let Some(new_str) = (**env).NewString else {
++                return ptr::null_mut();
++            };
++            let js = new_str(env, utf16.as_ptr(), utf16.len() as jsize);
++            if clear_exception(env) {
++                return ptr::null_mut();
++            }
++            js
++        }
++    }
++
++    unsafe fn from_jstring(env: *mut JNIEnv, js: jstring) -> Option<String> {
++        if env.is_null() || js.is_null() {
++            return None;
++        }
++        // SAFETY: `env` and `js` are valid JNI references in this frame.
++        unsafe {
++            let Some(get_len) = (**env).GetStringLength else {
++                return None;
++            };
++            let Some(get_chars) = (**env).GetStringChars else {
++                return None;
++            };
++            let Some(rel_chars) = (**env).ReleaseStringChars else {
++                return None;
++            };
++            let len = get_len(env, js);
++            if len < 0 {
++                return None;
++            }
++            if len == 0 {
++                return Some(String::new());
++            }
++            let ptr = get_chars(env, js, ptr::null_mut());
++            if ptr.is_null() {
++                clear_exception(env);
++                return None;
++            }
++            let slice = std::slice::from_raw_parts(ptr, len as usize);
++            let out = String::from_utf16_lossy(slice);
++            rel_chars(env, js, ptr);
++            Some(out)
++        }
++    }
++
++    unsafe fn to_jbyte_array(env: *mut JNIEnv, bytes: &[u8]) -> jbyteArray {
++        if env.is_null() {
++            return ptr::null_mut();
++        }
++        // SAFETY: `env` is valid and `bytes` fits within `jsize` for in-memory previews.
++        unsafe {
++            let Some(new_arr) = (**env).NewByteArray else {
++                return ptr::null_mut();
++            };
++            let Some(set_reg) = (**env).SetByteArrayRegion else {
++                return ptr::null_mut();
++            };
++            let len = i32::try_from(bytes.len()).ok();
++            let Some(len) = len else {
++                return ptr::null_mut();
++            };
++            let arr = new_arr(env, len);
++            if arr.is_null() || clear_exception(env) {
++                return ptr::null_mut();
++            }
++            if len > 0 {
++                set_reg(env, arr, 0, len, bytes.as_ptr().cast::<jbyte>());
++                if clear_exception(env) {
++                    delete_local_ref(env, arr);
++                    return ptr::null_mut();
++                }
++            }
++            arr
++        }
++    }
++
++    unsafe fn from_jbyte_array(env: *mut JNIEnv, arr: jbyteArray) -> Option<Vec<u8>> {
++        if env.is_null() || arr.is_null() {
++            return None;
++        }
++        // SAFETY: `env` and `arr` are valid JNI references in this frame.
++        unsafe {
++            let Some(get_len) = (**env).GetArrayLength else {
++                return None;
++            };
++            let Some(get_reg) = (**env).GetByteArrayRegion else {
++                return None;
++            };
++            let len = get_len(env, arr);
++            if clear_exception(env) || len < 0 {
++                return None;
++            }
++            let mut out = vec![0u8; len as usize];
++            if len > 0 {
++                get_reg(env, arr, 0, len, out.as_mut_ptr().cast::<jbyte>());
++                if clear_exception(env) {
++                    return None;
++                }
++            }
++            Some(out)
++        }
++    }
++
++    unsafe fn get_method(env: *mut JNIEnv, cls: jclass, name: &std::ffi::CStr, sig: &std::ffi::CStr) -> Option<jmethodID> {
++        // SAFETY: `env`, `cls`, `name`, and `sig` are valid NUL-terminated arguments.
++        unsafe {
++            let get = (**env).GetMethodID?;
++            let mid = get(env, cls, name.as_ptr(), sig.as_ptr());
++            if clear_exception(env) || mid.is_null() {
++                None
++            } else {
++                Some(mid)
++            }
++        }
++    }
++
++    fn with_vm_raw<R>(vm: *mut JavaVM, f: impl FnOnce(*mut JNIEnv) -> R) -> Option<R> {
++        if vm.is_null() {
++            return None;
++        }
++        // SAFETY: `vm` is a valid `JavaVM*` alive for the process lifetime.
++        unsafe {
++            let mut env_ptr: *mut c_void = ptr::null_mut();
++            let get_env = (**vm).GetEnv?;
++            let rc = get_env(vm, &mut env_ptr, JNI_VERSION_1_6);
++            let mut attached = false;
++            if rc == JNI_EDETACHED {
++                let attach = (**vm).AttachCurrentThread?;
++                if attach(vm, &mut env_ptr, ptr::null_mut()) != JNI_OK || env_ptr.is_null() {
++                    return None;
++                }
++                attached = true;
++            } else if rc != JNI_OK || env_ptr.is_null() {
++                return None;
++            }
++            let out = f(env_ptr.cast::<JNIEnv>());
++            if attached && let Some(detach) = (**vm).DetachCurrentThread {
++                let _ = detach(vm);
++            }
++            Some(out)
++        }
++    }
++
++    fn with_cb<R>(f: impl FnOnce(*mut JNIEnv, &HostCallback) -> R) -> Option<R> {
++        let cb = CALLBACK
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner)
++            .clone()?;
++        with_vm_raw(cb.vm, |env| {
++            // SAFETY: Push/PopLocalFrame ensures temporary JNI strings/arrays never overflow local refs.
++            unsafe {
++                let pushed = (**env).PushLocalFrame.is_some_and(|p| p(env, 32) == JNI_OK);
++                let res = f(env, &cb);
++                if pushed && let Some(pop) = (**env).PopLocalFrame {
++                    let _ = pop(env, ptr::null_mut());
++                }
++                res
++            }
++        })
++    }
++
++    fn jval_obj(obj: jobject) -> jvalue {
++        jvalue { l: obj }
++    }
++
++    fn jval_bool(v: bool) -> jvalue {
++        jvalue { z: if v { JNI_TRUE } else { JNI_FALSE } }
++    }
++
++    fn jval_int(v: i32) -> jvalue {
++        jvalue { i: v }
++    }
++
++    fn jval_long(v: i64) -> jvalue {
++        jvalue { j: v }
++    }
++
++    fn jval_float(v: f32) -> jvalue {
++        jvalue { f: v }
++    }
++
++    #[unsafe(no_mangle)]
++    pub unsafe extern "system" fn Java_com_xiufeigo_opencodeshell_nativeapp_OpenCodeRuneActivity_nativeSetHostCallback(
++        env: *mut JNIEnv,
++        activity: jobject,
++    ) {
++        if env.is_null() || activity.is_null() {
++            return;
++        }
++        // SAFETY: `env` and `activity` are valid JNI arguments passed by ART.
++        unsafe {
++            let mut vm: *mut JavaVM = ptr::null_mut();
++            let Some(get_vm) = (**env).GetJavaVM else { return };
++            if get_vm(env, &mut vm) != JNI_OK || vm.is_null() {
++                clear_exception(env);
++                return;
++            }
++            let Some(get_class) = (**env).GetObjectClass else { return };
++            let Some(new_global) = (**env).NewGlobalRef else { return };
++            let cls = get_class(env, activity);
++            if cls.is_null() {
++                clear_exception(env);
++                return;
++            }
++            let mids = (|| {
++                Some((
++                    get_method(env, cls, c"onNativeSignOut", c"()V")?,
++                    get_method(env, cls, c"playNativeSound", c"(Ljava/lang/String;)V")?,
++                    get_method(
++                        env,
++                        cls,
++                        c"postNativeNotification",
++                        c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
++                    )?,
++                    get_method(env, cls, c"cancelNativeNotification", c"(Ljava/lang/String;)V")?,
++                    get_method(env, cls, c"startNativeDictation", c"()Z")?,
++                    get_method(env, cls, c"stopNativeDictation", c"()V")?,
++                    get_method(env, cls, c"cancelNativeDictation", c"()V")?,
++                    get_method(env, cls, c"listNativeAudioInputsJson", c"()Ljava/lang/String;")?,
++                    get_method(env, cls, c"startNativeAudioCapture", c"(JLjava/lang/String;II)Ljava/lang/String;")?,
++                    get_method(env, cls, c"stopNativeAudioCapture", c"(J)V")?,
++                    get_method(env, cls, c"listNativeTtsVoicesJson", c"()Ljava/lang/String;")?,
++                    get_method(env, cls, c"speakNativeTts", c"(Ljava/lang/String;Ljava/lang/String;F)Z")?,
++                    get_method(env, cls, c"stopNativeTts", c"()V")?,
++                    get_method(env, cls, c"playNativeAudioSource", c"(Ljava/lang/String;F)Z")?,
++                    get_method(env, cls, c"stopNativeAudioSource", c"()V")?,
++                    get_method(env, cls, c"openNativeExternalUrl", c"(Ljava/lang/String;)Z")?,
++                    get_method(env, cls, c"openNativeFilePreview", c"(Ljava/lang/String;Ljava/lang/String;[B)Z")?,
++                    get_method(env, cls, c"openNativeFilePath", c"(Ljava/lang/String;)Z")?,
++                    get_method(env, cls, c"renderNativePdfPreview", c"([B)[B")?,
++                    get_method(env, cls, c"extractNativeOfficeText", c"(Ljava/lang/String;[B)Ljava/lang/String;")?,
++                    get_method(env, cls, c"openNativeServerManager", c"(Ljava/lang/String;)V")?,
++                    get_method(env, cls, c"nativeHostSecretGet", c"(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;")?,
++                    get_method(env, cls, c"nativeHostSecretSet", c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z")?,
++                    get_method(env, cls, c"nativeHostSecretDelete", c"(Ljava/lang/String;Ljava/lang/String;)Z")?,
++                    get_method(env, cls, c"setNativeKeepScreenOn", c"(Z)V")?,
++                ))
++            })();
++            delete_local_ref(env, cls);
++            let Some((
++                on_sign_out,
++                play_sound,
++                post_notification,
++                cancel_notification,
++                start_dictation,
++                stop_dictation,
++                cancel_dictation,
++                list_audio_inputs,
++                start_audio_capture,
++                stop_audio_capture,
++                list_tts_voices,
++                speak_tts,
++                stop_tts,
++                play_audio_source,
++                stop_audio_source,
++                open_external_url,
++                open_file_preview,
++                open_file_path,
++                render_pdf_preview,
++                extract_office_text,
++                open_server_manager,
++                secret_get,
++                secret_set,
++                secret_delete,
++                set_keep_screen_on,
++            )) = mids
++            else {
++                return;
++            };
++            let global = new_global(env, activity);
++            if global.is_null() {
++                clear_exception(env);
++                return;
++            }
++            let cb = Arc::new(HostCallback {
++                vm,
++                activity: global,
++                on_sign_out,
++                play_sound,
++                post_notification,
++                cancel_notification,
++                start_dictation,
++                stop_dictation,
++                cancel_dictation,
++                list_audio_inputs,
++                start_audio_capture,
++                stop_audio_capture,
++                list_tts_voices,
++                speak_tts,
++                stop_tts,
++                play_audio_source,
++                stop_audio_source,
++                open_external_url,
++                open_file_preview,
++                open_file_path,
++                render_pdf_preview,
++                extract_office_text,
++                open_server_manager,
++                secret_get,
++                secret_set,
++                secret_delete,
++                set_keep_screen_on,
++            });
++            let prev = CALLBACK
++                .lock()
++                .unwrap_or_else(std::sync::PoisonError::into_inner)
++                .replace(cb);
++            drop(prev);
++        }
++    }
++
++    #[unsafe(no_mangle)]
++    pub unsafe extern "system" fn Java_com_xiufeigo_opencodeshell_nativeapp_OpenCodeRuneActivity_nativeClearHostCallback(
++        _env: *mut JNIEnv,
++        _activity: jobject,
++    ) {
++        let prev = CALLBACK
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner)
++            .take();
++        drop(prev);
++    }
++
++    #[unsafe(no_mangle)]
++    pub unsafe extern "system" fn Java_com_xiufeigo_opencodeshell_nativeapp_OpenCodeRuneActivity_nativeSetFocused(
++        _env: *mut JNIEnv,
++        _activity: jobject,
++        focused: jboolean,
++    ) {
++        web_api::set_android_focused(focused != JNI_FALSE);
++    }
++
++    #[unsafe(no_mangle)]
++    pub unsafe extern "system" fn Java_com_xiufeigo_opencodeshell_nativeapp_OpenCodeRuneActivity_nativeOnNotificationAction(
++        env: *mut JNIEnv,
++        _activity: jobject,
++        id: jstring,
++        decision: jstring,
++        session: jstring,
++        server: jstring,
++        plugin_id: jstring,
++        callback_id: jstring,
++    ) {
++        // SAFETY: `env` and Java String parameters are valid JNI arguments in this frame.
++        unsafe {
++            let mut info = Vec::new();
++            let id_str = from_jstring(env, id).unwrap_or_default();
++            if let Some(d) = from_jstring(env, decision).filter(|s| !s.is_empty()) {
++                info.push(("decision".into(), d));
++            }
++            if let Some(s) = from_jstring(env, session).filter(|s| !s.is_empty()) {
++                info.push(("session".into(), s));
++            }
++            if let Some(sv) = from_jstring(env, server).filter(|s| !s.is_empty()) {
++                info.push(("server".into(), sv));
++            }
++            if let Some(pid) = from_jstring(env, plugin_id).filter(|s| !s.is_empty()) {
++                info.push(("plugin".into(), pid));
++            }
++            if let Some(cid) = from_jstring(env, callback_id).filter(|s| !s.is_empty()) {
++                info.push(("callback".into(), cid));
++            }
++            web_api::on_notification_action(&web_api::Click { id: id_str, info });
++            wake_app();
++        }
++    }
++
++    #[unsafe(no_mangle)]
++    pub unsafe extern "system" fn Java_com_xiufeigo_opencodeshell_nativeapp_OpenCodeRuneActivity_nativeOnDictationEvent(
++        env: *mut JNIEnv,
++        _activity: jobject,
++        kind: jstring,
++        payload: jstring,
++    ) {
++        // SAFETY: `env` and Java String parameters are valid JNI arguments in this frame.
++        unsafe {
++            let kind = from_jstring(env, kind).unwrap_or_default();
++            let payload = from_jstring(env, payload).unwrap_or_default();
++            let handle = APP_HANDLE
++                .lock()
++                .unwrap_or_else(std::sync::PoisonError::into_inner)
++                .clone();
++            if let Some(h) = handle {
++                h.update_if(move |s, tx| {
++                    web_api::on_dictation_event(s, &kind, &payload, tx);
++                    true
++                });
++            }
++        }
++    }
++
++    #[unsafe(no_mangle)]
++    pub unsafe extern "system" fn Java_com_xiufeigo_opencodeshell_nativeapp_OpenCodeRuneActivity_nativeOnAudioPcm(
++        env: *mut JNIEnv,
++        _activity: jobject,
++        session_id: jlong,
++        samples: jshortArray,
++    ) {
++        if env.is_null() || samples.is_null() || session_id <= 0 {
++            return;
++        }
++        let sid = session_id as u64;
++        let session = CAPTURE_SESSIONS
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner)
++            .as_ref()
++            .and_then(|m| m.get(&sid).cloned());
++        let Some(session) = session else { return };
++        // SAFETY: `env` and `samples` are valid JNI arguments.
++        unsafe {
++            let Some(get_len) = (**env).GetArrayLength else { return };
++            let Some(get_reg) = (**env).GetShortArrayRegion else { return };
++            let len = get_len(env, samples);
++            if len <= 0 {
++                return;
++            }
++            let mut buf = vec![0i16; len as usize];
++            get_reg(env, samples, 0, len, buf.as_mut_ptr());
++            if clear_exception(env) {
++                return;
++            }
++            session.push_i16(&buf);
++        }
++    }
++
++    #[unsafe(no_mangle)]
++    pub unsafe extern "system" fn Java_com_xiufeigo_opencodeshell_nativeapp_OpenCodeRuneActivity_nativeOnAudioCaptureEnded(
++        _env: *mut JNIEnv,
++        _activity: jobject,
++        session_id: jlong,
++    ) {
++        if session_id <= 0 {
++            return;
++        }
++        let sid = session_id as u64;
++        let session = CAPTURE_SESSIONS
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner)
++            .as_mut()
++            .and_then(|m| m.remove(&sid));
++        if let Some(s) = session {
++            s.mark_ended();
++        }
++    }
++
++    #[unsafe(no_mangle)]
++    pub unsafe extern "system" fn Java_com_xiufeigo_opencodeshell_nativeapp_OpenCodeRuneActivity_nativeOpenDeepLink(
++        env: *mut JNIEnv,
++        _activity: jobject,
++        url: jstring,
++    ) {
++        // SAFETY: `env` and `url` are valid JNI arguments.
++        unsafe {
++            let Some(url) = from_jstring(env, url) else { return };
++            let handle = APP_HANDLE
++                .lock()
++                .unwrap_or_else(std::sync::PoisonError::into_inner)
++                .clone();
++            if let Some(h) = handle {
++                h.update_if(move |s, tx| {
++                    web_api::open_deep_link(s, &url, tx);
++                    true
++                });
++            }
++        }
++    }
++
++    #[unsafe(no_mangle)]
++    pub unsafe extern "system" fn Java_com_xiufeigo_opencodeshell_nativeapp_OpenCodeRuneActivity_nativeDeliverSharedText(
++        env: *mut JNIEnv,
++        _activity: jobject,
++        text: jstring,
++    ) {
++        // SAFETY: `env` and `text` are valid JNI arguments.
++        unsafe {
++            let Some(text) = from_jstring(env, text) else { return };
++            let handle = APP_HANDLE
++                .lock()
++                .unwrap_or_else(std::sync::PoisonError::into_inner)
++                .clone();
++            if let Some(h) = handle {
++                h.update_if(move |s, tx| {
++                    web_api::deliver_shared_text(s, &text, tx);
++                    true
++                });
++            }
++        }
++    }
++
++    #[unsafe(no_mangle)]
++    pub unsafe extern "system" fn Java_com_xiufeigo_opencodeshell_nativeapp_OpenCodeRuneActivity_nativeSyncServers(
++        env: *mut JNIEnv,
++        _activity: jobject,
++        servers_json: jstring,
++        switch_selected: jboolean,
++    ) {
++        // SAFETY: `env` and `servers_json` are valid JNI arguments.
++        unsafe {
++            let Some(raw) = from_jstring(env, servers_json) else { return };
++            let entries = parse_servers_json(&raw);
++            let primary = PRIMARY_SERVER_URL
++                .lock()
++                .unwrap_or_else(std::sync::PoisonError::into_inner)
++                .clone();
++            let switch = switch_selected != JNI_FALSE;
++            let handle = APP_HANDLE
++                .lock()
++                .unwrap_or_else(std::sync::PoisonError::into_inner)
++                .clone();
++            if let Some(h) = handle {
++                h.update_if(move |s, tx| {
++                    web_api::sync_android_servers(s, &primary, entries, switch, tx);
++                    true
++                });
++            }
++        }
++    }
++
++    pub fn parse_servers_json(raw: &str) -> Vec<web_api::AndroidServerEntry> {
++        let Ok(serde_json::Value::Array(items)) = serde_json::from_str(raw) else {
++            return Vec::new();
++        };
++        items
++            .into_iter()
++            .filter_map(|item| {
++                let url = item.get("url")?.as_str()?.trim().to_owned();
++                if url.is_empty() {
++                    return None;
++                }
++                let username = item
++                    .get("username")
++                    .and_then(|v| v.as_str())
++                    .unwrap_or("")
++                    .trim()
++                    .to_owned();
++                let password = item
++                    .get("password")
++                    .and_then(|v| v.as_str())
++                    .unwrap_or("")
++                    .trim()
++                    .to_owned();
++                let name = item
++                    .get("displayName")
++                    .and_then(|v| v.as_str())
++                    .unwrap_or("")
++                    .trim()
++                    .to_owned();
++                let select = item.get("select").and_then(|v| v.as_bool()).unwrap_or(false);
++                let headers = item
++                    .get("headers")
++                    .and_then(|v| v.as_array())
++                    .map(|arr| {
++                        arr.iter()
++                            .filter_map(|h| {
++                                let k = h.get("name")?.as_str()?.trim().to_owned();
++                                let v = h.get("value")?.as_str()?.trim().to_owned();
++                                (!k.is_empty()).then_some((k, v))
++                            })
++                            .collect()
++                    })
++                    .unwrap_or_default();
++                Some(web_api::AndroidServerEntry {
++                    url,
++                    username,
++                    password,
++                    name,
++                    headers,
++                    select,
++                })
++            })
++            .collect()
++    }
++
++    pub fn trigger_sign_out() {
++        with_cb(|env, cb| {
++            // SAFETY: `cb.activity` and `cb.on_sign_out` match `onNativeSignOut()V`.
++            unsafe {
++                if let Some(call) = (**env).CallVoidMethodA {
++                    call(env, cb.activity, cb.on_sign_out, ptr::null());
++                    clear_exception(env);
++                }
++            }
++        });
++    }
++
++    pub fn play_sound(id: &str) {
++        with_cb(|env, cb| {
++            // SAFETY: `cb.play_sound` matches `playNativeSound(Ljava/lang/String;)V`.
++            unsafe {
++                let js = to_jstring(env, id);
++                let args = [jval_obj(js)];
++                if let Some(call) = (**env).CallVoidMethodA {
++                    call(env, cb.activity, cb.play_sound, args.as_ptr());
++                    clear_exception(env);
++                }
++            }
++        });
++    }
++
++    pub fn start_dictation() -> bool {
++        with_cb(|env, cb| {
++            // SAFETY: `cb.start_dictation` matches `startNativeDictation()Z`.
++            unsafe {
++                let Some(call) = (**env).CallBooleanMethodA else { return false };
++                let ok = call(env, cb.activity, cb.start_dictation, ptr::null());
++                !clear_exception(env) && ok != JNI_FALSE
++            }
++        })
++        .unwrap_or(false)
++    }
++
++    pub fn stop_dictation() {
++        with_cb(|env, cb| {
++            // SAFETY: `cb.stop_dictation` matches `stopNativeDictation()V`.
++            unsafe {
++                if let Some(call) = (**env).CallVoidMethodA {
++                    call(env, cb.activity, cb.stop_dictation, ptr::null());
++                    clear_exception(env);
++                }
++            }
++        });
++    }
++
++    pub fn cancel_dictation() {
++        with_cb(|env, cb| {
++            // SAFETY: `cb.cancel_dictation` matches `cancelNativeDictation()V`.
++            unsafe {
++                if let Some(call) = (**env).CallVoidMethodA {
++                    call(env, cb.activity, cb.cancel_dictation, ptr::null());
++                    clear_exception(env);
++                }
++            }
++        });
++    }
++
++    pub fn open_external_url(url: &str) -> bool {
++        with_cb(|env, cb| {
++            // SAFETY: `cb.open_external_url` matches `openNativeExternalUrl(Ljava/lang/String;)Z`.
++            unsafe {
++                let js = to_jstring(env, url);
++                let args = [jval_obj(js)];
++                let Some(call) = (**env).CallBooleanMethodA else { return false };
++                let ok = call(env, cb.activity, cb.open_external_url, args.as_ptr());
++                !clear_exception(env) && ok != JNI_FALSE
++            }
++        })
++        .unwrap_or(false)
++    }
++
++    pub fn open_file_preview(name: &str, mime: &str, bytes: &[u8]) -> bool {
++        with_cb(|env, cb| {
++            // SAFETY: `cb.open_file_preview` matches `(String, String, byte[])Z`.
++            unsafe {
++                let jname = to_jstring(env, name);
++                let jmime = to_jstring(env, mime);
++                let jbytes = to_jbyte_array(env, bytes);
++                if jbytes.is_null() {
++                    return false;
++                }
++                let args = [jval_obj(jname), jval_obj(jmime), jval_obj(jbytes)];
++                let Some(call) = (**env).CallBooleanMethodA else { return false };
++                let ok = call(env, cb.activity, cb.open_file_preview, args.as_ptr());
++                !clear_exception(env) && ok != JNI_FALSE
++            }
++        })
++        .unwrap_or(false)
++    }
++
++    pub fn open_file_path(path: &str) -> bool {
++        with_cb(|env, cb| {
++            // SAFETY: `cb.open_file_path` matches `(String)Z`.
++            unsafe {
++                let jpath = to_jstring(env, path);
++                let args = [jval_obj(jpath)];
++                let Some(call) = (**env).CallBooleanMethodA else { return false };
++                let ok = call(env, cb.activity, cb.open_file_path, args.as_ptr());
++                !clear_exception(env) && ok != JNI_FALSE
++            }
++        })
++        .unwrap_or(false)
++    }
++
++    pub fn render_pdf_preview(bytes: &[u8]) -> Option<Vec<u8>> {
++        with_cb(|env, cb| {
++            // SAFETY: `cb.render_pdf_preview` matches `([B)[B`.
++            unsafe {
++                let jbytes = to_jbyte_array(env, bytes);
++                if jbytes.is_null() {
++                    return None;
++                }
++                let args = [jval_obj(jbytes)];
++                let Some(call) = (**env).CallObjectMethodA else {
++                    delete_local_ref(env, jbytes);
++                    return None;
++                };
++                let res = call(env, cb.activity, cb.render_pdf_preview, args.as_ptr());
++                delete_local_ref(env, jbytes);
++                if clear_exception(env) || res.is_null() {
++                    return None;
++                }
++                let out = from_jbyte_array(env, res as jbyteArray);
++                delete_local_ref(env, res);
++                out
++            }
++        })
++        .flatten()
++    }
++
++    pub fn extract_office_text(ext: &str, bytes: &[u8]) -> Option<String> {
++        with_cb(|env, cb| {
++            // SAFETY: `cb.extract_office_text` matches `(String, [B)Ljava/lang/String;`.
++            unsafe {
++                let jext = to_jstring(env, ext);
++                let jbytes = to_jbyte_array(env, bytes);
++                if jbytes.is_null() {
++                    delete_local_ref(env, jext);
++                    return None;
++                }
++                let args = [jval_obj(jext), jval_obj(jbytes)];
++                let Some(call) = (**env).CallObjectMethodA else {
++                    delete_local_ref(env, jext);
++                    delete_local_ref(env, jbytes);
++                    return None;
++                };
++                let res = call(env, cb.activity, cb.extract_office_text, args.as_ptr());
++                delete_local_ref(env, jext);
++                delete_local_ref(env, jbytes);
++                if clear_exception(env) || res.is_null() {
++                    return None;
++                }
++                let out = from_jstring(env, res as jstring);
++                delete_local_ref(env, res);
++                out
++            }
++        })
++        .flatten()
++    }
++
++    pub fn open_server_manager(edit_url: Option<&str>) {
++        with_cb(|env, cb| {
++            // SAFETY: `cb.open_server_manager` matches `(String)V`.
++            unsafe {
++                let jurl = to_jstring(env, edit_url.unwrap_or(""));
++                let args = [jval_obj(jurl)];
++                if let Some(call) = (**env).CallVoidMethodA {
++                    call(env, cb.activity, cb.open_server_manager, args.as_ptr());
++                    clear_exception(env);
++                }
++            }
++        });
++    }
++
++    pub fn set_keep_screen_on(on: bool) {
++        with_cb(|env, cb| {
++            // SAFETY: `cb.set_keep_screen_on` matches `(Z)V`.
++            unsafe {
++                let args = [jval_bool(on)];
++                if let Some(call) = (**env).CallVoidMethodA {
++                    call(env, cb.activity, cb.set_keep_screen_on, args.as_ptr());
++                    clear_exception(env);
++                }
++            }
++        });
++    }
++
++    pub struct AndroidNotificationSink;
++
++    impl web_api::Sink for AndroidNotificationSink {
++        fn focused(&self) -> bool {
++            // Checked dynamically via `windows::app_focused`, which reflects live Android focus.
++            false
++        }
++
++        fn post(&mut self, note: &web_api::Note, server: &str) {
++            let channel = match note.kind {
++                web_api::Kind::Agent => "agent",
++                web_api::Kind::Permission => "permissions",
++                web_api::Kind::Question => "questions",
++                web_api::Kind::Error => "errors",
++            };
++            let request_id = match &note.ask {
++                Some(web_api::Ask::Permission { request, .. }) => request.as_str(),
++                _ => "",
++            };
++            post_raw_impl(
++                &note.id,
++                note.title,
++                &note.body,
++                channel,
++                &note.session,
++                server,
++                request_id,
++                "",
++                "",
++            );
++        }
++
++        fn remove(&mut self, id: &str) {
++            with_cb(|env, cb| {
++                // SAFETY: `cb.cancel_notification` matches `(String)V`.
++                unsafe {
++                    let jid = to_jstring(env, id);
++                    let args = [jval_obj(jid)];
++                    if let Some(call) = (**env).CallVoidMethodA {
++                        call(env, cb.activity, cb.cancel_notification, args.as_ptr());
++                        clear_exception(env);
++                    }
++                }
++            });
++        }
++
++        fn post_raw(&mut self, id: &str, title: &str, body: &str, info: &[(&str, &str)]) -> bool {
++            let lookup = |k: &str| info.iter().find(|(ik, _)| *ik == k).map(|(_, v)| *v).unwrap_or("");
++            post_raw_impl(
++                id,
++                title,
++                body,
++                "plugins",
++                lookup("session"),
++                lookup("server"),
++                "",
++                lookup("plugin"),
++                lookup("callback"),
++            );
++            true
++        }
++    }
++
++    #[allow(clippy::too_many_arguments)]
++    fn post_raw_impl(
++        id: &str,
++        title: &str,
++        body: &str,
++        channel: &str,
++        session: &str,
++        server: &str,
++        request_id: &str,
++        plugin_id: &str,
++        callback_id: &str,
++    ) {
++        with_cb(|env, cb| {
++            // SAFETY: `cb.post_notification` matches 9 String args -> V.
++            unsafe {
++                let args = [
++                    jval_obj(to_jstring(env, id)),
++                    jval_obj(to_jstring(env, title)),
++                    jval_obj(to_jstring(env, body)),
++                    jval_obj(to_jstring(env, channel)),
++                    jval_obj(to_jstring(env, session)),
++                    jval_obj(to_jstring(env, server)),
++                    jval_obj(to_jstring(env, request_id)),
++                    jval_obj(to_jstring(env, plugin_id)),
++                    jval_obj(to_jstring(env, callback_id)),
++                ];
++                if let Some(call) = (**env).CallVoidMethodA {
++                    call(env, cb.activity, cb.post_notification, args.as_ptr());
++                    clear_exception(env);
++                }
++            }
++        });
++    }
++
++    pub struct JniSecretsBackend;
++
++    impl AndroidSecretsBackend for JniSecretsBackend {
++        fn get(&self, service: &str, key: &str) -> Option<String> {
++            with_cb(|env, cb| {
++                // SAFETY: `cb.secret_get` matches `(String, String)Ljava/lang/String;`.
++                unsafe {
++                    let args = [jval_obj(to_jstring(env, service)), jval_obj(to_jstring(env, key))];
++                    let call = (**env).CallObjectMethodA?;
++                    let res = call(env, cb.activity, cb.secret_get, args.as_ptr());
++                    if clear_exception(env) || res.is_null() {
++                        None
++                    } else {
++                        from_jstring(env, res)
++                    }
++                }
++            })
++            .flatten()
++        }
++
++        fn set(&self, service: &str, key: &str, value: &str) -> bool {
++            with_cb(|env, cb| {
++                // SAFETY: `cb.secret_set` matches `(String, String, String)Z`.
++                unsafe {
++                    let args = [
++                        jval_obj(to_jstring(env, service)),
++                        jval_obj(to_jstring(env, key)),
++                        jval_obj(to_jstring(env, value)),
++                    ];
++                    let Some(call) = (**env).CallBooleanMethodA else { return false };
++                    let ok = call(env, cb.activity, cb.secret_set, args.as_ptr());
++                    !clear_exception(env) && ok != JNI_FALSE
++                }
++            })
++            .unwrap_or(false)
++        }
++
++        fn delete(&self, service: &str, key: &str) -> bool {
++            with_cb(|env, cb| {
++                // SAFETY: `cb.secret_delete` matches `(String, String)Z`.
++                unsafe {
++                    let args = [jval_obj(to_jstring(env, service)), jval_obj(to_jstring(env, key))];
++                    let Some(call) = (**env).CallBooleanMethodA else { return false };
++                    let ok = call(env, cb.activity, cb.secret_delete, args.as_ptr());
++                    !clear_exception(env) && ok != JNI_FALSE
++                }
++            })
++            .unwrap_or(false)
++        }
++    }
++
++    pub struct JniAudioCaptureBackend;
++
++    impl AndroidAudioCaptureBackend for JniAudioCaptureBackend {
++        fn list_input_devices(&self) -> Vec<CaptureDeviceInfo> {
++            let raw = with_cb(|env, cb| {
++                // SAFETY: `cb.list_audio_inputs` matches `()Ljava/lang/String;`.
++                unsafe {
++                    let call = (**env).CallObjectMethodA?;
++                    let res = call(env, cb.activity, cb.list_audio_inputs, ptr::null());
++                    if clear_exception(env) || res.is_null() {
++                        None
++                    } else {
++                        from_jstring(env, res)
++                    }
++                }
++            })
++            .flatten()
++            .unwrap_or_default();
++            let Ok(serde_json::Value::Array(items)) = serde_json::from_str(&raw) else {
++                return Vec::new();
++            };
++            items
++                .into_iter()
++                .filter_map(|item| {
++                    let id = item.get("id")?.as_str()?.to_owned();
++                    let name = item.get("name")?.as_str()?.to_owned();
++                    let is_default = item.get("isDefault").and_then(|v| v.as_bool()).unwrap_or(false);
++                    Some(CaptureDeviceInfo { id, name, is_default })
++                })
++                .collect()
++        }
++
++        fn start_capture(
++            &self,
++            device_id: Option<&str>,
++            sample_rate: u32,
++            channels: u16,
++            session: Arc<AndroidCaptureSession>,
++        ) -> Result<Box<dyn FnOnce() + Send>, String> {
++            let sid = NEXT_CAPTURE_SESSION_ID.fetch_add(1, Ordering::Relaxed);
++            {
++                let mut map = CAPTURE_SESSIONS
++                    .lock()
++                    .unwrap_or_else(std::sync::PoisonError::into_inner);
++                map.get_or_insert_with(HashMap::new).insert(sid, session);
++            }
++            let err = with_cb(|env, cb| {
++                // SAFETY: `cb.start_audio_capture` matches `(JLjava/lang/String;II)Ljava/lang/String;`.
++                unsafe {
++                    let args = [
++                        jval_long(sid as i64),
++                        jval_obj(to_jstring(env, device_id.unwrap_or(""))),
++                        jval_int(sample_rate as i32),
++                        jval_int(i32::from(channels)),
++                    ];
++                    let Some(call) = (**env).CallObjectMethodA else {
++                        return "missing JNI CallObjectMethodA".to_owned();
++                    };
++                    let res = call(env, cb.activity, cb.start_audio_capture, args.as_ptr());
++                    if clear_exception(env) {
++                        return "Java exception starting audio capture".to_owned();
++                    }
++                    from_jstring(env, res).unwrap_or_default()
++                }
++            })
++            .unwrap_or_else(|| "Android host callback unavailable".to_owned());
++
++            if !err.is_empty() {
++                CAPTURE_SESSIONS
++                    .lock()
++                    .unwrap_or_else(std::sync::PoisonError::into_inner)
++                    .as_mut()
++                    .and_then(|m| m.remove(&sid));
++                return Err(err);
++            }
++
++            Ok(Box::new(move || {
++                with_cb(|env, cb| {
++                    // SAFETY: `cb.stop_audio_capture` matches `(J)V`.
++                    unsafe {
++                        let args = [jval_long(sid as i64)];
++                        if let Some(call) = (**env).CallVoidMethodA {
++                            call(env, cb.activity, cb.stop_audio_capture, args.as_ptr());
++                            clear_exception(env);
++                        }
++                    }
++                });
++                CAPTURE_SESSIONS
++                    .lock()
++                    .unwrap_or_else(std::sync::PoisonError::into_inner)
++                    .as_mut()
++                    .and_then(|m| m.remove(&sid));
++            }))
++        }
++    }
++
++    pub struct JniNativeAudioBackend;
++
++    impl AndroidNativeAudioBackend for JniNativeAudioBackend {
++        fn list_voices(&self) -> Vec<AndroidVoiceInfo> {
++            let raw = with_cb(|env, cb| {
++                // SAFETY: `cb.list_tts_voices` matches `()Ljava/lang/String;`.
++                unsafe {
++                    let call = (**env).CallObjectMethodA?;
++                    let res = call(env, cb.activity, cb.list_tts_voices, ptr::null());
++                    if clear_exception(env) || res.is_null() {
++                        None
++                    } else {
++                        from_jstring(env, res)
++                    }
++                }
++            })
++            .flatten()
++            .unwrap_or_default();
++            let Ok(serde_json::Value::Array(items)) = serde_json::from_str(&raw) else {
++                return Vec::new();
++            };
++            items
++                .into_iter()
++                .filter_map(|item| {
++                    let id = item.get("id")?.as_str()?.to_owned();
++                    let name = item.get("name")?.as_str()?.to_owned();
++                    let locale = item.get("locale").and_then(|v| v.as_str()).unwrap_or("").to_owned();
++                    Some(AndroidVoiceInfo { id, name, locale })
++                })
++                .collect()
++        }
++
++        fn speak(&self, text: &str, voice: Option<&str>, rate: Option<f64>, cancel: Arc<AtomicBool>) -> bool {
++            let stop_watch = cancel.clone();
++            let finished = Arc::new(AtomicBool::new(false));
++            let watcher_done = finished.clone();
++            std::thread::spawn(move || {
++                while !watcher_done.load(Ordering::Acquire) {
++                    if stop_watch.load(Ordering::Acquire) {
++                        with_cb(|env, cb| {
++                            // SAFETY: `cb.stop_tts` matches `()V`.
++                            unsafe {
++                                if let Some(call) = (**env).CallVoidMethodA {
++                                    call(env, cb.activity, cb.stop_tts, ptr::null());
++                                    clear_exception(env);
++                                }
++                            }
++                        });
++                        break;
++                    }
++                    std::thread::sleep(Duration::from_millis(25));
++                }
++            });
++            let ok = with_cb(|env, cb| {
++                // SAFETY: `cb.speak_tts` matches `(Ljava/lang/String;Ljava/lang/String;F)Z`.
++                unsafe {
++                    let args = [
++                        jval_obj(to_jstring(env, text)),
++                        jval_obj(to_jstring(env, voice.unwrap_or(""))),
++                        jval_float(rate.unwrap_or(1.0) as f32),
++                    ];
++                    let Some(call) = (**env).CallBooleanMethodA else { return false };
++                    let res = call(env, cb.activity, cb.speak_tts, args.as_ptr());
++                    !clear_exception(env) && res != JNI_FALSE
++                }
++            })
++            .unwrap_or(false);
++            finished.store(true, Ordering::Release);
++            ok && !cancel.load(Ordering::Acquire)
++        }
++
++        fn play_source(&self, target: &str, volume: f32, cancel: Arc<AtomicBool>) -> bool {
++            let stop_watch = cancel.clone();
++            let finished = Arc::new(AtomicBool::new(false));
++            let watcher_done = finished.clone();
++            std::thread::spawn(move || {
++                while !watcher_done.load(Ordering::Acquire) {
++                    if stop_watch.load(Ordering::Acquire) {
++                        with_cb(|env, cb| {
++                            // SAFETY: `cb.stop_audio_source` matches `()V`.
++                            unsafe {
++                                if let Some(call) = (**env).CallVoidMethodA {
++                                    call(env, cb.activity, cb.stop_audio_source, ptr::null());
++                                    clear_exception(env);
++                                }
++                            }
++                        });
++                        break;
++                    }
++                    std::thread::sleep(Duration::from_millis(25));
++                }
++            });
++            let ok = with_cb(|env, cb| {
++                // SAFETY: `cb.play_audio_source` matches `(Ljava/lang/String;F)Z`.
++                unsafe {
++                    let args = [jval_obj(to_jstring(env, target)), jval_float(volume)];
++                    let Some(call) = (**env).CallBooleanMethodA else { return false };
++                    let res = call(env, cb.activity, cb.play_audio_source, args.as_ptr());
++                    !clear_exception(env) && res != JNI_FALSE
++                }
++            })
++            .unwrap_or(false);
++            finished.store(true, Ordering::Release);
++            ok && !cancel.load(Ordering::Acquire)
++        }
++    }
++}
++
++#[cfg(target_os = "android")]
++mod android {
++    use std::sync::Arc;
++
++    use opencode_desktop::web_api;
++
++    #[allow(clippy::disallowed_methods)]
++    fn env_non_empty(name: &str) -> Option<String> {
++        std::env::var(name).ok().map(|s| s.trim().to_owned()).filter(|s| !s.is_empty())
++    }
++
++    fn parse_headers(raw: Option<String>) -> Vec<(String, String)> {
++        let Some(raw) = raw else {
++            return Vec::new();
++        };
++        let Ok(serde_json::Value::Array(items)) = serde_json::from_str(&raw) else {
++            return Vec::new();
++        };
++        items
++            .into_iter()
++            .filter_map(|item| {
++                let name = item.get("name")?.as_str()?.trim().to_owned();
++                let value = item.get("value")?.as_str()?.trim().to_owned();
++                (!name.is_empty()).then_some((name, value))
++            })
++            .collect()
++    }
++
++    fn on_sign_out() {
++        web_api::terminal_flush();
++        web_api::storage_flush(opencode_storage::FlushReason::Close, true);
++        web_api::storage_close();
++        crate::jni_host::trigger_sign_out();
++    }
++
++    fn android_args(config: &mut std::collections::HashMap<String, String>) -> Vec<String> {
++        let mut out = Vec::new();
++        if let Some(server) = config.remove("server") {
++            out.push("--server".into());
++            out.push(server);
++        }
++        if let Some(session) = env_non_empty("OPENCODE_ANDROID_SESSION") {
++            out.push("--session".into());
++            out.push(session);
++        }
++        if let Some(theme) = config.remove("theme")
++            && matches!(theme.as_str(), "light" | "dark")
++        {
++            out.push("--theme".into());
++            out.push(theme);
++        }
++        if let Some(zoom) = config.remove("zoom")
++            && zoom.parse::<f32>().is_ok_and(f32::is_finite)
++        {
++            out.push("--zoom".into());
++            out.push(zoom);
++        }
++        if env_non_empty("OPENCODE_ANDROID_DEBUG").is_some_and(|v| !matches!(v.as_str(), "0" | "false")) {
++            out.push("--debug".into());
++        }
++        out
++    }
++
++    pub fn start() {
++        web_api::register_worker_idle();
++        opencode_ui::style::set_pointer(true, true);
++        let mut config = crate::jni_host::take_launch_config();
++        let args = android_args(&mut config);
++        rune::tooling::Args::parse_from(args.clone());
++
++        let server = web_api::arg("--server").unwrap_or_else(|| opencode_kit::client::DEFAULT_SERVER.to_owned());
++        crate::jni_host::set_primary_server_url(server.clone());
++        if let Some(username) = config.remove("username") {
++            opencode_kit::local_service::remember_page_username(&server, &username);
++        }
++        if let Some(password) = config.remove("password") {
++            opencode_kit::local_service::remember_page_password(&server, &password);
++        }
++        let headers = parse_headers(config.remove("headers"));
++        if !headers.is_empty() {
++            opencode_kit::local_service::remember_page_headers(&server, headers);
++        }
++
++        // Wire desktop & plugin-runtime Android host backends (notifications, audio, secrets, links, files, power).
++        opencode_plugin_runtime::secrets::set_android_secrets_backend(Box::new(
++            crate::jni_host::JniSecretsBackend,
++        ));
++        opencode_plugin_runtime::power::set_android_keep_screen_on_handler(
++            crate::jni_host::set_keep_screen_on,
++        );
++        opencode_plugin_runtime::open_path::set_android_open_path_handler(
++            crate::jni_host::open_file_path,
++        );
++        opencode_plugin_runtime::audio::set_android_audio_capture_backend(Arc::new(
++            crate::jni_host::JniAudioCaptureBackend,
++        ));
++        opencode_plugin_runtime::audio::set_android_native_audio_backend(Arc::new(
++            crate::jni_host::JniNativeAudioBackend,
++        ));
++
++        web_api::set_sign_out_handler(on_sign_out);
++        web_api::set_sound_handler(crate::jni_host::play_sound);
++        web_api::set_dictation_handlers(
++            crate::jni_host::start_dictation,
++            crate::jni_host::stop_dictation,
++            crate::jni_host::cancel_dictation,
++        );
++        web_api::set_url_opener(crate::jni_host::open_external_url);
++        web_api::set_file_preview_handler(crate::jni_host::open_file_preview);
++        web_api::set_file_path_opener(crate::jni_host::open_file_path);
++        web_api::set_pdf_preview_handler(crate::jni_host::render_pdf_preview);
++        web_api::set_office_text_handler(crate::jni_host::extract_office_text);
++        web_api::set_server_manager_handler(crate::jni_host::open_server_manager);
++
++        web_api::init_features();
++        web_api::storage_start();
++        web_api::storage_claimed();
++        web_api::warm_native_launch();
++        rune::text::prewarm_system_fonts();
++        web_api::set_download_dir();
++        web_api::launch_defer();
++
++        let initial_servers = config.remove("servers_json")
++            .map(|raw| crate::jni_host::parse_servers_json(&raw))
++            .unwrap_or_default();
++        let initial_deep_link = config.remove("deep_link");
++        let initial_shared_text = config.remove("shared_text");
++
++        let mut app_spec = web_api::spec(web_api::new_app);
++        app_spec.families = web_api::launch_families();
++        let app = web_api::rune_app(app_spec)
++            .gpu_backend(rune::GpuBackend::Wgpu)
++            .args(args);
++        let handle = app.handle();
++        crate::jni_host::set_app_handle(handle.clone());
++        let wake = web_api::launch_inbox_waker(handle.clone());
++
++        web_api::attach_perf(app, move || {
++            let mut s = web_api::new_app();
++            web_api::set_inbox_wake(&mut s, wake);
++            web_api::install_notification_sink(
++                &mut s,
++                Box::new(crate::jni_host::AndroidNotificationSink),
++            );
++            s
++        })
++        .on_ready(move |_| {
++            web_api::storage_presented();
++            let servers = initial_servers.clone();
++            let primary = server.clone();
++            let link = initial_deep_link.clone();
++            let shared = initial_shared_text.clone();
++            handle.update_if(move |s, tx| {
++                let mut changed = web_api::launch_ready(s, tx);
++                if !servers.is_empty() {
++                    web_api::sync_android_servers(s, &primary, servers, false, tx);
++                    changed = true;
++                }
++                if let Some(url) = link {
++                    web_api::open_deep_link(s, &url, tx);
++                    changed = true;
++                }
++                if let Some(text) = shared {
++                    web_api::deliver_shared_text(s, &text, tx);
++                    changed = true;
++                }
++                changed
++            });
++        })
++        .on_close(|_, _| {
++            web_api::terminal_flush();
++            web_api::storage_flush(opencode_storage::FlushReason::Close, true);
++            web_api::storage_close();
++        })
++        .run();
++    }
++}
++
++#[cfg(target_os = "android")]
++rune::android_main!(android::start);
+diff --git a/apps/android/src/tls_mux.c b/apps/android/src/tls_mux.c
+new file mode 100644
+index 00000000..5820a009
+--- /dev/null
++++ b/apps/android/src/tls_mux.c
+@@ -0,0 +1,255 @@
++#include <errno.h>
++#include <pthread.h>
++#include <stdatomic.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++
++/*
++ * Bionic caps per-process TLS keys at PTHREAD_KEYS_MAX (128).
++ * OpenCode (Rune) and its statically linked Rust/C dependencies allocate 150+ keys,
++ * which exhausts Bionic's key table on Android and causes Rust LazyKey::lazy_init to abort().
++ *
++ * Linked with `-Wl,--wrap=pthread_key_create,...`, this multiplexer consumes exactly ONE real
++ * Bionic pthread_key_t for the entire cdylib and serves up to MAX_VKEYS (4096) virtual keys
++ * numbered 1..=MAX_VKEYS (never 0, preserving Rust LazyKey's non-zero sentinel invariant).
++ */
++
++#define MAX_VKEYS 4096
++#define INITIAL_THREAD_CAP 64
++#define DESTRUCTOR_PASSES 4
++
++#define TLS_HIDDEN __attribute__((visibility("hidden")))
++
++extern int __real_pthread_key_create(pthread_key_t *key, void (*destructor)(void *));
++extern int __real_pthread_key_delete(pthread_key_t key);
++extern void *__real_pthread_getspecific(pthread_key_t key);
++extern int __real_pthread_setspecific(pthread_key_t key, const void *value);
++
++typedef void (*tls_dtor_fn)(void *);
++
++typedef struct {
++    uint8_t in_use;
++    _Atomic uint32_t gen;
++    _Atomic uintptr_t dtor;
++} SlotMeta;
++
++typedef struct {
++    void *val;
++    uint32_t gen;
++} ThreadEntry;
++
++typedef struct {
++    size_t cap;
++    ThreadEntry *entries;
++} ThreadTls;
++
++static pthread_once_t g_once = PTHREAD_ONCE_INIT;
++static pthread_key_t g_master_key;
++static int g_master_err = 0;
++static _Atomic int g_master_ready = 0;
++
++static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
++static SlotMeta g_slots[MAX_VKEYS];
++static size_t g_cursor = 0;
++
++static void thread_tls_destructor(void *arg) {
++    ThreadTls *t = (ThreadTls *)arg;
++    if (!t) {
++        return;
++    }
++
++    /* Keep thread table reachable while user destructors call getspecific/setspecific. */
++    __real_pthread_setspecific(g_master_key, t);
++
++    for (int pass = 0; pass < DESTRUCTOR_PASSES; pass++) {
++        int called = 0;
++        size_t cap = t->cap;
++        for (size_t idx = 0; idx < cap; idx++) {
++            void *val = t->entries[idx].val;
++            uint32_t egen = t->entries[idx].gen;
++            if (!val || egen == 0) {
++                continue;
++            }
++            t->entries[idx].val = NULL;
++
++            uint32_t cur_gen = atomic_load_explicit(&g_slots[idx].gen, memory_order_acquire);
++            uintptr_t fn_addr = atomic_load_explicit(&g_slots[idx].dtor, memory_order_acquire);
++            if (cur_gen == egen && fn_addr != 0) {
++                tls_dtor_fn dtor = (tls_dtor_fn)fn_addr;
++                dtor(val);
++                called = 1;
++            }
++        }
++        if (!called) {
++            break;
++        }
++    }
++
++    __real_pthread_setspecific(g_master_key, NULL);
++    free(t->entries);
++    free(t);
++}
++
++static void init_master_key_once(void) {
++    int rc = __real_pthread_key_create(&g_master_key, thread_tls_destructor);
++    if (rc != 0) {
++        g_master_err = rc;
++        return;
++    }
++    atomic_store_explicit(&g_master_ready, 1, memory_order_release);
++}
++
++static int ensure_master_key(void) {
++    pthread_once(&g_once, init_master_key_once);
++    return atomic_load_explicit(&g_master_ready, memory_order_acquire) ? 0
++           : (g_master_err != 0 ? g_master_err : EAGAIN);
++}
++
++TLS_HIDDEN int __wrap_pthread_key_create(pthread_key_t *key, void (*destructor)(void *)) {
++    if (!key) {
++        return EINVAL;
++    }
++    int rc = ensure_master_key();
++    if (rc != 0) {
++        return rc;
++    }
++
++    pthread_mutex_lock(&g_lock);
++    size_t found = MAX_VKEYS;
++    for (size_t offset = 0; offset < MAX_VKEYS; offset++) {
++        size_t idx = (g_cursor + offset) % MAX_VKEYS;
++        if (!g_slots[idx].in_use) {
++            found = idx;
++            g_cursor = (idx + 1) % MAX_VKEYS;
++            break;
++        }
++    }
++    if (found == MAX_VKEYS) {
++        pthread_mutex_unlock(&g_lock);
++        return EAGAIN;
++    }
++
++    uint32_t gen = atomic_load_explicit(&g_slots[found].gen, memory_order_relaxed) + 1;
++    if (gen == 0) {
++        gen = 1;
++    }
++    g_slots[found].in_use = 1;
++    atomic_store_explicit(&g_slots[found].dtor, (uintptr_t)destructor, memory_order_release);
++    atomic_store_explicit(&g_slots[found].gen, gen, memory_order_release);
++    pthread_mutex_unlock(&g_lock);
++
++    *key = (pthread_key_t)(found + 1);
++    return 0;
++}
++
++TLS_HIDDEN int __wrap_pthread_key_delete(pthread_key_t key) {
++    if (key < 1 || key > MAX_VKEYS) {
++        return EINVAL;
++    }
++    size_t idx = (size_t)(key - 1);
++
++    pthread_mutex_lock(&g_lock);
++    if (!g_slots[idx].in_use) {
++        pthread_mutex_unlock(&g_lock);
++        return EINVAL;
++    }
++    g_slots[idx].in_use = 0;
++    uint32_t gen = atomic_load_explicit(&g_slots[idx].gen, memory_order_relaxed) + 1;
++    if (gen == 0) {
++        gen = 1;
++    }
++    atomic_store_explicit(&g_slots[idx].dtor, 0, memory_order_release);
++    atomic_store_explicit(&g_slots[idx].gen, gen, memory_order_release);
++    pthread_mutex_unlock(&g_lock);
++    return 0;
++}
++
++TLS_HIDDEN void *__wrap_pthread_getspecific(pthread_key_t key) {
++    if (key < 1 || key > MAX_VKEYS) {
++        return NULL;
++    }
++    if (!atomic_load_explicit(&g_master_ready, memory_order_acquire)) {
++        return NULL;
++    }
++
++    ThreadTls *t = (ThreadTls *)__real_pthread_getspecific(g_master_key);
++    size_t idx = (size_t)(key - 1);
++    if (!t || idx >= t->cap) {
++        return NULL;
++    }
++
++    uint32_t cur_gen = atomic_load_explicit(&g_slots[idx].gen, memory_order_acquire);
++    if (cur_gen == 0 || t->entries[idx].gen != cur_gen) {
++        return NULL;
++    }
++    return t->entries[idx].val;
++}
++
++TLS_HIDDEN int __wrap_pthread_setspecific(pthread_key_t key, const void *value) {
++    if (key < 1 || key > MAX_VKEYS) {
++        return EINVAL;
++    }
++    int rc = ensure_master_key();
++    if (rc != 0) {
++        return rc;
++    }
++
++    size_t idx = (size_t)(key - 1);
++    uint32_t cur_gen = atomic_load_explicit(&g_slots[idx].gen, memory_order_acquire);
++    if (cur_gen == 0) {
++        return EINVAL;
++    }
++
++    ThreadTls *t = (ThreadTls *)__real_pthread_getspecific(g_master_key);
++    if (!t) {
++        if (!value) {
++            return 0;
++        }
++        size_t cap = INITIAL_THREAD_CAP;
++        while (cap <= idx) {
++            cap *= 2;
++        }
++        if (cap > MAX_VKEYS) {
++            cap = MAX_VKEYS;
++        }
++        t = (ThreadTls *)calloc(1, sizeof(ThreadTls));
++        if (!t) {
++            return ENOMEM;
++        }
++        t->entries = (ThreadEntry *)calloc(cap, sizeof(ThreadEntry));
++        if (!t->entries) {
++            free(t);
++            return ENOMEM;
++        }
++        t->cap = cap;
++        rc = __real_pthread_setspecific(g_master_key, t);
++        if (rc != 0) {
++            free(t->entries);
++            free(t);
++            return rc;
++        }
++    } else if (idx >= t->cap) {
++        if (!value) {
++            return 0;
++        }
++        size_t new_cap = t->cap > 0 ? t->cap : INITIAL_THREAD_CAP;
++        while (new_cap <= idx) {
++            new_cap *= 2;
++        }
++        if (new_cap > MAX_VKEYS) {
++            new_cap = MAX_VKEYS;
++        }
++        ThreadEntry *next = (ThreadEntry *)realloc(t->entries, new_cap * sizeof(ThreadEntry));
++        if (!next) {
++            return ENOMEM;
++        }
++        memset(next + t->cap, 0, (new_cap - t->cap) * sizeof(ThreadEntry));
++        t->entries = next;
++        t->cap = new_cap;
++    }
++
++    t->entries[idx].val = (void *)value;
++    t->entries[idx].gen = cur_gen;
++    return 0;
++}
+diff --git a/apps/android/build.rs b/apps/android/build.rs
+new file mode 100644
+index 00000000..5cf84ad5
+--- /dev/null
++++ b/apps/android/build.rs
+@@ -0,0 +1,22 @@
++fn main() {
++    println!("cargo:rerun-if-changed=build.rs");
++    println!("cargo:rerun-if-changed=src/tls_mux.c");
++    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("android") {
++        return;
++    }
++
++    cc::Build::new()
++        .file("src/tls_mux.c")
++        .flag("-fvisibility=hidden")
++        .flag("-O2")
++        .compile("rune_android_tls_mux");
++
++    for sym in [
++        "pthread_key_create",
++        "pthread_key_delete",
++        "pthread_getspecific",
++        "pthread_setspecific",
++    ] {
++        println!("cargo:rustc-cdylib-link-arg=-Wl,--wrap={sym}");
++    }
++}

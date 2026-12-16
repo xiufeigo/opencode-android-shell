@@ -1,0 +1,14 @@
+diff --git a/apps/web/pwa/manifest.webmanifest b/apps/web/pwa/manifest.webmanifest
+index 823c9fe1..433b2c47 100644
+--- a/apps/web/pwa/manifest.webmanifest
++++ b/apps/web/pwa/manifest.webmanifest
+@@ -1,7 +1,7 @@
+ {
+   "id": "./",
+-  "name": "OpenCode",
+-  "short_name": "OpenCode",
++  "name": "OpenCode Dev",
++  "short_name": "OpenCode Dev",
+   "start_url": "./",
+   "scope": "./",
+   "display": "standalone",
