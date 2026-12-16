@@ -44,6 +44,8 @@ test("rune branch releases with the native development version", () => {
 test("distribution stages the rune web folder and the server plugin", () => {
   assert.match(stage, /opencode-rune-web-/)
   assert.match(stage, /opencode-server-browser-/)
+  assert.ok(stage.includes('path.join(web, "LICENSE.android-shell")'))
+  assert.ok(!stage.includes('path.join(web, "LICENSE")'))
   assert.match(stage, /webapp\/src\/main\/assets\/www\/ui/)
   assert.equal(stage.includes("frontend/web"), false)
   assert.equal(stage.includes("opencode-web-"), false)

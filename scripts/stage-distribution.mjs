@@ -21,7 +21,8 @@ for (const name of ["dist", "package.json", "package-lock.json", "server.js", "i
 }
 await fs.cp(ui, web, { recursive: true })
 await fs.copyFile(path.join(root, "LICENSE"), path.join(plugin, "LICENSE"))
-await fs.copyFile(path.join(root, "LICENSE"), path.join(web, "LICENSE"))
+// The web bundle's LICENSE belongs to Rune and is hashed in opencode-build.json.
+await fs.copyFile(path.join(root, "LICENSE"), path.join(web, "LICENSE.android-shell"))
 await fs.access(path.join(web, "index.html"))
 await fs.access(path.join(web, "app.js"))
 await fs.access(path.join(web, "app_bg.wasm"))
