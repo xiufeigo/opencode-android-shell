@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - 'nativeapp/**'
+      - 'scripts/rune-upstream.mjs'
+      - 'patches/rune-common/**'
       - 'patches/rune-android/**'
       - 'scripts/rune-android/**'
       - 'scripts/rune-web/verify.mjs'
@@ -12,6 +14,8 @@ on:
   pull_request:
     paths:
       - 'nativeapp/**'
+      - 'scripts/rune-upstream.mjs'
+      - 'patches/rune-common/**'
       - 'patches/rune-android/**'
       - 'scripts/rune-android/**'
       - 'scripts/rune-web/verify.mjs'
@@ -75,7 +79,7 @@ jobs:
         id: native
         with:
           path: _scratch/rune-android/bundle
-          key: rune-android-${{ runner.os }}-${{ runner.arch }}-ndk28.2.13676358-rust1.99.1-${{ steps.selection.outputs.cache_id }}-${{ hashFiles('nativeapp/upstream-rune-android.json', 'patches/rune-android/*.patch', 'scripts/rune-android/build.mjs') }}
+          key: rune-android-${{ runner.os }}-${{ runner.arch }}-ndk28.2.13676358-rust1.99.1-${{ steps.selection.outputs.cache_id }}-${{ hashFiles('nativeapp/upstream-rune-android.json', 'patches/rune-common/*.patch', 'patches/rune-android/*.patch', 'scripts/rune-upstream.mjs', 'scripts/rune-android/build.mjs') }}
 
       - name: Install Rust toolchain & Android targets
         if: steps.native.outputs.cache-hit != 'true'
@@ -137,16 +141,11 @@ jobs:
       - name: Verify APK identity, metadata and signature
         run: |
           export PATH="$ANDROID_SDK_ROOT/build-tools/35.0.0:$PATH"
-          EXPECTED_VER=$(node -e '
-            const fs = require("fs");
-            const p = JSON.parse(fs.readFileSync("nativeapp/upstream-rune-android.json", "utf8"));
-            const name = p.commitsAhead > 0 ? `${p.version}+${p.commitsAhead}.g${p.commit.slice(0, 8)}` : p.version;
-            const m = /^0\.0\.0-dev-(\d+)$/.exec(p.version);
-            const code = m ? Number(m[1]) * 100 + Math.min(99, p.commitsAhead) : 0;
-            console.log(`${code}|${name}`);
-          ')
-          EXPECTED_CODE=${EXPECTED_VER%%|*}
-          EXPECTED_NAME=${EXPECTED_VER#*|}
+          EXPECTED_CODE=$(sed -n 's/^[[:space:]]*versionCode = \([0-9]*\).*/\1/p' nativeapp/build.gradle.kts)
+          EXPECTED_NAME=$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' webapp/build.gradle.kts)
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            test "$GITHUB_REF_NAME" = "v$EXPECTED_NAME"
+          fi
           mkdir -p dist
           for APK in nativeapp/build/outputs/apk/release/*.apk; do
             aapt2 dump badging "$APK" > /tmp/badging.txt

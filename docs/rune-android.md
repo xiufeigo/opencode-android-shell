@@ -25,7 +25,11 @@ node scripts/rune-android/build.mjs
 node scripts/rune-android/build.mjs --verify
 ```
 
-脚本在独立的上游检出中按文件名顺序应用 `patches/rune-android/*.patch`，结束时逆序撤回。`0001-android-remote-only.patch` 保留工作区和桌面核心适配，`0001b` 至 `0001h` 分别处理 Android 宿主、网络、运行时、插件、浏览器和文件、工作区、界面。后续补丁在这些基础上应用。更新某一模块时可以单独重放对应补丁，最终构建仍需验证整组。
+脚本从 OpenCode 主仓库稀疏检出 `workspace`，先应用 `patches/rune-common/`，再按文件名顺序应用 `patches/rune-android/*.patch`，结束时逆序撤回。`--cache` 指向仓库根目录，Rust 工具链、Cargo 清单和提示音均从工作区读取。`--skip-checkout` 要求该目录下已有相同结构且打好补丁的源码。
+
+原生 APK 的 `versionName` 与 Web 版和发版标签一致。`nativeapp/build.gradle.kts` 中的 `versionCode` 按原生版上一版的编号递增，保证原地升级。原生库独立记录源码版本，`tag` 保留迁移前的版本基线，检出和校验源码使用主仓库的 `commit`。
+
+`0001-android-remote-only.patch` 保留工作区和桌面核心适配，`0001b` 至 `0001h` 分别处理 Android 宿主、网络、运行时、插件、浏览器和文件、工作区、界面。后续补丁在这些基础上应用。更新某一模块时可以单独重放对应补丁，最终构建仍需验证整组。
 
 ## 模拟器回归
 
@@ -38,4 +42,6 @@ adb install -r -g nativeapp/build/outputs/apk/release/nativeapp-x86_64-release.a
 node scripts/rune-android/smoke.mjs
 ```
 
-测试启动临时 OpenCode CLI 服务，通过 ADB 动态端口转发访问。首次配对和冷启动恢复都要进入 Rune 页面，并带正确的用户名、密码和自定义请求头成功访问服务信息、项目、会话和事件接口。回到前台时还要保持同一个原生进程。测试结束后关闭服务并移除本次转发。
+测试在隔离的 CLI 项目中导入一条已有问答的会话，通过 ADB 动态端口转发访问。首次配对后从首页点击会话，检查用户名、密码和自定义请求头，确认历史消息已加载、正文已绘制、进程仍存活。切回前台和冷启动重开时再次检查正文。测试结束后关闭服务并移除本次转发。
+
+只验证临时数据和认证可运行 `node scripts/rune-android/smoke.mjs --check-fixture`。需要手动点选会话时使用 `--manual`。测试不向模型发送请求。

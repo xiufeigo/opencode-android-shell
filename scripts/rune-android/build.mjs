@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Builds the remote-only native Android Rust cdylib (`libopencode_android.so` from
-// apps/android) for anomalyco/opencode-rune, stages alert sounds, verifies ELF/TLS
+// apps/android) for the OpenCode desktop workspace, stages alert sounds, verifies ELF/TLS
 // mux invariants, and writes a reusable bundle below _scratch/rune-android.
 //
 //   node scripts/rune-android/build.mjs [--abis arm64-v8a,x86_64]
@@ -26,11 +26,14 @@ import { homedir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { applyPatchSeries, ensurePinnedCheckout, patchSeries, reversePatchSeries } from "../rune-upstream.mjs"
+export { applyPatchSeries, checkoutState, ensurePinnedCheckout, runGit } from "../rune-upstream.mjs"
+
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 export const REPO_ROOT = resolve(SCRIPT_DIR, "..", "..")
 export const NATIVEAPP_DIR = join(REPO_ROOT, "nativeapp")
 export const DEFAULT_PIN_PATH = join(NATIVEAPP_DIR, "upstream-rune-android.json")
-export const DEFAULT_CACHE_DIR = join(REPO_ROOT, "_scratch", "rune-android", "upstream")
+export const DEFAULT_CACHE_DIR = join(REPO_ROOT, "_scratch", "rune-android", "opencode")
 export const DEFAULT_TARGET_DIR = join(REPO_ROOT, "_scratch", "rune-android", "target")
 export const BUNDLE_DIR = join(REPO_ROOT, "_scratch", "rune-android", "bundle")
 export const DEFAULT_STAGING_SOUNDS_DIR = join(BUNDLE_DIR, "sounds")
@@ -73,7 +76,7 @@ function exactKeys(obj, keys, label) {
 
 export function validatePin(doc) {
   if (!isPlainObject(doc)) throw new PinError("pin must be a JSON object")
-  exactKeys(doc, ["schema", "repository", "tag", "version", "commitsAhead", "commit"], "pin")
+  exactKeys(doc, ["schema", "repository", "workspace", "tag", "version", "commitsAhead", "commit"], "pin")
   if (doc.schema !== 1) throw new PinError(`pin.schema must be 1, got ${JSON.stringify(doc.schema)}`)
   if (typeof doc.repository !== "string" || !/^https:\/\/github\.com\/[^/\s]+\/[^/\s]+$/.test(doc.repository)) {
     throw new PinError(`pin.repository must be an https://github.com/<owner>/<repo> URL, got ${JSON.stringify(doc.repository)}`)
@@ -85,6 +88,9 @@ export function validatePin(doc) {
   }
   if (!Number.isInteger(doc.commitsAhead) || doc.commitsAhead < 0) {
     throw new PinError(`pin.commitsAhead must be a non-negative integer, got ${JSON.stringify(doc.commitsAhead)}`)
+  }
+  if (typeof doc.workspace !== "string" || !/^[\w-]+(?:\/[\w-]+)*$/.test(doc.workspace)) {
+    throw new PinError(`pin.workspace must be a safe repository-relative directory, got ${JSON.stringify(doc.workspace)}`)
   }
   if (typeof doc.commit !== "string" || !FULL_COMMIT.test(doc.commit)) {
     throw new PinError(`pin.commit must be a full lowercase 40-hex SHA, got ${JSON.stringify(doc.commit)}`)
@@ -147,85 +153,8 @@ export function resolveAbiSpec(csv = "arm64-v8a,x86_64") {
   return out
 }
 
-export function runGit(args, { cwd } = {}) {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8" })
-  if (result.error) throw new Error(`git ${args[0]} failed to start: ${result.error.message}`)
-  if (result.status !== 0) {
-    throw new Error(`git ${args.join(" ")} failed (${result.status}): ${(result.stderr || result.stdout || "").trim()}`)
-  }
-  return (result.stdout || "").trim()
-}
-
-export function checkoutState(dir) {
-  const head = runGit(["-C", dir, "rev-parse", "HEAD"])
-  const dirty = runGit(["-C", dir, "status", "--porcelain"])
-  return { head, dirty: dirty.length > 0 }
-}
-
-export function ensurePinnedCheckout({ dir, cloneUrl, commit }) {
-  const dotGit = join(dir, ".git")
-  if (!existsSync(dotGit)) {
-    if (existsSync(dir) && readdirSync(dir).length > 0) {
-      throw new Error(`refusing to reuse ${dir}: it exists but is not a git checkout`)
-    }
-    mkdirSync(dirname(dir), { recursive: true })
-    runGit(["clone", "--filter=blob:none", "--no-checkout", cloneUrl, dir])
-    runGit(["-C", dir, "checkout", "-f", commit])
-  } else {
-    let state
-    try {
-      state = checkoutState(dir)
-    } catch {
-      throw new Error(`refusing to reuse ${dir}: .git exists but the checkout cannot be read`)
-    }
-    if (state.dirty) {
-      throw new Error(`refusing to reuse ${dir}: checkout is dirty; clean it, remove it, or pass --skip-checkout`)
-    }
-    if (state.head !== commit) {
-      try {
-        runGit(["-C", dir, "checkout", "-f", commit])
-      } catch {
-        runGit(["-C", dir, "fetch", "--no-tags", cloneUrl, commit])
-        runGit(["-C", dir, "checkout", "-f", commit])
-      }
-    }
-  }
-  const state = checkoutState(dir)
-  if (state.head !== commit) throw new Error(`checkout at ${dir} is at ${state.head}, expected ${commit}`)
-  if (state.dirty) throw new Error(`checkout at ${dir} is dirty after checkout`)
-  return dir
-}
-
 export function patchFiles(dir = PATCH_DIR) {
-  if (!existsSync(dir)) return []
-  return readdirSync(dir)
-    .filter((name) => name.endsWith(".patch"))
-    .sort((a, b) => a.localeCompare(b))
-    .map((name) => join(dir, name))
-}
-
-function reversePatchSeries(dir, applied) {
-  const failures = []
-  for (const patch of [...applied].reverse()) {
-    const result = spawnSync("git", ["-C", dir, "apply", "-R", patch], { encoding: "utf8" })
-    if (result.status !== 0) failures.push(`${patch}: ${(result.stderr || result.stdout || "").trim()}`)
-  }
-  if (failures.length) throw new Error(`failed to restore upstream checkout after patching: ${failures.join("; ")}`)
-}
-
-export function applyPatchSeries(dir, patches = patchFiles()) {
-  const applied = []
-  try {
-    for (const patch of patches) {
-      runGit(["-C", dir, "apply", "--check", patch])
-      runGit(["-C", dir, "apply", patch])
-      applied.push(patch)
-    }
-  } catch (error) {
-    reversePatchSeries(dir, applied)
-    throw error
-  }
-  return applied
+  return patchSeries(dir)
 }
 
 export function sha256File(path) {
@@ -560,7 +489,7 @@ export function verifyBundle({ dir = BUNDLE_DIR, specs = resolveAbiSpec(), profi
   if (manifest.schema !== 2 || manifest.inputsSha256 !== buildInputsHash() || manifest.profile !== profile) {
     throw new Error(`${path}: stale native bundle (schema, upstream, patches or profile changed)`)
   }
-  for (const key of ["repository", "commit", "version", "tag", "commitsAhead"]) {
+  for (const key of ["repository", "workspace", "commit", "version", "tag", "commitsAhead"]) {
     if (manifest.upstream?.[key] !== pin[key]) throw new Error(`${path}: upstream.${key} differs from native pin`)
   }
   if (manifest.versionCode !== version.versionCode || manifest.versionName !== version.versionName) {
@@ -595,6 +524,7 @@ export function writeBuildManifest({
     inputsSha256: buildInputsHash(),
     upstream: {
       repository: pin.repository,
+      workspace: pin.workspace,
       tag: pin.tag,
       version: pin.version,
       commitsAhead: pin.commitsAhead,
@@ -652,28 +582,29 @@ function main() {
   const cacheDir = resolve(opts.cache || process.env.RUNE_ANDROID_CACHE || DEFAULT_CACHE_DIR)
   const targetDir = resolve(opts.targetDir || process.env.CARGO_TARGET_DIR || DEFAULT_TARGET_DIR)
   const cloneUrl = opts.cloneUrl || process.env.RUNE_ANDROID_CLONE_URL || pin.repository
+  const sourceDir = join(cacheDir, pin.workspace)
   const ndkBinDir = findNdkBinDir(opts.ndk)
 
   if (!opts.skipCheckout) {
-    ensurePinnedCheckout({ dir: cacheDir, cloneUrl, commit: pin.commit })
+    ensurePinnedCheckout({ dir: cacheDir, cloneUrl, commit: pin.commit, workspace: pin.workspace })
     console.log(`upstream checkout: ${cacheDir} @ ${pin.commit}`)
   } else {
-    if (!existsSync(join(cacheDir, "Cargo.toml"))) {
-      throw new Error(`--skip-checkout passed but ${join(cacheDir, "Cargo.toml")} is missing`)
+    if (!existsSync(join(sourceDir, "Cargo.toml"))) {
+      throw new Error(`--skip-checkout passed but ${join(sourceDir, "Cargo.toml")} is missing`)
     }
     console.log(`using existing checkout: ${cacheDir}`)
   }
 
-  const toolchain = resolveToolchainSpec(cacheDir, opts.rust)
+  const toolchain = resolveToolchainSpec(sourceDir, opts.rust)
   const prefix = cargoPrefix(toolchain)
-  const manifestToml = join(cacheDir, "Cargo.toml")
+  const manifestToml = join(sourceDir, "Cargo.toml")
   const profileDir = opts.profile === "dev" ? "debug" : opts.profile
   const abiResults = {}
 
   let applied = []
   try {
     if (!opts.skipCheckout) {
-      applied = applyPatchSeries(cacheDir, patchFiles())
+      applied = applyPatchSeries(cacheDir, pin.workspace, patchFiles())
       if (applied.length) console.log(`applied ${applied.length} rune-android patch(es)`)
     }
 
@@ -693,7 +624,7 @@ function main() {
       ]
       const buildEnv = ndkBuildEnv(process.env, ndkBinDir, spec, targetDir, versionInfo.versionName)
       const built = spawnSync("cargo", cargoArgs, {
-        cwd: cacheDir,
+        cwd: sourceDir,
         stdio: "inherit",
         env: buildEnv,
       })
@@ -729,7 +660,7 @@ function main() {
       console.log(`verified ${spec.abi}: ${destSo} (${verified.bytes} bytes, DT_NEEDED=${verified.needed.join(",")})`)
     }
 
-    const soundsCount = stageSounds(cacheDir)
+    const soundsCount = stageSounds(sourceDir)
     console.log(`staged ${soundsCount} alert sound(s) into ${DEFAULT_STAGING_SOUNDS_DIR}`)
 
     const manifest = writeBuildManifest({
@@ -742,7 +673,7 @@ function main() {
     console.log(`wrote manifest: ${MANIFEST_PATH} (version=${manifest.versionName}, versionCode=${manifest.versionCode})`)
   } finally {
     if (!opts.skipCheckout && applied.length) {
-      reversePatchSeries(cacheDir, applied)
+      reversePatchSeries(cacheDir, pin.workspace, applied)
     }
   }
 

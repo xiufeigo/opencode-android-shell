@@ -1,8 +1,12 @@
 # OpenCode Android
 
+> **非官方项目**　本项目由社区独立开发和维护，并非 OpenCode 团队官方开发的客户端，与 OpenCode 团队不存在任何隶属关系。
+
 Android 客户端把 rune web 静态包放进 APK。页面连接用户自己的 OpenCode 服务器。产品模块是 `:webapp`，入口是 `WebHostActivity`。
 
-UI 的仓库、commit 和构建身份只写在 [upstream-rune.json](upstream-rune.json)。Android 的 versionCode 和 versionName 只写在 [webapp/build.gradle.kts](webapp/build.gradle.kts)。包名 `com.xiufeigo.opencodeshell`，目标 SDK 35。rune 需要带 JSPI 的 WebView。下限是 `WebViewPreflight` 的 `MIN_MAJOR`。
+Web 和原生 Android 均跟随 OpenCode 主仓库的 Rune 工作区。源码位置和提交分别由 [Web 配置](upstream-rune.json) 和 [原生配置](nativeapp/upstream-rune-android.json) 锁定。
+
+Web 版的 versionCode 和 versionName 只写在 [webapp/build.gradle.kts](webapp/build.gradle.kts)。包名 `com.xiufeigo.opencodeshell`，目标 SDK 35。rune 需要带 JSPI 的 WebView。下限是 `WebViewPreflight` 的 `MIN_MAJOR`。
 
 ## 宿主还做的事
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Builds the pinned anomalyco/opencode-rune web bundle (apps/web) into a local
+// Builds the pinned Rune web bundle (apps/web) into a local
 // staging folder and records its identity in opencode-build.json.
 //
 //   node scripts/rune-web/build.mjs [--stage <dir>] [--cache <dir>]
 //                                   [--clone-url <url>] [--dev] [--stage-android]
 //
-// The upstream checkout lives under _scratch/rune-web/upstream (gitignored via
-// /_scratch*/), cloned with --filter=blob:none and checked out at the exact
+// The upstream checkout lives under _scratch/rune-web/opencode (gitignored via
+// /_scratch*/), fetched with --filter=blob:none and checked out at the exact
 // commit in upstream-rune.json. A pre-existing checkout that is dirty or not a
 // git worktree is rejected, never cleaned. RUNE_WEB_STAGE, RUNE_WEB_CACHE and
 // RUNE_WEB_CLONE_URL override the defaults; --clone-url exists for networks
@@ -27,10 +27,13 @@ import {
 import { dirname, join, relative, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { applyPatchSeries, ensurePinnedCheckout, patchSeries, reversePatchSeries } from "../rune-upstream.mjs"
+export { applyPatchSeries, checkoutState, ensurePinnedCheckout, runGit } from "../rune-upstream.mjs"
+
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 export const REPO_ROOT = resolve(SCRIPT_DIR, "..", "..")
 export const DEFAULT_PIN_PATH = join(REPO_ROOT, "upstream-rune.json")
-export const DEFAULT_CACHE_DIR = join(REPO_ROOT, "_scratch", "rune-web", "upstream")
+export const DEFAULT_CACHE_DIR = join(REPO_ROOT, "_scratch", "rune-web", "opencode")
 export const DEFAULT_STAGING_DIR = join(REPO_ROOT, "_scratch", "rune-web", "staging")
 export const PATCH_DIR = join(REPO_ROOT, "patches", "rune-web")
 export const MANIFEST_NAME = "opencode-build.json"
@@ -61,10 +64,13 @@ function exactKeys(obj, keys, label) {
 
 export function validatePin(doc) {
   if (!isPlainObject(doc)) throw new PinError("pin must be a JSON object")
-  exactKeys(doc, ["schema", "repository", "commit", "web"], "pin")
+  exactKeys(doc, ["schema", "repository", "workspace", "commit", "web"], "pin")
   if (doc.schema !== 1) throw new PinError(`pin.schema must be 1, got ${JSON.stringify(doc.schema)}`)
   if (typeof doc.repository !== "string" || !/^https:\/\/github\.com\/[^/\s]+\/[^/\s]+$/.test(doc.repository)) {
     throw new PinError(`pin.repository must be an https://github.com/<owner>/<repo> URL, got ${JSON.stringify(doc.repository)}`)
+  }
+  if (typeof doc.workspace !== "string" || !/^[\w-]+(?:\/[\w-]+)*$/.test(doc.workspace)) {
+    throw new PinError(`pin.workspace must be a safe repository-relative directory, got ${JSON.stringify(doc.workspace)}`)
   }
   if (typeof doc.commit !== "string" || !FULL_COMMIT.test(doc.commit)) {
     throw new PinError(`pin.commit must be a full lowercase 40-hex SHA, got ${JSON.stringify(doc.commit)}`)
@@ -108,100 +114,8 @@ export function loadPin(path = DEFAULT_PIN_PATH) {
   return validatePin(doc)
 }
 
-export function runGit(args, { cwd } = {}) {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8" })
-  if (result.error) throw new Error(`git ${args[0]} failed to start: ${result.error.message}`)
-  if (result.status !== 0) {
-    throw new Error(`git ${args.join(" ")} failed (${result.status}): ${(result.stderr || result.stdout || "").trim()}`)
-  }
-  return (result.stdout || "").trim()
-}
-
-export function checkoutState(dir) {
-  const head = runGit(["-C", dir, "rev-parse", "HEAD"])
-  const dirty = runGit(["-C", dir, "status", "--porcelain"])
-  return { head, dirty: dirty.length > 0 }
-}
-
-function checkoutCommit(dir, commit) {
-  let lastError
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    try {
-      runGit(["-C", dir, "checkout", "-f", commit])
-      return
-    } catch (error) {
-      lastError = error
-    }
-  }
-  throw lastError
-}
-
-export function ensurePinnedCheckout({ dir, cloneUrl, commit }) {
-  const dotGit = join(dir, ".git")
-  if (!existsSync(dotGit)) {
-    if (existsSync(dir) && readdirSync(dir).length > 0) {
-      throw new Error(`refusing to reuse ${dir}: it exists but is not a git checkout`)
-    }
-    mkdirSync(dirname(dir), { recursive: true })
-    runGit(["clone", "--filter=blob:none", "--no-checkout", cloneUrl, dir])
-    checkoutCommit(dir, commit)
-  } else {
-    let state
-    try {
-      state = checkoutState(dir)
-    } catch {
-      throw new Error(`refusing to reuse ${dir}: .git exists but the checkout cannot be read`)
-    }
-    if (state.dirty) {
-      throw new Error(`refusing to reuse ${dir}: checkout is dirty; clean it or remove the directory`)
-    }
-    if (state.head !== commit) {
-      try {
-        checkoutCommit(dir, commit)
-      } catch {
-        runGit(["-C", dir, "fetch", "--no-tags", cloneUrl, commit])
-        checkoutCommit(dir, commit)
-      }
-    }
-  }
-  const state = checkoutState(dir)
-  if (state.head !== commit) throw new Error(`checkout at ${dir} is at ${state.head}, expected ${commit}`)
-  if (state.dirty) throw new Error(`checkout at ${dir} is dirty after checkout`)
-  return dir
-}
-
 export function patchFiles(dir = PATCH_DIR) {
-  if (!existsSync(dir)) return []
-  return readdirSync(dir)
-    .filter((name) => name.endsWith(".patch"))
-    .sort((a, b) => a.localeCompare(b))
-    .map((name) => join(dir, name))
-}
-
-function reversePatchSeries(dir, applied) {
-  const failures = []
-  for (const patch of [...applied].reverse()) {
-    const whitespace = process.platform === "win32" ? ["--ignore-whitespace"] : []
-    const result = spawnSync("git", ["-C", dir, "apply", "-R", ...whitespace, patch], { encoding: "utf8" })
-    if (result.status !== 0) failures.push(`${patch}: ${(result.stderr || result.stdout || "").trim()}`)
-  }
-  if (failures.length) throw new Error(`failed to restore pristine upstream checkout after patching: ${failures.join("; ")}`)
-}
-
-export function applyPatchSeries(dir, patches = patchFiles()) {
-  const applied = []
-  try {
-    for (const patch of patches) {
-      const whitespace = process.platform === "win32" ? ["--ignore-whitespace"] : []
-      runGit(["-C", dir, "apply", "--check", ...whitespace, patch])
-      runGit(["-C", dir, "apply", ...whitespace, patch])
-      applied.push(patch)
-    }
-  } catch (error) {
-    reversePatchSeries(dir, applied)
-    throw error
-  }
-  return applied
+  return patchSeries(dir)
 }
 
 export function listFilesRecursive(dir, base = dir) {
@@ -240,7 +154,7 @@ export function writeBuildManifest(stagingDir, pin) {
   const files = buildFileEntries(stagingDir)
   const manifest = {
     schema: 1,
-    upstream: { repository: pin.repository, commit: pin.commit },
+    upstream: { repository: pin.repository, workspace: pin.workspace, commit: pin.commit },
     builtAt: new Date().toISOString(),
     totalBytes: files.reduce((sum, f) => sum + f.bytes, 0),
     files,
@@ -357,10 +271,11 @@ function main() {
   const stagingDir = resolve(opts.stage || process.env.RUNE_WEB_STAGE || DEFAULT_STAGING_DIR)
   const cloneUrl = opts.cloneUrl || process.env.RUNE_WEB_CLONE_URL || pin.repository
 
-  ensurePinnedCheckout({ dir: cacheDir, cloneUrl, commit: pin.commit })
+  ensurePinnedCheckout({ dir: cacheDir, cloneUrl, commit: pin.commit, workspace: pin.workspace })
   console.log(`upstream checkout: ${cacheDir} @ ${pin.commit}`)
 
-  const buildScript = join(cacheDir, ...pin.web.buildScript.split("/"))
+  const sourceDir = join(cacheDir, pin.workspace)
+  const buildScript = join(sourceDir, ...pin.web.buildScript.split("/"))
   if (!existsSync(buildScript)) throw new Error(`upstream build script missing: ${buildScript}`)
   const pwsh = process.platform === "win32" ? "pwsh.exe" : "pwsh"
   const args = [buildScript, "-NoServe", "-Out", stagingDir]
@@ -370,11 +285,11 @@ function main() {
   let applied = []
   let built
   try {
-    applied = applyPatchSeries(cacheDir, patches)
-    if (applied.length) console.log(`applied ${applied.length} rune-web patch(es) from ${PATCH_DIR}`)
-    built = spawnSync(pwsh, args, { cwd: cacheDir, stdio: "inherit", env: buildEnvironment(cacheDir) })
+    applied = applyPatchSeries(cacheDir, pin.workspace, patches)
+    if (applied.length) console.log(`applied ${applied.length} shared and Web patch(es)`)
+    built = spawnSync(pwsh, args, { cwd: sourceDir, stdio: "inherit", env: buildEnvironment(sourceDir) })
   } finally {
-    reversePatchSeries(cacheDir, applied)
+    reversePatchSeries(cacheDir, pin.workspace, applied)
   }
   if (built?.error) throw new Error(`failed to start pwsh: ${built.error.message}`)
   if (built?.status !== 0) throw new Error(`upstream web build failed (${built?.status ?? "not started"})`)

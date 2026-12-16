@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import {
@@ -17,6 +17,8 @@ import {
   validatePin,
   writeBuildManifest,
 } from "./build.mjs"
+
+import { applyPatchSeries, reversePatchSeries } from "../rune-upstream.mjs"
 
 const FIXTURE_FILES = {
   "index.html": "<!doctype html><title>rune</title>",
@@ -48,7 +50,8 @@ function makeRepo() {
 test("loadPin reads and validates the repository pin", () => {
   const pin = loadPin(DEFAULT_PIN_PATH)
   assert.match(pin.commit, /^[0-9a-f]{40}$/)
-  assert.equal(pin.repository, "https://github.com/anomalyco/opencode-rune")
+  assert.equal(pin.repository, "https://github.com/anomalyco/opencode")
+  assert.equal(pin.workspace, "packages/desktop")
   assert.ok(pin.web.requiredFiles.includes("app_bg.wasm"))
 })
 
@@ -61,6 +64,8 @@ test("validatePin rejects malformed pins", () => {
   const cases = [
     [{}, /keys must be exactly/],
     [{ ...good, schema: 2 }, /schema must be 1/],
+    [{ ...good, workspace: "../desktop" }, /workspace/],
+    [{ ...good, workspace: "/desktop" }, /workspace/],
     [{ ...good, repository: "https://example.com/x/y" }, /repository/],
     [{ ...good, repository: "https://github.com/x/y", commit: "abc123" }, /40-hex/],
     [{ ...good, web: { ...good.web, requiredFiles: ["index.html"] } }, /must include app\.js/],
@@ -70,6 +75,59 @@ test("validatePin rejects malformed pins", () => {
   ]
   for (const [doc, pattern] of cases) {
     assert.throws(() => validatePin(doc), (error) => error instanceof PinError && pattern.test(error.message), JSON.stringify(doc).slice(0, 120))
+  }
+})
+
+test("sparse checkout applies and rolls back patches inside the pinned workspace", () => {
+  const repo = makeRepo()
+  const workspace = "packages/desktop"
+  const dir = join(repo, "cache")
+  const path = join(repo, workspace, "Cargo.toml")
+  const patch = join(repo, "workspace.patch")
+  try {
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, "before\n")
+    writeFileSync(join(repo, "Cargo.toml"), "root\n")
+    runGit(["-C", repo, "add", "."])
+    runGit(["-C", repo, "-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-qm", "workspace"])
+    const commit = runGit(["-C", repo, "rev-parse", "HEAD"])
+    const root = ensurePinnedCheckout({ dir, cloneUrl: repo, commit, workspace })
+    assert.equal(root, join(dir, workspace))
+    assert.equal(existsSync(join(dir, "Cargo.toml")), false)
+    writeFileSync(patch, "--- a/Cargo.toml\n+++ b/Cargo.toml\n@@ -1 +1 @@\n-before\n+after\n")
+    const contents = () => readFileSync(join(root, "Cargo.toml"), "utf8").trim()
+    const applied = applyPatchSeries(dir, workspace, [patch])
+    assert.equal(contents(), "after")
+    reversePatchSeries(dir, workspace, applied)
+    assert.equal(contents(), "before")
+    assert.throws(() => applyPatchSeries(dir, workspace, [patch, patch]), /patch failed/)
+    assert.equal(contents(), "before")
+    assert.equal(ensurePinnedCheckout({ dir, cloneUrl: repo, commit, workspace }), root)
+  } finally {
+    rmSync(repo, { recursive: true, force: true })
+  }
+})
+
+test("a sparse cache recovers from a failed fetch and advances to a new commit", () => {
+  const repo = makeRepo()
+  const dir = mkdtempSync(join(tmpdir(), "rune-upstream-cache-"))
+  const workspace = "packages/desktop"
+  const config = { dir, cloneUrl: repo, workspace }
+  try {
+    const path = join(repo, workspace, "Cargo.toml")
+    mkdirSync(dirname(path), { recursive: true })
+    assert.throws(() => ensurePinnedCheckout({ ...config, commit: "1".repeat(40) }), /fetch/)
+    for (const text of ["first", "second"]) {
+      writeFileSync(path, text + "\n")
+      runGit(["-C", repo, "add", "."])
+      runGit(["-C", repo, "-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-qm", text])
+      const commit = runGit(["-C", repo, "rev-parse", "HEAD"])
+      const root = ensurePinnedCheckout({ ...config, commit })
+      assert.equal(readFileSync(join(root, "Cargo.toml"), "utf8").trim(), text)
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(repo, { recursive: true, force: true })
   }
 })
 
@@ -118,6 +176,7 @@ test("manifest hashes every staged file and detects corruption", () => {
     const wasm = manifest.files.find((f) => f.path === "app_bg.wasm")
     assert.equal(wasm.sha256, createHash("sha256").update(FIXTURE_FILES["app_bg.wasm"]).digest("hex"))
     assert.equal(wasm.bytes, Buffer.byteLength(FIXTURE_FILES["app_bg.wasm"]))
+    assert.equal(manifest.upstream.workspace, pin.workspace)
     assert.equal(manifest.upstream.commit, pin.commit)
     assert.equal(manifest.totalBytes, manifest.files.reduce((sum, f) => sum + f.bytes, 0))
     assert.ok(!manifest.files.some((f) => f.path === MANIFEST_NAME))

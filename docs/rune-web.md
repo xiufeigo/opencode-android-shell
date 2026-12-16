@@ -1,6 +1,6 @@
 # Rune web
 
-APK 内的界面是 `anomalyco/opencode-rune` 的 `apps/web` 静态包。仓库、commit 和工具链只写在 `upstream-rune.json`。
+APK 内的界面来自 OpenCode 主仓库中 Rune 工作区的 `apps/web`。仓库、工作区路径、提交和工具链以 [upstream-rune.json](../upstream-rune.json) 为准。
 
 ## 工具链
 
@@ -15,9 +15,9 @@ node scripts/rune-web/build.mjs
 node scripts/rune-web/build.mjs --stage-android
 ```
 
-第一条把产物放到 `_scratch/rune-web/staging`，并写下 `opencode-build.json`。第二条重新构建并用新产物替换 `webapp/src/main/assets/www/ui`。构建脚本会检出锁定的提交，依次应用 `patches/rune-web/` 中的补丁，构建结束后逆序撤回。已有检出目录含本地修改时会停止。
+第一条把产物放到 `_scratch/rune-web/staging`，并写下 `opencode-build.json`。第二条重新构建并用新产物替换 `webapp/src/main/assets/www/ui`。构建脚本在独立目录中稀疏检出 `workspace`，先应用 `patches/rune-common/`，再应用 `patches/rune-web/`，构建结束后逆序撤回。`--cache` 指向上游仓库根目录，`web.buildScript` 相对于工作区解析。已有检出目录含本地修改时会停止。
 
-日常 APK 使用已经提交的 `ui/`。
+日常 APK 使用已经提交的 `ui/`。更新上游时，从主仓库 `dev` 分支选择提交，核对工具链并重放补丁。上游已包含的修复应从补丁中移除。
 
 ```sh
 node scripts/check-architecture.mjs

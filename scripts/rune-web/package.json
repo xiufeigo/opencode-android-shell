@@ -2,7 +2,7 @@
   "name": "opencode-android-shell-rune-web",
   "private": true,
   "type": "module",
-  "description": "Pinned opencode-rune web upstream: build, manifest and headless smoke verification",
+  "description": "Pinned Rune web workspace: build, manifest and headless smoke verification",
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test build.test.mjs",

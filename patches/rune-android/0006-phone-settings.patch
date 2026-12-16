@@ -1,0 +1,643 @@
+diff --git a/features/settings/src/lib.rs b/features/settings/src/lib.rs
+index 8e648d97007d64d8924b73ecb256c3bb0ed9d347..c765933b85175e388c525865b5f5ecc398eafac1 100644
+--- a/features/settings/src/lib.rs
++++ b/features/settings/src/lib.rs
+@@ -655,6 +655,7 @@ fn open_settings_inner(
+     // Settings' per-server pages start on `server` when explicitly requested, else on the server
+     // of the page it opens over (`SettingsSurface.server`'s `sourceServer`).
+     let was_open = host.settings_open();
++    let scoped = server.is_some();
+     if let Some(target) = server {
+         host.settings_pages_mut().server.key = target;
+     } else if !was_open {
+@@ -666,7 +667,15 @@ fn open_settings_inner(
+         host.on_overlay_opened(OVERLAY_ID, return_focus);
+     }
+     let about = page == pages::Page::About;
++    // The default Settings command opens the list. Preserve explicit page and server targets.
++    let mobile_event = if host.narrow() && page == pages::Page::General && !scoped {
++        pages::MobileEvent::Opened
++    } else {
++        pages::MobileEvent::SelectPage
++    };
+     pages::show_page(host, page);
++    let state = host.settings_pages_mut();
++    state.mobile = state.mobile.step(mobile_event);
+     if about {
+         let now = host.clock();
+         host.settings_pages_mut().wordmark.activate(true, now);
+@@ -743,12 +752,13 @@ pub fn settings_key(host: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) ->
+     if !host.settings_open() {
+         return false;
+     }
+-    if pages::shortcuts::key(host, ev, tx) || pages::filter_page_key(host, ev, tx) || search::key(host, ev, tx) {
++    let root = host.narrow() && host.settings_pages().mobile == pages::MobileLevel::Root;
++    if (!root && (pages::shortcuts::key(host, ev, tx) || pages::filter_page_key(host, ev, tx))) || search::key(host, ev, tx) {
+         return true;
+     }
+     if ev.key == Key::Escape {
+         tx.instant();
+-        if matches!(host.settings_pages().page, pages::Page::Project(..)) {
++        if !root && matches!(host.settings_pages().page, pages::Page::Project(..)) {
+             pages::open_page(host, pages::Page::Projects, tx);
+             return true;
+         }
+@@ -758,8 +768,28 @@ pub fn settings_key(host: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) ->
+     false
+ }
+ 
++/// A narrow detail page's first Back stops at Settings' root list. True when it did.
++pub fn narrow_back_to_root(host: &mut dyn SettingsHost) -> bool {
++    if !host.narrow() || host.settings_pages().mobile != pages::MobileLevel::Page {
++        return false;
++    }
++    search::leave(host);
++    let state = host.settings_pages_mut();
++    state.mobile = state.mobile.step(pages::MobileEvent::Back);
++    state.find.collapsed_narrow = false;
++    state.shortcuts.capture = pages::shortcuts::Capture::Idle;
++    state.blur_fields();
++    true
++}
++
+ /// Escape or Back to app leaves Settings (no-op on root pages in a dedicated Settings window).
+ pub fn back_to_app(host: &mut dyn SettingsHost, tx: &mut Tx) {
++    if narrow_back_to_root(host) {
++        tx.instant();
++        tx.blur();
++        tx.scroll_to_instant("settings", 0.0, 0.0);
++        return;
++    }
+     if host.is_settings_window() || host.try_navigate_back_from_settings(tx) { return; }
+     close_settings(host);
+     host.restore_focus_after_settings_close(tx);
+diff --git a/features/settings/src/mode_card.rs b/features/settings/src/mode_card.rs
+index b7fa5cbffa72c51eb743dfb2187b039714de6497..b09b4d3e0c48f3c4426d31da2a5ae146a3a5c59f 100644
+--- a/features/settings/src/mode_card.rs
++++ b/features/settings/src/mode_card.rs
+@@ -152,7 +152,7 @@ pub(crate) fn group(key: &'static str, label: &'static str) -> El {
+ pub(crate) fn interface_control<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
+     let current = s.tab_layout();
+     let g = group("interface-mode", t!("settings.general.row.interfaceMode.title"));
+-    let g = if crate::rows_wrap() { g.max_w(3.0 * CARD_W + 2.0 * GAP) } else { g };
++    let g = if crate::rows_wrap() { g.w_full().max_w(3.0 * 120.0 + 2.0 * GAP) } else { g };
+     TabLayout::ALL.into_iter().fold(g, |r, layout| {
+         let (key, sketch) = match layout {
+             TabLayout::Horizontal => ("interface-mode-top", Sketch::Top),
+diff --git a/features/settings/src/pages/mod.rs b/features/settings/src/pages/mod.rs
+index da74a12b4d6de6173418b2ae44e46a545222e818..9edf77a39ff3a42ae4832e9d5c508ac976114522 100644
+--- a/features/settings/src/pages/mod.rs
++++ b/features/settings/src/pages/mod.rs
+@@ -40,10 +40,43 @@ use crate::host::SettingsHost;
+ 
+ pub use route::{ExtensionsTab, Page};
+ 
++/// The narrow screen's navigation level (`SettingsView`'s pushed pages on Android): the root
++/// list, or the page it pushed. `State.page` remains the page whose state and loads are live while
++/// either level shows.
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++pub enum MobileLevel {
++    #[default]
++    Root,
++    Page,
++}
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum MobileEvent {
++    /// Settings opened in a narrow window.
++    Opened,
++    /// A root row, search result or deep link selected a page.
++    SelectPage,
++    /// Back while the page shows.
++    Back,
++}
++
++impl MobileLevel {
++    pub fn step(self, event: MobileEvent) -> Self {
++        match (self, event) {
++            (_, MobileEvent::Opened) => Self::Root,
++            (_, MobileEvent::SelectPage) => Self::Page,
++            (Self::Page, MobileEvent::Back) => Self::Root,
++            (level, MobileEvent::Back) => level,
++        }
++    }
++}
++
+ /// What the pages hold while Settings is open.
+ #[derive(Default)]
+ pub struct State {
+     pub page: Page,
++    /// Root/detail layering in the narrow shell. Wide layouts never read it.
++    pub mobile: MobileLevel,
+     /// Models' search (`settings-filter-search`).
+     pub search: TextEdit,
+     /// Providers folded shut on Models.
+@@ -229,6 +262,8 @@ pub fn open_page(host: &mut dyn SettingsHost, page: Page, tx: &mut Tx) {
+     tx.scroll_to_instant("settings", 0.0, 0.0);
+     crate::search::leave(host);
+     let about = page == Page::About;
++    let state = host.settings_pages_mut();
++    state.mobile = state.mobile.step(MobileEvent::SelectPage);
+     show_page(host, page);
+     if about {
+         let now = host.clock();
+@@ -243,20 +278,27 @@ pub fn header(p: &Pal, title: &str, description: &str) -> El {
+ 
+ /// [`header`] with the page's actions at its end, on the title's line.
+ pub fn header_with(p: &Pal, title: &str, description: &str, actions: Option<El>) -> El {
++    let copy = col()
++        .grow(1.0)
++        .shrink()
++        .min_w(0.0)
++        .gap(4.0)
++        .child(text(title.to_owned()).font(TITLE).color(p.text))
++        // `SettingsLayout` draws no description line for a page without one (a plugin's).
++        .children((!description.is_empty()).then(|| text(description.to_owned()).font(DESCRIPTION).color(p.muted).w_full().wrap()));
++    if crate::rows_wrap() {
++        return col()
++            .key("settings-tab-header")
++            .w_full()
++            .gap(12.0)
++            .child(copy.w_full())
++            .children(actions.map(|a| row().key("settings-tab-header-actions").w_full().min_h(28.0).gap(8.0).center_y().flex_wrap().child(a)));
++    }
+     row()
+         .key("settings-tab-header")
+         .w_full()
+         .gap(16.0)
+-        .child(
+-            col()
+-                .grow(1.0)
+-                .shrink()
+-                .min_w(0.0)
+-                .gap(4.0)
+-                .child(text(title.to_owned()).font(TITLE).color(p.text))
+-                // `SettingsLayout` draws no description line for a page without one (a plugin's).
+-                .children((!description.is_empty()).then(|| text(description.to_owned()).font(DESCRIPTION).color(p.muted).w_full().wrap())),
+-        )
++        .child(copy)
+         .children(actions.map(|a| row().key("settings-tab-header-actions").h(20.0).gap(8.0).center_y().self_start().child(a)))
+ }
+ 
+@@ -302,10 +344,11 @@ pub fn page(p: &Pal, key: &str, header: El, body: El) -> El {
+ 
+ /// [`page`]; `sectioned` gives the body Desktop's `settings-tab-body--sectioned` 32 pt top.
+ pub fn page_with(p: &Pal, key: &str, header: El, body: El, sectioned: bool) -> El {
++    let fade_h = if crate::compact() { 12.0 } else { 24.0 };
+     let fade = el()
+         .key("settings-tab-header-fade")
+-        .pin(Some(0.0), None, Some(0.0), Some(-24.0))
+-        .h(24.0)
++        .pin(Some(0.0), None, Some(0.0), Some(-fade_h))
++        .h(fade_h)
+         .gradient(p.bg_base, p.bg_base.alpha(0.0));
+     col()
+         .key(key.to_owned())
+@@ -316,8 +359,10 @@ pub fn page_with(p: &Pal, key: &str, header: El, body: El, sectioned: bool) -> E
+                 .key("settings-tab-header-band")
+                 .w_full()
+                 .pt(if crate::compact() { 12.0 } else { 48.0 })
++                .pb(if crate::compact() { 8.0 } else { 0.0 })
+                 .fill(p.bg_base)
+                 .sticky_top(0.0)
++                .paint_order(1)
+                 .child(header)
+                 .child(fade),
+         )
+diff --git a/features/settings/src/pages/models.rs b/features/settings/src/pages/models.rs
+index d23652f79e356f589359f855b2f0340ed1f3de4f..d3b6fb59aa2db50a4e0e571d3fc37731511140cf 100644
+--- a/features/settings/src/pages/models.rs
++++ b/features/settings/src/pages/models.rs
+@@ -429,14 +429,14 @@ fn console_section<H: SettingsHost + PopupHost + 'static>(
+         }
+         let mut rail = el()
+             .key("settings-models-console-rail")
+-            .pin(Some(-4.0), Some(0.0), None, Some(0.0))
++            .pin(Some(10.0), Some(0.0), None, Some(0.0))
+             .w(20.0)
+             .hover_group()
+             .child(el().pin(Some(4.0), Some(0.0), None, Some(0.0)).w(1.0).fill(p.border).group_opacity(0.5, 1.0));
+         if !searching {
+             rail = rail.on_press(|s: &mut H, tx: &mut Tx| toggle_provider_fold(s, CONSOLE_GROUP_KEY, tx));
+         }
+-        section = section.child(col().key("settings-models-console-groups").ml(14.0).pl(16.0).child(rail).child(cards));
++        section = section.child(col().key("settings-models-console-groups").w_full().pl(30.0).child(rail).child(cards));
+     }
+     section
+ }
+diff --git a/features/settings/src/pages/projects.rs b/features/settings/src/pages/projects.rs
+index eec6d640564a61953b23f3987bd4c12927f3b9ae..396cf32588bce53c9e4ac4ae77083aeb8302c5ba 100644
+--- a/features/settings/src/pages/projects.rs
++++ b/features/settings/src/pages/projects.rs
+@@ -81,7 +81,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
+     let add = (!(used.is_empty() && others.is_empty()))
+         .then(|| ghost_button::<H>(p, "settings-add-project", t!("home.project.add"), Some(&ic::PLUS), true, true, open_add_project));
+     let actions = match (add, super::servers::switcher(s, p)) {
+-        (Some(a), Some(sw)) => Some(row().gap(8.0).center_y().child(a).child(sw)),
++        (Some(a), Some(sw)) => Some(row().gap(8.0).center_y().flex_wrap().child(a).child(sw)),
+         (a, sw) => a.or(sw),
+     };
+     let mut head = col().w_full().gap(24.0).child(header_with(p, t!("settings.projects.title"), t!("settings.projects.description"), actions));
+diff --git a/features/settings/src/pages/providers.rs b/features/settings/src/pages/providers.rs
+index 35067565880533a83acc987b8a6252f4ac1d9a16..611ba4a0365cdc34e069e9f8779f27ba229206ee 100644
+--- a/features/settings/src/pages/providers.rs
++++ b/features/settings/src/pages/providers.rs
+@@ -365,14 +365,15 @@ fn console_row<H: SettingsHost + PopupHost + 'static>(
+                 .child(badge(p, &cg.workspace)),
+         )
+         .children(toggle);
+-    let lead = row()
+-        .grow(1.0)
++    let wrap = crate::rows_wrap();
++    let mut lead = row()
+         .shrink()
+         .min_w(0.0)
+         .gap(8.0)
+         .center_y()
+         .child(widgets::provider_mark("opencode", if p.dark { Color::WHITE } else { Color::BLACK }))
+         .child(summary);
++    lead = if wrap { lead.w_full() } else { lead.grow(1.0) };
+     let accounts = integration.map(Integration::accounts).unwrap_or_default();
+     let id = pi.integration.clone().unwrap_or_else(|| pi.id.clone());
+     let trailing = if !accounts.is_empty() {
+@@ -383,18 +384,25 @@ fn console_row<H: SettingsHost + PopupHost + 'static>(
+             .on_press(move |s: &mut H, tx: &mut Tx| ask_disconnect_provider(s, &id_owned, display, tx))
+             .build(&kit(p))
+     };
+-    let mut header = row()
+-        .key("settings-provider-console-header")
+-        .w_full()
+-        .min_h(48.0)
+-        .py(10.0)
+-        .gap(16.0)
+-        .center_y()
+-        .child(lead)
+-        .child(trailing);
+-    if crate::rows_wrap() {
+-        header = header.wrap();
+-    }
++    let header = if wrap {
++        col()
++            .key("settings-provider-console-header")
++            .w_full()
++            .py(10.0)
++            .gap(8.0)
++            .child(lead)
++            .child(row().w_full().gap(8.0).center_y().justify_end().flex_wrap().child(trailing))
++    } else {
++        row()
++            .key("settings-provider-console-header")
++            .w_full()
++            .min_h(48.0)
++            .py(10.0)
++            .gap(16.0)
++            .center_y()
++            .child(lead)
++            .child(trailing)
++    };
+     let mut block = col().key(format!("settings-provider-{}", pi.id)).w_full().child(header);
+     if expanded {
+         let mut list = col()
+@@ -464,22 +472,25 @@ fn account_trailing<H: SettingsHost + PopupHost + 'static>(
+ }
+ 
+ fn connected_row<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, pi: &ProviderRow, integration: Option<&Integration>) -> El {
+-    let lead = row()
+-        .grow(1.0)
++    let wrap = crate::rows_wrap();
++    let mut name_row = row()
++        .gap(8.0)
++        .shrink()
++        .min_w(0.0)
++        .center_y()
++        .child(text(pi.name.clone()).font(NAME).color(p.text).truncate().help_when_truncated(pi.name.clone()).help_above())
++        .child(badge(p, source(integration)));
++    if wrap {
++        name_row = name_row.flex_wrap();
++    }
++    let mut lead = row()
+         .shrink()
+         .min_w(0.0)
+         .gap(8.0)
+         .center_y()
+         .child(widgets::provider_mark(&pi.id, if p.dark { Color::WHITE } else { Color::BLACK }))
+-        .child(
+-            row()
+-                .gap(8.0)
+-                .shrink()
+-                .min_w(0.0)
+-                .center_y()
+-                .child(text(pi.name.clone()).font(NAME).color(p.text).truncate().help_when_truncated(pi.name.clone()).help_above())
+-                .child(badge(p, source(integration))),
+-        );
++        .child(name_row);
++    lead = if wrap { lead.w_full() } else { lead.grow(1.0) };
+     let accounts = integration.map(Integration::accounts).unwrap_or_default();
+     let can_disconnect = integration.is_some_and(|i| i.connections.iter().any(|c| c.credential));
+     let env_connected = integration.is_some_and(|i| i.connections.iter().any(|c| !c.credential));
+@@ -506,6 +517,15 @@ fn connected_row<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, pi: &Pro
+         None
+     };
+     let go_usage = (pi.id == "opencode-go").then(|| super::go_usage::trigger(s, p)).flatten();
++    if wrap {
++        return col()
++            .key(format!("settings-provider-{}", pi.id))
++            .w_full()
++            .py(10.0)
++            .gap(8.0)
++            .child(lead)
++            .child(row().w_full().gap(8.0).center_y().justify_end().flex_wrap().children(go_usage).children(trailing));
++    }
+     row()
+         .key(format!("settings-provider-{}", pi.id))
+         .w_full()
+diff --git a/features/settings/src/search/mod.rs b/features/settings/src/search/mod.rs
+index 266554c3f5643b6a4df5c1c63394a7983eecc3ef..1f7c797459c2c083411bf187d0ffd4d6167dc0f0 100644
+--- a/features/settings/src/search/mod.rs
++++ b/features/settings/src/search/mod.rs
+@@ -585,6 +585,9 @@ pub fn reveal(s: &mut dyn SettingsHost, e: &Entry, tx: &mut Tx) {
+ 
+ fn reveal_entry(s: &mut dyn SettingsHost, e: &Entry, tx: &mut Tx) {
+     tx.instant();
++    // Search can reveal the current page without calling show_page.
++    let state = s.settings_pages_mut();
++    state.mobile = state.mobile.step(pages::MobileEvent::SelectPage);
+     let moved = e.server.as_ref().is_some_and(|server| *server != s.settings_pages().server.key);
+     if let Some(server) = &e.server {
+         s.settings_pages_mut().server.key = server.clone();
+@@ -643,7 +646,8 @@ pub fn key(s: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
+     if focused && s.settings_pages().find.query.is_composing() {
+         return false;
+     }
+-    if ev.key == Key::Escape && active(s) {
++    // Back from a result should restore the list with the query intact.
++    if ev.key == Key::Escape && active(s) && !(s.narrow() && s.settings_pages().find.collapsed_narrow) {
+         tx.instant();
+         clear(s);
+         s.settings_pages_mut().find.query.focused = focused;
+diff --git a/features/settings/src/shell.rs b/features/settings/src/shell.rs
+index a9ba3a366d620a5518edbd94d68c6dface7accdb..cdbf5b875fb13e11331eb987c7afe653b639f286 100644
+--- a/features/settings/src/shell.rs
++++ b/features/settings/src/shell.rs
+@@ -66,9 +66,8 @@ fn glyph(s: &dyn SettingsHost, page: &Page) -> rune::IconSource {
+ /// The screen at `width` points: the rail and the page, or the narrow layout.
+ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, height): (f32, f32)) -> El {
+     // `.settings-panel` (`padding-inline: 4px`) is the rows' container.
+-    let narrow = width > 0.0 && width < 800.0;
++    let narrow = s.narrow() || (width > 0.0 && width < 800.0);
+     crate::note_panel_width(if narrow { width - 8.0 } else { 0.0 }, s.narrow_sm());
+-    let content = content_region(s, p);
+     // The whole screen scrolls with no bar, as Desktop hides it.
+     let screen = |inner: El| {
+         opencode_ui::scroller::scroller("settings").hidden(
+@@ -89,11 +88,12 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
+     if narrow {
+         // `--settings-mobile-inner-inset`: 8 in a narrow window, else 16 (`settings.css:33`).
+         let inset = if s.narrow() { 8.0 } else { 16.0 };
+-        let field = col().key("settings-search-list").w_full().child(search::field(s, p, true));
+-        let field = if search::active(s) && !s.settings_pages().find.collapsed_narrow {
+-            field.child(search::results(s, p).max_h((height - 96.0).max(120.0)))
++        let mobile_root = s.narrow() && s.settings_pages().mobile == pages::MobileLevel::Root;
++        let body = if mobile_root {
++            screen(row().w_full().px(14.0).child(row().w_full().justify_center().child(narrow_root(s, p, height))))
+         } else {
+-            field
++            let content = col().key("settings-content").w_full().min_w(0.0).child(content_region(s, p));
++            screen(row().w_full().px(inset).child(row().w_full().child(content)))
+         };
+         return col()
+             .key("settings-page")
+@@ -102,11 +102,33 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
+             .shrink()
+             .min_h(0.0)
+             .on_key_preview(|s: &mut H, ev, tx| pages::shortcuts::preview_key(s, ev, tx))
+-            .child(narrow_bar(s, p, inset))
+-            .child(col().key("settings-sidebar").w_full().px(inset).py(8.0).child(field))
++            .child(narrow_bar(s, p, inset, mobile_root))
++            .children((!mobile_root).then(|| {
++                let field = col().key("settings-search-list").w_full().child(search::field(s, p, true));
++                let field = if search::active(s) && !s.settings_pages().find.collapsed_narrow {
++                    field.child(search::results(s, p).max_h((height - 96.0).max(120.0)))
++                } else {
++                    field
++                };
++                col()
++                    .key("settings-sidebar")
++                    .w_full()
++                    .px(inset)
++                    .py(8.0)
++                    .child(
++                        col()
++                            .w_full()
++                            .radius(10.0)
++                            .fill(p.layer1)
++                            .box_shadow(Pal::ring_in(p.border_muted))
++                            .px(6.0)
++                            .py(4.0)
++                            .child(field),
++                    )
++            }))
+             // The page sits at the wide layout's path (`#0/#0/settings-content`), so a control keeps
+             // keyboard focus while a layout switch or zoom moves the screen across 800.
+-            .child(screen(row().w_full().px(inset).child(row().w_full().child(col().key("settings-content").w_full().min_w(0.0).child(content)))));
++            .child(body);
+     }
+     // `settings.css` (opencode#65998): at 1008+ Settings lines up with Home's 1056 box centred
+     // with 24 of padding each side (256 rail, content 28 past it and -4 into the end gutter so
+@@ -128,6 +150,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
+         .pr(pad_end)
+         .sticky_top(0.0)
+         .child(rune::region_with("settings-nav", nav_inputs, || nav(s, p, nav_w, height)));
++    let content = content_region(s, p);
+     let page = col().key("settings-content").grow(1.0).shrink().min_w(0.0).max_w(728.0).ml(margin.0).mr(margin.1).child(content);
+     col()
+         .key("settings-page")
+@@ -408,6 +431,70 @@ fn back_button<H: SettingsHost + 'static>(p: &Pal, project: bool) -> El {
+         .child(text(words).font(BACK).color(p.muted).group_color(p.text))
+ }
+ 
++/// The narrow root list: Settings' pages as grouped rounded cards with hairlines.
++/// Search sits in its own rounded card at the top and replaces the cards while it has a query.
++fn narrow_root<H: SettingsHost + 'static>(s: &H, p: &Pal, height: f32) -> El {
++    let searching = search::active(s);
++    let search_card = col()
++        .w_full()
++        .radius(12.0)
++        .fill(p.layer1)
++        .box_shadow(Pal::ring_in(p.border_muted))
++        .px(8.0)
++        .py(6.0)
++        .child(search::field(s, p, true));
++    let mut field = col().key("settings-search-list").w_full().gap(8.0).child(search_card);
++    if searching {
++        field = field.child(search::results(s, p).max_h((height - 96.0).max(120.0)));
++    }
++    let mut body = col().key("settings-mobile-root").w_full().max_w(640.0).pt(6.0).pb(28.0).gap(14.0).child(field);
++    if searching {
++        return body;
++    }
++    for (g, group) in groups(s).into_iter().enumerate() {
++        let len = group.len();
++        let mut card = col()
++            .key(format!("settings-mobile-group-{g}"))
++            .w_full()
++            .radius(12.0)
++            .fill(p.layer1)
++            .box_shadow(Pal::ring_in(p.border_muted))
++            .clip_rounded(12.0);
++        for (i, page) in group.iter().enumerate() {
++            card = card.child(root_nav_item(s, p, page));
++            if i + 1 < len {
++                card = card.child(el().w_full().px(16.0).child(el().w_full().h(0.5).fill(p.border_muted)));
++            }
++        }
++        body = body.child(card);
++    }
++    body
++}
++
++/// A root row inside a grouped rounded card: 50 points high, its icon and name, then chevron.
++fn root_nav_item<H: SettingsHost + 'static>(s: &H, p: &Pal, page: &Page) -> El {
++    let label = label(s, page);
++    let to = page.clone();
++    row()
++        .key(format!("settings-mobile-{}", page.id()))
++        .role("button")
++        .label(label.clone())
++        .focusable(true)
++        .w_full()
++        .h(50.0)
++        .px(16.0)
++        .gap(12.0)
++        .center_y()
++        .focus_default(p)
++        .hover_group_focus()
++        .hover(p.layer2)
++        .press(p.pressed)
++        .on_press(move |s: &mut H, tx: &mut Tx| pages::open_page(s, to.clone(), tx))
++        .child(icon(glyph(s, page), 18.0).color(p.icon_muted).group_color(p.icon))
++        .child(text(label).font(rune::TextStyle::new(14.0, 480.0).lh(20.0)).color(p.text).grow(1.0).shrink().min_w(0.0).truncate())
++        .child(icon(&ic::CHEVRON_RIGHT, 16.0).mirror_in_rtl().color(p.icon_faint).group_color(p.icon_muted))
++}
++
+ fn build_narrow_menu(s: &dyn SettingsHost) -> Menu {
+     let groups = groups(s);
+     let selected = s.settings_pages().page.id().to_owned();
+@@ -428,46 +515,95 @@ fn pick_narrow_page(host: &mut dyn SettingsHost, picked: Option<&str>, tx: &mut
+     }
+ }
+ 
+-/// `.settings-mobile-nav`: Back on the bar's start, the open page's menu at its end.
+-fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32) -> El {
++/// `.settings-mobile-nav`: Back on the bar's start and the open page's menu at its end.
++/// On the narrow root the menu goes away and the bar is Settings' title; on a pushed page Back
++/// returns to that root first.
++fn mobile_back_button<H: SettingsHost + 'static>(p: &Pal, project: bool, root: bool) -> El {
++    let words = if project {
++        t!("settings.backToProjects")
++    } else if root {
++        t!("settings.backToApp")
++    } else {
++        t!("command.category.settings")
++    };
++    el().key("settings-back")
++        .role("button")
++        .label(words)
++        .help(format!("{words} Esc"))
++        .size(36.0, 36.0)
++        .radius(18.0)
++        .center()
++        .fill(p.layer1)
++        .box_shadow(Pal::ring_in(p.border_muted))
++        .focus_default(p)
++        .hover(p.layer2)
++        .press(p.pressed)
++        .on_press(move |s: &mut H, tx: &mut Tx| press_back(s, project, tx))
++        .child(icon(&ic::CHEVRON_RIGHT, 18.0).rotate(std::f32::consts::PI).mirror_in_rtl().color(p.text))
++}
++
++fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32, mobile_root: bool) -> El {
+     let is_project = matches!(s.settings_pages().page, Page::Project(..));
+-    let show_back = is_project || !s.is_settings_window();
++    let show_back = is_project || !s.is_settings_window() || (s.narrow() && !mobile_root);
++    if mobile_root {
++        return row()
++            .key("settings-mobile-nav")
++            .w_full()
++            .min_h(52.0)
++            .px(14.0)
++            .py(8.0)
++            .center_y()
++            .justify_between()
++            .fill(p.bg_base)
++            .child(
++                row()
++                    .key("settings-mobile-root-title")
++                    .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
++                    .center()
++                    .child(text(t!("command.category.settings").to_owned()).font(rune::TextStyle::new(16.0, 640.0).lh(22.0)).color(p.text)),
++            )
++            .child(if show_back { mobile_back_button::<H>(p, false, true) } else { el().size(36.0, 36.0) })
++            .child(el().size(36.0, 36.0));
++    }
++    let bar = row()
++        .key("settings-mobile-nav")
++        .w_full()
++        .px(inset)
++        .py(8.0)
++        .center_y()
++        .justify_between()
++        .fill(p.bg_base)
++        .border_sides([0.0, 0.0, 0.5, 0.0], p.border_muted)
++        .border_layout();
+     let current = label(s, &s.settings_pages().page);
+     let trigger = row()
+         .key("settings-mobile-menu")
+         .role("button")
+         .label(current.clone())
+-        .h(28.0)
+-        .px(11.0)
++        .shrink()
++        .min_w(0.0)
++        .h(34.0)
++        .px(12.0)
+         .gap(6.0)
+         .center_y()
+-        .radius(6.0)
+-        .fill(p.bg_base)
+-        .box_shadow(Pal::ring_out(p.ring))
++        .radius(17.0)
++        .fill(p.layer1)
++        .box_shadow(Pal::ring_in(p.border_muted))
+         .focus_default(p)
+-        .hover(p.hover)
++        .hover(p.layer2)
+         .press(p.pressed)
+         .menu_button("settings-mobile-menu", |s: &mut H, tx: &mut Tx| {
+             let menu = build_narrow_menu(s);
+             popup::open(s, menu, "settings-mobile-menu", tx, |s: &mut H, picked, tx| pick_narrow_page(s, picked, tx));
+         })
+-        .child(text(current).font(TAB).color(p.text))
++        .child(text(current).font(TAB).color(p.text).shrink().min_w(0.0).truncate())
+         .child(icon(&ic::CHEVRON_DOWN, 16.0).color(p.icon_muted));
+     let actions = row()
+         .key("settings-mobile-actions")
++        .shrink()
++        .min_w(0.0)
+         .center_y()
+         .gap(8.0)
+         .child(trigger);
+-    row()
+-        .key("settings-mobile-nav")
+-        .w_full()
+-        .px(inset)
+-        .py(8.0)
+-        .center_y()
+-        .justify_between()
+-        .fill(p.bg_base)
+-        .border_sides([0.0, 0.0, 0.5, 0.0], p.border_muted)
+-        .border_layout()
+-        .child(if show_back { back_button::<H>(p, is_project) } else { el() })
+-        .child(actions)
++    bar.child(if show_back { mobile_back_button::<H>(p, is_project, false) } else { el().size(36.0, 36.0) }).child(actions)
+ }

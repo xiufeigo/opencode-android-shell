@@ -30,7 +30,8 @@ function makeRepo() {
 test("loadPin reads and validates nativeapp/upstream-rune-android.json", () => {
   const pin = loadPin(DEFAULT_PIN_PATH)
   assert.equal(pin.schema, 1)
-  assert.equal(pin.repository, "https://github.com/anomalyco/opencode-rune")
+  assert.equal(pin.repository, "https://github.com/anomalyco/opencode")
+  assert.equal(pin.workspace, "packages/desktop")
   assert.match(pin.commit, /^[0-9a-f]{40}$/)
   assert.ok(Number.isInteger(pin.commitsAhead) && pin.commitsAhead >= 0)
 })
@@ -44,6 +45,8 @@ test("validatePin rejects malformed pins", () => {
   const cases = [
     [{}, /keys must be exactly/],
     [{ ...good, schema: 2 }, /schema must be 1/],
+    [{ ...good, workspace: "../desktop" }, /workspace/],
+    [{ ...good, workspace: "/desktop" }, /workspace/],
     [{ ...good, repository: "https://example.com/a/b" }, /repository/],
     [{ ...good, commit: "deadbeef" }, /40-hex/],
     [{ ...good, commitsAhead: -1 }, /commitsAhead/],
@@ -54,7 +57,7 @@ test("validatePin rejects malformed pins", () => {
   }
 })
 
-test("deriveVersionInfo matches nativeapp/build.gradle.kts version rules", () => {
+test("deriveVersionInfo preserves the pinned Rust bundle version independently of the APK", () => {
   const pin = loadPin(DEFAULT_PIN_PATH)
   const info = deriveVersionInfo({ ...pin, version: "0.0.0-dev-580", commitsAhead: 44, commit: "93cc5820c26441bd3f15303427c708d01fab8c56" })
   assert.equal(info.versionCode, 58044)
@@ -136,6 +139,7 @@ test("verifyBundle checks selected ABIs, native inputs, library bytes and sounds
       abis: { [abi]: { target: specs[0].rustTarget, bytes: 4, sha256: sha256File(lib) } },
       sounds: soundHashes(sounds),
     })
+    assert.equal(manifest.upstream.workspace, pin.workspace)
     assert.equal(verifyBundle({ dir, specs }).soundsCount, 1)
     assert.throws(() => verifyBundle({ dir }), /x86_64/)
     writeFileSync(lib, "wxyz")

@@ -25,7 +25,7 @@ try {
   if (manifest) {
     const recorded = new Set(manifest.files.map((entry) => entry.path))
     if (pin) {
-      for (const key of ["repository", "commit"]) {
+      for (const key of ["repository", "workspace", "commit"]) {
         if (manifest.upstream?.[key] !== pin[key]) failures.push(`${manifestLabel}: upstream.${key} is ${manifest.upstream?.[key]}, upstream-rune.json pins ${pin[key]}`)
       }
       for (const rel of new Set([...pin.web.requiredFiles, ...pin.web.hashedFiles])) {

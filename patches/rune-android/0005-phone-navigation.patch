@@ -1,0 +1,1551 @@
+diff --git a/apps/desktop/src/shell/narrow.rs b/apps/desktop/src/shell/narrow.rs
+index 24894a70f..eb270c81d 100644
+--- a/apps/desktop/src/shell/narrow.rs
++++ b/apps/desktop/src/shell/narrow.rs
+@@ -29,6 +29,8 @@ impl NarrowHost for App {
+     }
+ 
+     fn layout_has_sidebar(&self) -> bool {
++        // Narrow presentation never overrides the user's layout choice: Top tabs have no
++        // sidebar, while Side tabs and Inbox use the same overlay drawer.
+         self.tab_layout().has_sidebar()
+     }
+ 
+@@ -186,6 +188,9 @@ impl NarrowHost for App {
+         view_title: Option<&str>,
+         size: (f32, f32),
+     ) -> El {
++        if let Some((plugin, _)) = crate::panels::split_panel_key(view) {
++            crate::plugin_host::dormant::want_now(self, plugin);
++        }
+         let Some(reg) = self.resolve_side_region() else { return rune::el() };
+         let fallback;
+         let plugin_tab = crate::panels::split_panel_key(view).and_then(|(plugin, tab)| {
+@@ -237,7 +242,10 @@ impl NarrowHost for App {
+             tx.blur();
+         }
+         if let Some((plugin, _)) = crate::panels::split_panel_key(view) {
+-            let _ = crate::plugin_host::ensure_plugin_running(self, plugin);
++            crate::plugin_host::ensure_plugin_running(self, plugin);
++            if plugin == "file" {
++                crate::plugin_host::ensure_plugin_running(self, "review");
++            }
+         }
+         if view == "terminal:main" && self.active_session_id() == Some(session_id) {
+             self.first_terminal(tx);
+@@ -255,6 +263,27 @@ impl NarrowHost for App {
+         }
+     }
+ 
++    fn mobile_sidebar_open(&self) -> bool {
++        App::mobile_sidebar_open(self)
++    }
++
++    fn sidebar_toggle(&self, p: &Pal) -> Option<El> {
++        (narrow(self) && self.shows_sidebar())
++            .then(|| crate::view::sidebar::toggle_button(self, p, self.mobile_sidebar_open(), false))
++    }
++
++    fn overlay_blocking(&self) -> bool {
++        crate::view::mobile_edges::overlay_blocking(self)
++    }
++
++    fn open_mobile_sidebar(&mut self, tx: &mut Tx) {
++        App::open_mobile_sidebar(self, tx);
++    }
++
++    fn close_mobile_sidebar(&mut self, tx: &mut Tx) {
++        App::close_mobile_sidebar(self, tx);
++    }
++
+     fn open_settings(&mut self) {
+         App::open_settings(self);
+     }
+@@ -302,6 +331,12 @@ impl App {
+         narrow(self)
+     }
+ 
++    /// The navigation layout the shell presents. Every Settings choice keeps its own meaning
++    /// on phones; only the presentation and sidebar docking change with the available width.
++    pub(crate) fn shell_layout(&self) -> crate::layout_state::TabLayout {
++        self.tab_layout()
++    }
++
+     pub fn shows_sidebar(&self) -> bool {
+         shows_sidebar(self)
+     }
+@@ -310,6 +345,38 @@ impl App {
+         narrow_view(self)
+     }
+ 
++    /// Whether the desktop sidebar is currently peeking over the narrow panel.
++    pub fn mobile_sidebar_open(&self) -> bool {
++        narrow(self) && self.shows_sidebar() && self.peek_state().open()
++    }
++
++    /// Opens the desktop sidebar as the narrow window's left overlay.
++    pub fn open_mobile_sidebar(&mut self, tx: &mut Tx) {
++        if narrow(self)
++            && self.shows_sidebar()
++            && !self.settings_open()
++            && !crate::view::mobile_edges::overlay_blocking(self)
++            && !self.peek_state().open()
++        {
++            tx.blur();
++            self.peek_event(crate::layout_state::PeekEvent::TouchOpen, *self.clock);
++            tx.animated();
++        }
++    }
++
++    /// Closes the narrow window's left sidebar overlay.
++    pub fn close_mobile_sidebar(&mut self, tx: &mut Tx) {
++        if self.peek_state().shown() {
++            let event = if narrow(self) {
++                crate::layout_state::PeekEvent::TouchClose
++            } else {
++                crate::layout_state::PeekEvent::Disabled
++            };
++            self.peek_event(event, *self.clock);
++            tx.animated();
++        }
++    }
++
+     pub fn select_narrow_view(&mut self, session: &str, view: &str, tx: &mut Tx) {
+         if view != CONVERSATION && self.kernel.slots.untracked(&crate::find::FIND).input.focused {
+             self.kernel.slots.get_mut(&crate::find::FIND).input.focused = false;
+@@ -337,6 +404,11 @@ impl App {
+     }
+ 
+     pub fn more_drawer(&mut self, event: MoreEvent, tx: &mut Tx) {
++        if let MoreEvent::Drill { ref view } = event
++            && let Some((plugin, _)) = crate::panels::split_panel_key(view)
++        {
++            crate::plugin_host::ensure_plugin_running(self, plugin);
++        }
+         more_drawer(self, event, tx);
+     }
+ }
+diff --git a/apps/desktop/src/shell/nav/layout_state.rs b/apps/desktop/src/shell/nav/layout_state.rs
+index 891319d5e..b8f7a865f 100644
+--- a/apps/desktop/src/shell/nav/layout_state.rs
++++ b/apps/desktop/src/shell/nav/layout_state.rs
+@@ -120,6 +120,10 @@ pub enum PeekEvent {
+     Pointer { can_start_edge: bool, keep_open: bool },
+     /// A press, drag or resize: cancels a dwell, leaves an open peek alone.
+     Interrupt,
++    /// A narrow window's edge swipe explicitly opens or closes the overlay; unlike hover, it
++    /// commits at once rather than dwelling at the edge.
++    TouchOpen,
++    TouchClose,
+     Escape,
+     Blur,
+     /// Keyboard focus left the sidebar, its toggle and its menus.
+@@ -198,6 +202,7 @@ impl SidebarPeekState {
+         let next = match (*self, event) {
+             (_, E::Disabled) => Self::Idle,
+             (Self::Idle | Self::Dwelling { .. }, E::DockClosed) if cx.at_edge => Self::Suppressed,
++            (Self::Idle | Self::Suppressed | Self::Dwelling { .. }, E::TouchOpen) => Self::Peeking,
+             (Self::Idle, E::Pointer { can_start_edge: true, .. }) => Self::Dwelling { due_at: now + cx.dwell },
+             (Self::Suppressed, E::Pointer { .. }) if !cx.at_edge => Self::Idle,
+             (Self::Suppressed, E::DockOpened) => Self::Idle,
+@@ -206,10 +211,11 @@ impl SidebarPeekState {
+             (Self::Peeking, E::Pointer { keep_open: false, .. }) => Self::Grace { due_at: now + PEEK_GRACE },
+             (Self::Grace { .. }, E::Pointer { keep_open: true, .. }) => Self::Peeking,
+             (Self::Peeking | Self::Grace { .. }, E::Escape) => leaving(true),
++            (Self::Peeking | Self::Grace { .. }, E::TouchClose) => leaving(false),
+             (Self::Peeking | Self::Grace { .. }, E::Blur | E::FocusLeft | E::DockClosed) => leaving(false),
+             (Self::Peeking | Self::Grace { .. }, E::DockOpened) => handing_off,
+             // Back at the edge while it slides out: it turns around at once.
+-            (Self::Leaving { .. }, E::Pointer { can_start_edge: true, .. }) => Self::Peeking,
++            (Self::Leaving { .. }, E::Pointer { can_start_edge: true, .. } | E::TouchOpen) => Self::Peeking,
+             (Self::Leaving { .. }, E::DockOpened) => handing_off,
+             (Self::Leaving { .. }, E::LeaveSettled) => Self::Idle,
+             (Self::HandingOff { .. }, E::DockClosed) => leaving(false),
+diff --git a/apps/desktop/src/shell/tabs/actions.rs b/apps/desktop/src/shell/tabs/actions.rs
+index f3e4d7d31..c9ad04992 100644
+--- a/apps/desktop/src/shell/tabs/actions.rs
++++ b/apps/desktop/src/shell/tabs/actions.rs
+@@ -299,6 +299,14 @@ impl App {
+         if !self.shows_sidebar() {
+             return false;
+         }
++        if self.narrow() {
++            if self.mobile_sidebar_open() {
++                self.close_mobile_sidebar(tx);
++            } else {
++                self.open_mobile_sidebar(tx);
++            }
++            return true;
++        }
+         // The side region's contents glide with its edge while the sidebar's flight moves it
+         // (`panels::view::region_card`), and land at once again after.
+         if self.side_open()
+@@ -321,7 +329,7 @@ impl App {
+ 
+     /// How wide the docked sidebar is: none for top tabs, or while it's closed.
+     pub(crate) fn sidebar_shown_w(&self) -> f32 {
+-        if *self.sidebar_open && self.shows_sidebar() { crate::view::sidebar::effective_w(self) } else { 0.0 }
++        if !self.narrow() && *self.sidebar_open && self.shows_sidebar() { crate::view::sidebar::effective_w(self) } else { 0.0 }
+     }
+ 
+     /// The open draft's folder, where its session will start; off a draft, the folder last picked.
+diff --git a/apps/desktop/src/shell/view/chrome.rs b/apps/desktop/src/shell/view/chrome.rs
+index 06e727327..90d14b08a 100644
+--- a/apps/desktop/src/shell/view/chrome.rs
++++ b/apps/desktop/src/shell/view/chrome.rs
+@@ -117,13 +117,14 @@ pub(crate) fn saved_mac_titlebar() -> Titlebar {
+ /// every zoom: 44pt zoomed out (`44 / min(zoom, 1)` in the shell, as Desktop's), and 44 shell
+ /// points zoomed in.
+ /// `notch`: the browser reports a top safe area (a phone's status bar or camera housing).
+-pub(crate) fn set_chrome(insets: ChromeInsets, zoom: f32, scale: f32, layout: TabLayout, narrow: bool, bottom: bool, notch: bool) {
++pub(crate) fn set_chrome(insets: ChromeInsets, zoom: f32, scale: f32, layout: TabLayout, narrow: bool, bottom: bool, notch: bool, compact: bool) {
+     // Rune's own frame on Linux reports the titlebar's height, as Windows' does; a native frame
+     // reports none.
+     let caption_row = WINDOWS || (cfg!(target_os = "linux") && insets.height > 0.0);
+     let (row_h, row_pad) = match () {
+         // Full screen hides the caption buttons, not the row.
+         _ if caption_row => (titlebar_height(zoom) / zoom, 0.0),
++        _ if compact => (0.0, 0.0),
+         // A narrow page's top row keeps 16 under a top safe area, 8 without one (`titlebar.tsx`'s
+         // `mobileTopClearance`: `max(8px, min(16px, env(safe-area-inset-top) * 1000))`).
+         _ if layout == TabLayout::Horizontal && narrow && !bottom && notch => (TOP_ROW_H + 8.0, TOP_ROW_PAD + 8.0),
+diff --git a/apps/desktop/src/shell/view/composer/touch.rs b/apps/desktop/src/shell/view/composer/touch.rs
+index 52919d4c9..bb200bab5 100644
+--- a/apps/desktop/src/shell/view/composer/touch.rs
++++ b/apps/desktop/src/shell/view/composer/touch.rs
+@@ -12,7 +12,10 @@ pub(super) fn mounted(s: &App) -> bool {
+     // Phones and tablets in the web app only (`packages/app/src/composer/editor/editor.tsx:121-124`):
+     // native desktop never mounts the touch composer dock, even over remote desktop or on
+     // touch-capable 2-in-1s and pen displays that report coarse/no-hover pointers.
++    // The Android phone shell keeps Send and the add actions inside the composer card rather
++    // than duplicating them in a separate bar below the window.
+     if !cfg!(target_arch = "wasm32")
++        || s.narrow()
+         || !session_view::style::touch_controls()
+         || s.settings_open()
+         || s.fixture_run.stage.is_some()
+diff --git a/apps/desktop/src/shell/view/draft.rs b/apps/desktop/src/shell/view/draft.rs
+index 79eeccdba..9e287cfb6 100644
+--- a/apps/desktop/src/shell/view/draft.rs
++++ b/apps/desktop/src/shell/view/draft.rs
+@@ -110,7 +110,7 @@ pub(crate) fn draft_page(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
+     #[cfg(desktop_host)]
+     let root = root.children(crate::egg::view::under(s).into_iter().flatten());
+     let root = root
+-        .child(row().key("header").h(48.0).pl(14.0).center_y().window_drag().child(collapsed_slot(s)))
++        .child(row().key("header").h(48.0).pl(14.0).center_y().window_drag().child(collapsed_slot(s, p)))
+         .child(above)
+         .child(col().key("draft-column").w_full().px(24.0).center().child(content))
+         .child(el().key("below").grow(0.7))
+diff --git a/apps/desktop/src/shell/view/header.rs b/apps/desktop/src/shell/view/header.rs
+index 5d5f610d8..7617ae8a9 100644
+--- a/apps/desktop/src/shell/view/header.rs
++++ b/apps/desktop/src/shell/view/header.rs
+@@ -346,7 +346,7 @@ fn header_in_with_toggle(
+         .center_y()
+         .window_drag()
+         .motion(crate::panels::view::SIDE_SPRING)
+-        .child(collapsed_slot(s))
++        .child(collapsed_slot(s, p))
+         .child(crumbs)
+         .child(actions)
+         .children(scope.is_empty().then(|| el().key(ANCHOR).size(0.0, 28.0).pin(None, Some(10.0), Some(inset_end), None)));
+diff --git a/apps/desktop/src/shell/view/home.rs b/apps/desktop/src/shell/view/home.rs
+index 15ef605ee..b627de144 100644
+--- a/apps/desktop/src/shell/view/home.rs
++++ b/apps/desktop/src/shell/view/home.rs
+@@ -121,7 +121,7 @@ pub(super) fn shared_stamp(s: &App, p: &Pal) -> u64 {
+ pub(crate) fn home(s: &App, p: &Pal, [panel_w, panel_h]: [f32; 2], window: [f32; 2]) -> El {
+     let local_disabled = s.live() && crate::servers::local_server_disabled();
+     if local_disabled && crate::servers::registry::visible(s).is_empty() {
+-        return no_servers_connected_home(p);
++        return no_servers_connected_home(s, p);
+     }
+     if s.project_navigation() { return browse::landing(s, p); }
+     // One server that didn't answer shows the setup card, unless it answered HTTP 401 (`Signed out`);
+@@ -143,6 +143,9 @@ pub(crate) fn home(s: &App, p: &Pal, [panel_w, panel_h]: [f32; 2], window: [f32;
+     let grid_max = if scope { SCOPED_MAX } else { GRID_MAX };
+     let grid_w = panel.min(grid_max) - 2.0 * pad;
+     let column_w = if tier == Tier::Wide && !scope { (grid_w - PROJECTS_W - GRID_GAP).min(SESSIONS_MAX) } else { grid_w };
++    if tier == Tier::Narrow && !project_scope {
++        return mobile_home(s, p, s.home_selected(), column_w, window_h);
++    }
+     // Isolate `home-grid` (projects column, search, grouped session rows) from raw `panel_w`
+     // above `grid_max`: wide-window sidebar toggles still update `gutter_end` on the outer
+     // scroller while reusing the entire `home-grid` subtree untouched.
+@@ -156,7 +159,7 @@ pub(crate) fn home(s: &App, p: &Pal, [panel_w, panel_h]: [f32; 2], window: [f32;
+     );
+     let grid = rune::region_with("home-grid", grid_inputs, || {
+         let selected = s.home_selected();
+-        let sessions = sessions_column(s, p, selected, tier, scope, column_w, window_h);
++        let sessions = sessions_column(s, p, selected, tier, scope, column_w, window_h, false);
+         match tier {
+             _ if scope => col().key("home-grid").w_full().max_w(SCOPED_MAX).px(pad).child(sessions),
+             Tier::Wide => row().key("home-grid").w_full().max_w(GRID_MAX).px(pad).gap(GRID_GAP).child(projects::column(s, p, selected, true, panel_h)).child(sessions),
+@@ -197,13 +200,66 @@ pub(crate) fn home(s: &App, p: &Pal, [panel_w, panel_h]: [f32; 2], window: [f32;
+     }
+     // The scroller takes what the dropdown and the foot leave; the provider tip floats over its foot (#64885).
+     page = page.child(col().key("home-body").w_full().grow(1.0).shrink().min_h(0.0).child(scroller).children(tip::tip(s, p)));
+-    if tier == Tier::Medium && !project_scope {
+-        // `hidden shrink-0 px-3 py-2 md:block lg:hidden`: a row, Settings and Help at its ends.
++    if tier != Tier::Wide && !project_scope {
++        // Tablet and phone Home both keep Automations, Settings and Help reachable at the foot.
+         page = page.child(projects::utility(p, false).key("home-utility-foot").px(12.0).py(8.0));
+     }
+     page
+ }
+ 
++/// Mobile Home follows `main`'s static navigation rather than a desktop project dropdown:
++/// vertical utility rows, then projects with the selected one's sessions expanded inline.
++fn mobile_home(s: &App, p: &Pal, selected: Option<&model::Project>, width: f32, window_h: f32) -> El {
++    // A fresh pairing can have sessions before any project is marked as used.
++    // Keep the server's sessions reachable when no project row can host them.
++    let mut expanded = false;
++    let mut list = projects::mobile_list(s, p, selected, width, |project| {
++        expanded = true;
++        sessions_column(s, p, Some(project), Tier::Narrow, false, width, window_h, true)
++    });
++    if !expanded && !s.home_groups(selected).is_empty() {
++        list = list.child(sessions_column(s, p, selected, Tier::Narrow, false, width, window_h, true));
++    }
++    let viewport = col().w_full().shrink().min_h(0.0).clip_soft(0.0);
++    let scroller = session_view::scroller::scroller("home").build::<App>(p, viewport, list).grow(1.0);
++    let mut page = col().key("home-mobile-navigation").w_full().grow(1.0);
++    if s.shows_sidebar() {
++        let header = row()
++            .key("home-mobile-header")
++            .w_full()
++            .h(48.0)
++            .px(12.0)
++            .center_y()
++            .child(super::sidebar::collapsed_slot(s, p))
++            .child(spacer())
++            .child(
++                el().key("home-mobile-settings")
++                    .role("button")
++                    .label_static(t!("sidebar.settings"))
++                    .help(t!("sidebar.settings"))
++                    .size(28.0, 28.0)
++                    .radius(6.0)
++                    .focus_inset(p)
++                    .center()
++                    .hover(p.hover)
++                    .press(p.pressed)
++                    .hover_motion(INSTANT, INSTANT)
++                    .on_press(|s: &mut App, tx: &mut Tx| {
++                        if !s.settings_open() {
++                            s.toggle_settings(tx);
++                        }
++                    })
++                    .child(icon(&ic::SETTINGS_GEAR, 16.0).color(p.icon_muted)),
++            );
++        page = page.child(header).child(scroller);
++    } else {
++        page = page
++            .child(scroller)
++            .child(projects::utility(p, false).key("home-utility-foot").px(12.0).py(8.0));
++    }
++    page
++}
++
+ /// How far in from the page's end the sessions column's gutter ends: the grid is centred at most
+ /// `grid_max` wide, the column ends `pad` in from it, and its 12 pt track lies past the column
+ /// (`-mr-3`).
+@@ -212,7 +268,7 @@ fn gutter_end(panel: f32, grid_max: f32, pad: f32) -> f32 {
+ }
+ 
+ /// `HomeSessionsView`: the sticky search header, then the sessions grouped by day.
+-fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Tier, scoped: bool, width: f32, window_h: f32) -> El {
++fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Tier, scoped: bool, width: f32, window_h: f32, inline: bool) -> El {
+     let show_project = selected.is_none();
+     let can_create = selected.is_some() || !s.used_projects().is_empty();
+     let open = s.kernel.slots.get(&crate::restore::RESTORE).inbox.home_automations;
+@@ -226,7 +282,9 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
+     let home_main = crate::plugin_host::home_main_slots(s, p);
+     let show_new_btn = !groups.is_empty() && can_create;
+     header = header.child(search::field(s, p, selected, width, window_h, tier == Tier::Narrow, scoped));
+-    if show_new_btn && home_main.is_empty() {
++    if inline {
++        header = el();
++    } else if show_new_btn && home_main.is_empty() {
+         // `absolute right-0 top-[108px] z-20`: on the first group's line, staying while the list
+         // scrolls, under the search's results (`z-30`), and after the search in Tab order, as in
+         // Desktop's DOM. `right-0` is physical, so it stays on the right right to left as well.
+@@ -240,7 +298,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
+     // While the pointer is on the list its order holds, so no row moves under it (`list.rs`).
+     // Every row is a Tab stop of its own, as Desktop's row buttons are; arrows don't move between them.
+     let mut list = col().key("groups").role("list").w_full().on_hover_change(|s: &mut App, inside, tx: &mut Tx| s.hold_home_order(inside, tx));
+-    if count > 0 { list = list.pt(tier.pick(4.0, 12.0)).pb(64.0); }
++    if count > 0 { list = list.pt(tier.pick(4.0, 12.0)).pb(if inline { 8.0 } else { 64.0 }); }
+     // Headers and rows are siblings, as Desktop's are, so a stuck header stays until the next
+     // one, drawn over it, takes its place; its title fades out as that one comes up
+     // (`packages/app/src/home/scroll.ts`: `fadeEnd = stickyTop + 16` over 16, opencode#64665).
+@@ -252,15 +310,18 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
+         let title = group.title;
+         // `sticky h-7 ps-1.5 md:ps-3`, the label `text-muted [font-weight:440]`.
+         let mut head = row().key(format!("h-{title}")).w_full().h(28.0).pl(tier.pick(6.0, 12.0)).center_y()
+-            .fill(p.bg_base).sticky_top(tier.header_top()).stuck_fade(16.0, 16.0).child(text(title).font(HOME).color(p.muted));
+-        if n == 0 {
+-            // Only the first header carries `.home-session-group-header::before` and `::after`
+-            // (`packages/app/src/home/sessions/view.tsx` `elevated={index === 0}`,
+-            // `index.css:208-245`): a 12 pt cover above and 16 pt eased gradient below. It stays
+-            // stuck behind later headers while rising headers keep clear of the fading title.
+-            head = head
+-                .child(el().key("cover").absolute(0.0, -12.0).w_full().h(12.0).fill(p.bg_base))
+-                .child(el().key("shade").absolute(0.0, 28.0).w_full().h(16.0).linear_gradient(std::f32::consts::PI, session_view::style::eased_fade(p.bg_base)));
++            .fill(p.bg_base).child(text(title).font(HOME).color(p.muted));
++        if !inline {
++            head = head.sticky_top(tier.header_top()).stuck_fade(16.0, 16.0);
++            if n == 0 {
++                // Only the first header carries `.home-session-group-header::before` and `::after`
++                // (`packages/app/src/home/sessions/view.tsx` `elevated={index === 0}`,
++                // `index.css:208-245`): a 12 pt cover above and 16 pt eased gradient below. It stays
++                // stuck behind later headers while rising headers keep clear of the fading title.
++                head = head
++                    .child(el().key("cover").absolute(0.0, -12.0).w_full().h(12.0).fill(p.bg_base))
++                    .child(el().key("shade").absolute(0.0, 28.0).w_full().h(16.0).linear_gradient(std::f32::consts::PI, session_view::style::eased_fade(p.bg_base)));
++            }
+         }
+         // `gap-px pt-2 md:pt-4`, `mb-6` but the last. Rows are the list's own children, so one
+         // that changes day glides to its new group rather than leaving one and entering another.
+@@ -273,7 +334,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
+             list = list.child(fold::view(p, title, f, open, folded, tier).mb(1.0));
+         }
+         if n + 1 < count {
+-            list = list.child(el().key(format!("end-{title}")).w_full().h(23.0));
++            list = list.child(el().key(format!("end-{title}")).w_full().h(if inline { 12.0 } else { 23.0 }));
+         }
+     }
+     let filtering = s.settings.home_search() && !s.search.text.trim().is_empty();
+@@ -338,7 +399,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
+     } else {
+         list
+     };
+-    let column = col().key("home-column").grow(1.0).shrink().min_w(0.0);
++    let column = if inline { col().key("home-column").w_full() } else { col().key("home-column").grow(1.0).shrink().min_w(0.0) };
+     let column = if tier == Tier::Wide { column.max_w(SESSIONS_MAX) } else { column };
+     column
+         .child(header)
+@@ -732,10 +793,23 @@ fn no_server_home(s: &App, p: &Pal) -> El {
+         .child(row().w_full().gap(8.0).center_y().child(retry).children(add_server).children(disable_local).children(sign_out));
+ 
+     // `connect-server`: a plain `overflow: auto` box's bar (`servers/connect/screen.css:5-7`).
+-    session_view::scroller::scroller("home").build::<App>(p, col().grow(1.0).w_full().clip_soft(0.0), col().key("home-content").w_full().center().px(24.0).pt(96.0).child(card))
++    let scroller = session_view::scroller::scroller("home").build::<App>(
++        p,
++        col().grow(1.0).w_full().clip_soft(0.0),
++        col().key("home-content").w_full().center().px(24.0).pt(if s.narrow() { 48.0 } else { 96.0 }).child(card),
++    );
++    if s.narrow() && s.shows_sidebar() {
++        return col()
++            .key("home-offline")
++            .w_full()
++            .grow(1.0)
++            .child(row().key("home-mobile-header").w_full().h(48.0).px(12.0).center_y().child(super::sidebar::collapsed_slot(s, p)))
++            .child(scroller.grow(1.0));
++    }
++    scroller
+ }
+ 
+-fn no_servers_connected_home(p: &Pal) -> El {
++fn no_servers_connected_home(s: &App, p: &Pal) -> El {
+     let forced = crate::servers::local_server_forced_disabled();
+     let kit = &crate::palette::kit(p);
+     let add = crate::widgets::button(t!("dialog.server.add.button"), ButtonVariant::Contrast)
+@@ -769,7 +843,20 @@ fn no_servers_connected_home(p: &Pal) -> El {
+                 .child(text(desc).font(PROMPT).color(p.muted).wrap()),
+         )
+         .child(row().w_full().gap(8.0).center_y().child(add).child(enable));
+-    session_view::scroller::scroller("home").build::<App>(p, col().grow(1.0).w_full().clip_soft(0.0), col().key("home-content").w_full().center().px(24.0).pt(96.0).child(card))
++    let scroller = session_view::scroller::scroller("home").build::<App>(
++        p,
++        col().grow(1.0).w_full().clip_soft(0.0),
++        col().key("home-content").w_full().center().px(24.0).pt(if s.narrow() { 48.0 } else { 96.0 }).child(card),
++    );
++    if s.narrow() && s.shows_sidebar() {
++        return col()
++            .key("home-offline")
++            .w_full()
++            .grow(1.0)
++            .child(row().key("home-mobile-header").w_full().h(48.0).px(12.0).center_y().child(super::sidebar::collapsed_slot(s, p)))
++            .child(scroller.grow(1.0));
++    }
++    scroller
+ }
+ 
+ #[cfg(desktop_host)]
+diff --git a/apps/desktop/src/shell/view/home/projects.rs b/apps/desktop/src/shell/view/home/projects.rs
+index 68eae063a..58c73c47a 100644
+--- a/apps/desktop/src/shell/view/home/projects.rs
++++ b/apps/desktop/src/shell/view/home/projects.rs
+@@ -68,6 +68,27 @@ pub(super) fn column(s: &App, p: &Pal, selected: Option<&model::Project>, wide:
+     c.mt(56.0).pt(52.0).sticky_top(56.0).child(utility(p, true).mt(16.0).mb(32.0))
+ }
+ 
++/// Static mobile project navigation. The selected project keeps its sessions directly below it,
++/// as `main`'s `sessionExpansion` does; no desktop dropdown or second project page is involved.
++pub(super) fn mobile_list(s: &App, p: &Pal, selected: Option<&model::Project>, width: f32, mut expand: impl FnMut(&model::Project) -> El) -> El {
++    let used = s.used_projects();
++    let top_pad = if s.shows_sidebar() { 4.0 } else { 10.0 };
++    if used.is_empty() {
++        let add = nav_row(p, "home-mobile-add-project", &ic::FOLDER_ADD_LEFT, t!("home.project.add")).w_full();
++        return col().key("home-mobile-projects").w_full().px(12.0).pt(top_pad).child(add.on_press(|s: &mut App, tx: &mut Tx| add_project(s, tx)));
++    }
++    let server = crate::servers::runtime::active(s);
++    let mut rows = col().key("home-mobile-projects").w_full().px(12.0).pt(top_pad).gap(4.0);
++    for proj in used {
++        let active = selected.is_some_and(|sel| sel.id == proj.id && sel.directory == proj.directory);
++        rows = rows.child(project_row(s, p, server, proj, active, width));
++        if active {
++            rows = rows.child(expand(proj));
++        }
++    }
++    rows.child(nav_row(p, "home-mobile-add-project", &ic::FOLDER_ADD_LEFT, t!("home.project.add")).w_full().on_press(|s: &mut App, tx: &mut Tx| add_project(s, tx)))
++}
++
+ /// `HomeUtilityNav`: Automations, Settings and Help. Under the projects (`lg:flex-col lg:pr-3`, full-width
+ /// rows `gap-1`), or along Home's foot, one at each end.
+ pub(super) fn utility(p: &Pal, stacked: bool) -> El {
+@@ -131,6 +152,13 @@ pub(super) fn project_row(s: &App, p: &Pal, server: &ServerKey, proj: &model::Pr
+     let (menu_id, ctx_id, menu_dir, ctx_dir, new_dir, dir) = (proj.id.clone(), proj.id.clone(), proj.directory.clone(), proj.directory.clone(), proj.directory.clone(), proj.directory.clone());
+     let (menu_server, ctx_server, new_server, server) = (server.clone(), server.clone(), server.clone(), server.clone());
+     let surface = if active { p.layer3 } else { p.layer1 };
++    let action_surface = if active || menu_open {
++        p.layer3
++    } else if session_view::style::hover_none() {
++        p.bg_base
++    } else {
++        p.layer1
++    };
+     // `pl-2`, two 20 pt buttons `gap-1`: the fade runs over the first 8.
+     let actions_w = 8.0 + 20.0 + 4.0 + 20.0;
+     let actions = row()
+@@ -141,7 +169,7 @@ pub(super) fn project_row(s: &App, p: &Pal, server: &ServerKey, proj: &model::Pr
+         .pl(8.0)
+         .gap(4.0)
+         .center_y()
+-        .linear_gradient(std::f32::consts::FRAC_PI_2, [(0.0, surface.alpha(0.0)), (8.0 / actions_w, surface), (1.0, surface)])
++        .linear_gradient(std::f32::consts::FRAC_PI_2, [(0.0, action_surface.alpha(0.0)), (8.0 / actions_w, action_surface), (1.0, action_surface)])
+         .child(
+             icon_button(p, &menu, t!("common.moreOptions"), &ic::OUTLINE_DOTS, menu_open)
+                 .menu_button(menu.clone(), move |s: &mut App, tx: &mut Tx| open_menu(s, &menu_server, &menu_id, &menu_dir, tx)),
+diff --git a/apps/desktop/src/shell/view/inbox.rs b/apps/desktop/src/shell/view/inbox.rs
+index 99d8aecdc..2e6e643fe 100644
+--- a/apps/desktop/src/shell/view/inbox.rs
++++ b/apps/desktop/src/shell/view/inbox.rs
+@@ -193,11 +193,16 @@ fn items(order: &Order, ui: InboxUi, drafts: usize) -> Vec<Line> {
+ /// above the ones in view, so that row coming in at the top of a list at its top would push
+ /// itself out of sight, where Desktop's list (a page at `scrollTop` 0) shows it. With every
+ /// row's key new, there's no place to hold and the list stays where it is.
+-fn epoch(items: &[Line], order: &Order) -> String {
+-    items.iter().find_map(|l| match l {
+-        Line::Card { g: Group::Current, at, .. } => Some(order.rows[*at].id.clone()),
+-        _ => None,
+-    }).unwrap_or_default()
++fn epoch(items: &[Line], order: &Order, drafts: &[String]) -> String {
++    let current = items
++        .iter()
++        .find_map(|l| match l {
++            Line::Card { g: Group::Current, at, .. } => Some(order.rows[*at].id.as_str()),
++            _ => None,
++        })
++        .unwrap_or("");
++    let top_draft = drafts.first().map_or("", String::as_str);
++    format!("{current}:{top_draft}:{}", drafts.len())
+ }
+ 
+ struct InboxSnapshot {
+@@ -224,7 +229,7 @@ impl InboxSnapshot {
+         let ui = s.kernel.slots.untracked(&crate::restore::RESTORE).inbox;
+         let drafts: Rc<[String]> = Rc::from(draft_ids(s));
+         let items: Rc<[Line]> = Rc::from(items(&order, ui, drafts.len()));
+-        let epoch = epoch(&items, &order);
++        let epoch = epoch(&items, &order, &drafts);
+         Self { order, ui, drafts, items, epoch }
+     }
+ }
+@@ -476,7 +481,7 @@ fn inbox_card_base(s: &App, p: &Pal, key: String, title: String, project: Option
+ 
+ fn on_card_focus_change(s: &mut App, focused: bool, key: &str, group: Group, in_shelf: bool, card_epoch: &str, tx: &mut Tx) {
+     use crate::session::inbox::focus::{self, FocusEffect, FocusEvent};
+-    if s.tab_layout() != crate::layout_state::TabLayout::Inbox { tx.live_only(); return; }
++    if s.shell_layout() != crate::layout_state::TabLayout::Inbox { tx.live_only(); return; }
+     if focused {
+         let order = focus::visible_card_keys(s);
+         let _ = focus::step(&mut s.inbox_focus, FocusEvent::Focused { key: key.to_owned(), group, in_shelf, epoch: card_epoch.to_owned(), order, ring: tx.focus_visible() });
+diff --git a/apps/desktop/src/shell/view/inbox/drafts.rs b/apps/desktop/src/shell/view/inbox/drafts.rs
+index bc894aaa5..55feb2280 100644
+--- a/apps/desktop/src/shell/view/inbox/drafts.rs
++++ b/apps/desktop/src/shell/view/inbox/drafts.rs
+@@ -108,7 +108,10 @@ pub(super) fn draft_card(s: &App, p: &Pal, tab: &crate::tabs::Tab) -> El {
+     let sub = row().key("sub").w_full().h(16.0).pl(24.0).center_y().child(sub_label(p, subtitle));
+     inbox_card_base(s, p, format!("ib-{}", tab.id), title, project, &name, selected, selected, None, sub)
+         .preserve_focus_on_press(true)
+-        .on_press(move |s: &mut App, tx: &mut Tx| s.select_tab(&open, tx))
++        .on_press(move |s: &mut App, tx: &mut Tx| {
++            s.select_tab(&open, tx);
++            s.close_mobile_sidebar(tx);
++        })
+         .on_secondary_press(move |s: &mut App, press: rune::PointerPress, tx: &mut Tx| {
+             let uid = menu.clone();
+             tx.instant();
+diff --git a/apps/desktop/src/shell/view/mobile_edges.rs b/apps/desktop/src/shell/view/mobile_edges.rs
+new file mode 100644
+index 000000000..a46d2468a
+--- /dev/null
++++ b/apps/desktop/src/shell/view/mobile_edges.rs
+@@ -0,0 +1,95 @@
++//! The narrow shell's horizontal edge gestures: a thin touch zone at each screen edge. The
++//! recognizer and what each swipe opens live in `opencode-feature-narrow`; these elements only
++//! turn Rune drag phases into its events.
++
++use rune::{Color, Drag, El, Phase, SwipeEdge, Tx, el};
++
++use crate::App;
++use crate::palette::Pal;
++use crate::narrow::{Edge, EdgeSwipeEvent};
++
++/// The touch strip's width. It stays narrow enough not to steal ordinary taps, while matching
++/// the reach Android users expect from an edge drawer gesture.
++const EDGE_W: f32 = 32.0;
++
++pub(crate) fn overlay_blocking(s: &App) -> bool {
++    use crate::pickers::PickerHost as _;
++    crate::popup::modal_open_below_popup(s)
++        || s.popup.is_open()
++        || s.plugins.overlay.is_open()
++        || s.pickers().open().is_some()
++        || s.layout.narrow.tabs.is_open()
++        || s.layout.narrow.more.is_open()
++}
++
++pub(crate) fn zones(s: &App, p: &Pal) -> Vec<El> {
++    if !s.narrow() {
++        return Vec::new();
++    }
++    let mut out = Vec::new();
++    let blocked = s.settings_open() || overlay_blocking(s);
++    if !blocked {
++        if s.shows_sidebar() {
++            out.push(zone(Edge::Left));
++        }
++        out.push(zone(Edge::Right));
++    }
++    if s.mobile_sidebar_open() {
++        // This layer is outside the safe-area padding applied to the drawer.
++        let safe = session_view::style::safe_area();
++        let start = if opencode_i18n::direction() == opencode_i18n::Direction::Rtl { safe[1] } else { safe[3] };
++        let end = start + super::sidebar::surface_width(s);
++        // The drawer leaves the session visible. Pressing that visible remainder dismisses it,
++        // as Android's modal navigation drawer scrim does.
++        out.push(
++            el()
++                .key("mobile-sidebar-scrim")
++                .pin(Some(end), Some(0.0), Some(0.0), Some(0.0))
++                .fill(p.scrim)
++                .raise()
++                .on_press(|s: &mut App, tx: &mut Tx| s.close_mobile_sidebar(tx)),
++        );
++    }
++    out
++}
++
++/// A drawer swipe competes with taps only after passing touch slop. An overlay
++/// with an immediate drag handler would also swallow the close and tab buttons.
++pub(super) fn dismiss_gesture(s: &App, drawer: El) -> El {
++    let rtl = opencode_i18n::direction() == opencode_i18n::Direction::Rtl;
++    let edge = if rtl { SwipeEdge::Left } else { SwipeEdge::Right };
++    drawer.on_edge_drag(edge, s.layout.narrow.width(), move |s: &mut App, d: &mut Drag, tx: &mut Tx| {
++        if d.phase == Phase::Move && (if rtl { d.dx } else { -d.dx }) >= 20.0 {
++            s.close_mobile_sidebar(tx);
++        }
++    })
++}
++
++fn event(edge: Edge, d: &Drag) -> EdgeSwipeEvent {
++    match d.phase {
++        Phase::Down => EdgeSwipeEvent::Down { edge },
++        Phase::Move => EdgeSwipeEvent::Move { dx: d.dx, dy: d.dy },
++        Phase::Up => EdgeSwipeEvent::Up { cancelled: d.cancelled() },
++    }
++}
++
++/// The zones overhang the viewport by a point on their outer side. Rune's hit test is
++/// inclusive of a node's bounds, but the physical edge column can round just outside a
++/// `w_full` root on fractional device scales; the overhang keeps that column inside.
++fn zone(edge: Edge) -> El {
++    const OVERHANG: f32 = 2.0;
++    let width = EDGE_W + OVERHANG;
++    let pinned = match edge {
++        Edge::Left => el().pin(Some(-OVERHANG), Some(0.0), None, Some(0.0)),
++        Edge::Right => el().pin(None, Some(0.0), Some(-OVERHANG), Some(0.0)),
++    };
++    pinned
++        .key(match edge { Edge::Left => "mobile-left-edge", Edge::Right => "mobile-right-edge" })
++        .w(width)
++        .h_full()
++        .fill(Color::TRANSPARENT)
++        .raise()
++        .on_edge_drag(match edge { Edge::Left => SwipeEdge::Left, Edge::Right => SwipeEdge::Right }, EDGE_W, move |s: &mut App, d: &mut Drag, tx: &mut Tx| {
++            crate::narrow::edge_swipe(s, event(edge, d), tx);
++        })
++}
+diff --git a/apps/desktop/src/shell/view/mod.rs b/apps/desktop/src/shell/view/mod.rs
+index 177670ea1..2a93731bc 100644
+--- a/apps/desktop/src/shell/view/mod.rs
++++ b/apps/desktop/src/shell/view/mod.rs
+@@ -27,6 +27,7 @@ pub(crate) mod location;
+ pub(crate) mod location_card;
+ pub(crate) mod move_recovery;
+ pub(crate) mod inbox;
++pub(crate) mod mobile_edges;
+ mod narrow;
+ mod narrow_story;
+ mod palette_sync;
+@@ -173,8 +174,8 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
+             .and_then(|id| s.timeline_fx.ends.recall.place(id).map(|(key, y)| (id.to_owned(), key, y)));
+         *s.layout.narrow.reading.borrow_mut() = reading;
+     }
+-    // A narrow window keeps top tabs' titlebar row in every layout, its tabs in a drawer.
+-    let layout = if narrow { crate::layout_state::TabLayout::Horizontal } else { s.tab_layout() };
++    // Preserve the user's layout. Side tabs and Inbox use an overlay on phones.
++    let layout = s.shell_layout();
+     // A phone's notch, status bar and home indicator (a browser's safe area; zero natively),
+     // plus any overlay soft keyboard inset (both raw logical points before `zoom`). Drop bottom
+     // safe area while the keyboard resizes the layout viewport (paired with `packages/app/src/runtime/platform/keyboard.ts:17-24`'s visual/layout viewport height check).
+@@ -186,7 +187,10 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
+     session_view::style::set_safe_area(safe);
+     opencode_ui::style::set_keyboard_inset(cx.keyboard_inset() / zoom);
+     opencode_ui::style::set_keyboard_resizes_viewport(kb_resizes);
+-    set_chrome(cx.chrome_insets(), zoom, cx.env().scale, layout, narrow, s.settings.mobile_titlebar == crate::settings::TitlebarPosition::Bottom, safe[0] > 0.0);
++    let landscape = narrow && touch && s.layout.narrow.width() > s.layout.narrow.height();
++    let compact = crate::narrow::compact_ime(s);
++    set_chrome(cx.chrome_insets(), zoom, cx.env().scale, layout, narrow,
++        s.settings.mobile_titlebar == crate::settings::TitlebarPosition::Bottom, safe[0] > 0.0 && !landscape, compact);
+     session_view::style::set_narrow(narrow);
+     // Timeline width sets the session column for everything this frame builds.
+     session_view::style::set_content_w(session_view::TimelineHost::content_width(s));
+@@ -355,6 +359,8 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
+         // Hovers land and leave at once, like Desktop.
+         .hover_motion_within(INSTANT, INSTANT)
+         .child(crate::glitch::wrap(s, el().key("zoomed").w_full().h_full().child(inner)))
++        // Edge gestures and the drawer scrim live above the zoomed shell but below dev knobs.
++        .children(mobile_edges::zones(s, p))
+         // Stays outside `OverlayDispatcher` and `glitch::wrap(zoomed(inner))`: the developer knobs
+         // panel must draw above the paused glitch scrubber and outside the zoomed shell subtree.
+         .child(crate::knobs::layer(s, p.dark))
+@@ -418,7 +424,7 @@ fn shell(s: &App, cx: &mut Cx<App>, zoom: f32) -> El {
+     let side_tabs = s.shows_sidebar();
+     // A narrow window's panel runs edge to edge, 1 pt clear for its outline (`--shell-inline-inset`).
+     let inset = if s.narrow() { 1.0 } else { 8.0 };
+-    let open = *s.sidebar_open && side_tabs;
++    let open = *s.sidebar_open && side_tabs && !s.narrow();
+     // The side region's width comes from the row's while it's open or sliding shut (it keeps the
+     // last as the far end of a close's travel); shut, nothing reads it, so a resize runs no view.
+     // Opening reads it fresh, in the frame it opens.
+@@ -543,8 +549,11 @@ fn shell(s: &App, cx: &mut Cx<App>, zoom: f32) -> El {
+         .key("panel")
+         .role("main")
+         .on_background_press(|s: &mut App| {
++            let narrow_panel = s.narrow() && s.narrow_view() != crate::narrow::machine::CONVERSATION;
+             let side = s.kernel.slots.get_mut(&crate::panels::SIDE);
+-            side.focus.blur();
++            if !narrow_panel {
++                side.focus.blur();
++            }
+             side.menu.close();
+         })
+         // Files dropped anywhere on the page attach, as in Desktop; a timeline image
+@@ -622,8 +631,10 @@ fn shell(s: &App, cx: &mut Cx<App>, zoom: f32) -> El {
+         root = root.child(handle);
+     }
+     // Without a titlebar row, the toggle rides the sidebar header's line (`sidebar-toggle.tsx`).
+-    if side_tabs && chrome().sidebar_header() {
+-        root = root.child(sidebar_toggle(s, p, *s.sidebar_open, w));
++    // Phones get a visible drawer button as well as the edge swipe, so opening the sidebar
++    // never depends on winning Android's system back gesture at the physical screen edge.
++    if side_tabs && chrome().sidebar_header() && !s.narrow() {
++        root = root.child(sidebar_toggle(s, p, open || s.mobile_sidebar_open(), w));
+     }
+     let foot_clear = sb.foot_clear;
+     // Full-width row hosting `window-main` + optional `window.right` below the pinned titlebar band.
+diff --git a/apps/desktop/src/shell/view/session.rs b/apps/desktop/src/shell/view/session.rs
+index a93fc176d..a6c4721b1 100644
+--- a/apps/desktop/src/shell/view/session.rs
++++ b/apps/desktop/src/shell/view/session.rs
+@@ -51,7 +51,16 @@ pub(in crate::shell::view) fn stack_region_key<'a>(
+ pub(crate) fn session_page(s: &App, p: &Pal, id: &str) -> El {
+     // A session its server can't give: what Desktop's route shows instead (`session_state`).
+     if let Some(panel) = crate::session_state::panel(s, p, id) {
+-        return col().key("session").grow(1.0).w_full().child(panel);
++        let header = (s.narrow() && s.shows_sidebar()).then(|| {
++            row()
++                .key("session-unavailable-header")
++                .w_full()
++                .h(48.0)
++                .px(12.0)
++                .center_y()
++                .child(sidebar::collapsed_slot(s, p))
++        });
++        return col().key("session").grow(1.0).w_full().children(header).child(panel.grow(1.0));
+     }
+     // A narrow window hides the header under its view switcher (`screen.tsx`'s `hideHeader`).
+     if s.narrow() {
+diff --git a/apps/desktop/src/shell/view/sidebar.rs b/apps/desktop/src/shell/view/sidebar.rs
+index f6a7c74ee..8ab70d3a5 100644
+--- a/apps/desktop/src/shell/view/sidebar.rs
++++ b/apps/desktop/src/shell/view/sidebar.rs
+@@ -28,7 +28,8 @@ pub(crate) mod state;
+ use peek_chrome::CORRIDOR;
+ pub use peek_chrome::{PEEK_DELAY, PEEK_IN, PEEK_OUT, PEEK_SHADOW, PEEK_SHADOW_BLUR};
+ pub(crate) use peek_chrome::{collapsed_slot, peek};
+-pub(super) use peek_chrome::{sidebar_toggle, toggle_button};
++pub(super) use peek_chrome::sidebar_toggle;
++pub(crate) use peek_chrome::toggle_button;
+ 
+ // ---------------------------------------------------------------------------------------------
+ // Sidebar: Desktop's vertical tabs (`shell.tsx`, `titlebar.tsx`, `tab-strip.tsx`). Top tabs have
+@@ -107,6 +108,17 @@ pub(super) fn action_row(p: &Pal, key: &str, glyph: &'static Icon, label: &str,
+ /// The hover peek is the same contents, slid out over the panel while the aside stays shut
+ /// (`sidebar-peek.css`): one layer that mounts nothing, so no row flies on its own, and docking
+ /// from a peek only widens the aside under it.
++pub(crate) fn overlay_width(s: &App) -> f32 {
++    let w = *s.sidebar_w;
++    if !s.narrow() {
++        return w;
++    }
++    let narrow_w = s.layout.narrow.width();
++    if narrow_w <= 0.0 {
++        return w;
++    }
++    (narrow_w * 0.88).clamp(180.0, 344.0)
++}
+ pub(crate) fn sidebar(s: &App, p: &Pal) -> El {
+     let switching = s.switching_layout();
+     // The aside reaches into the gap before the panel, taking it back with its end margin so the
+@@ -117,7 +129,7 @@ pub(crate) fn sidebar(s: &App, p: &Pal) -> El {
+         return aside.w(GAP_ROOM).clip_soft(0.0);
+     }
+     let dragging = matches!(*s.gestures.sidebar_drag, Resize::Dragging(_));
+-    let (w, open, peek) = (effective_w(s), *s.sidebar_open, s.peek_state());
++    let (w, open, peek) = (effective_w(s), !s.narrow() && *s.sidebar_open, s.peek_state());
+     let peek_shown = peek.shown();
+     let reduced = *s.appearance_state.reduced_motion;
+     // Past the window's start: closed, or a peek sliding away. Under Reduce Motion a peek fades
+@@ -204,6 +216,9 @@ pub(crate) fn sidebar(s: &App, p: &Pal) -> El {
+         inner = inner.live_width(&lv.inner_w);
+         aside = aside.live_width(&lv.aside_w);
+     }
++    if s.mobile_sidebar_open() {
++        inner = super::mobile_edges::dismiss_gesture(s, inner);
++    }
+     if peek_shown {
+         // Over the panel, which comes after it; the aside's clip would hide it.
+         aside.child(inner.raise())
+@@ -251,6 +266,7 @@ pub(crate) static SIDEBAR_LIVE: opencode_kernel::Slot<SidebarLive> = opencode_ke
+ 
+ /// Effective sidebar width: active interior-mutable drag width while dragging, else `*s.sidebar_w`.
+ pub(crate) fn effective_w(s: &App) -> f32 {
++    if s.narrow() { return overlay_width(s); }
+     let base = *s.sidebar_w;
+     if matches!(rune::Tracked::untracked(&s.gestures.sidebar_drag), Resize::Dragging(_))
+         && let Some(w) = s.kernel.slots.untracked(&SIDEBAR_LIVE).drag.get().current_value()
+@@ -297,6 +313,7 @@ pub(super) fn region_inputs(s: &App, p: &Pal) -> impl std::hash::Hash {
+     (
+         (p.theme, p.generation, p.dark),
+         chrome(),
++        s.narrow(),
+         opencode_i18n::locale().id(),
+         crate::plugin_host::sidebar_surfaces_version(s, chrome().layout != crate::layout_state::TabLayout::Horizontal),
+         crate::plugin_host::ui::tooltip::slot_version_any(s, &["slot:sidebar.header:", "slot:sidebar.section:", "titlebar:"]),
+@@ -337,81 +354,98 @@ fn contents_region(s: &App, p: &Pal, top: f32, peek_shown: bool) -> El {
+ /// share it, Home, Search sessions and New session, then the tabs (or the inbox).
+ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash::Hash) -> El {
+     let chrome = chrome();
+-    let show_actions = s.nav_surface() != crate::tabs::actions::NavSurface::NewNavSessions;
+-    let actions_el = show_actions.then(|| {
++    let mobile_header = s.narrow();
++    let has_actions = s.nav_surface() != crate::tabs::actions::NavSurface::NewNavSessions;
++    let header_slots = crate::plugin_host::sidebar_header_slots(s, p);
++    let has_native_header = chrome.sidebar_header() && !mobile_header;
++    let compact_header = has_native_header && chrome.lights_end == 0.0 && has_actions;
++    let header_in_row = (has_native_header || mobile_header) && !header_slots.is_empty();
++    let header_standalone = !has_native_header && !mobile_header && !header_slots.is_empty();
++    let mut header_slots_iter = Some(header_slots);
++    let mut action_rows = if has_actions {
+         let settings_open = s.settings_open();
+         let route = rune::Tracked::untracked(&s.route);
+         let home = *route == Route::Home && !settings_open;
+         let automations_open = *route == Route::Automations && !settings_open;
+         let nav_proto = s.settings.navigation_prototype();
+         let proj_nav = s.project_navigation();
+-        let actions_inputs = (
+-            (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp()),
+-            opencode_i18n::locale().id(),
+-            session_view::scroller::device_scale().to_bits(),
+-            crate::keymap::overrides::version(),
+-            (home, automations_open, settings_open, nav_proto, proj_nav),
+-        );
+-        rune::region_with("sidebar-actions", actions_inputs, || {
+-            col()
+-                .key("sidebar-actions")
+-                .w_full()
+-                .gap(3.0)
+-                .children(actions(p, home, automations_open, settings_open, nav_proto, proj_nav))
+-        })
+-    });
+-    let header_slots = crate::plugin_host::sidebar_header_slots(s, p);
+-    let has_native_header = chrome.sidebar_header();
+-    let header_standalone = !has_native_header && !header_slots.is_empty();
+-    let mut header_slots_iter = Some(header_slots);
+-    let show_actions = s.nav_surface() != crate::tabs::actions::NavSurface::NewNavSessions;
+-    let merge_primary_into_header = cfg!(target_os = "android")
+-        && has_native_header
+-        && chrome.lights_end == 0.0
+-        && show_actions;
+-    let (header_primary, actions_el) = if show_actions {
+-        let settings_open = s.settings_open();
+-        let home = s.route == Route::Home && !settings_open;
+-        let automations_open = *s.route == Route::Automations && !settings_open;
+-        let nav_proto = s.settings.navigation_prototype();
+-        let proj_nav = s.project_navigation();
+-        let primary = if merge_primary_into_header {
++        if mobile_header || compact_header {
+             let mut rows = actions(p, home, automations_open, settings_open, nav_proto, proj_nav);
+-            (!rows.is_empty()).then(|| rows.remove(0))
+-        } else {
+-            None
+-        };
+-        let has_primary = primary.is_some();
+-        let actions_inputs = (
+-            (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp()),
+-            opencode_i18n::locale().id(),
+-            session_view::scroller::device_scale().to_bits(),
+-            crate::keymap::overrides::version(),
+-            (home, automations_open, settings_open, nav_proto, proj_nav, has_primary),
+-        );
+-        let region = rune::region_with("sidebar-actions", actions_inputs, || {
+-            let mut rows = actions(p, home, automations_open, settings_open, nav_proto, proj_nav);
+-            if has_primary && !rows.is_empty() {
+-                rows.remove(0);
++            if !rows.is_empty() {
++                let first = rows.remove(0);
++                let top_row = row()
++                    .key("sidebar-compact-top")
++                    .h(28.0)
++                    .w_full()
++                    .gap(6.0)
++                    .center_y()
++                    .child(el().grow(1.0).shrink().min_w(0.0).child(first))
++                    .children(header_in_row.then(|| {
++                        row()
++                            .key("plugin-sidebar-header")
++                            .gap(4.0)
++                            .center_y()
++                            .children(header_slots_iter.take().unwrap_or_default())
++                    }))
++                    .child(crate::app_menu::compact_button(s, p))
++                    .child(if mobile_header {
++                        toggle_button(s, p, s.mobile_sidebar_open(), false)
++                    } else {
++                        el().key("toggle-slot").size(28.0, 28.0)
++                    });
++                rows.insert(0, top_row);
+             }
+-            col().key("sidebar-actions").w_full().gap(3.0).children(rows)
+-        });
+-        (primary, Some(region))
++            Some(col().key("sidebar-actions").w_full().gap(3.0).children(rows))
++        } else {
++            let actions_inputs = (
++                (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp()),
++                opencode_i18n::locale().id(),
++                session_view::scroller::device_scale().to_bits(),
++                crate::keymap::overrides::version(),
++                (home, automations_open, settings_open, nav_proto, proj_nav),
++            );
++            Some(rune::region_with("sidebar-actions", actions_inputs, || {
++                col()
++                    .key("sidebar-actions")
++                    .w_full()
++                    .gap(3.0)
++                    .children(actions(p, home, automations_open, settings_open, nav_proto, proj_nav))
++            }))
++        }
+     } else {
+-        (None, None)
++        None
+     };
+     col()
+         .key("sidebar-contents")
+         .w_full()
+         .grow(1.0)
+         .min_h(0.0)
+-        .pt(top)
++        .pt(if mobile_header || compact_header { 10.0 } else { top })
+         .pl(INSET_START)
+         .pr(if peek_shown { INSET_END + GAP_ROOM } else { INSET_END })
+         .pb(10.0)
++        .children((mobile_header && !has_actions).then(|| {
++            row()
++                .key("sidebar-mobile-header")
++                .w_full()
++                .h(28.0)
++                .mb(4.0)
++                .gap(4.0)
++                .center_y()
++                .child(spacer())
++                .children(header_in_row.then(|| {
++                    row()
++                        .key("plugin-sidebar-header")
++                        .gap(4.0)
++                        .center_y()
++                        .children(header_slots_iter.take().unwrap_or_default())
++                }))
++                .child(crate::app_menu::compact_button(s, p))
++                .child(toggle_button(s, p, s.mobile_sidebar_open(), false))
++        }))
+         // Shares the session header's 48px centre line with the traffic lights; drags the window.
+         // A titlebar row above holds the toggle instead (`titlebar.tsx` on Windows).
+-        .children(has_native_header.then(|| native_header(s, p, chrome.lights_end, header_slots_iter.take().unwrap_or_default())))
++        .children((has_native_header && !compact_header).then(|| native_header(s, p, chrome.lights_end, header_slots_iter.take().unwrap_or_default())))
+         .children(header_standalone.then(|| {
+             row()
+                 .key("plugin-sidebar-header")
+@@ -422,13 +456,13 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
+                 .center_y()
+                 .children(header_slots_iter.take().unwrap_or_default())
+         }))
+-        .children(actions_el)
++        .children(action_rows.take())
+         .child(super::server_status::section(s, p))
+         .children({
+             let sections = crate::plugin_host::sidebar_section_slots(s, p);
+             (!sections.is_empty()).then(|| col().key("plugin-sidebar-sections").w_full().mt(10.0).gap(8.0).children(sections))
+         })
+-        .children(show_actions.then(|| {
++        .children(has_actions.then(|| {
+             if crate::tabs::groups::on(s) { tab_groups::controls(s, p) } else { el().key("tabs-gap").w_full().h(16.0) }
+         }))
+         // The history header reads sidebar_w to decide which buttons fit. Its resize must
+@@ -440,6 +474,32 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
+         }))
+         .children(selection::bar(s, p))
+         .children(crate::plugin_host::sidebar_items(s, p))
++        .children(mobile_header.then(|| mobile_footer(s, p)))
++}
++
++fn mobile_footer(s: &App, p: &Pal) -> El {
++    let has_settings_above = s.settings.navigation_prototype() || s.project_navigation();
++    let help = action_row(p, "sidebar-mobile-help", &ic::HELP, t!("sidebar.help"), vec![], false)
++        .on_press(|s: &mut App, tx: &mut Tx| {
++            s.close_mobile_sidebar(tx);
++            crate::open_in::open_external(tx, "https://opencode.ai/desktop-feedback");
++        });
++    let mut rows = col()
++        .key("sidebar-mobile-footer")
++        .w_full()
++        .pt(6.0)
++        .gap(3.0)
++        .child(el().w_full().h(0.5).mb(3.0).fill(p.border_muted));
++    if !has_settings_above {
++        rows = rows.child(
++            action_row(p, "sidebar-mobile-settings", &ic::SETTINGS_GEAR, t!("sidebar.settings"), vec![], s.settings_open())
++                .on_press(|s: &mut App, tx: &mut Tx| {
++                    s.toggle_settings(tx);
++                    s.close_mobile_sidebar(tx);
++                }),
++        );
++    }
++    rows.child(help)
+ }
+ 
+ /// Native sidebar header row (macOS/Linux side tabs), isolated in its own `"sidebar-header"`
+@@ -451,6 +511,7 @@ fn native_header(s: &App, p: &Pal, lights_end: f32, header_slots: Vec<El>) -> El
+             .children(cfg!(target_os = "linux").then(|| crate::app_menu::button(s, p).ml(-2.0)))
+             .child(spacer())
+             .children(slots.map(|items| row().key("plugin-sidebar-header").gap(4.0).center_y().no_window_drag().children(items)))
++            .child(crate::app_menu::compact_button(s, p))
+             .child(el().key("toggle-slot").size(28.0, 28.0))
+     };
+     if !header_slots.is_empty() {
+@@ -469,7 +530,10 @@ fn actions(p: &Pal, home: bool, automations_open: bool, settings_open: bool, nav
+     let new = || action_row(p, "new", &ic::EDIT, t!("command.session.new"), crate::keymap::Bind::TabNew.keycaps(), false)
+         .matched(super::titlebar::NAV_NEW).matched_crop().motion(GLIDE)
+         .preserve_focus_on_press(true)
+-        .on_press(|s: &mut App, tx: &mut Tx| s.new_session(tx))
++        .on_press(|s: &mut App, tx: &mut Tx| {
++            s.new_session(tx);
++            s.close_mobile_sidebar(tx);
++        })
+         .on_secondary_press(|s: &mut App, press, tx| crate::recently_closed::open(s, press, tx));
+     let home_row = || {
+         let label = if nav_proto { t!("sidebar.sessions") } else { t!("home.title") };
+@@ -477,6 +541,7 @@ fn actions(p: &Pal, home: bool, automations_open: bool, settings_open: bool, nav
+             .matched(super::titlebar::NAV_HOME).matched_crop().motion(GLIDE)
+             .on_press(|s: &mut App, tx: &mut Tx| {
+                 s.toggle_home(tx);
++                s.close_mobile_sidebar(tx);
+             })
+     };
+     let search = || {
+@@ -484,18 +549,25 @@ fn actions(p: &Pal, home: bool, automations_open: bool, settings_open: bool, nav
+             .matched(super::titlebar::NAV_SEARCH).matched_crop().motion(GLIDE)
+             .on_press(|s: &mut App, tx: &mut Tx| {
+                 s.close_settings();
+-                s.open_session_search(tx)
++                s.open_session_search(tx);
++                s.close_mobile_sidebar(tx);
+             })
+     };
+     let settings = || {
+         action_row(p, "sidebar-settings", &ic::SETTINGS_GEAR, t!("sidebar.settings"), crate::keymap::Bind::Settings.keycaps(), settings_open)
+-            .on_press(|s: &mut App, tx: &mut Tx| s.toggle_settings(tx))
++            .on_press(|s: &mut App, tx: &mut Tx| {
++                s.toggle_settings(tx);
++                s.close_mobile_sidebar(tx);
++            })
+     };
+     // No active count on the Automations sidebar item (`packages/app/src/shell/titlebar/titlebar.tsx:535`, `opencode#67187`).
+     let automations = || {
+         action_row(p, "vertical-tabs-automations", &crate::automations::CLOCK, t!("automations.title"), vec![], automations_open)
+             .matched(super::titlebar::NAV_AUTOMATIONS).matched_crop().motion(GLIDE)
+-            .on_press(|s: &mut App, tx: &mut Tx| crate::automations::toggle(s, tx))
++            .on_press(|s: &mut App, tx: &mut Tx| {
++                crate::automations::toggle(s, tx);
++                s.close_mobile_sidebar(tx);
++            })
+     };
+     let mut out = Vec::with_capacity(4);
+     if nav_proto {
+diff --git a/apps/desktop/src/shell/view/sidebar/peek_chrome.rs b/apps/desktop/src/shell/view/sidebar/peek_chrome.rs
+index 6897f33d8..a902420d7 100644
+--- a/apps/desktop/src/shell/view/sidebar/peek_chrome.rs
++++ b/apps/desktop/src/shell/view/sidebar/peek_chrome.rs
+@@ -29,7 +29,7 @@ pub const PEEK_SHADOW_BLUR: f32 = 28.0;
+ /// window draws them first, under the sidebar: on top, a right-click on a row found them, not
+ /// the row, and opened no menu.
+ pub(crate) fn peek(s: &App) -> Vec<El> {
+-    if !s.shows_sidebar() {
++    if s.narrow() || !s.shows_sidebar() {
+         return vec![];
+     }
+     let chrome = chrome();
+@@ -171,7 +171,13 @@ pub(crate) fn sidebar_toggle(s: &App, p: &Pal, open: bool, w: f32) -> El {
+ }
+ 
+ /// Room the session header keeps for the collapsed toggle.
+-pub(crate) fn collapsed_slot(s: &App) -> El {
++pub(crate) fn collapsed_slot(s: &App, p: &Pal) -> El {
++    if s.narrow() {
++        if s.shows_sidebar() {
++            return row().key("toggle-space").h(28.0).pr(6.0).center_y().child(toggle_button(s, p, s.mobile_sidebar_open(), false));
++        }
++        return el().key("toggle-space").w(0.0).h(28.0);
++    }
+     // Only read `sidebar_open` when the header actually reserves space for the toggle
+     // (macOS/Linux without a titlebar row). On Windows the toggle sits in the titlebar row, so
+     // skipping the tracked read keeps `session-header` and `timeline-fade` cached across toggles.
+diff --git a/apps/desktop/src/surfaces/automations/view.rs b/apps/desktop/src/surfaces/automations/view.rs
+index 752923bbd..54895a9ee 100644
+--- a/apps/desktop/src/surfaces/automations/view.rs
++++ b/apps/desktop/src/surfaces/automations/view.rs
+@@ -139,7 +139,7 @@ fn empty_header(s: &App, p: &Pal) -> El {
+         .gap(8.0)
+         .center_y()
+         .window_drag()
+-        .child(crate::view::sidebar::collapsed_slot(s))
++        .child(crate::view::sidebar::collapsed_slot(s, p))
+         .child(text(t!("automations.title")).key("automations-title").font(SIDEBAR_TITLE).color(p.text).truncate())
+ }
+ 
+@@ -154,7 +154,7 @@ fn sidebar_header(s: &App, p: &Pal, has_draft: bool, show_toggle: bool) -> El {
+         .pr(4.0)
+         .center_y()
+         .window_drag()
+-        .children(show_toggle.then(|| crate::view::sidebar::collapsed_slot(s)))
++        .children(show_toggle.then(|| crate::view::sidebar::collapsed_slot(s, p)))
+         .child(text(t!("automations.title")).key("automations-title").font(SIDEBAR_TITLE).color(p.muted).truncate())
+         .child(spacer());
+     if has_draft {
+diff --git a/crates/opencode-ui/src/sheet.rs b/crates/opencode-ui/src/sheet.rs
+index 0a07c75cc..71b3eab5e 100644
+--- a/crates/opencode-ui/src/sheet.rs
++++ b/crates/opencode-ui/src/sheet.rs
+@@ -55,7 +55,7 @@ pub fn draggable_sheet<S: 'static>(p: &Pal, key: &str, leaving: bool, travel: f3
+         .max_h(max_h)
+         .pl(12.0 + left)
+         .pr(12.0 + right)
+-        .pb(12.0 + bleed_bottom)
++        .pb(if crate::style::touch_controls() { 20.0 } else { 12.0 } + bleed_bottom)
+         .corners([16.0, 16.0, 0.0, 0.0])
+         .fill(p.bg_deep)
+         .elevate(p.overlay)
+diff --git a/features/narrow/src/host.rs b/features/narrow/src/host.rs
+index 751bfeb4f..d611bc334 100644
+--- a/features/narrow/src/host.rs
++++ b/features/narrow/src/host.rs
+@@ -132,6 +132,28 @@ pub trait NarrowHost: opencode_kernel::AppEnv {
+     /// Synchronizes narrow diff line-wrapping preference with active review sessions during poll.
+     fn sync_narrow_review_wrap(&mut self) {}
+ 
++    /// Whether the desktop sidebar is currently peeking over the narrow panel.
++    fn mobile_sidebar_open(&self) -> bool {
++        false
++    }
++    /// Renders the mobile sidebar toggle trigger when the current layout shows a sidebar.
++    fn sidebar_toggle(&self, p: &Pal) -> Option<El> {
++        let _ = p;
++        None
++    }
++    /// Whether a dialog, popup, or sheet is currently blocking edge gestures and drawers.
++    fn overlay_blocking(&self) -> bool {
++        false
++    }
++    /// Opens the desktop sidebar as the narrow window's left overlay.
++    fn open_mobile_sidebar(&mut self, tx: &mut Tx) {
++        let _ = tx;
++    }
++    /// Closes the narrow window's left sidebar overlay.
++    fn close_mobile_sidebar(&mut self, tx: &mut Tx) {
++        let _ = tx;
++    }
++
+     /// Opens the Settings screen (after the tabs drawer finishes sliding out).
+     fn open_settings(&mut self) {}
+     /// Starts a new session (from the tabs drawer).
+diff --git a/features/narrow/src/lib.rs b/features/narrow/src/lib.rs
+index a036fbc28..9a8fb7913 100644
+--- a/features/narrow/src/lib.rs
++++ b/features/narrow/src/lib.rs
+@@ -22,9 +22,9 @@ use rune::{Key, KeyEvent, Tx};
+ 
+ pub use host::{NarrowChrome, NarrowHost, NarrowTab, NarrowTabStatus, TabStatus};
+ pub use machine::{
+-    BREAKPOINT, CONVERSATION, LANDSCAPE_HEIGHT_BREAKPOINT, Mode, ModeEffect, ModeEvent, MoreDrawer, MoreEvent, Nested,
+-    PENDING_TTL, Presence, PresenceEffect, PresenceEvent, SLIDE_OUT, TABS_CLOSE_TIMEOUT, TabsDrawer, TabsEffect,
+-    TabsEvent, View, ViewEffect, ViewEvent, is_narrow_viewport,
++    BREAKPOINT, CONVERSATION, Edge, EdgeSwipe, EdgeSwipeEffect, EdgeSwipeEvent, Mode, ModeEffect, ModeEvent, MoreDrawer,
++    MoreEvent, Nested, PENDING_TTL, Presence, PresenceEffect, PresenceEvent, SLIDE_OUT, SwipeDirection, TABS_CLOSE_TIMEOUT,
++    TabsDrawer, TabsEffect, TabsEvent, View, ViewEffect, ViewEvent, is_narrow_viewport,
+ };
+ pub use session::{Kind, MORE_SHEET, NarrowView};
+ pub use tabs::SHEET as TABS_SHEET;
+@@ -52,6 +52,8 @@ pub struct Narrow {
+     pub tabs_presence: Presence,
+     pub more: MoreDrawer,
+     pub more_presence: Presence,
++    /// One active edge-swipe recognizer. Drawer/panel visibility stays in their own machines.
++    pub edge: EdgeSwipe,
+     pub(crate) pull: sheet::Pull,
+ }
+ 
+@@ -102,9 +104,18 @@ pub fn narrow(host: &dyn NarrowHost) -> bool {
+     host.narrow_state().is_narrow() && !host.stage_active()
+ }
+ 
+-/// The side-tabs or inbox sidebar shows: its layout has one, and the window is wide.
++/// Leave enough space for a composer and its controls when the IME covers a short screen.
++pub fn compact_ime(host: &dyn NarrowHost) -> bool {
++    let h = host.narrow_state().height();
++    let [top, _, bottom, _] = opencode_ui::style::safe_area();
++    let keyboard = opencode_ui::style::keyboard_inset();
++    narrow(host) && h > 0.0 && keyboard > 0.0 && h - top - bottom.max(keyboard) < 216.0
++}
++
++/// The side-tabs or inbox sidebar shows. Wide windows dock it; narrow windows keep the same
++/// vertical-tabs or inbox contents available as the left edge's overlay.
+ pub fn shows_sidebar(host: &dyn NarrowHost) -> bool {
+-    host.layout_has_sidebar() && !narrow(host)
++    host.layout_has_sidebar()
+ }
+ 
+ /// The view the routed session shows in a narrow window: `"session"` or a panel's plugin.
+@@ -128,6 +139,58 @@ pub fn select_narrow_view(host: &mut dyn NarrowHost, session: &str, view: &str,
+     }
+ }
+ 
++/// A horizontal swipe that began in the shell's edge zone. The recognizer reports direction;
++/// this handler alone decides what that means from the sidebar and narrow-view state.
++pub fn edge_swipe(host: &mut dyn NarrowHost, event: EdgeSwipeEvent, tx: &mut Tx) {
++    if !narrow(host) || host.settings_open() || host.overlay_blocking() {
++        host.narrow_state_mut().edge.clear();
++        return;
++    }
++    let zoom = host.zoom().max(0.01);
++    let event = match event {
++        EdgeSwipeEvent::Move { dx, dy } => EdgeSwipeEvent::Move { dx: dx / zoom, dy: dy / zoom },
++        other => other,
++    };
++    let (next, effect) = host.narrow_state().edge.step(event);
++    host.narrow_state_mut().edge = next;
++    let Some(EdgeSwipeEffect::Recognized { edge, direction }) = effect else {
++        tx.live_only();
++        return;
++    };
++    tx.animated();
++    match (edge, direction) {
++        (Edge::Left, SwipeDirection::Right) => host.open_mobile_sidebar(tx),
++        (Edge::Left, SwipeDirection::Left) => host.close_mobile_sidebar(tx),
++        (Edge::Right, SwipeDirection::Left) => open_edge_panel(host, tx),
++        (Edge::Right, SwipeDirection::Right) => close_edge_panel(host, tx),
++    }
++}
++
++/// The right edge opens the first panel the desktop side region would show as a tab
++/// (`review:changes` ahead of terminal and plugin panels). It replaces the narrow conversation,
++/// as Desktop's side region replaces the centre column when it fills the window.
++fn open_edge_panel(host: &mut dyn NarrowHost, tx: &mut Tx) {
++    let Some(session) = host.active_session_id().map(str::to_owned) else {
++        return;
++    };
++    let mut views = session::views(host);
++    views.sort_by(|a, b| a.order.total_cmp(&b.order));
++    let Some(view) = views.into_iter().find(|v| v.kind == Kind::Tab) else {
++        return;
++    };
++    session::enter(host, &session, &view.id, tx);
++}
++
++/// Swiping back toward the right edge returns from the replacement panel to the conversation.
++fn close_edge_panel(host: &mut dyn NarrowHost, tx: &mut Tx) {
++    let Some(session) = host.active_session_id().map(str::to_owned) else {
++        return;
++    };
++    if narrow_view(host) != CONVERSATION {
++        select_narrow_view(host, &session, CONVERSATION, tx);
++    }
++}
++
+ /// An open of tab `key` in `session` while the window is narrow (`host-apis.tsx` `place`):
+ /// picks its panel's narrow view instead of opening the side region or bottom pane.
+ /// Returns `true` when the window is narrow (so the caller restores the side/bottom pane
+@@ -147,11 +210,12 @@ pub fn place_narrow(host: &mut dyn NarrowHost, session: &str, key: &str) -> bool
+ 
+ /// The tabs drawer hears `event`.
+ pub fn tabs_drawer(host: &mut dyn NarrowHost, event: TabsEvent, tx: &mut Tx) {
+-    let effect = {
++    let (was_open, effect) = {
+         let narrow = host.narrow_state_mut();
++        let was_open = narrow.tabs.is_open();
+         let (next, effect) = narrow.tabs.step(event, &mut narrow.tab_attempts);
+         narrow.tabs = next;
+-        effect
++        (was_open, effect)
+     };
+     let now = host.clock();
+     match effect {
+@@ -161,6 +225,9 @@ pub fn tabs_drawer(host: &mut dyn NarrowHost, event: TabsEvent, tx: &mut Tx) {
+     }
+     let narrow = host.narrow_state_mut();
+     let open = narrow.tabs.is_open();
++    if !was_open && open {
++        tx.blur();
++    }
+     if !open {
+         narrow.pull.clear(tabs::SHEET);
+     }
+@@ -174,8 +241,12 @@ pub fn more_drawer(host: &mut dyn NarrowHost, event: MoreEvent, tx: &mut Tx) {
+     }
+     let now = host.clock();
+     let narrow = host.narrow_state_mut();
++    let was_open = narrow.more.is_open();
+     narrow.more = std::mem::take(&mut narrow.more).step(event);
+     let open = narrow.more.is_open();
++    if !was_open && open {
++        tx.blur();
++    }
+     if !open {
+         narrow.pull.clear(session::MORE_SHEET);
+     }
+@@ -204,6 +275,8 @@ pub fn settle(host: &mut dyn NarrowHost, tx: &mut Tx) -> bool {
+         } else {
+             more_drawer(host, MoreEvent::Close, tx);
+         }
++        host.close_mobile_sidebar(tx);
++        host.narrow_state_mut().edge.clear();
+     }
+     !crossed.is_empty()
+ }
+@@ -229,6 +302,7 @@ pub fn follow_route(host: &mut dyn NarrowHost, tx: &mut Tx) -> bool {
+     if more {
+         more_drawer(host, MoreEvent::Close, tx);
+     }
++    host.close_mobile_sidebar(tx);
+     narrow(host) && (view || tabs || more)
+ }
+ 
+@@ -280,6 +354,10 @@ pub fn key(host: &mut dyn NarrowHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
+     if ev.key != Key::Escape || !narrow(host) {
+         return false;
+     }
++    if host.mobile_sidebar_open() {
++        host.close_mobile_sidebar(tx);
++        return true;
++    }
+     if host.narrow_state().tabs.is_open() {
+         tabs_drawer(host, TabsEvent::Changed { open: false }, tx);
+         return true;
+diff --git a/features/narrow/src/machine.rs b/features/narrow/src/machine.rs
+index 59e057612..c5b21a829 100644
+--- a/features/narrow/src/machine.rs
++++ b/features/narrow/src/machine.rs
+@@ -285,6 +285,76 @@ impl MoreDrawer {
+     }
+ }
+ 
++// ---------------------------------------------------------------------------------------------
++// Edge swipe
++
++/// The screen edge a horizontal swipe started on.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum Edge {
++    Left,
++    Right,
++}
++
++/// The direction a recognized edge swipe travelled, in physical screen coordinates.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum SwipeDirection {
++    Left,
++    Right,
++}
++
++/// A touch drag at one screen edge. `Tracking` keeps the last travel so a mostly vertical
++/// scroll never turns into a drawer gesture; `Recognized` suppresses repeated opens until the
++/// finger lifts.
++#[derive(Clone, Copy, Debug, Default, PartialEq)]
++pub enum EdgeSwipe {
++    #[default]
++    Rest,
++    Tracking { edge: Edge, dx: f32, dy: f32 },
++    Recognized { edge: Edge },
++}
++
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub enum EdgeSwipeEvent {
++    Down { edge: Edge },
++    Move { dx: f32, dy: f32 },
++    Up { cancelled: bool },
++}
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum EdgeSwipeEffect {
++    Recognized { edge: Edge, direction: SwipeDirection },
++}
++
++/// Horizontal travel that commits an edge swipe. Desktop has no equivalent machine; this is
++/// the mobile shell's gesture recognizer, deliberately above Rune's own drag slop.
++pub const EDGE_SWIPE_COMMIT: f32 = 20.0;
++
++impl EdgeSwipe {
++    pub fn step(self, event: EdgeSwipeEvent) -> (EdgeSwipe, Option<EdgeSwipeEffect>) {
++        use EdgeSwipe as S;
++        use EdgeSwipeEvent as E;
++        match (self, event) {
++            (_, E::Down { edge }) => (S::Tracking { edge, dx: 0.0, dy: 0.0 }, None),
++            (S::Tracking { edge, .. }, E::Move { dx, dy }) => {
++                let horizontal = dx.abs() >= EDGE_SWIPE_COMMIT && dx.abs() > dy.abs() * 1.2;
++                if horizontal {
++                    let direction = if dx > 0.0 { SwipeDirection::Right } else { SwipeDirection::Left };
++                    (S::Recognized { edge }, Some(EdgeSwipeEffect::Recognized { edge, direction }))
++                } else {
++                    (S::Tracking { edge, dx, dy }, None)
++                }
++            }
++            (state @ S::Recognized { .. }, E::Move { .. }) => (state, None),
++            (S::Rest, E::Move { .. }) => (S::Rest, None),
++            (_, E::Up { .. }) => (S::Rest, None),
++        }
++    }
++
++    pub fn clear(&mut self) {
++        *self = Self::Rest;
++    }
++}
++
+ // ---------------------------------------------------------------------------------------------
+ // Presence
+ 
+diff --git a/features/narrow/src/session.rs b/features/narrow/src/session.rs
+index e48ee46c4..a6df81399 100644
+--- a/features/narrow/src/session.rs
++++ b/features/narrow/src/session.rs
+@@ -88,7 +88,8 @@ pub fn page<H: NarrowHost + 'static>(s: &H, p: &Pal, id: &str, conversation: imp
+     // and hides it while an on-screen soft keyboard is open to maximize room above the keyboard.
+     let chrome = s.chrome();
+     let all = views(s);
+-    let (above, below) = if chrome.bottom
++    let compact = shown == CONVERSATION && crate::compact_ime(s);
++    let (above, below) = if compact || chrome.bottom
+         && (opencode_ui::style::keyboard_inset() > 0.0 || opencode_ui::style::keyboard_resizes_viewport())
+     {
+         (None, None)
+@@ -98,7 +99,7 @@ pub fn page<H: NarrowHost + 'static>(s: &H, p: &Pal, id: &str, conversation: imp
+     };
+     let page = col().key("session").grow(1.0).w_full().min_h(0.0).children(above);
+     let page = if shown == CONVERSATION {
+-        page.child(location_bar_memo(s, p, id, chrome.hairline)).child(conversation())
++        page.children((!compact).then(|| location_bar_memo(s, p, id, chrome.hairline))).child(conversation())
+     } else {
+         page.child(view(s, p, id, shown, &all))
+     };
+@@ -172,20 +173,23 @@ fn tabs<H: NarrowHost + 'static>(s: &H, p: &Pal, id: &str, shown: &str, chrome:
+                 .pin(Some(0.0), if chrome.bottom { Some(0.0) } else { None }, Some(0.0), if chrome.bottom { None } else { Some(0.0) })
+                 .h(1.0)
+                 .fill(p.border),
+-        )
+-        .child(tab::<H>(p, "narrow-view-session", t!("session.tab.session"), picked == CONVERSATION, chrome.hairline, {
++        );
++    if let Some(toggle) = s.sidebar_toggle(p) {
++        bar = bar.child(row().key("narrow-sidebar-slot").pl(8.0).pr(2.0).h_full().center_y().child(toggle));
++    }
++    bar = bar.child(tab::<H>(p, "narrow-view-session", t!("session.tab.session"), picked == CONVERSATION, chrome.hairline, chrome.bottom, {
+             let id = id.to_owned();
+             move |s: &mut H, tx: &mut Tx| crate::select_narrow_view(s, &id, CONVERSATION, tx)
+         }));
+     for v in all.iter().filter(|v| v.kind == Kind::Tab) {
+         let (id, view) = (id.to_owned(), v.id.clone());
+-        bar = bar.child(tab::<H>(p, &format!("narrow-view-{}", v.id), &v.title, picked == v.id, chrome.hairline, move |s: &mut H, tx: &mut Tx| {
++        bar = bar.child(tab::<H>(p, &format!("narrow-view-{}", v.id), &v.title, picked == v.id, chrome.hairline, chrome.bottom, move |s: &mut H, tx: &mut Tx| {
+             enter(s, &id, &view, tx)
+         }));
+     }
+     if all.iter().any(|v| v.kind != Kind::Tab) || s.has_more_views() {
+         bar = bar.child(
+-            tab::<H>(p, "narrow-view-more", t!("session.tab.more"), picked == "more", chrome.hairline, |s: &mut H, tx: &mut Tx| {
++            tab::<H>(p, "narrow-view-more", t!("session.tab.more"), picked == "more", chrome.hairline, chrome.bottom, |s: &mut H, tx: &mut Tx| {
+                 crate::more_drawer(s, MoreEvent::Open, tx)
+             })
+             .expanded(more_open),
+@@ -194,8 +198,8 @@ fn tabs<H: NarrowHost + 'static>(s: &H, p: &Pal, id: &str, shown: &str, chrome:
+     bar
+ }
+ 
+-fn tab<H: NarrowHost + 'static>(p: &Pal, key: &str, label: &str, selected: bool, hairline: f32, press: impl Fn(&mut H, &mut Tx) + 'static) -> El {
+-    row()
++fn tab<H: NarrowHost + 'static>(p: &Pal, key: &str, label: &str, selected: bool, hairline: f32, bottom: bool, press: impl Fn(&mut H, &mut Tx) + 'static) -> El {
++    let mut b = row()
+         .key(key.to_owned())
+         .role("tab")
+         .label(label.to_owned())
+@@ -205,13 +209,14 @@ fn tab<H: NarrowHost + 'static>(p: &Pal, key: &str, label: &str, selected: bool,
+         .shrink()
+         .min_w(0.0)
+         .h_full()
+-        .padding(6.0)
+-        // `border-bottom: 1px` (`text-faint` when picked) takes its device pixel of the height.
+-        .pb(6.0 + hairline)
+-        .center()
++        .padding(6.0);
++    // `border-bottom: 1px` (`border-top` in Bottom navigation) takes its device pixel of the height.
++    b = if bottom { b.pt(6.0 + hairline) } else { b.pb(6.0 + hairline) };
++    let sides = if bottom { [1.0, 0.0, 0.0, 0.0] } else { [0.0, 0.0, 1.0, 0.0] };
++    b.center()
+         .hover_group()
+         .on_press(press)
+-        .border_sides([0.0, 0.0, 1.0, 0.0], if selected { p.faint } else { rune::Color::TRANSPARENT })
++        .border_sides(sides, if selected { p.faint } else { rune::Color::TRANSPARENT })
+         .child(text(label.to_owned()).font(TAB).color(if selected { p.text } else { p.muted }).group_color(p.text).truncate())
+ }
+ 

@@ -2,6 +2,7 @@
 plugins/server-browser/src/** text eol=lf
 research/desktop-parity/** text eol=lf
 patches/rune-android/*.patch text eol=lf
+patches/rune-common/*.patch text eol=lf
 
 # Packaged UI must preserve the exact bytes produced by the pinned build.
 webapp/src/main/assets/www/ui/** -text

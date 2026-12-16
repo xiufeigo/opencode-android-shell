@@ -1,11 +1,12 @@
 {
   "schema": 1,
   "upstream": {
-    "repository": "https://github.com/anomalyco/opencode-rune",
-    "commit": "d81fc4ced9c1d5924317f2791434ddc5f1c03a20"
+    "repository": "https://github.com/anomalyco/opencode",
+    "workspace": "packages/desktop",
+    "commit": "e541d7aa7bc3b72a4f4f7eeebdbe7c6ca2fa5c65"
   },
-  "builtAt": "2026-12-15T08:35:41.631Z",
-  "totalBytes": 73613098,
+  "builtAt": "2026-12-16T03:36:02.272Z",
+  "totalBytes": 73614255,
   "files": [
     {
       "path": "LICENSE",
@@ -40,12 +41,12 @@
     {
       "path": "app_bg.wasm",
       "bytes": 32301018,
-      "sha256": "2c0cb7e6b7d33d7af62aeb8d25bc47897c1730e9910e18aade3588d0cd9c5c49"
+      "sha256": "a83afabeb32207e4bf63cd4cfd6d00210083cc0880d4178b814084bc1209b82f"
     },
     {
       "path": "app_bg.wasm.br",
-      "bytes": 9526309,
-      "sha256": "8c12522a312096d49eecc9467cc7c668b93df8baaff88476b024dd7aee67166a"
+      "bytes": 9527469,
+      "sha256": "ed5fed8459e1129fea484c56daf523b4292bd351debfb575a130a6ff9ca3c4fa"
     },
     {
       "path": "app_bg.wasm.d.ts",
@@ -890,12 +891,12 @@
     {
       "path": "index.html",
       "bytes": 39152,
-      "sha256": "eb8494420d509d871342310ab1f61e5983c825c3c942fed55b700b5afd5bb748"
+      "sha256": "a3c56bcea123f9b842a79522bdd41cae9491d098f8d65d04cda87e9836bcf7f3"
     },
     {
       "path": "index.html.br",
-      "bytes": 8547,
-      "sha256": "068e0d0d60ac8e5f271e2aa19839c04c29a91742fbb8121e2e3b8674d40e04ee"
+      "bytes": 8544,
+      "sha256": "4b308d1ad7aad917188df204f464740e6a51072c8dd23735f3c97bc0b7a4364e"
     },
     {
       "path": "manifest.webmanifest",
@@ -1400,12 +1401,12 @@
     {
       "path": "sw.js",
       "bytes": 8876,
-      "sha256": "c78a34aa88110381d03b9d7627fb94cb39ca12f2eaf09f4a5b9fe5f5500e2831"
+      "sha256": "8a474ca52fbdb117790c651d5fd30a2f74263fe6807cfa9f4abb764c59cd1107"
     },
     {
       "path": "sw.js.br",
       "bytes": 2933,
-      "sha256": "1fd38711db15c9a98dc86aaf887fac6de4fe8f58a68eabfec9ef7036d14afe93"
+      "sha256": "533f0fdf65fede2d935a78d63ced575046f2ad9ea7bedba3bb85f87062d2126c"
     },
     {
       "path": "themes.json",

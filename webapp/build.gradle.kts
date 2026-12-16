@@ -70,9 +70,9 @@ android {
         // 56300 修复手机端终端无法输入、Android Gboard 退格、断联横幅重连与 wasm 状态丢失，双端 E2E 验证通过。
         // 56400 跟进 opencode-rune 与 rune 上游优化并重新打包双端制品。
         // 56500 同步 Rune，优化静态资源加载和手机布局，修复原生启动与配对恢复。
-        versionCode = 56500
+        versionCode = 56600
         // 保持正式包名和原 CI 签名，允许从旧版原地升级。
-        versionName = "0.0.0-dev-565"
+        versionName = "0.0.0-dev-566"
     }
 
     signingConfigs {

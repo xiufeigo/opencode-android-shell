@@ -200,7 +200,7 @@ index 57b6aa1d6..1b3ecd54f 100644
          if hz.is_finite() && hz > 0.0 {
              self.kernel.slots.untracked(&DISPLAY_HZ).0.set(Some(hz));
 diff --git a/apps/desktop/src/kernel.rs b/apps/desktop/src/kernel.rs
-index 00fec2c68..068f44793 100644
+index 00fec2c68..dbfa4d8be 100644
 --- a/apps/desktop/src/kernel.rs
 +++ b/apps/desktop/src/kernel.rs
 @@ -228,16 +228,16 @@ pub fn build() -> Kernel<App> {
@@ -246,8 +246,7 @@ index 00fec2c68..068f44793 100644
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
      b.register_slot(&crate::open_story::OPEN_DEMO);
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
+     #[cfg(not(target_arch = "wasm32"))]
      b.register_slot(&crate::session::pages::cold_pack::NATIVE_PACK_GATE);
 -    #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
 +    #[cfg(all(desktop_host, feature = "stories"))]

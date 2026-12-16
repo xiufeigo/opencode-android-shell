@@ -1,6 +1,6 @@
 name: rune-web
 
-# Builds the pinned anomalyco/opencode-rune web bundle (upstream-rune.json is
+# Builds the pinned Rune web bundle (upstream-rune.json is
 # the single authority for repo + commit + toolchain) and smoke-verifies it in
 # headless Chromium against an official @opencode/cli server. Heavier than the
 # APK pipeline (cold wasm32 release build), so it only runs when the pin or the
@@ -11,6 +11,8 @@ on:
     branches: [main, rune]
     paths:
       - upstream-rune.json
+      - scripts/rune-upstream.mjs
+      - patches/rune-common/**
       - scripts/rune-web/**
       - patches/rune-web/**
       - .github/workflows/rune-web.yml
@@ -18,6 +20,8 @@ on:
     branches: [main, rune]
     paths:
       - upstream-rune.json
+      - scripts/rune-upstream.mjs
+      - patches/rune-common/**
       - scripts/rune-web/**
       - patches/rune-web/**
       - .github/workflows/rune-web.yml

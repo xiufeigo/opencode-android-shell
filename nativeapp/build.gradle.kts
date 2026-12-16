@@ -1,27 +1,7 @@
-import groovy.json.JsonSlurper
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
-
-val upstreamMeta = JsonSlurper().parse(file("upstream-rune-android.json")) as Map<*, *>
-val upstreamVersion = (upstreamMeta["version"] as String).trim()
-val commitsAhead = (upstreamMeta["commitsAhead"] as Number).toInt()
-val upstreamCommit = (upstreamMeta["commit"] as String).trim()
-val derivedVersionName =
-    if (commitsAhead > 0) "$upstreamVersion+$commitsAhead.g${upstreamCommit.take(8)}" else upstreamVersion
-val derivedVersionCode =
-    Regex("""^0\.0\.0-dev-(\d+)$""").matchEntire(upstreamVersion)?.let { match ->
-        match.groupValues[1].toInt() * 100 + commitsAhead.coerceIn(0, 99)
-    }
-        ?: Regex("""^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$""").matchEntire(upstreamVersion)?.let { match ->
-            val major = match.groupValues[1].toInt()
-            val minor = match.groupValues[2].toInt()
-            val patch = match.groupValues[3].toInt()
-            1_000_000 + major * 10_000 + minor * 100 + patch
-        }
-        ?: throw GradleException("Unsupported upstream version in upstream-rune-android.json: $upstreamVersion")
 
 val requestedAbis =
     (findProperty("nativeapp.abis") as String?)
@@ -45,8 +25,9 @@ android {
         applicationId = "com.xiufeigo.opencodeshell.rune.native"
         minSdk = 26
         targetSdk = 35
-        versionCode = derivedVersionCode
-        versionName = derivedVersionName
+        // The previous native APK shipped with code 61001. Keep upgrades monotonic.
+        versionCode = 61002
+        versionName = "0.0.0-dev-566"
 
         if (!splitsEnabled) {
             ndk {

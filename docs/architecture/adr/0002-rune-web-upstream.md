@@ -8,13 +8,13 @@
 
 ## 背景
 
-Android 壳迁移到 rune web 形态后，APK 内嵌的 UI 不再是对官方 OpenCode 前端的手工改写，而是 `anomalyco/opencode-rune` 仓库 `apps/web` 的 wasm 静态产物。用户连接的是**自己**的 OpenCode v2 服务，而不是我们托管的实例，因此"内嵌包能在真实服务上跑出第一帧"是产品级硬门槛，不能靠 mock 或截图拼接证明。
+Android 壳迁移到 rune web 形态后，APK 内嵌的 UI 不再是对官方 OpenCode 前端的手工改写，而是 OpenCode 主仓库中 Rune 工作区 `apps/web` 的 wasm 静态产物。用户连接的是**自己**的 OpenCode v2 服务，而不是我们托管的实例，因此"内嵌包能在真实服务上跑出第一帧"是产品级硬门槛，不能靠 mock 或截图拼接证明。
 
 上游是活跃开发仓库，提交每天都在移动；不钉死就无法重建、无法审计、无法回归。
 
 ## 决策
 
-1. `upstream-rune.json` 是 rune web 上游的唯一权威来源。仓库地址、commit、构建脚本、必需文件、哈希文件和工具链都在该文件里。schema 严格校验，字段不认不收。文档不复制这些会变的值。
+1. `upstream-rune.json` 是 rune web 上游的唯一权威来源。仓库地址、工作区路径、commit、构建脚本、必需文件、哈希文件和工具链都在该文件里。schema 严格校验，字段不认不收。文档不复制这些会变的值。
 2. APK 内嵌 rune web 静态包（`apps/web` 构建产物），不内嵌服务端；用户在壳内填写并连接自己的 OpenCode v2 服务地址。
 3. 与官方 `@opencode/cli` **v2.4.3** 的兼容是硬门槛：`scripts/rune-web/verify.mjs` 用官方二进制起真实 `opencode serve`，在无头 Chromium 中打开内嵌包并要求出现第一帧（`runepresent` / `web.first.presented`），任何 pageerror 或 console error 即失败。
 4. 上游以 commit 精确钉死；本地缓存 checkout 脏或缺 commit 一律拒绝，绝不自动清理覆盖。每次构建产物写 `opencode-build.json`（逐文件字节数 + SHA-256 + 总字节），verify 先重算哈希再开浏览器，篡改即拒。

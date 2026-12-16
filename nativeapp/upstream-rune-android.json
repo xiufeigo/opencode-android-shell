@@ -1,8 +1,9 @@
 {
   "schema": 1,
-  "repository": "https://github.com/anomalyco/opencode-rune",
+  "repository": "https://github.com/anomalyco/opencode",
+  "workspace": "packages/desktop",
   "tag": "v0.0.0-dev-610",
   "version": "0.0.0-dev-610",
   "commitsAhead": 1,
-  "commit": "d81fc4ced9c1d5924317f2791434ddc5f1c03a20"
+  "commit": "e541d7aa7bc3b72a4f4f7eeebdbe7c6ca2fa5c65"
 }
