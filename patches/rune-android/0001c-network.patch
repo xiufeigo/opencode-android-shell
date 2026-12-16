@@ -1,8 +1,8 @@
 diff --git a/crates/opencode-kit/src/client.rs b/crates/opencode-kit/src/client.rs
-index b65511c93..807380467 100644
+index b82c99fc..7611dce8 100644
 --- a/crates/opencode-kit/src/client.rs
 +++ b/crates/opencode-kit/src/client.rs
-@@ -150,6 +150,7 @@ pub struct Server {
+@@ -160,6 +160,7 @@ pub struct Server {
      /// it bypasses the shared cached agent in [`Server::agent`]).
      pub base: String,
      pub(crate) auth: Option<String>,
@@ -10,7 +10,7 @@ index b65511c93..807380467 100644
      pub(crate) media_refs: bool,
      /// Its files aren't this machine's even on a loopback address (a WSL distro's server, an SSH
      /// tunnel), as Desktop treats a contributed server.
-@@ -187,6 +188,44 @@ pub(crate) fn base64_into(input: &[u8], out: &mut Vec<u8>) {
+@@ -197,6 +198,44 @@ pub(crate) fn base64_into(input: &[u8], out: &mut Vec<u8>) {
  impl Server {
      /// Interrupt only sleeping stream retries; healthy streams stay connected.
      pub fn wake_reconnects() { worker::wake_reconnects(); }
@@ -55,7 +55,7 @@ index b65511c93..807380467 100644
      pub fn new(base: &str) -> Server {
          let clean = base.trim_end_matches('/').to_owned();
          // Public standalone client API; opencode-kit has no app config.rs layer.
-@@ -194,16 +233,19 @@ impl Server {
+@@ -204,16 +243,19 @@ impl Server {
          let password = std::env::var("OPENCODE_SERVER_PASSWORD")
              .ok()
              .or_else(|| crate::local_service::password_for_base(&clean));
@@ -78,7 +78,7 @@ index b65511c93..807380467 100644
      }
  
      /// Binds this connection to server scope `scope` (typically `ServerKey::as_str()`) so
-@@ -233,7 +275,23 @@ impl Server {
+@@ -243,7 +285,23 @@ impl Server {
  
      /// Uses `password` (a token from a connect link, say) in place of the one `new` found.
      pub fn with_password(self, password: &str) -> Server {
@@ -103,7 +103,7 @@ index b65511c93..807380467 100644
      }
  
      /// The `Authorization` header value this connection sends, if any.
-@@ -629,4 +687,57 @@ impl Server {
+@@ -656,6 +714,59 @@ impl Server {
          out.extend(self.pending_forms(session).unwrap_or_default());
          out
      }
@@ -161,11 +161,13 @@ index b65511c93..807380467 100644
 +    }
 +    Ok(value)
  }
+ 
+ /// Non-blocking approximate heap bytes retained by the native shared SSE reactor's active stream
 diff --git a/crates/opencode-kit/src/client/http.rs b/crates/opencode-kit/src/client/http.rs
-index fcb7eca56..f1ebd24aa 100644
+index a20c4639..7f4e9e6f 100644
 --- a/crates/opencode-kit/src/client/http.rs
 +++ b/crates/opencode-kit/src/client/http.rs
-@@ -341,6 +341,11 @@ impl Server {
+@@ -377,6 +377,11 @@ impl Server {
          if let Some(a) = &self.auth {
              req = req.header("Authorization", a);
          }
@@ -178,7 +180,7 @@ index fcb7eca56..f1ebd24aa 100644
              req = req.header(*k, *v);
          }
 diff --git a/crates/opencode-kit/src/client/preview.rs b/crates/opencode-kit/src/client/preview.rs
-index 77ca9f586..db2337e9e 100644
+index 77ca9f58..db2337e9 100644
 --- a/crates/opencode-kit/src/client/preview.rs
 +++ b/crates/opencode-kit/src/client/preview.rs
 @@ -389,6 +389,11 @@ impl Server {
@@ -206,7 +208,7 @@ index 77ca9f586..db2337e9e 100644
                  req = req.header("Range", r);
              }
 diff --git a/crates/opencode-kit/src/client/sse/dial.rs b/crates/opencode-kit/src/client/sse/dial.rs
-index de65fd90f..c87c6aaf0 100644
+index de65fd90..c87c6aaf 100644
 --- a/crates/opencode-kit/src/client/sse/dial.rs
 +++ b/crates/opencode-kit/src/client/sse/dial.rs
 @@ -80,6 +80,15 @@ pub(in crate::client) fn dial_sse(server: &Server) -> Result<ConnectedSse, WireE
@@ -226,7 +228,7 @@ index de65fd90f..c87c6aaf0 100644
      write_all_deadline(&mut transport, req.as_bytes(), deadline)?;
  
 diff --git a/crates/opencode-kit/src/client/streams.rs b/crates/opencode-kit/src/client/streams.rs
-index 0f3c93944..0f3932120 100644
+index 0f3c9394..0f393212 100644
 --- a/crates/opencode-kit/src/client/streams.rs
 +++ b/crates/opencode-kit/src/client/streams.rs
 @@ -230,6 +230,9 @@ fn answers(server: &Server) -> Result<bool, WireError> {
@@ -240,7 +242,7 @@ index 0f3c93944..0f3932120 100644
          .map(|resp| (200..300).contains(&resp.status().as_u16()))
          .map_err(|e| WireError::new("GET", "/api/info", transport(e)))
 diff --git a/crates/opencode-kit/src/lib.rs b/crates/opencode-kit/src/lib.rs
-index dd99267f9..ed12249b6 100644
+index 8720a179..3db86e53 100644
 --- a/crates/opencode-kit/src/lib.rs
 +++ b/crates/opencode-kit/src/lib.rs
 @@ -23,6 +23,8 @@ pub mod project;
@@ -253,10 +255,10 @@ index dd99267f9..ed12249b6 100644
  mod session_ops;
  pub mod wire_error;
 diff --git a/crates/opencode-kit/src/local_service.rs b/crates/opencode-kit/src/local_service.rs
-index 68181ee61..2c74fdd4d 100644
+index 9ad0da3c..26954120 100644
 --- a/crates/opencode-kit/src/local_service.rs
 +++ b/crates/opencode-kit/src/local_service.rs
-@@ -105,7 +105,7 @@ fn local_port(base: &str) -> Option<u16> {
+@@ -117,7 +117,7 @@ fn local_port(base: &str) -> Option<u16> {
  
  /// Returns the `service.json` password when `base` targets the same local port.
  pub fn password_for_base(base: &str) -> Option<String> {
@@ -265,7 +267,7 @@ index 68181ee61..2c74fdd4d 100644
      if let Some(password) = page_password(base) {
          return Some(password);
      }
-@@ -114,24 +114,143 @@ pub fn password_for_base(base: &str) -> Option<String> {
+@@ -126,24 +126,143 @@ pub fn password_for_base(base: &str) -> Option<String> {
      (svc.port == port).then_some(svc.password).flatten()
  }
  
@@ -420,7 +422,7 @@ index 68181ee61..2c74fdd4d 100644
  }
  
  /// Whether `server`, which accepts connections, answers as OpenCode's server
-@@ -233,7 +352,6 @@ pub fn discover_local_reach(default: &Server, registered_up: Option<bool>) -> (S
+@@ -245,7 +364,6 @@ pub fn discover_local_reach(default: &Server, registered_up: Option<bool>) -> (S
          )
      }
  }
@@ -428,14 +430,14 @@ index 68181ee61..2c74fdd4d 100644
  /// Whether a non-empty `OPENCODE_SERVER_URL` names the server, read once at launch: every launch
  /// and health discovery pass asks. A value that isn't Unicode names none (as `env::var` read it).
  #[cfg(not(target_arch = "wasm32"))]
-@@ -244,4 +362,3 @@ fn explicit_env_url() -> bool {
+@@ -256,4 +374,3 @@ fn explicit_env_url() -> bool {
              .is_some_and(|v| v.to_str().is_some_and(|v| !v.trim().is_empty()))
      })
  }
 -
 diff --git a/crates/opencode-kit/src/release.rs b/crates/opencode-kit/src/release.rs
 new file mode 100644
-index 000000000..3ebb718ba
+index 00000000..3ebb718b
 --- /dev/null
 +++ b/crates/opencode-kit/src/release.rs
 @@ -0,0 +1,122 @@
@@ -563,7 +565,7 @@ index 000000000..3ebb718ba
 +}
 diff --git a/crates/opencode-kit/src/server_monitor.rs b/crates/opencode-kit/src/server_monitor.rs
 new file mode 100644
-index 000000000..25e1d9f4b
+index 00000000..25e1d9f4
 --- /dev/null
 +++ b/crates/opencode-kit/src/server_monitor.rs
 @@ -0,0 +1,640 @@

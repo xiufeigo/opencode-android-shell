@@ -26,8 +26,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // The previous native APK shipped with code 61001. Keep upgrades monotonic.
-        versionCode = 61002
-        versionName = "0.0.0-dev-566"
+        versionCode = 61003
+        versionName = "0.0.0-dev-567"
 
         if (!splitsEnabled) {
             ndk {

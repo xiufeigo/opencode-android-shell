@@ -249,6 +249,10 @@ function rustLlvmAr(cwd) {
 
 function buildEnvironment(cacheDir) {
   const env = { ...process.env }
+  // The mobile bundle includes the pairing and settings UI. Keep both size gates
+  // above its measured 33.90 MiB raw / 10.18 MiB Brotli release build.
+  env.WASM_BUDGET_RAW_MB ??= "34.5"
+  env.WASM_BUDGET_BR_MB ??= "10.5"
   // The Codex/Windows sandbox cannot write MSVC lib.exe's scratch response file in the normal
   // temp directory. llvm-ar (rustup's llvm-tools component) archives the same objects without
   // that scratch file; use it only when the caller has not chosen an archiver.
@@ -294,6 +298,8 @@ function main() {
   if (built?.error) throw new Error(`failed to start pwsh: ${built.error.message}`)
   if (built?.status !== 0) throw new Error(`upstream web build failed (${built?.status ?? "not started"})`)
 
+  // Keep the Dev artwork when rebuilding from the older, orange Rune PWA.
+  cpSync(join(SCRIPT_DIR, "dev-icons"), join(stagingDir, "icons"), { recursive: true })
   const missing = missingRequiredFiles(stagingDir, pin.web.requiredFiles)
   if (missing.length) {
     throw new Error(`staging is missing required files: ${missing.join(", ")}`)

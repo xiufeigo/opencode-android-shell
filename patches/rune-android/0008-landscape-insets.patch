@@ -1,5 +1,5 @@
 diff --git a/crates/opencode-ui/src/dialog.rs b/crates/opencode-ui/src/dialog.rs
-index 3632673ec..4657eeb15 100644
+index cc5e5d43..d0d23691 100644
 --- a/crates/opencode-ui/src/dialog.rs
 +++ b/crates/opencode-ui/src/dialog.rs
 @@ -46,6 +46,8 @@ impl DialogSize {
@@ -41,7 +41,7 @@ index 3632673ec..4657eeb15 100644
 +    }
  }
 diff --git a/features/switcher/src/view.rs b/features/switcher/src/view.rs
-index c5eab3acf..0ee4aac14 100644
+index feacec2e..ef56bbe8 100644
 --- a/features/switcher/src/view.rs
 +++ b/features/switcher/src/view.rs
 @@ -68,7 +68,7 @@ pub fn view<H: SwitcherPalette>(s: &H, p: &Pal, cx: &Cx<H>) -> [El; 2] {
@@ -71,7 +71,7 @@ index c5eab3acf..0ee4aac14 100644
          let mut top = content_h + if bare { 4.0 } else { dlg::COMPACT_SECTION_H + dlg::COMPACT_ROW_GAP };
          if group == target_group {
              let size = end - i;
-@@ -212,6 +212,13 @@ fn dialog_placeholder(s: &dyn SwitcherHost) -> &'static str {
+@@ -226,6 +226,13 @@ fn dialog_placeholder(s: &dyn SwitcherHost) -> &'static str {
      }
  }
  

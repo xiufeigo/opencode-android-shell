@@ -1,8 +1,8 @@
 diff --git a/apps/desktop/src/dialogs/connect.rs b/apps/desktop/src/dialogs/connect.rs
-index cd8d3f39e..e13ef7569 100644
+index cd1582de..69b49f07 100644
 --- a/apps/desktop/src/dialogs/connect.rs
 +++ b/apps/desktop/src/dialogs/connect.rs
-@@ -91,11 +91,11 @@ impl ConnectHost for App {
+@@ -95,11 +95,11 @@ impl ConnectHost for App {
      crate::kernel::delegate_app_host_methods!(window_id, can_write, models);
  
      fn console_desktop_return(&self) -> bool {
@@ -16,7 +16,7 @@ index cd8d3f39e..e13ef7569 100644
          {
              false
          }
-@@ -227,7 +227,7 @@ impl ConnectHost for App {
+@@ -258,7 +258,7 @@ impl ConnectHost for App {
              return;
          }
          let dir = connected_start_dir(self);
@@ -25,7 +25,7 @@ index cd8d3f39e..e13ef7569 100644
          if self.window.is_settings() {
              let server = crate::servers::runtime::active(self).clone();
              let key = key.to_owned();
-@@ -303,7 +303,7 @@ impl App {
+@@ -334,7 +334,7 @@ impl App {
          self.forget_server_queues(key);
          if !old_base.is_empty() { crate::terminal::invalidate_terminal_shell(self, Some(old_base)); }
          crate::session::meta::flags::connection_replaced(self, key);
@@ -34,7 +34,7 @@ index cd8d3f39e..e13ef7569 100644
          crate::surfaces::browser::rpc::on_server_replaced(self, key, old_base);
      }
  }
-@@ -361,7 +361,7 @@ impl Feature<App> for ConnectFeature {
+@@ -392,7 +392,7 @@ impl Feature<App> for ConnectFeature {
      }
  }
  
@@ -44,7 +44,7 @@ index cd8d3f39e..e13ef7569 100644
      //! The connect dialog's steps that only a write reaches, as scenes (`--scene connect-models`):
      //! a run that can't write still shows them. Each sets the step as the simulated server leaves
 diff --git a/apps/desktop/src/dialogs/settings/feature.rs b/apps/desktop/src/dialogs/settings/feature.rs
-index 97e036806..1e868ef3d 100644
+index 97e03680..1e868ef3 100644
 --- a/apps/desktop/src/dialogs/settings/feature.rs
 +++ b/apps/desktop/src/dialogs/settings/feature.rs
 @@ -91,7 +91,7 @@ impl App {
@@ -66,7 +66,7 @@ index 97e036806..1e868ef3d 100644
                  crate::servers::sidecar::start();
                  if let Some(wake) = (*self.waker).clone() {
 diff --git a/apps/desktop/src/dialogs/settings/mod.rs b/apps/desktop/src/dialogs/settings/mod.rs
-index 56a46efdf..4510c8db9 100644
+index e9b4b808..fc3706b0 100644
 --- a/apps/desktop/src/dialogs/settings/mod.rs
 +++ b/apps/desktop/src/dialogs/settings/mod.rs
 @@ -492,6 +492,10 @@ impl SettingsHost for App {
@@ -81,7 +81,7 @@ index 56a46efdf..4510c8db9 100644
      }
  
 diff --git a/apps/desktop/src/dialogs/settings/updater_fallback.rs b/apps/desktop/src/dialogs/settings/updater_fallback.rs
-index a1a17378d..637da8457 100644
+index a1a17378..637da845 100644
 --- a/apps/desktop/src/dialogs/settings/updater_fallback.rs
 +++ b/apps/desktop/src/dialogs/settings/updater_fallback.rs
 @@ -34,11 +34,16 @@ pub(super) fn maybe_push(app: &App, p: &Pal, sections: &mut Vec<El>) {
@@ -215,7 +215,7 @@ index a1a17378d..637da8457 100644
      tx.animated();
  }
 diff --git a/apps/desktop/src/session/composer/dictation.rs b/apps/desktop/src/session/composer/dictation.rs
-index 054cee7fb..8ab932297 100644
+index 8b3934db..9cd3f6f9 100644
 --- a/apps/desktop/src/session/composer/dictation.rs
 +++ b/apps/desktop/src/session/composer/dictation.rs
 @@ -4,29 +4,33 @@
@@ -259,7 +259,7 @@ index 054cee7fb..8ab932297 100644
      {
          let _ = s;
          false
-@@ -35,48 +39,379 @@ pub(crate) fn is_active(s: &App) -> bool {
+@@ -35,53 +39,379 @@ pub(crate) fn is_active(s: &App) -> bool {
  
  /// Untracked check for whether `dictation.poll` has active recording, error, or presence work.
  pub(crate) fn needs_poll(s: &App) -> bool {
@@ -277,6 +277,8 @@ index 054cee7fb..8ab932297 100644
  }
  
 -#[cfg(target_arch = "wasm32")]
+-pub fn toolbar(_: &App, _: &crate::palette::Pal) -> Option<rune::El> {
+-    None
 +#[cfg(target_os = "android")]
 +mod android {
 +    use std::sync::Mutex;
@@ -582,8 +584,10 @@ index 054cee7fb..8ab932297 100644
 +            });
 +        }
 +    }
-+}
-+
+ }
+ 
+-#[cfg(target_arch = "wasm32")]
+-pub fn preview(_: &App, _: &crate::palette::Pal) -> Option<rune::El> {
 +#[cfg(target_os = "android")]
 +pub use android::{DictationFeature, dismiss_error, on_event as on_android_event, status, toolbar};
 +#[cfg(target_os = "android")]
@@ -609,7 +613,7 @@ index 054cee7fb..8ab932297 100644
 +}
 +
 +#[cfg(not(any(desktop_host, target_os = "android")))]
- pub fn toolbar(_: &App, _: &crate::palette::Pal) -> Option<rune::El> {
++pub fn toolbar(_: &App, _: &crate::palette::Pal) -> Option<rune::El> {
      None
  }
  
@@ -648,7 +652,7 @@ index 054cee7fb..8ab932297 100644
  pub(crate) fn submit_mode(s: &mut App, mode: crate::send::SubmitMode, tx: &mut Tx) -> bool {
      let kind = match mode {
          crate::send::SubmitMode::Default => SubmitKind::Default,
-@@ -90,7 +425,7 @@ pub(crate) fn submit_mode(s: &mut App, mode: crate::send::SubmitMode, tx: &mut T
+@@ -95,7 +425,7 @@ pub(crate) fn submit_mode(s: &mut App, mode: crate::send::SubmitMode, tx: &mut T
  /// Resolves the specific `Bind::Dictate` chord (single-stroke alternative or final stroke of a
  /// multi-stroke sequence) that matched `ev`, falling back to the first bound chord if fired
  /// synthetically through `sequence::with_fired`.
@@ -657,16 +661,25 @@ index 054cee7fb..8ab932297 100644
  fn matched_dictate_chord(ev: &KeyEvent, tx: &Tx) -> Option<Chord> {
      if let Some(chord) = crate::keymap::sequence::fired_chord(crate::keymap::Bind::Dictate.id()) {
          return Some(chord);
-@@ -111,7 +446,7 @@ fn matched_dictate_chord(ev: &KeyEvent, tx: &Tx) -> Option<Chord> {
+@@ -116,16 +446,7 @@ fn matched_dictate_chord(ev: &KeyEvent, tx: &Tx) -> Option<Chord> {
          .or_else(|| defaults.first().copied())
  }
  
+-#[cfg(not(target_arch = "wasm32"))]
+-fn dock_visible(s: &App) -> bool {
+-    !s.plugins.window_blurred.get() && crate::plugin_host::services::app_meta::window_visible(s)
+-        && !s.window.is_settings() && !s.settings_open()
+-        && !crate::servers::connect_screen::should_show(s)
+-        && (!s.narrow() || s.narrow_view() == crate::narrow::CONVERSATION)
+-        && !crate::plugin_host::services::ui::any_dialog_open(s)
+-}
+-
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
  impl DictationHost for App {
      fn dictation(&self) -> &Dictation {
          self.kernel.slots.get(&DICTATION)
-@@ -170,10 +505,10 @@ impl DictationHost for App {
+@@ -260,10 +581,10 @@ impl DictationHost for App {
  }
  
  /// Kernel feature registration for Hex voice dictation.
@@ -679,38 +692,90 @@ index 054cee7fb..8ab932297 100644
  impl Feature<App> for DictationFeature {
      fn id(&self) -> &'static str {
          "feature.dictation"
-@@ -204,7 +539,7 @@ impl Feature<App> for DictationFeature {
+@@ -297,7 +618,7 @@ impl Feature<App> for DictationFeature {
      }
  }
  
--#[cfg(not(target_arch = "wasm32"))]
+-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
 +#[cfg(desktop_host)]
  mod stories {
      //! The storybook's "Composer › Dictation", on the fake Hex.
  
+@@ -395,3 +716,6 @@ mod stories {
+         Story::composer("Composer/Dictation", STORY_KEYS),
+     ]);
+ }
++
++#[cfg(target_os = "android")]
++pub(crate) fn preview(_: &App, _: &crate::palette::Pal) -> Option<rune::El> { None }
 diff --git a/apps/desktop/src/session/composer/dropzone.rs b/apps/desktop/src/session/composer/dropzone.rs
-index f29cfeb46..e09f40e4e 100644
+index 91b55b27..d36748da 100644
 --- a/apps/desktop/src/session/composer/dropzone.rs
 +++ b/apps/desktop/src/session/composer/dropzone.rs
-@@ -51,11 +51,11 @@ pub fn hover(s: &mut App, over: bool, tx: &mut Tx) {
+@@ -59,7 +59,7 @@ fn accepts_drop(s: &App) -> bool {
+ 
+ /// Only the page takes workspace tree drags, so starting a drag in Files or Review
+ /// doesn't immediately offer to mention the file in its own pane.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn tree_drag(s: &App, paths: &[PathBuf]) -> bool {
+     paths.len() == 1 && s.kernel.slots.untracked(&crate::open_in::OPEN_IN).is_dragged_path(&paths[0])
+ }
+@@ -68,7 +68,7 @@ pub(crate) fn screen(el: El, covered: bool) -> El {
+     el.on_drop_files(drop)
+         .accepts_files(|path| !session_view::images::drag::is_own(path))
+         .accepts_drag(move |s: &App, _paths| {
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             {
+                 // Captures open even without a composer. A tree drag of a .runecap
+                 // stays a mention and doesn't fall back to the diagnostic viewer.
+@@ -92,19 +92,24 @@ pub(crate) fn composer(el: El) -> El {
  }
  
- fn take_dragged_tree_file(s: &App, path: &Path) -> Option<String> {
+ pub fn hover(s: &mut App, over: bool, tx: &mut Tx) {
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
-     {
-         s.kernel.slots.get(&crate::open_in::OPEN_IN).take_dragged_rel(path)
-     }
--    #[cfg(target_arch = "wasm32")]
+     let over = over && !tx.drag_paths().is_some_and(|paths| crate::diag_viewer::is_single_external_runecap_for(s, paths));
+     opencode_feature_composer_input::dropzone::hover(s, over, tx);
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
+-pub(crate) fn page(el: El) -> El {
+-    el.on_drop_files(mention)
+-        .accepts_drag(|s: &App, paths| tree_drag(s, paths) && accepts_drop(s))
+-        .on_drop_hover(hover)
++fn take_dragged_tree_file(s: &App, path: &Path) -> Option<String> {
++    #[cfg(desktop_host)]
++    {
++        s.kernel.slots.get(&crate::open_in::OPEN_IN).take_dragged_rel(path)
++    }
 +    #[cfg(not(desktop_host))]
-     {
-         let _ = (s, path);
-         None
++    {
++        let _ = (s, path);
++        None
++    }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn mention(s: &mut App, paths: &[PathBuf], tx: &mut Tx) {
+     if let Some(rel) = s.kernel.slots.get(&crate::open_in::OPEN_IN).take_dragged_rel(&paths[0]) {
+         opencode_feature_composer_input::dropzone::drop(s, &[], tx);
+@@ -121,7 +126,7 @@ fn mention(s: &mut App, paths: &[PathBuf], tx: &mut Tx) {
+ }
+ 
+ pub fn drop(s: &mut App, paths: &[PathBuf], tx: &mut Tx) {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if crate::diag_viewer::try_open_dropped_paths(s, paths, tx) {
+         return;
+     }
 diff --git a/apps/desktop/src/session/composer/quote/mod.rs b/apps/desktop/src/session/composer/quote/mod.rs
-index 9ee1ce9e7..82410932e 100644
+index fe5a3663..e5a0dd60 100644
 --- a/apps/desktop/src/session/composer/quote/mod.rs
 +++ b/apps/desktop/src/session/composer/quote/mod.rs
-@@ -179,7 +179,7 @@ impl QuoteHost for App {
+@@ -207,7 +207,7 @@ impl QuoteHost for App {
      }
  
      fn open_note_card(&mut self, origin: &str, href: &str, tx: &mut Tx) {
@@ -720,19 +785,24 @@ index 9ee1ce9e7..82410932e 100644
              self.reveal_browser_note_href(href, tx);
          }
 diff --git a/apps/desktop/src/session/events/incoming.rs b/apps/desktop/src/session/events/incoming.rs
-index 57db11ac4..c862b1c0d 100644
+index 3573a8ea..31d7f334 100644
 --- a/apps/desktop/src/session/events/incoming.rs
 +++ b/apps/desktop/src/session/events/incoming.rs
-@@ -212,7 +212,7 @@ fn message(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
-             crate::session_state::reconnected(s, tx);
+@@ -216,11 +216,8 @@ fn message(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
+             s.kernel.slots.get_mut(&crate::mentions::SESSION_REFS).clear();
              crate::settings::pages::extensions::on_server_reconnected(s, &active_server);
              crate::session::meta::flags::reset_server(s);
 -            #[cfg(not(target_arch = "wasm32"))]
+-            {
+-                crate::surfaces::browser::rpc::on_sse_connected(s, &active_server);
+-                if crate::servers::runtime::is_local_sidecar(&active_server) { crate::plugin_host::on_sidecar_plugins_updated(s, &active_server); }
+-            }
 +            #[cfg(desktop_host)]
-             crate::surfaces::browser::rpc::on_sse_connected(s, &active_server);
++            crate::surfaces::browser::rpc::on_sse_connected(s, &active_server);
              // A restarted server forgets its file watches (`server.connected` in Desktop), and a
              // change made meanwhile went unreported.
-@@ -229,7 +229,7 @@ fn message(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
+             crate::files::watch::connected(s);
+@@ -236,7 +233,7 @@ fn message(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
              crate::start_location::ask(s);
              s.reconnected_starts(tx);
              crate::files::watch::connected(s);
@@ -741,7 +811,7 @@ index 57db11ac4..c862b1c0d 100644
              crate::surfaces::browser::rpc::on_sse_connected(s, &active_server);
          }
          Incoming::Status(e) => status_toast::from_server(s, e),
-@@ -237,7 +237,7 @@ fn message(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
+@@ -244,7 +241,7 @@ fn message(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
          Incoming::ActiveFailed(e) => reconnect::active_failed(s, &e, tx),
          Incoming::StreamDown(e) => {
              let active_server = crate::servers::runtime::active(s).clone();
@@ -750,7 +820,7 @@ index 57db11ac4..c862b1c0d 100644
              crate::surfaces::browser::rpc::on_sse_disconnected(s, &active_server);
              crate::plugin_host::bridge::servers::on_stream_down(s, &active_server, tx);
              reconnect::stream_down(s, e, tx);
-@@ -662,11 +662,15 @@ pub(crate) fn reply(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
+@@ -704,11 +701,15 @@ pub(crate) fn reply(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
              failed(s, error, tx);
          }
          Incoming::Settled { ticket, result } => settled(s, ticket, result, tx),
@@ -768,11 +838,11 @@ index 57db11ac4..c862b1c0d 100644
              if let Some(changed) = s.created_ack(&mut info, tx) { return changed; }
              let id = info.id.clone();
 diff --git a/apps/desktop/src/session/events/mod.rs b/apps/desktop/src/session/events/mod.rs
-index 0856f1fea..d3228eda6 100644
+index 5e20fb6b..144729ed 100644
 --- a/apps/desktop/src/session/events/mod.rs
 +++ b/apps/desktop/src/session/events/mod.rs
-@@ -57,7 +57,7 @@ pub struct StreamEvent {
-     pub prepared_tool: Option<Box<RawPreparedTool>>,
+@@ -77,7 +77,7 @@ pub struct StreamEvent {
+     pub raw_usage: Option<Box<StreamUsageUpdated>>,
      pub done: Done,
      /// The notification and the sound the event calls for, which one window posts or plays.
 -    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
@@ -781,10 +851,10 @@ index 0856f1fea..d3228eda6 100644
      pub sound: Cell<Claim>,
  }
 diff --git a/apps/desktop/src/session/events/react.rs b/apps/desktop/src/session/events/react.rs
-index 496845bf3..9cc8c682a 100644
+index 96504a96..9a9d7047 100644
 --- a/apps/desktop/src/session/events/react.rs
 +++ b/apps/desktop/src/session/events/react.rs
-@@ -372,7 +372,7 @@ impl App {
+@@ -480,7 +480,7 @@ impl App {
                  data["eventLocation"]["directory"].as_str(),
              );
          }
@@ -792,9 +862,9 @@ index 496845bf3..9cc8c682a 100644
 +        #[cfg(desktop_host)]
          match ty {
              "plugin.updated" => {
-                 let srv = servers::runtime::active(self).clone();
+                 // `active(self)` also resolves to the parked server during `servers::runtime::poll_background`.
 diff --git a/apps/desktop/src/session/inbox/model.rs b/apps/desktop/src/session/inbox/model.rs
-index 35850cd2f..c5bf92e99 100644
+index f9cca486..a814e8c2 100644
 --- a/apps/desktop/src/session/inbox/model.rs
 +++ b/apps/desktop/src/session/inbox/model.rs
 @@ -24,7 +24,7 @@ pub(crate) use self::archived::{ARCHIVED_LIMIT, Archive, parked_archived_readine
@@ -807,10 +877,10 @@ index 35850cd2f..c5bf92e99 100644
  /// What a root session needs from a person, across its subagent family.
  #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 diff --git a/apps/desktop/src/session/inbox/send.rs b/apps/desktop/src/session/inbox/send.rs
-index a390268a1..1d1fa5d2a 100644
+index 8270d389..60b7d5bd 100644
 --- a/apps/desktop/src/session/inbox/send.rs
 +++ b/apps/desktop/src/session/inbox/send.rs
-@@ -260,7 +260,7 @@ impl App {
+@@ -376,7 +376,7 @@ impl App {
          };
          // The person's prompt goes out from this window, so its session's browser is this
          // window's (`packages/gui-plugins/src/browser/model.ts` `ready`).
@@ -819,11 +889,24 @@ index a390268a1..1d1fa5d2a 100644
          if let Route::Session { id, .. } = (*self.route).clone() {
              crate::surfaces::browser::rpc::person_came(self, &id);
          }
+diff --git a/apps/desktop/src/session/inbox/send_failed/mod.rs b/apps/desktop/src/session/inbox/send_failed/mod.rs
+index 67b74d96..d524030c 100644
+--- a/apps/desktop/src/session/inbox/send_failed/mod.rs
++++ b/apps/desktop/src/session/inbox/send_failed/mod.rs
+@@ -174,7 +174,7 @@ impl SendFailedHost for App {
+         for recorded in recorded_sidecar_urls() {
+             push(&recorded);
+         }
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         {
+             if let Some(actual) = crate::servers::sidecar::current() && actual.is_local() {
+                 push(&actual.base);
 diff --git a/apps/desktop/src/session/menu.rs b/apps/desktop/src/session/menu.rs
-index c039fa6bf..3c0f59786 100644
+index 83eea1e0..0a2ad2c9 100644
 --- a/apps/desktop/src/session/menu.rs
 +++ b/apps/desktop/src/session/menu.rs
-@@ -322,6 +322,37 @@ impl SessionMenuHost for App {
+@@ -316,6 +316,37 @@ impl SessionMenuHost for App {
          #[cfg(target_arch = "wasm32")]
          let _ = (options, tx, on_done);
      }
@@ -861,8 +944,32 @@ index c039fa6bf..3c0f59786 100644
  }
  
  impl App {
+diff --git a/apps/desktop/src/session/pages/early.rs b/apps/desktop/src/session/pages/early.rs
+index 3ff2dd25..43e9a0a5 100644
+--- a/apps/desktop/src/session/pages/early.rs
++++ b/apps/desktop/src/session/pages/early.rs
+@@ -67,6 +67,7 @@ impl Early {
+         std::thread::Builder::new()
+             .name("opencode-first-page".into())
+             .spawn(move || {
++                #[cfg(desktop_host)]
+                 procwatch::alloc::tag_thread("desktop.pages");
+                 let _worker_guard = EarlyWorkerGuard(worker_ref);
+                 let answer = server.read_early_message_page(&asked_path).ok();
+diff --git a/apps/desktop/src/session/pages/worker/pool.rs b/apps/desktop/src/session/pages/worker/pool.rs
+index ea577958..dc3870b2 100644
+--- a/apps/desktop/src/session/pages/worker/pool.rs
++++ b/apps/desktop/src/session/pages/worker/pool.rs
+@@ -326,6 +326,7 @@ fn take_next(state: &mut PoolState, foreground: bool, at: Instant) -> (NextWork,
+ }
+ 
+ fn worker_loop(foreground: bool) {
++    #[cfg(desktop_host)]
+     procwatch::alloc::tag_thread("desktop.pages");
+     let pool = global();
+     let mut exit_guard = WorkerGuard { foreground, armed: true };
 diff --git a/apps/desktop/src/shell/chrome/compositor.rs b/apps/desktop/src/shell/chrome/compositor.rs
-index f21360635..58a9695fa 100644
+index f2136063..58a9695f 100644
 --- a/apps/desktop/src/shell/chrome/compositor.rs
 +++ b/apps/desktop/src/shell/chrome/compositor.rs
 @@ -31,9 +31,9 @@ pub struct AppCompositor {
@@ -945,19 +1052,19 @@ index f21360635..58a9695fa 100644
              return true;
          }
 diff --git a/apps/desktop/src/shell/chrome/status_toast.rs b/apps/desktop/src/shell/chrome/status_toast.rs
-index 2cb982d69..5de0ef65e 100644
+index dc5d0f0e..76040a8f 100644
 --- a/apps/desktop/src/shell/chrome/status_toast.rs
 +++ b/apps/desktop/src/shell/chrome/status_toast.rs
-@@ -10,7 +10,7 @@ pub use opencode_ui::toast::{
- };
+@@ -12,7 +12,7 @@ pub use opencode_ui::toast::{
+ pub(crate) use opencode_ui::toast::noted;
  
  use std::path::Path;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
+-#[cfg(all(not(target_arch = "wasm32"), feature = "perf-monitor"))]
++#[cfg(all(desktop_host, feature = "perf-monitor"))]
  use std::path::PathBuf;
  
  use rune::{El, LiveRegion, Tx};
-@@ -62,10 +62,10 @@ pub enum DesktopToastAction {
+@@ -64,10 +64,10 @@ pub enum DesktopToastAction {
      /// A button of the toast a check for updates ends in (`crate::updater`).
      Updater(crate::updater::UpdateButton),
      /// Stops an adopted mismatched local background service and starts the bundled CLI.
@@ -965,12 +1072,12 @@ index 2cb982d69..5de0ef65e 100644
 +    #[cfg(desktop_host)]
      RestartLocalServer,
      /// Copies a saved local file to the OS clipboard when the user clicks the toast button.
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
+-    #[cfg(all(not(target_arch = "wasm32"), feature = "perf-monitor"))]
++    #[cfg(all(desktop_host, feature = "perf-monitor"))]
      CopyFile(PathBuf),
      /// Plugin toast button.
      Plugin(PluginButton),
-@@ -152,13 +152,13 @@ impl ToastHost for App {
+@@ -154,13 +154,13 @@ impl ToastHost for App {
              DesktopToastAction::Native(_) | DesktopToastAction::Plugin(_) | DesktopToastAction::Updater(_) => {
                  ActionMeta { key: "toast-action", label: String::new(), dedup: String::new() }
              }
@@ -981,24 +1088,24 @@ index 2cb982d69..5de0ef65e 100644
                  label: opencode_i18n::t!("rune.sidecar.versionMismatch.restart").to_owned(),
                  dedup: "restart-local-server".to_owned(),
              },
--            #[cfg(not(target_arch = "wasm32"))]
-+            #[cfg(desktop_host)]
+-            #[cfg(all(not(target_arch = "wasm32"), feature = "perf-monitor"))]
++            #[cfg(all(desktop_host, feature = "perf-monitor"))]
              DesktopToastAction::CopyFile(_) => ActionMeta {
                  key: "toast-copy-file",
                  label: "Copy file".to_owned(),
-@@ -192,9 +192,9 @@ impl ToastHost for App {
+@@ -194,9 +194,9 @@ impl ToastHost for App {
                  NativeButton::ExportLogs => self.export_logs(),
              },
              DesktopToastAction::Updater(button) => crate::updater::toast_pressed(self, id, button, tx),
 -            #[cfg(not(target_arch = "wasm32"))]
 +            #[cfg(desktop_host)]
              DesktopToastAction::RestartLocalServer => crate::servers::sidecar::restart_from_toast(self, tx),
--            #[cfg(not(target_arch = "wasm32"))]
-+            #[cfg(desktop_host)]
+-            #[cfg(all(not(target_arch = "wasm32"), feature = "perf-monitor"))]
++            #[cfg(all(desktop_host, feature = "perf-monitor"))]
              DesktopToastAction::CopyFile(path) => {
                  dismiss_id(self, id);
                  tx.copy_formats(rune::ClipboardOffer::new().files([path]));
-@@ -231,7 +231,7 @@ impl ToastHost for App {
+@@ -233,7 +233,7 @@ impl ToastHost for App {
          crate::undo::toast_closed(self, id);
          crate::crash_notice::toast_closed(self, id);
          crate::updater::toast_closed(self, id);
@@ -1007,17 +1114,17 @@ index 2cb982d69..5de0ef65e 100644
          crate::servers::sidecar::toast_closed(self, id);
      }
  
-@@ -299,7 +299,7 @@ pub fn crash_notice(
+@@ -301,7 +301,7 @@ pub fn crash_notice(
  
  /// Shows `title` for [`DURATION`] s with a "Copy file" button that copies `path` to the OS
  /// clipboard when clicked.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
+-#[cfg(all(not(target_arch = "wasm32"), feature = "perf-monitor"))]
++#[cfg(all(desktop_host, feature = "perf-monitor"))]
  pub fn say_copy_file(s: &mut App, title: impl Into<String>, path: PathBuf) -> u64 {
      let (title, description) = noted(s, title.into(), String::new());
      let e = Entry {
 diff --git a/apps/desktop/src/shell/diag/viewer/paths.rs b/apps/desktop/src/shell/diag/viewer/paths.rs
-index 7da8a0816..43c6c9d00 100644
+index 7da8a081..43c6c9d0 100644
 --- a/apps/desktop/src/shell/diag/viewer/paths.rs
 +++ b/apps/desktop/src/shell/diag/viewer/paths.rs
 @@ -24,12 +24,18 @@ pub(crate) fn is_single_external_runecap(paths: &[PathBuf]) -> bool {
@@ -1046,20 +1153,20 @@ index 7da8a0816..43c6c9d00 100644
  
  /// Routes a single external `.runecap` drop to the offline viewer; returns `true` when consumed.
 diff --git a/apps/desktop/src/shell/input/escape.rs b/apps/desktop/src/shell/input/escape.rs
-index 398894bd5..7e147d908 100644
+index bdfcb7de..cdf4027e 100644
 --- a/apps/desktop/src/shell/input/escape.rs
 +++ b/apps/desktop/src/shell/input/escape.rs
-@@ -32,7 +32,7 @@ pub(crate) fn key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
-         crate::session::composer::secrets::cancel(s, tx);
+@@ -39,7 +39,7 @@ pub(crate) fn key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
          return true;
      }
+     if secret(s, ev, tx) { return true; }
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
      if !(ev.mods.ctrl || ev.mods.cmd || ev.mods.alt || ev.mods.shift) {
          if s.workspace_panes.browser.host.popup_tab_id().is_some() {
              crate::surfaces::browser::extensions::dismiss_popup_preserving_focus(s, tx.focused());
 diff --git a/apps/desktop/src/shell/memory_reclaim.rs b/apps/desktop/src/shell/memory_reclaim.rs
-index 7d07ee578..77cbf3766 100644
+index 2b1404a3..6d629f80 100644
 --- a/apps/desktop/src/shell/memory_reclaim.rs
 +++ b/apps/desktop/src/shell/memory_reclaim.rs
 @@ -16,7 +16,7 @@ use self::keep::{
@@ -1145,15 +1252,15 @@ index 7d07ee578..77cbf3766 100644
      s.kernel
          .slots
 @@ -254,7 +254,7 @@ pub(crate) fn rest_all(s: &mut App, tx: &mut rune::Tx) -> bool {
+     crate::view::sidebar::recent::rest_trim();
+     trim_view_tls_and_web_fetch(s);
      opencode_storage::trim_cold();
-     #[cfg(target_arch = "wasm32")]
-     opencode_platform::web_fetch::clear();
 -    #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
 +    #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
      {
          crate::purge_free_pages();
          linux_purge::note_full_rest();
-@@ -357,7 +357,7 @@ fn sweep_code_view_after_close(s: &App, files_vis: bool, review_vis: bool) {
+@@ -356,7 +356,7 @@ fn sweep_code_view_after_close(s: &App, files_vis: bool, review_vis: bool) {
  fn reclaim_heap_on_close() {
      #[cfg(target_os = "windows")]
      maintenance::on_windows_view_closed();
@@ -1163,7 +1270,7 @@ index 7d07ee578..77cbf3766 100644
          crate::collect_thread_heap();
          linux_purge::note_external_purge();
 diff --git a/apps/desktop/src/shell/memory_reclaim/maintenance.rs b/apps/desktop/src/shell/memory_reclaim/maintenance.rs
-index 406995f78..94e58f03d 100644
+index bac74392..0d24cd72 100644
 --- a/apps/desktop/src/shell/memory_reclaim/maintenance.rs
 +++ b/apps/desktop/src/shell/memory_reclaim/maintenance.rs
 @@ -10,7 +10,7 @@
@@ -1175,7 +1282,7 @@ index 406995f78..94e58f03d 100644
  //!    in-memory browser SQLite omnibox `PageIndex` (`~2 MiB` at `10,000` hot rows; `history.sqlite`
  //!    is untouched and reloaded on demand). Guard: no visible browser tab (`visible_tabs().is_empty()`)
  //!    and no focused browser plugin editor (covering blank new-tab address bars). Never detaches
-@@ -102,7 +102,7 @@ use rune::Tracked;
+@@ -101,7 +101,7 @@ use rune::Tracked;
  
  use crate::{App, Route};
  
@@ -1184,7 +1291,7 @@ index 406995f78..94e58f03d 100644
  pub(super) use media::drop_transcripts_now;
  pub(super) use media::{
      drop_transcripts_off_ui, on_tab_switched, sweep_media_store, trim_media_after_tab_close,
-@@ -123,17 +123,17 @@ pub(super) enum SweepMode {
+@@ -122,17 +122,17 @@ pub(super) enum SweepMode {
      FullRest,
      /// `wasm32` tab-hide / screen-lock rest pass: `0 B` decoded thumbnail pixels, `1 MiB`
      /// active-session `ref_bytes` cap, and synchronous heap release before browser suspension.
@@ -1205,7 +1312,7 @@ index 406995f78..94e58f03d 100644
          {
              self == Self::FullRest
          }
-@@ -143,7 +143,7 @@ impl SweepMode {
+@@ -142,7 +142,7 @@ impl SweepMode {
          self != Self::Active
      }
  
@@ -1214,7 +1321,7 @@ index 406995f78..94e58f03d 100644
      pub(super) fn is_hidden_rest(self) -> bool {
          self == Self::HiddenRest
      }
-@@ -317,7 +317,7 @@ pub(super) fn run_tail_hooks(
+@@ -316,7 +316,7 @@ pub(super) fn run_tail_hooks(
      if mode.is_rest_or_maintenance() {
          Tracked::untracked(&s.appearance_state.icons).trim_unused();
      }
@@ -1223,7 +1330,7 @@ index 406995f78..94e58f03d 100644
      crate::surfaces::browser::rpc::trim_reconcile_scratch(s);
      match mode {
          SweepMode::FullRest => {
-@@ -326,7 +326,7 @@ pub(super) fn run_tail_hooks(
+@@ -325,7 +325,7 @@ pub(super) fn run_tail_hooks(
              rune_kit::markdown::trim_unused();
              rune_kit::syntax::trim_unused();
              let _ = crate::plugin_host::runtime::precompile::evict_unused_ready(s, true);
@@ -1232,7 +1339,7 @@ index 406995f78..94e58f03d 100644
              {
                  if let Ok(mut h) = Tracked::untracked(&s.workspace_panes.browser).history.try_borrow_mut()
                      && let Some(store) = h.as_mut()
-@@ -341,7 +341,7 @@ pub(super) fn run_tail_hooks(
+@@ -340,7 +340,7 @@ pub(super) fn run_tail_hooks(
                  scheduler.run_rest(s, &|id| kept_ids.contains(id));
              }
          }
@@ -1241,7 +1348,7 @@ index 406995f78..94e58f03d 100644
          SweepMode::HiddenRest => {
              storage_cold_trim::mark_trimmed();
              trim_session_view_tls(s, true);
-@@ -395,7 +395,7 @@ pub(super) fn run_maintenance_quiet_tail(s: &mut App) {
+@@ -396,7 +396,7 @@ pub(super) fn run_maintenance_quiet_tail(s: &mut App, tx: &mut rune::Tx) {
      super::trim::trim_caches_post_sweep(s, SweepMode::Maintenance);
      crate::panels::trim_panel_root_cache(s, true);
      Tracked::untracked(&s.appearance_state.icons).trim_unused();
@@ -1249,8 +1356,8 @@ index 406995f78..94e58f03d 100644
 +    #[cfg(desktop_host)]
      crate::surfaces::browser::rpc::trim_reconcile_scratch(s);
      run_quiet_tail_body(s);
- }
-@@ -417,7 +417,7 @@ pub(super) fn run_maintenance_gc_and_heap(s: &mut App, now: f64, input_waiting:
+     tx.request_cold_trim();
+@@ -419,7 +419,7 @@ pub(super) fn run_maintenance_gc_and_heap(s: &mut App, now: f64, input_waiting:
  /// via a single-flight `AtomicBool` so back-to-back sweeps never stack), and runs it inline on
  /// `wasm32` where storage lives on the single browser thread.
  pub(super) fn dispatch_storage_trim_cold() {
@@ -1259,7 +1366,7 @@ index 406995f78..94e58f03d 100644
      {
          use std::sync::atomic::{AtomicBool, Ordering};
          static IN_FLIGHT: AtomicBool = AtomicBool::new(false);
-@@ -440,7 +440,7 @@ pub(super) fn dispatch_storage_trim_cold() {
+@@ -442,7 +442,7 @@ pub(super) fn dispatch_storage_trim_cold() {
              opencode_storage::trim_cold();
          }
      }
@@ -1268,7 +1375,7 @@ index 406995f78..94e58f03d 100644
      {
          opencode_storage::trim_cold();
      }
-@@ -449,7 +449,7 @@ pub(super) fn dispatch_storage_trim_cold() {
+@@ -451,7 +451,7 @@ pub(super) fn dispatch_storage_trim_cold() {
  /// Runs window-level, strictly non-disruptive cleanups whose owning UI surface is closed/inactive.
  fn run_quiet_cleanups(s: &mut App) {
      let _ = s;
@@ -1277,7 +1384,7 @@ index 406995f78..94e58f03d 100644
      {
          let browser = Tracked::untracked(&s.workspace_panes.browser);
          if browser.host.visible_tabs().is_empty()
-@@ -582,7 +582,7 @@ fn trim_session_view_tls(s: &App, full_rest: bool) {
+@@ -585,7 +585,7 @@ fn trim_session_view_tls(s: &App, full_rest: bool) {
      if let Route::Session { id, .. } = Tracked::untracked(&s.route) {
          active.push(id.clone());
      }
@@ -1287,7 +1394,7 @@ index 406995f78..94e58f03d 100644
          // INVARIANT (Desktop open-tab residency): Retain every open non-draft session tab across
          // both active and parked servers in `session-view` TLS caches (`Projection`, `stamp_cache`,
 diff --git a/apps/desktop/src/shell/memory_reclaim/maintenance/media.rs b/apps/desktop/src/shell/memory_reclaim/maintenance/media.rs
-index b593e8633..90883e11a 100644
+index b593e863..90883e11 100644
 --- a/apps/desktop/src/shell/memory_reclaim/maintenance/media.rs
 +++ b/apps/desktop/src/shell/memory_reclaim/maintenance/media.rs
 @@ -85,7 +85,7 @@ pub(in super::super) fn drop_transcripts_off_ui(mut transcripts: Vec<opencode_ki
@@ -1333,7 +1440,7 @@ index b593e8633..90883e11a 100644
          s.composer_ext.attach.store.clear_viewing();
      }
 diff --git a/apps/desktop/src/shell/memory_reclaim/slice.rs b/apps/desktop/src/shell/memory_reclaim/slice.rs
-index e46e06c49..a0f9331c1 100644
+index 6a5d8f11..873a6036 100644
 --- a/apps/desktop/src/shell/memory_reclaim/slice.rs
 +++ b/apps/desktop/src/shell/memory_reclaim/slice.rs
 @@ -18,7 +18,7 @@ use super::keep::{
@@ -1345,7 +1452,7 @@ index e46e06c49..a0f9331c1 100644
  use super::maintenance::drop_transcripts_now as drop_transcripts_sync;
  use super::maintenance::{
      SweepMode, begin_maintenance_reclaim, drop_transcripts_off_ui as offload_transcripts,
-@@ -517,7 +517,7 @@ fn execute_slice(s: &mut App, current: MaintenanceSlice, now: f64) -> (Maintenan
+@@ -522,7 +522,7 @@ fn execute_slice(
          MaintenanceSlice::PluginGcAndHeap { .. } => {
              run_maintenance_gc_and_heap(s, now, false);
              #[cfg(all(
@@ -1354,7 +1461,7 @@ index e46e06c49..a0f9331c1 100644
                  not(any(target_os = "windows", target_os = "macos"))
              ))]
              super::linux_purge::run_active_purge(super::linux_purge::SweepKind::Periodic);
-@@ -606,7 +606,7 @@ pub(super) fn sweep_current_server(
+@@ -613,7 +613,7 @@ pub(super) fn sweep_current_server(
          if mode.is_rest_or_maintenance() || !gone.is_empty() {
              #[cfg(target_arch = "wasm32")]
              if mode.is_hidden_rest() { s.pages.rest_with_now(&keep_id, !is_initial); } else { s.pages.rest_with(&keep_id, !is_initial); }
@@ -1363,7 +1470,7 @@ index e46e06c49..a0f9331c1 100644
              s.pages.rest_with(&keep_id, !is_initial);
              s.context_windows.retain(active_server.as_str(), &keep_id);
              if mode.is_rest_or_maintenance() {
-@@ -657,9 +657,9 @@ pub(super) fn sweep_current_server(
+@@ -664,9 +664,9 @@ pub(super) fn sweep_current_server(
      }
      acc.removed_any |= !gone.is_empty();
      let dropped_transcripts: Vec<_> = gone.iter().filter_map(|id| s.transcript_edits.remove(&mut s.transcripts, id)).collect();
@@ -1376,10 +1483,10 @@ index e46e06c49..a0f9331c1 100644
      soak::prune_server_inboxes(s, &active_server, other_unreported, &other_shown, |id| {
          kept_inboxes.iter().any(|k| k == id)
 diff --git a/apps/desktop/src/shell/memory_reclaim/soak.rs b/apps/desktop/src/shell/memory_reclaim/soak.rs
-index 12bbfc29d..152443af4 100644
+index cf248785..0083aad2 100644
 --- a/apps/desktop/src/shell/memory_reclaim/soak.rs
 +++ b/apps/desktop/src/shell/memory_reclaim/soak.rs
-@@ -403,6 +403,6 @@ pub(super) fn prune_maintenance_maps(
+@@ -554,6 +554,6 @@ pub(super) fn prune_maintenance_maps(
          &|srv| keep_servers.contains(srv),
          &|id| kept_ids.contains(id),
      );
@@ -1388,7 +1495,7 @@ index 12bbfc29d..152443af4 100644
      crate::plugin_host::native::browser::github_pr::prune_expired();
  }
 diff --git a/apps/desktop/src/shell/memory_reclaim/sweep.rs b/apps/desktop/src/shell/memory_reclaim/sweep.rs
-index 109be8a71..f297ae45e 100644
+index 109be8a7..f297ae45 100644
 --- a/apps/desktop/src/shell/memory_reclaim/sweep.rs
 +++ b/apps/desktop/src/shell/memory_reclaim/sweep.rs
 @@ -24,12 +24,12 @@ const INPUT_RETENTION_SECS: f64 = 2.0;
@@ -1528,7 +1635,7 @@ index 109be8a71..f297ae45e 100644
          (_, SweepEvent::Rested) => {
              *state = MemorySweep::Rested;
 diff --git a/apps/desktop/src/shell/memory_reclaim/trim.rs b/apps/desktop/src/shell/memory_reclaim/trim.rs
-index 6bf3500d1..0697d344b 100644
+index 458b6397..8d00a027 100644
 --- a/apps/desktop/src/shell/memory_reclaim/trim.rs
 +++ b/apps/desktop/src/shell/memory_reclaim/trim.rs
 @@ -44,7 +44,7 @@ fn step_closed_review(state: &mut ClosedReviewState, event: ClosedReviewEvent) -
@@ -1559,10 +1666,10 @@ index 6bf3500d1..0697d344b 100644
      };
      let should_sweep = match s.kernel.slots.try_untracked(&crate::files::FILES) {
 diff --git a/apps/desktop/src/shell/menus/app_menu.rs b/apps/desktop/src/shell/menus/app_menu.rs
-index 371e17aa5..d7c13d5f5 100644
+index 80046d32..ac566a21 100644
 --- a/apps/desktop/src/shell/menus/app_menu.rs
 +++ b/apps/desktop/src/shell/menus/app_menu.rs
-@@ -162,6 +162,11 @@ pub fn button(s: &App, p: &Pal) -> El {
+@@ -151,6 +151,11 @@ pub fn button(s: &App, p: &Pal) -> El {
      rune::row().key("app-menu-slot").size(36.0, 28.0).center().child(glyph_button(s, p))
  }
  
@@ -1574,7 +1681,7 @@ index 371e17aa5..d7c13d5f5 100644
  fn glyph_button(s: &App, p: &Pal) -> El {
      let open = s.popup.open_at(KEY);
      rune::el()
-@@ -345,7 +350,7 @@ fn close_tab_blocked_by_modal(s: &App) -> bool {
+@@ -334,7 +339,7 @@ fn close_tab_blocked_by_modal(s: &App) -> bool {
      {
          return true;
      }
@@ -1583,7 +1690,7 @@ index 371e17aa5..d7c13d5f5 100644
      if s.kernel
          .slots
          .try_untracked(&crate::surfaces::browser::prompts::BROWSER_PROMPTS)
-@@ -365,6 +370,7 @@ fn enabled(s: &App, act: Act) -> bool {
+@@ -354,6 +359,7 @@ fn enabled(s: &App, act: Act) -> bool {
          Act::CloseTab => !close_tab_blocked_by_modal(s),
          // Off where no updater runs, as the app menu's item is (`main.ts:123`).
          Act::CheckForUpdates => crate::updater::shared_enabled(),
@@ -1591,11 +1698,25 @@ index 371e17aa5..d7c13d5f5 100644
          _ => true,
      }
  }
+diff --git a/apps/desktop/src/shell/nav/route.rs b/apps/desktop/src/shell/nav/route.rs
+index 4f77fe38..db4fba5f 100644
+--- a/apps/desktop/src/shell/nav/route.rs
++++ b/apps/desktop/src/shell/nav/route.rs
+@@ -18,7 +18,8 @@ impl crate::App {
+             self.select_tab(&tab.uid(), tx);
+             return true;
+         }
+-        if crate::view::home::connection_required(self) {
++        // Keep the server and session list available on mobile when no tab was restored.
++        if cfg!(any(target_os = "android", target_arch = "wasm32")) || crate::view::home::connection_required(self) {
+             return false;
+         }
+         if self.default_dir.is_empty() && let Some(dir) = crate::start_location::server_directory(self) {
 diff --git a/apps/desktop/src/shell/panels.rs b/apps/desktop/src/shell/panels.rs
-index acccb15a2..94e271331 100644
+index 3d99f739..6bd5f6cc 100644
 --- a/apps/desktop/src/shell/panels.rs
 +++ b/apps/desktop/src/shell/panels.rs
-@@ -247,7 +247,7 @@ impl PanelsHost for App {
+@@ -248,7 +248,7 @@ impl PanelsHost for App {
      }
  
      fn panel_tab_extra_w(&self, plugin: &str, tab: &PanelTabDesc) -> f32 {
@@ -1604,7 +1725,7 @@ index acccb15a2..94e271331 100644
          if plugin == crate::surfaces::browser::PLUGIN
              && tab
                  .id
-@@ -274,7 +274,7 @@ impl PanelsHost for App {
+@@ -275,7 +275,7 @@ impl PanelsHost for App {
      }
  
      fn on_side_tab_selected(&mut self, key: &str) {
@@ -1614,7 +1735,7 @@ index acccb15a2..94e271331 100644
              crate::surfaces::browser::rpc::on_user_selected_tab(self, tid);
          }
 diff --git a/apps/desktop/src/shell/panels/fast_keys.rs b/apps/desktop/src/shell/panels/fast_keys.rs
-index 5441ac1d5..6f5e98cb3 100644
+index 377dc79c..c548319d 100644
 --- a/apps/desktop/src/shell/panels/fast_keys.rs
 +++ b/apps/desktop/src/shell/panels/fast_keys.rs
 @@ -21,9 +21,9 @@ fn mix_u64(acc: u64, v: u64) -> u64 {
@@ -1664,10 +1785,10 @@ index 5441ac1d5..6f5e98cb3 100644
          let _ = app;
          (0, 0)
 diff --git a/apps/desktop/src/shell/perf/breakdown/mod.rs b/apps/desktop/src/shell/perf/breakdown/mod.rs
-index ce2644fe9..18ae62c07 100644
+index 6896eac5..74315969 100644
 --- a/apps/desktop/src/shell/perf/breakdown/mod.rs
 +++ b/apps/desktop/src/shell/perf/breakdown/mod.rs
-@@ -133,7 +133,7 @@ pub(super) fn collect(app: &App, now: Instant, has_rune_rewind: bool) -> Breakdo
+@@ -135,7 +135,7 @@ pub(super) fn collect(app: &App, now: Instant, has_rune_rewind: bool) -> Breakdo
      // `SyntaxSession` lexer arenas and raw-token scratch are reported under `rune.kit.syntax`.
      push("app.code_view.syntax_pool_meta", opencode_code_view::syntax_pool_overhead_bytes());
  
@@ -1676,98 +1797,52 @@ index ce2644fe9..18ae62c07 100644
      {
          if let Some(rpc) = slots.try_untracked(&crate::browser::rpc::BROWSER_RPC) {
              let (captures, diagnostics) = rpc.estimated_bytes();
-@@ -757,7 +757,7 @@ fn data_bytes(root: &Data) -> usize {
+@@ -788,3 +788,30 @@ pub(super) fn data_bytes(root: &Data) -> usize {
+     }
      total
  }
- 
--#[cfg(not(target_arch = "wasm32"))]
++
 +#[cfg(desktop_host)]
- fn browser_pane_bytes(browser: &crate::browser::BrowserPane) -> usize {
-     let mut total = browser
-         .host
++fn browser_pane_bytes(browser: &crate::browser::BrowserPane) -> usize {
++    let mut total = browser
++        .host
++        .estimated_bytes()
++        .saturating_add(string_map_bytes(&browser.session_tabs))
++        .saturating_add(table_bytes::<u64, crate::browser::PendingDevtools>(browser.devtools.capacity()))
++        .saturating_add(table_bytes::<u64, crate::browser::preview::PreviewTabBinding>(browser.preview_bindings.capacity()))
++        .saturating_add(table_bytes::<u64, String>(browser.proxy_wake_tried.capacity()))
++        .saturating_add(table_bytes::<u64, ()>(browser.unseen_tabs.capacity()))
++        .saturating_add(table_bytes::<u64, ()>(browser.closing_tabs.capacity()))
++        .saturating_add(table_bytes::<u64, ()>(browser.page_opened_tabs.capacity()))
++        .saturating_add(sat_sum(browser.session_tabs.values().map(vec_bytes)))
++        .saturating_add(sat_sum(browser.proxy_wake_tried.values().map(String::capacity)));
++    if let Ok(ps) = browser.panel_surfaces.try_borrow() {
++        total = total.saturating_add(table_bytes::<(String, String), Vec<u64>>(ps.capacity()));
++        for ((sid, key), ids) in ps.iter() {
++            total = total
++                .saturating_add(sid.capacity())
++                .saturating_add(key.capacity())
++                .saturating_add(ids.capacity().saturating_mul(size_of::<u64>()));
++        }
++    }
++    total
++}
++
 diff --git a/apps/desktop/src/shell/tab_hibernate/sweep.rs b/apps/desktop/src/shell/tab_hibernate/sweep.rs
-index 15e6e3d21..f182fc5e7 100644
+index edf5cf33..e8184a94 100644
 --- a/apps/desktop/src/shell/tab_hibernate/sweep.rs
 +++ b/apps/desktop/src/shell/tab_hibernate/sweep.rs
-@@ -250,7 +250,7 @@ pub(super) fn run_all_servers(
-             }
-         }
+@@ -255,7 +255,7 @@ pub(super) fn run_all_servers(
+     if evicted_subagents && !policy.immediate_idle() {
+         s.later(Box::new(|_: &mut App, tx: &mut rune::Tx| tx.request_cold_trim()));
      }
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
      crate::purge_free_pages_soft();
      earliest
  }
-diff --git a/apps/desktop/src/shell/tabs/actions.rs b/apps/desktop/src/shell/tabs/actions.rs
-index 7fb4fe50c..88da3162a 100644
---- a/apps/desktop/src/shell/tabs/actions.rs
-+++ b/apps/desktop/src/shell/tabs/actions.rs
-@@ -351,6 +351,63 @@ impl App {
-         *self.default_dir = dir;
-     }
- 
-+    /// Switches the open draft tab (and active server runtime) to `key`, choosing that server's
-+    /// latest project directory as the draft destination.
-+    pub fn set_draft_server(&mut self, key: opencode_kit::servers::ServerKey, tx: &mut Tx) {
-+        let Route::Draft(draft_id) = (*self.route).clone() else { return };
-+        let same_tab_server = self
-+            .tabs
-+            .iter()
-+            .find(|t| t.is_draft() && t.id == draft_id)
-+            .is_some_and(|t| t.server == key);
-+        if same_tab_server && *crate::servers::runtime::active(self) == key {
-+            return;
-+        }
-+        crate::servers::runtime::switch(self, &key);
-+        let next_dir = self
-+            .used_projects()
-+            .first()
-+            .map(|p| p.directory.clone())
-+            .or_else(|| self.projects.first().map(|p| p.directory.clone()))
-+            .unwrap_or_default();
-+        if let Some(tab) = self.tabs.iter_mut().find(|t| t.is_draft() && t.id == draft_id) {
-+            tab.server = key;
-+            tab.directory = next_dir.clone();
-+        }
-+        *self.default_dir = next_dir;
-+        self.forget_new_worktree();
-+        self.apply_default_destination();
-+        self.save_tabs();
-+        tx.instant();
-+    }
-+
-+    /// Quotes workspace-relative `rel` as a `@file` pill into the active composer (`file:<rel>`).
-+    pub fn mention_file_in_composer(&mut self, rel: &str, tx: &mut Tx) {
-+        if !self.has_composer() {
-+            return;
-+        }
-+        let trimmed = rel.trim().trim_start_matches("./");
-+        if trimmed.is_empty() {
-+            return;
-+        }
-+        tx.instant();
-+        self.close_settings();
-+        if !self.composer.text.is_empty() && !self.composer.text.ends_with(char::is_whitespace) {
-+            self.composer.insert(" ");
-+        }
-+        let label = format!("@{trimmed}");
-+        self.composer.insert_pill(format!("file:{trimmed}"), &label);
-+        self.composer.insert(" ");
-+        self.composer.mark_edited();
-+        <Self as session_view::composer::ComposerHost>::composer_on_change(self, tx);
-+        self.composer.focused = true;
-+        crate::status_toast::succeed(
-+            self,
-+            opencode_i18n::t!("command.context.addSelection").to_owned(),
-+            label,
-+        );
-+    }
-+
-     /// Whether the active layout lists sessions rather than open tabs, surfacing drafts in a
-     /// dedicated Drafts section (`Inbox`, `Organize::Recent`, `Consolidated` + `List`, and New
-     /// navigation's `Sessions` mode).
 diff --git a/apps/desktop/src/shell/tick_cadence/browser.rs b/apps/desktop/src/shell/tick_cadence/browser.rs
-index 50b85baeb..fe0f44a91 100644
+index 31a05d62..bb61b8e4 100644
 --- a/apps/desktop/src/shell/tick_cadence/browser.rs
 +++ b/apps/desktop/src/shell/tick_cadence/browser.rs
 @@ -49,7 +49,7 @@ pub(crate) fn step_browser_dormancy(state: &mut BrowserDormancy, event: BrowserD
@@ -1839,7 +1914,7 @@ index 50b85baeb..fe0f44a91 100644
      s: &App,
      b: &crate::surfaces::browser::BrowserPane,
 diff --git a/apps/desktop/src/shell/tick_cadence/cert.rs b/apps/desktop/src/shell/tick_cadence/cert.rs
-index 1c66baa5d..9af630278 100644
+index c44d2605..f1f66a9b 100644
 --- a/apps/desktop/src/shell/tick_cadence/cert.rs
 +++ b/apps/desktop/src/shell/tick_cadence/cert.rs
 @@ -13,7 +13,7 @@ use super::background::BgServerCadence;
@@ -1919,7 +1994,7 @@ index 1c66baa5d..9af630278 100644
      let _ = dormancy;
      true
  }
-@@ -556,7 +556,7 @@ pub(super) fn try_certify(
+@@ -552,7 +552,7 @@ pub(super) fn try_certify(
          };
          next_due = next_due.min(p_due - 1e-6);
      }
@@ -1929,7 +2004,7 @@ index 1c66baa5d..9af630278 100644
          let Some(b_due) = s.browser_rpc_next_due_clock(now) else {
              step_cadence_cert(cert_state, CadenceCertEvent::Invalidate);
 diff --git a/apps/desktop/src/shell/tick_cadence/inputs.rs b/apps/desktop/src/shell/tick_cadence/inputs.rs
-index 66bb3e592..109637e34 100644
+index 66bb3e59..109637e3 100644
 --- a/apps/desktop/src/shell/tick_cadence/inputs.rs
 +++ b/apps/desktop/src/shell/tick_cadence/inputs.rs
 @@ -35,9 +35,9 @@ pub(crate) fn capture_idle_activity(s: &App) -> IdleActivity {
@@ -1945,7 +2020,7 @@ index 66bb3e592..109637e34 100644
          hover_prefetch: slot_is(sl, &crate::session::pages::HOVER_PREFETCH, |hp| hp.is_pending()),
      }
 diff --git a/apps/desktop/src/shell/tick_cadence/rpc.rs b/apps/desktop/src/shell/tick_cadence/rpc.rs
-index 740ac1d61..3cdf1d920 100644
+index d18e71c0..7ade91d5 100644
 --- a/apps/desktop/src/shell/tick_cadence/rpc.rs
 +++ b/apps/desktop/src/shell/tick_cadence/rpc.rs
 @@ -7,13 +7,13 @@ use rune::{Tracked, Tx};
@@ -1965,10 +2040,10 @@ index 740ac1d61..3cdf1d920 100644
  pub(super) fn is_browser_rpc_quiet_settled(_: &App, _: bool) -> bool {
      false
 diff --git a/apps/desktop/src/shell/tick_cadence/skip_flags.rs b/apps/desktop/src/shell/tick_cadence/skip_flags.rs
-index 88846eb52..24e1b26b3 100644
+index 92997347..9f019f2f 100644
 --- a/apps/desktop/src/shell/tick_cadence/skip_flags.rs
 +++ b/apps/desktop/src/shell/tick_cadence/skip_flags.rs
-@@ -64,9 +64,9 @@ pub(crate) fn should_skip_system(s: &crate::App, flags: u64, mask: u64) -> bool
+@@ -66,9 +66,9 @@ pub(crate) fn should_skip_system(s: &crate::App, flags: u64, mask: u64) -> bool
      if hit == 0 {
          return false;
      }
@@ -1981,10 +2056,10 @@ index 88846eb52..24e1b26b3 100644
          return false;
      }
 diff --git a/apps/desktop/src/shell/view/composer/dock.rs b/apps/desktop/src/shell/view/composer/dock.rs
-index 3ed8bece3..cea6df3ee 100644
+index 5523794e..e34cb501 100644
 --- a/apps/desktop/src/shell/view/composer/dock.rs
 +++ b/apps/desktop/src/shell/view/composer/dock.rs
-@@ -268,11 +268,11 @@ fn composer_attachments_stamp(s: &App, session_id: Option<&str>) -> u64 {
+@@ -245,11 +245,11 @@ fn composer_attachments_stamp(s: &App, session_id: Option<&str>) -> u64 {
  }
  
  pub(super) fn dictation_stamp(s: &App) -> u64 {
@@ -1998,245 +2073,16 @@ index 3ed8bece3..cea6df3ee 100644
      {
          let _ = s;
          0
-diff --git a/apps/desktop/src/shell/view/draft.rs b/apps/desktop/src/shell/view/draft.rs
-index 03e1307cc..79eeccdba 100644
---- a/apps/desktop/src/shell/view/draft.rs
-+++ b/apps/desktop/src/shell/view/draft.rs
-@@ -65,7 +65,7 @@ pub(crate) fn draft_page(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
-     // pointer geometry) while reusing the entire composer + location subtree untouched.
-     let show_folder = width > 560.0;
-     let wrap = rune::region_with("draft-composer", (composer_stamp(s, p), show_folder), || {
--        #[cfg(not(target_arch = "wasm32"))]
-+        #[cfg(desktop_host)]
-         {
-             let egg = s.kernel.slots.untracked(&crate::egg::EGG).live.is_some();
-             let composer = crate::egg::view::composer_part(s, composer(s, p).max_w(880.0));
-@@ -81,7 +81,7 @@ pub(crate) fn draft_page(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
-                 .children(crate::egg::view::front(s));
-             crate::egg::view::composer_wrap(s, wrap)
-         }
--        #[cfg(target_arch = "wasm32")]
-+        #[cfg(not(desktop_host))]
-         col()
-             .key("draft-composer")
-             .w_full()
-@@ -107,7 +107,7 @@ pub(crate) fn draft_page(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
-     // `match_elements` run before `retire_removed_nodes`, so the prompt launch and editor match
-     // still take off cleanly.
-     let root = col().key("draft").transition(rune::Transition::none()).grow(1.0).w_full();
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     let root = root.children(crate::egg::view::under(s).into_iter().flatten());
-     let root = root
-         .child(row().key("header").h(48.0).pl(14.0).center_y().window_drag().child(collapsed_slot(s)))
-@@ -115,7 +115,7 @@ pub(crate) fn draft_page(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
-         .child(col().key("draft-column").w_full().px(24.0).center().child(content))
-         .child(el().key("below").grow(0.7))
-         .children(super::home::tip::new_session(s, p));
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     let root = root.children(crate::egg::view::over(s, p));
-     root
- }
-diff --git a/apps/desktop/src/shell/view/draft_location.rs b/apps/desktop/src/shell/view/draft_location.rs
-index de6399666..ad96ce30d 100644
---- a/apps/desktop/src/shell/view/draft_location.rs
-+++ b/apps/desktop/src/shell/view/draft_location.rs
-@@ -78,12 +78,64 @@ pub(in crate::shell::view) fn location(s: &App, p: &Pal, show_folder: bool) -> E
-             .children(skeleton.then(|| el().key("branch-skeleton").size(48.0, 8.0).radius(4.0).fill(p.layer2).a11y_hidden()))
-             .children(onboarding.then(|| el().key("workspace-onboarding-dot").size(6.0, 6.0).radius(3.0).fill(p.accent)))
-     });
-+    let active_server = crate::servers::runtime::active(s);
-+    let visible_servers = crate::servers::registry::visible(s);
-+    let server_button = (cfg!(target_os = "android") || visible_servers.len() > 1).then(|| {
-+        let server_label = crate::servers::registry::label_of(s, active_server);
-+        let ind = crate::servers::health::indicator(active_server);
-+        let entries: Vec<(opencode_kit::servers::ServerKey, String, bool)> = visible_servers
-+            .iter()
-+            .map(|e| (e.key(), crate::servers::registry::label(&e.conn), e.key() == *active_server))
-+            .collect();
-+        trigger(p, "draft-server", &server_label)
-+            .max_w(180.0)
-+            .help(server_label.clone())
-+            .hover(p.hover)
-+            .press(p.pressed)
-+            .on_press(move |s: &mut App, tx: &mut Tx| {
-+                tx.instant();
-+                let mut menu = crate::popup::Menu::new(t!("settings.tab.servers"));
-+                for (key, label, active) in &entries {
-+                    menu = menu.item(
-+                        crate::popup::Item::new(format!("srv:{}", key.as_str()), label.clone())
-+                            .radio(*active),
-+                    );
-+                }
-+                #[cfg(target_os = "android")]
-+                {
-+                    menu = menu
-+                        .separator()
-+                        .item(crate::popup::Item::new("manage", t!("settings.tab.servers")).icon(&ic::SETTINGS_GEAR));
-+                }
-+                crate::popup::open_drawn(s, menu, "draft-server", tx, |s, picked, tx| match picked {
-+                    Some("manage") => {
-+                        #[cfg(target_os = "android")]
-+                        {
-+                            crate::web_api::open_android_server_manager(None);
-+                        }
-+                        #[cfg(not(target_os = "android"))]
-+                        let _ = (s, tx);
-+                    }
-+                    Some(raw) => {
-+                        if let Some(key) = raw.strip_prefix("srv:") {
-+                            s.set_draft_server(opencode_kit::servers::ServerKey::new(key), tx);
-+                        }
-+                    }
-+                    None => {}
-+                });
-+            })
-+            .child(crate::servers::indicator::mark(p, ind))
-+            .child(text(server_label).font(UI).color(p.muted).group_color(p.text).truncate_fade())
-+            .child(icon(&ic::CHEVRON_DOWN, 16.0).color(p.icon_muted))
-+    });
-     let pickers = row()
-         .key("location-pickers")
-         .shrink()
-         .min_w(0.0)
-         .py(6.0)
-+        .gap(4.0)
-         .center_y()
-+        .children(server_button)
-         .child(button)
-         .children(branch);
-     row()
-diff --git a/apps/desktop/src/shell/view/home.rs b/apps/desktop/src/shell/view/home.rs
-index c6ab3664f..15ef605ee 100644
---- a/apps/desktop/src/shell/view/home.rs
-+++ b/apps/desktop/src/shell/view/home.rs
-@@ -305,6 +305,12 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
-             col().key("groups").w_full().children(note).children(skeleton.then(|| placeholder_rows(p, tier, show_project)))
-         }
-         ListView::Unavailable(reason) => {
-+            if reason == Unavailable::Auth
-+                && crate::projects::home::server(s).is_sidecar()
-+                && crate::page_sign_in::can_sign_out()
-+            {
-+                col().key("groups").w_full().child(unavailable_sign_in(p, t!("session.error.signedOut")))
-+            } else {
-             let title = match reason {
-                 Unavailable::Offline => t!("session.error.unreachable"),
-                 Unavailable::Auth => t!("session.error.signedOut"),
-@@ -314,6 +320,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
-                 || (reason == Unavailable::Auth && crate::projects::home::server(s).is_sidecar());
-             col().key("groups").w_full().child(unavailable(p, title, None, can_retry))
-         }
-+        }
-         ListView::Error(failure) => {
-             let why = match failure {
-                 Failure::Timeout => t!("home.sessions.load.timeout").to_owned(),
-@@ -388,6 +395,24 @@ fn unavailable(p: &Pal, title: &str, description: Option<String>, retry: bool) -
-     e
- }
- 
-+fn unavailable_sign_in(p: &Pal, title: &str) -> El {
-+    col()
-+        .key("home-sessions-unavailable")
-+        .role("status")
-+        .w_full()
-+        .px(24.0)
-+        .pt(52.0)
-+        .gap(16.0)
-+        .items_center()
-+        .child(text(title.to_owned()).font(UI_MED).color(p.text))
-+        .child(
-+            crate::widgets::button(t!("session.error.signedOut.signIn"), rune_kit::ButtonVariant::Neutral)
-+                .on_press(|_: &mut App| crate::page_sign_in::sign_out())
-+                .build(&crate::palette::kit(p))
-+                .key("home-sessions-sign-in"),
-+        )
-+}
-+
- /// `HomeSessionSkeleton`: past the 28 pt header's room, six 40 pt rows `gap-px` (`pt-2
- /// md:pt-4`): a 16 pt square and a bar, each in layer-02 (the project's bar in layer-01 when
- /// rows show it), the bars as wide as Desktop's.
-@@ -495,12 +520,12 @@ pub(crate) fn home_modifiers(s: &mut App, mods: rune::Mods, tx: &mut Tx) {
-     // 1..9 shortcut numbers after holding Mod alone for 400 ms (#63089).
-     let quote = crate::quote::editor::modifiers(s, mods, tx);
-     let line_comment = crate::line_comments::modifiers(s, mods, tx);
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     let browser_comment = {
-         s.workspace_panes.browser.shift_held = mods.shift;
-         crate::surfaces::browser::comment::modifiers(s, mods, tx)
-     };
--    #[cfg(target_arch = "wasm32")]
-+    #[cfg(not(desktop_host))]
-     let browser_comment = false;
-     let hints = crate::tab_hints::modifiers(s, mods, tx);
-     let sidebar_sel = super::sidebar::selection::on_modifiers(s, mods);
-@@ -516,7 +541,7 @@ pub(crate) fn home_modifiers(s: &mut App, mods: rune::Mods, tx: &mut Tx) {
- 
- /// The web app's rows are `gap-2` where Desktop's are `gap-1.5` (`view.tsx`'s `!props.desktop`), and
- /// their labels `contents`, so its title and project name are 8 apart too.
--const WEB: bool = cfg!(target_arch = "wasm32");
-+const WEB: bool = cfg!(not(desktop_host));
- const ROW_GAP: f32 = if WEB { 8.0 } else { 6.0 };
- 
- /// What a session row and a search result share.
-@@ -659,7 +684,13 @@ fn no_server_home(s: &App, p: &Pal) -> El {
-     let add_server = (!cfg!(target_arch = "wasm32")).then(|| {
-         crate::widgets::button(t!("dialog.server.add.button"), ButtonVariant::Neutral)
-             .icon(&ic::PLUS)
--            .on_press(|s: &mut App, tx: &mut Tx| crate::servers::dialog::open(s, None, tx))
-+            .on_press(|s: &mut App, tx: &mut Tx| {
-+                #[cfg(target_os = "android")]
-+                if crate::web_api::open_android_server_manager(None) {
-+                    return;
-+                }
-+                crate::servers::dialog::open(s, None, tx);
-+            })
-             .build(kit)
-             .key("no-server-add")
-     });
-@@ -669,6 +700,12 @@ fn no_server_home(s: &App, p: &Pal) -> El {
-             .build(kit)
-             .key("no-server-disable-local")
-     });
-+    let sign_out = crate::page_sign_in::can_sign_out().then(|| {
-+        crate::widgets::button(t!("rune.web.signOut"), ButtonVariant::Neutral)
-+            .on_press(|_: &mut App| crate::page_sign_in::sign_out())
-+            .build(kit)
-+            .key("no-server-sign-out")
-+    });
- 
-     let card = col()
-         .key("no-server")
-@@ -692,7 +729,7 @@ fn no_server_home(s: &App, p: &Pal) -> El {
-                 ),
-         )
-         .children(local.then_some(cmd_row))
--        .child(row().w_full().gap(8.0).center_y().child(retry).children(add_server).children(disable_local));
-+        .child(row().w_full().gap(8.0).center_y().child(retry).children(add_server).children(disable_local).children(sign_out));
- 
-     // `connect-server`: a plain `overflow: auto` box's bar (`servers/connect/screen.css:5-7`).
-     session_view::scroller::scroller("home").build::<App>(p, col().grow(1.0).w_full().clip_soft(0.0), col().key("home-content").w_full().center().px(24.0).pt(96.0).child(card))
-@@ -735,7 +772,7 @@ fn no_servers_connected_home(p: &Pal) -> El {
-     session_view::scroller::scroller("home").build::<App>(p, col().grow(1.0).w_full().clip_soft(0.0), col().key("home-content").w_full().center().px(24.0).pt(96.0).child(card))
- }
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- mod no_server_story {
-     use rune::{El, Play, col};
- 
 diff --git a/apps/desktop/src/shell/view/home/fold.rs b/apps/desktop/src/shell/view/home/fold.rs
-index acae35edc..1aea0ff46 100644
+index 6fc0c515..33e394b2 100644
 --- a/apps/desktop/src/shell/view/home/fold.rs
 +++ b/apps/desktop/src/shell/view/home/fold.rs
 @@ -68,7 +68,7 @@ pub(super) fn view(p: &Pal, day: &str, f: &Fold<'_>, open: bool, rows: Vec<El>,
  
  /// `n` sessions Flow made among the fixture's, a minute or so apart through today, the first
  /// `running` of them still working: Home on a day Flow runs.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
+-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
++#[cfg(all(desktop_host, feature = "stories"))]
  pub(crate) fn add_flow(s: &mut App, n: usize, running: usize) {
      let Some(base) = s.sessions.iter().find(|x| x.parent.is_none()).cloned() else { return };
      let tasks = ["r1-blood-b6-islands", "r1-rust-b1-logagg", "r1-blood-b5-ranges", "r1-blood-b7-tsvjoin", "envcheck-rust", "envcheck-blood-shipped"];
@@ -2244,159 +2090,14 @@ index acae35edc..1aea0ff46 100644
      }
  }
  
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
+-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
++#[cfg(all(desktop_host, feature = "stories"))]
  mod story {
      use rune::{El, Play, col};
  
-diff --git a/apps/desktop/src/shell/view/inbox.rs b/apps/desktop/src/shell/view/inbox.rs
-index d6cc66e7a..99d8aecdc 100644
---- a/apps/desktop/src/shell/view/inbox.rs
-+++ b/apps/desktop/src/shell/view/inbox.rs
-@@ -7,7 +7,7 @@ use crate::restore::{InboxUi, WorkingPlacement};
- use crate::tabs::pins::{self, PinRef};
- use opencode_i18n::t;
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- mod archived_peek_scene;
- mod drafts;
- mod menu;
-@@ -60,7 +60,7 @@ pub(crate) fn inbox(s: &App, p: &Pal, inset: (f32, f32)) -> El {
-     let n = items.len();
-     // The last group's own 10 of padding under it, then the list's 4.
-     let pb = if matches!(items.last(), Some(Line::Card { .. } | Line::Draft { .. } | Line::More | Line::Toggle(_))) { 14.0 } else { 4.0 };
--    let version = (order.generation, ui, drafts.to_vec());
-+    let version = (order.generation, ui, drafts.to_vec(), crate::servers::version());
-     let (keys, built, pal) = (Rc::clone(&items), items, *p);
-     let (key_order, built_order) = (order.clone(), order.clone());
-     let (key_drafts, built_drafts) = (Rc::clone(&drafts), drafts);
-@@ -642,7 +642,6 @@ static PIN: Icon = Icon {
-     body: r#"<path d="M9.5 2.5L13.5 6.5M10.5 3.5L7.5 6.5H5.5L9.5 10.5V8.5L12.5 5.5M7.5 8.5L2.5 13.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>"#,
- };
- 
--/// Desktop's `server` glyph (`additional-icons.ts`), on a 20 pt grid drawn at 16.
- static SERVER: Icon = Icon {
-     name: "server",
-     view: 20.0,
-diff --git a/apps/desktop/src/shell/view/inbox/drafts.rs b/apps/desktop/src/shell/view/inbox/drafts.rs
-index 0d4a401cd..bc894aaa5 100644
---- a/apps/desktop/src/shell/view/inbox/drafts.rs
-+++ b/apps/desktop/src/shell/view/inbox/drafts.rs
-@@ -101,9 +101,11 @@ pub(super) fn draft_card(s: &App, p: &Pal, tab: &crate::tabs::Tab) -> El {
-     let selected = matches!(&*s.route, Route::Draft(id) if *id == tab.id);
-     let project = (tab.server == crate::servers::runtime::current()).then(|| s.project_at(&tab.directory)).flatten();
-     let name = project_or_dir(project, &tab.directory);
-+    let server_label = crate::servers::registry::label_of(s, &tab.server);
-+    let subtitle = opencode_kit::server_monitor::format_server_directory_subtitle(&server_label, &name);
-     let title = crate::tabs::draft_title(draft_text_borrowed(s, s.kernel.slots.untracked(&crate::restore::RESTORE), &tab.id));
-     let (open, menu) = (tab.uid(), tab.uid());
--    let sub = row().key("sub").w_full().h(16.0).pl(24.0).center_y().child(sub_label(p, name.clone()));
-+    let sub = row().key("sub").w_full().h(16.0).pl(24.0).center_y().child(sub_label(p, subtitle));
-     inbox_card_base(s, p, format!("ib-{}", tab.id), title, project, &name, selected, selected, None, sub)
-         .preserve_focus_on_press(true)
-         .on_press(move |s: &mut App, tx: &mut Tx| s.select_tab(&open, tx))
-diff --git a/apps/desktop/src/shell/view/mod.rs b/apps/desktop/src/shell/view/mod.rs
-index ad36301d7..177670ea1 100644
---- a/apps/desktop/src/shell/view/mod.rs
-+++ b/apps/desktop/src/shell/view/mod.rs
-@@ -37,6 +37,7 @@ mod safe_area;
- mod session;
- mod settings_window;
- pub(crate) mod server_unavailable;
-+pub(crate) mod server_status;
- pub(crate) mod sidebar;
- pub(crate) mod splash;
- pub(crate) mod tab_strip;
-@@ -59,7 +60,7 @@ pub(crate) use header::*;
- pub(crate) use home::{home, home_modifiers};
- #[cfg(feature = "stories")]
- pub(crate) use home::session_row;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub(crate) use home::list::Hold as HomeHold;
- pub(crate) use home::list::is_automation;
- pub(crate) use session::*;
-@@ -143,6 +144,7 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
-     // Pages draw in the app's scheme and negotiate software OSR when the window settled on CPU/software.
-     let browser_host = &rune::Tracked::untracked(&s.workspace_panes.browser).host;
-     browser_host.set_color_scheme(s.dark(cx));
-+    #[cfg(desktop_host)]
-     browser_host.set_render_tier(cx.render_tier());
-     // Sync pointer state before measuring narrow mode so touch detection reflects this frame.
-     let touch = cx.touch_controls();
-@@ -158,9 +160,9 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
-         if uw.is_finite() && uw > 0.0 { s.layout.narrow.measure_viewport(uw, uh, true) } else { was_narrow }
-     } else {
-         let width = cx.layout_with("zoom", move |r| r[2].min(crate::narrow::machine::BREAKPOINT));
--        #[cfg(target_arch = "wasm32")]
-+        #[cfg(not(desktop_host))]
-         let desktop_narrow = width.map_or(was_narrow, |w| s.layout.narrow.measure_viewport(w, 0.0, false));
--        #[cfg(not(target_arch = "wasm32"))]
-+        #[cfg(desktop_host)]
-         let desktop_narrow = width.is_some_and(|w| s.layout.narrow.measure_viewport(w, 0.0, false));
-         desktop_narrow
-     };
-@@ -286,7 +288,7 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
-                 changed |= crate::key_sequence::disarm_leader(s, tx) | crate::panels::disarm_close_guard(s);
-                 crate::tabs::navigation::cancel(s);
-                 *crate::shell::navigation::state(s).deferred_focus.borrow_mut() = crate::shell::navigation::DeferredFocus::Idle;
--                #[cfg(not(target_arch = "wasm32"))]
-+                #[cfg(desktop_host)]
-                 if {
-                     let host = &rune::Tracked::untracked(&s.workspace_panes.browser).host;
-                     host.extension_popup().is_some()
-@@ -310,7 +312,7 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
-                 crate::launch::network_available(s, tx);
-                 if was_blurred {
-                     crate::type_to_compose::restore_focus_on_window_return(s, tx);
--                    #[cfg(not(target_arch = "wasm32"))]
-+                    #[cfg(desktop_host)]
-                     if tx.focused() == Some("browser-surface")
-                         && let Some(id) = s.active_browser_tab_id()
-                     {
-@@ -327,9 +329,9 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
-         })
-         // A resize across the breakpoint reaches the drawers in the frame it lands.
-         .on_layout_tx(|s: &mut App, rect, tx: &mut Tx| {
--            #[cfg(not(target_arch = "wasm32"))]
-+            #[cfg(desktop_host)]
-             let closed_popup = observe_browser_window_size(s, rect[2], rect[3]);
--            #[cfg(target_arch = "wasm32")]
-+            #[cfg(not(desktop_host))]
-             let closed_popup = false;
-             let flipped = s.observe_app_link_window_rect(rect, tx);
-             if !crate::narrow::settle(s, tx) && !flipped && !closed_popup { tx.live_only(); }
-@@ -360,7 +362,7 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
- 
- /// Skips `DerefMut` on `Tracked<BrowserPane>` when the root window size is invalid or unchanged.
- /// Keyed by `(Tracked::id, host_ptr)` so concurrent windows on the same thread and replaced panes never collide.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- fn observe_browser_window_size(s: &mut App, w: f32, h: f32) -> bool {
-     if !w.is_finite() || !h.is_finite() || w <= 0.0 || h <= 0.0 {
-         return false;
-@@ -564,7 +566,7 @@ fn shell(s: &App, cx: &mut Cx<App>, zoom: f32) -> El {
-     let root = row().key("window").role("window").w_full().h_full();
-     // Catch a single external `.runecap` dropped over sibling chrome or the composer dock (which
-     // rejects external files in favor of `page`/`window`), keeping mixed/multiple drops untouched.
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     let root = root.on_drop_files(crate::dropzone::drop).accepts_drag(crate::diag_viewer::is_single_external_runecap_for);
-     let mut root = root
-         // The hover peek's zones only listen for the pointer, which reaches them under anything:
-@@ -630,7 +632,7 @@ fn shell(s: &App, cx: &mut Cx<App>, zoom: f32) -> El {
-     let mut body = row().key("window-body").w_full().grow(1.0).min_h(0.0);
-     // Desktop keeps its route history in memory (`titlebar.tsx:206-213`, UP-116 #65129), so mouse
-     // Back/Forward side buttons step it on release; wasm32 lets the host browser traverse its own.
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     {
-         body = body
-             .pointer_buttons([rune::PointerButton::Back, rune::PointerButton::Forward])
 diff --git a/apps/desktop/src/shell/view/server_status.rs b/apps/desktop/src/shell/view/server_status.rs
 new file mode 100644
-index 000000000..5e625155f
+index 00000000..5e625155
 --- /dev/null
 +++ b/apps/desktop/src/shell/view/server_status.rs
 @@ -0,0 +1,500 @@
@@ -2901,10 +2602,10 @@ index 000000000..5e625155f
 +    out
 +}
 diff --git a/apps/desktop/src/shell/view/server_unavailable.rs b/apps/desktop/src/shell/view/server_unavailable.rs
-index 17d62fe7e..150f1249e 100644
+index 517b808c..1a81248b 100644
 --- a/apps/desktop/src/shell/view/server_unavailable.rs
 +++ b/apps/desktop/src/shell/view/server_unavailable.rs
-@@ -273,9 +273,9 @@ pub fn recover_signed_out(s: &mut App, server: &ServerKey, tx: &mut Tx) {
+@@ -279,9 +279,9 @@ pub fn recover_signed_out(s: &mut App, server: &ServerKey, tx: &mut Tx) {
      Recovery::for_server(server).run(s, tx);
  }
  
@@ -2916,78 +2617,14 @@ index 17d62fe7e..150f1249e 100644
  fn is_managed_sidecar() -> bool { false }
  
  fn is_plugin_server(key: &ServerKey) -> bool {
-diff --git a/apps/desktop/src/shell/view/sidebar.rs b/apps/desktop/src/shell/view/sidebar.rs
-index 868f85382..f6a7c74ee 100644
---- a/apps/desktop/src/shell/view/sidebar.rs
-+++ b/apps/desktop/src/shell/view/sidebar.rs
-@@ -306,6 +306,7 @@ pub(super) fn region_inputs(s: &App, p: &Pal) -> impl std::hash::Hash {
-         (
-             crate::servers::version(),
-             crate::servers::health::version(),
-+            super::server_status::version(),
-             crate::servers::runtime::sidecar_stamp(),
-             crate::plugin_host::server_sources::version(),
-             crate::projects::home::store_version(),
-@@ -363,6 +364,42 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
-     let has_native_header = chrome.sidebar_header();
-     let header_standalone = !has_native_header && !header_slots.is_empty();
-     let mut header_slots_iter = Some(header_slots);
-+    let show_actions = s.nav_surface() != crate::tabs::actions::NavSurface::NewNavSessions;
-+    let merge_primary_into_header = cfg!(target_os = "android")
-+        && has_native_header
-+        && chrome.lights_end == 0.0
-+        && show_actions;
-+    let (header_primary, actions_el) = if show_actions {
-+        let settings_open = s.settings_open();
-+        let home = s.route == Route::Home && !settings_open;
-+        let automations_open = *s.route == Route::Automations && !settings_open;
-+        let nav_proto = s.settings.navigation_prototype();
-+        let proj_nav = s.project_navigation();
-+        let primary = if merge_primary_into_header {
-+            let mut rows = actions(p, home, automations_open, settings_open, nav_proto, proj_nav);
-+            (!rows.is_empty()).then(|| rows.remove(0))
-+        } else {
-+            None
-+        };
-+        let has_primary = primary.is_some();
-+        let actions_inputs = (
-+            (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp()),
-+            opencode_i18n::locale().id(),
-+            session_view::scroller::device_scale().to_bits(),
-+            crate::keymap::overrides::version(),
-+            (home, automations_open, settings_open, nav_proto, proj_nav, has_primary),
-+        );
-+        let region = rune::region_with("sidebar-actions", actions_inputs, || {
-+            let mut rows = actions(p, home, automations_open, settings_open, nav_proto, proj_nav);
-+            if has_primary && !rows.is_empty() {
-+                rows.remove(0);
-+            }
-+            col().key("sidebar-actions").w_full().gap(3.0).children(rows)
-+        });
-+        (primary, Some(region))
-+    } else {
-+        (None, None)
-+    };
-     col()
-         .key("sidebar-contents")
-         .w_full()
-@@ -386,6 +423,7 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
-                 .children(header_slots_iter.take().unwrap_or_default())
-         }))
-         .children(actions_el)
-+        .child(super::server_status::section(s, p))
-         .children({
-             let sections = crate::plugin_host::sidebar_section_slots(s, p);
-             (!sections.is_empty()).then(|| col().key("plugin-sidebar-sections").w_full().mt(10.0).gap(8.0).children(sections))
 diff --git a/features/composer-input/src/attachments/mod.rs b/features/composer-input/src/attachments/mod.rs
-index 64c369d65..55d72f3c1 100644
+index 4d9fa09d..919e633c 100644
 --- a/features/composer-input/src/attachments/mod.rs
 +++ b/features/composer-input/src/attachments/mod.rs
-@@ -398,10 +398,57 @@ pub fn handle_picked_attachment(host: &mut dyn AttachmentsHost, result: Result<O
+@@ -474,6 +474,37 @@ pub fn handle_picked_attachment(host: &mut dyn AttachmentsHost, result: Result<O
      handle_picked_attachments(host, result.map(|opt| opt.map(|p| vec![p])), tx);
  }
  
--/// ⌘U and the + menu's first item: the system's multi-select file picker, then the chosen files.
 +/// Sanitizes an Android SAF document display name into a single safe filename component.
 +pub fn sanitize_android_filename(raw: &str) -> String {
 +    let base = raw
@@ -3019,11 +2656,13 @@ index 64c369d65..55d72f3c1 100644
 +    Ok(out)
 +}
 +
-+/// ⌘U and the + menu's first item: the system's file picker, then the file.
+ /// Handles the multi-select handle result of the system file picker opened by [`pick_attachment`].
+ pub fn handle_picked_file_handles(
+     host: &mut dyn AttachmentsHost,
+@@ -502,6 +533,22 @@ pub fn handle_picked_file_handles(
+ /// ⌘U and the + menu's first item: the system's multi-select file picker, then the chosen files.
  pub fn pick_attachment<H: AttachmentsHost + 'static>(host: &mut H, tx: &mut Tx) {
      let options = pick_attachment_options(host);
--    tx.open_files(options, |s: &mut H, result, tx: &mut Tx| {
--        handle_picked_attachments(s, result.map_err(|e| e.to_string()), tx);
 +    #[cfg(target_os = "android")]
 +    {
 +        tx.pick_files(options, |s: &mut H, result, tx: &mut Tx| match result {
@@ -3040,15 +2679,14 @@ index 64c369d65..55d72f3c1 100644
 +        });
 +    }
 +    #[cfg(not(target_os = "android"))]
-+    tx.open_file(options, |s: &mut H, result, tx: &mut Tx| {
-+        handle_picked_attachment(s, result.map_err(|e| e.to_string()), tx);
+     tx.pick_files(options, |s: &mut H, result, tx: &mut Tx| {
+         handle_picked_file_handles(s, result.map_err(|e| e.to_string()), tx);
      });
- }
 diff --git a/features/files/src/host.rs b/features/files/src/host.rs
-index b0d52069b..c2ac58b92 100644
+index 050bee87..92d017ee 100644
 --- a/features/files/src/host.rs
 +++ b/features/files/src/host.rs
-@@ -179,6 +179,10 @@ pub trait FilesHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback {
+@@ -230,6 +230,10 @@ pub trait FilesHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback {
          let _ = (ns, key, value);
      }
  
@@ -3059,10 +2697,10 @@ index b0d52069b..c2ac58b92 100644
      /// Opens an external web or app URL (`https:`, `mailto:`, etc.).
      fn open_external(&mut self, url: &str, tx: &mut Tx) {
          harness_log::open_url(tx, url);
-@@ -435,4 +439,16 @@ pub trait FilesHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback {
-     fn spawn_job(&mut self, job: FilesJob) {
-         let _ = job;
-     }
+@@ -493,4 +497,16 @@ pub trait FilesHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback {
+     fn can_quote_markdown_selection(&self, _sid: &str, _path: &str, _selected: &str) -> bool { false }
+     /// Quotes `selected` prose from rendered Markdown file `(sid, path)` into the composer.
+     fn quote_markdown_selection(&mut self, _sid: &str, _path: &str, _selected: &str, _tx: &mut Tx) {}
 +
 +    /// Saves `bytes` via an interactive handle-based save dialog (Android SAF). Returns `true`
 +    /// when the host handled saving asynchronously so callers skip `save_download`.
@@ -3077,7 +2715,7 @@ index b0d52069b..c2ac58b92 100644
 +    }
  }
 diff --git a/features/files/src/ops.rs b/features/files/src/ops.rs
-index 9a33a0104..c89b6de89 100644
+index 9a33a010..c89b6de8 100644
 --- a/features/files/src/ops.rs
 +++ b/features/files/src/ops.rs
 @@ -272,6 +272,14 @@ pub fn toggle_workspace_dir(host: &mut dyn FilesHost, dir_path: &str) {
@@ -3096,7 +2734,7 @@ index 9a33a0104..c89b6de89 100644
          // One still loading asks again (it joins the read in flight), one whose read failed
          // reads again, and one a change left stale reads again.
 diff --git a/features/files/src/viewer/toolbar.rs b/features/files/src/viewer/toolbar.rs
-index 8ab1630de..e1aac9bf8 100644
+index 8ab1630d..e1aac9bf 100644
 --- a/features/files/src/viewer/toolbar.rs
 +++ b/features/files/src/viewer/toolbar.rs
 @@ -224,10 +224,14 @@ fn open_artifact_menu(
@@ -3144,10 +2782,10 @@ index 8ab1630de..e1aac9bf8 100644
          menu = menu.submenu("open-in", opencode_i18n::t!("plugin.file.open.in"), open_in_apps_menu(host));
      }
 diff --git a/features/notifications/src/lib.rs b/features/notifications/src/lib.rs
-index afb5bc5dd..16cf1ceea 100644
+index 9bb0e281..e4c65671 100644
 --- a/features/notifications/src/lib.rs
 +++ b/features/notifications/src/lib.rs
-@@ -270,6 +270,26 @@ impl Notifier {
+@@ -271,6 +271,26 @@ impl Notifier {
          matches!(self.state, SinkState::Ready(_))
      }
  
@@ -3174,20 +2812,52 @@ index afb5bc5dd..16cf1ceea 100644
      /// A click on a notification, from any thread: it waits for its window's poll.
      fn click(click: rune_notify::Click) {
          CLICKS.lock().unwrap_or_else(|e| e.into_inner()).push(click);
+@@ -633,6 +653,7 @@ pub fn clicked(click: &rune_notify::Click) {
+ /// the app's name and icon. On Windows, the setup registered the toasts' name and icon and the
+ /// app's URL scheme for the install (`win_install::register`), and [`settle_identity`] finds out
+ /// after the first frame whether this is that install. macOS takes all of it from the bundle.
++#[cfg(not(target_os = "android"))]
+ pub fn identify(product: &win_install::Product, headless: bool) {
+     if headless {
+         return;
+@@ -660,6 +681,7 @@ pub fn identify(product: &win_install::Product, headless: bool) {
+ /// build folder, a harness run) reads only, and its clicks reach it while it runs. Only the
+ /// registered install writes, and only its own scheme when it went missing (`repair_scheme`). Then the toast activator is served (`rune_notify::serve_activations`).
+ #[cfg(target_os = "windows")]
++#[cfg(not(target_os = "android"))]
+ pub fn settle_identity(product: &win_install::Product, headless: bool) {
+     static SETTLED: std::sync::Once = std::sync::Once::new();
+     if headless {
+@@ -701,6 +723,7 @@ fn settle_once(product: win_install::Product) {
+ }
+ 
+ #[cfg(not(target_os = "windows"))]
++#[cfg(not(target_os = "android"))]
+ pub fn settle_identity(product: &win_install::Product, headless: bool) {
+     let _ = (product, headless);
+ }
+@@ -710,6 +733,7 @@ pub fn settle_identity(product: &win_install::Product, headless: bool) {
+ /// activation (a few ms after the class is up) and starts as the app does, its first window
+ /// answering the click. The app's own server ended with it, so its requests did too; a request
+ /// the window no longer finds opens its session instead.
++#[cfg(not(target_os = "android"))]
+ pub fn take_activation(args: &[String], product: &win_install::Product) {
+     if !args.iter().any(|a| a == "--toast-activated" || a.eq_ignore_ascii_case("-Embedding")) {
+         return;
 diff --git a/features/session-menu/src/export.rs b/features/session-menu/src/export.rs
-index 55f468999..a5c66a5c7 100644
+index 5f9608de..fb456147 100644
 --- a/features/session-menu/src/export.rs
 +++ b/features/session-menu/src/export.rs
-@@ -94,7 +94,7 @@ fn saved(host: &mut dyn SessionMenuHost, target: &ExportTarget, name: &str) {
+@@ -113,7 +113,7 @@ fn saved(host: &mut dyn SessionMenuHost, target: &ExportTarget, name: &str) {
      }
  }
  
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
  fn save(host: &mut dyn SessionMenuHost, tx: &mut Tx, target: ExportTarget, name: String, json: String) {
-     let opts = rune::FileDialogOptions { title: t!("desktop.dialog.saveFile").into(), file_name: Some(name.clone()), ..Default::default() };
-     host.save_file(
-@@ -124,6 +124,23 @@ fn save(host: &mut dyn SessionMenuHost, tx: &mut Tx, target: ExportTarget, name:
+     let opts = rune::FileDialogOptions { title: t!("desktop.dialog.saveFile").into(), file_name: Some(name.clone()), ..Default::default() }
+         .filter("JSON", &["json"]);
+@@ -149,6 +149,23 @@ fn save(host: &mut dyn SessionMenuHost, tx: &mut Tx, target: ExportTarget, name:
      );
  }
  
@@ -3212,7 +2882,7 @@ index 55f468999..a5c66a5c7 100644
  fn save(host: &mut dyn SessionMenuHost, _: &mut Tx, target: ExportTarget, name: String, json: String) {
      match opencode_kit::client::save_download(&name, &json) {
 diff --git a/features/session-menu/src/host.rs b/features/session-menu/src/host.rs
-index 9b55b4350..f4e91f74e 100644
+index af1ac42e..1bae7ac1 100644
 --- a/features/session-menu/src/host.rs
 +++ b/features/session-menu/src/host.rs
 @@ -54,6 +54,9 @@ pub type HostDeliverer = Box<dyn Fn(HostAction) + Send + 'static>;
@@ -3225,7 +2895,7 @@ index 9b55b4350..f4e91f74e 100644
  /// Object-safe host boundary for session context menus, inline/dialog rename, undoable delete,
  /// session export, manual unread marks, and per-session hide/mute preferences.
  pub trait SessionMenuHost: opencode_kernel::AppEnv + opencode_kernel::AppOverlays {
-@@ -345,6 +348,10 @@ pub trait SessionMenuHost: opencode_kernel::AppEnv + opencode_kernel::AppOverlay
+@@ -357,6 +360,10 @@ pub trait SessionMenuHost: opencode_kernel::AppEnv + opencode_kernel::AppOverlay
      fn save_file(&mut self, options: FileDialogOptions, tx: &mut Tx, on_done: SaveFileDone) {
          drop((options, tx, on_done));
      }
@@ -3237,12 +2907,12 @@ index 9b55b4350..f4e91f74e 100644
  
  /// Runs `f` checked out on `server`, returning `None` if `host` has no half of `server`.
 diff --git a/features/session-menu/src/lib.rs b/features/session-menu/src/lib.rs
-index f715c025e..0433f43fb 100644
+index dd106c9d..f164198b 100644
 --- a/features/session-menu/src/lib.rs
 +++ b/features/session-menu/src/lib.rs
-@@ -38,7 +38,10 @@ use rune::{El, Key, KeyEvent, PointerPress, PopupAnchor, TextEdit, Tx};
+@@ -39,7 +39,10 @@ use rune::{El, Key, KeyEvent, PointerPress, PopupAnchor, TextEdit, Tx};
  
- pub use delete::{ask_delete, ask_delete_on, cancel_delete, delete_session, poll_delete, send_delete, undelete};
+ pub use delete::{ask_delete, ask_delete_on, cancel_delete, delete_session, poll_delete, send_delete, send_deletes, undelete};
  pub use export::{export_session_on, exporting};
 -pub use host::{HostAction, HostDeliverer, MenuPick, Offered, SaveFileDone, SessionMarks, SessionMenuHost, TabSummary};
 +pub use host::{

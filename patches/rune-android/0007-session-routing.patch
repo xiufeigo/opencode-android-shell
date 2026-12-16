@@ -1,5 +1,5 @@
 diff --git a/crates/opencode-kit/src/client/mcp/mod.rs b/crates/opencode-kit/src/client/mcp/mod.rs
-index c24863ca9..00783d018 100644
+index c24863ca..00783d01 100644
 --- a/crates/opencode-kit/src/client/mcp/mod.rs
 +++ b/crates/opencode-kit/src/client/mcp/mod.rs
 @@ -406,7 +406,7 @@ impl Server {
@@ -20,7 +20,7 @@ index c24863ca9..00783d018 100644
      }
  
 diff --git a/crates/opencode-kit/src/client/mcp/native/dial.rs b/crates/opencode-kit/src/client/mcp/native/dial.rs
-index 6b6c168e5..2f9937f73 100644
+index 6b6c168e..2f9937f7 100644
 --- a/crates/opencode-kit/src/client/mcp/native/dial.rs
 +++ b/crates/opencode-kit/src/client/mcp/native/dial.rs
 @@ -7,7 +7,7 @@ use std::time::Duration;

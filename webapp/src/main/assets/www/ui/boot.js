@@ -1009,7 +1009,7 @@ async function boot() {
       };
     }, { once: true });
     if (!isPlayground) auth.setActiveSession(server, startPassword);
-    app.start(isPlayground ? undefined : (startPassword ?? undefined));
+    app.start(isPlayground ? undefined : server, isPlayground ? undefined : (startPassword ?? undefined));
     auth.releaseFirstReads();
     password = null;
   } catch (caught) {

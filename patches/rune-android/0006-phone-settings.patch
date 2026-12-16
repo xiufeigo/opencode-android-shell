@@ -1,8 +1,8 @@
 diff --git a/features/settings/src/lib.rs b/features/settings/src/lib.rs
-index 8e648d97007d64d8924b73ecb256c3bb0ed9d347..c765933b85175e388c525865b5f5ecc398eafac1 100644
+index 188b8b3e..6b796f01 100644
 --- a/features/settings/src/lib.rs
 +++ b/features/settings/src/lib.rs
-@@ -655,6 +655,7 @@ fn open_settings_inner(
+@@ -663,6 +663,7 @@ fn open_settings_inner(
      // Settings' per-server pages start on `server` when explicitly requested, else on the server
      // of the page it opens over (`SettingsSurface.server`'s `sourceServer`).
      let was_open = host.settings_open();
@@ -10,7 +10,7 @@ index 8e648d97007d64d8924b73ecb256c3bb0ed9d347..c765933b85175e388c525865b5f5ecc3
      if let Some(target) = server {
          host.settings_pages_mut().server.key = target;
      } else if !was_open {
-@@ -666,7 +667,15 @@ fn open_settings_inner(
+@@ -674,7 +675,15 @@ fn open_settings_inner(
          host.on_overlay_opened(OVERLAY_ID, return_focus);
      }
      let about = page == pages::Page::About;
@@ -26,7 +26,7 @@ index 8e648d97007d64d8924b73ecb256c3bb0ed9d347..c765933b85175e388c525865b5f5ecc3
      if about {
          let now = host.clock();
          host.settings_pages_mut().wordmark.activate(true, now);
-@@ -743,12 +752,13 @@ pub fn settings_key(host: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) ->
+@@ -751,12 +760,13 @@ pub fn settings_key(host: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) ->
      if !host.settings_open() {
          return false;
      }
@@ -42,7 +42,7 @@ index 8e648d97007d64d8924b73ecb256c3bb0ed9d347..c765933b85175e388c525865b5f5ecc3
              pages::open_page(host, pages::Page::Projects, tx);
              return true;
          }
-@@ -758,8 +768,28 @@ pub fn settings_key(host: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) ->
+@@ -766,8 +776,28 @@ pub fn settings_key(host: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) ->
      false
  }
  
@@ -72,7 +72,7 @@ index 8e648d97007d64d8924b73ecb256c3bb0ed9d347..c765933b85175e388c525865b5f5ecc3
      close_settings(host);
      host.restore_focus_after_settings_close(tx);
 diff --git a/features/settings/src/mode_card.rs b/features/settings/src/mode_card.rs
-index b7fa5cbffa72c51eb743dfb2187b039714de6497..b09b4d3e0c48f3c4426d31da2a5ae146a3a5c59f 100644
+index b7fa5cbf..b09b4d3e 100644
 --- a/features/settings/src/mode_card.rs
 +++ b/features/settings/src/mode_card.rs
 @@ -152,7 +152,7 @@ pub(crate) fn group(key: &'static str, label: &'static str) -> El {
@@ -85,7 +85,7 @@ index b7fa5cbffa72c51eb743dfb2187b039714de6497..b09b4d3e0c48f3c4426d31da2a5ae146
          let (key, sketch) = match layout {
              TabLayout::Horizontal => ("interface-mode-top", Sketch::Top),
 diff --git a/features/settings/src/pages/mod.rs b/features/settings/src/pages/mod.rs
-index da74a12b4d6de6173418b2ae44e46a545222e818..9edf77a39ff3a42ae4832e9d5c508ac976114522 100644
+index f7f204d9..39868d22 100644
 --- a/features/settings/src/pages/mod.rs
 +++ b/features/settings/src/pages/mod.rs
 @@ -40,10 +40,43 @@ use crate::host::SettingsHost;
@@ -141,9 +141,9 @@ index da74a12b4d6de6173418b2ae44e46a545222e818..9edf77a39ff3a42ae4832e9d5c508ac9
      show_page(host, page);
      if about {
          let now = host.clock();
-@@ -243,20 +278,27 @@ pub fn header(p: &Pal, title: &str, description: &str) -> El {
- 
+@@ -244,20 +279,27 @@ pub fn header(p: &Pal, title: &str, description: &str) -> El {
  /// [`header`] with the page's actions at its end, on the title's line.
+ #[inline(never)]
  pub fn header_with(p: &Pal, title: &str, description: &str, actions: Option<El>) -> El {
 +    let copy = col()
 +        .grow(1.0)
@@ -179,9 +179,9 @@ index da74a12b4d6de6173418b2ae44e46a545222e818..9edf77a39ff3a42ae4832e9d5c508ac9
          .children(actions.map(|a| row().key("settings-tab-header-actions").h(20.0).gap(8.0).center_y().self_start().child(a)))
  }
  
-@@ -302,10 +344,11 @@ pub fn page(p: &Pal, key: &str, header: El, body: El) -> El {
- 
+@@ -305,10 +347,11 @@ pub fn page(p: &Pal, key: &str, header: El, body: El) -> El {
  /// [`page`]; `sectioned` gives the body Desktop's `settings-tab-body--sectioned` 32 pt top.
+ #[inline(never)]
  pub fn page_with(p: &Pal, key: &str, header: El, body: El, sectioned: bool) -> El {
 +    let fade_h = if crate::compact() { 12.0 } else { 24.0 };
      let fade = el()
@@ -193,7 +193,7 @@ index da74a12b4d6de6173418b2ae44e46a545222e818..9edf77a39ff3a42ae4832e9d5c508ac9
          .gradient(p.bg_base, p.bg_base.alpha(0.0));
      col()
          .key(key.to_owned())
-@@ -316,8 +359,10 @@ pub fn page_with(p: &Pal, key: &str, header: El, body: El, sectioned: bool) -> E
+@@ -319,8 +362,10 @@ pub fn page_with(p: &Pal, key: &str, header: El, body: El, sectioned: bool) -> E
                  .key("settings-tab-header-band")
                  .w_full()
                  .pt(if crate::compact() { 12.0 } else { 48.0 })
@@ -204,29 +204,8 @@ index da74a12b4d6de6173418b2ae44e46a545222e818..9edf77a39ff3a42ae4832e9d5c508ac9
                  .child(header)
                  .child(fade),
          )
-diff --git a/features/settings/src/pages/models.rs b/features/settings/src/pages/models.rs
-index d23652f79e356f589359f855b2f0340ed1f3de4f..d3b6fb59aa2db50a4e0e571d3fc37731511140cf 100644
---- a/features/settings/src/pages/models.rs
-+++ b/features/settings/src/pages/models.rs
-@@ -429,14 +429,14 @@ fn console_section<H: SettingsHost + PopupHost + 'static>(
-         }
-         let mut rail = el()
-             .key("settings-models-console-rail")
--            .pin(Some(-4.0), Some(0.0), None, Some(0.0))
-+            .pin(Some(10.0), Some(0.0), None, Some(0.0))
-             .w(20.0)
-             .hover_group()
-             .child(el().pin(Some(4.0), Some(0.0), None, Some(0.0)).w(1.0).fill(p.border).group_opacity(0.5, 1.0));
-         if !searching {
-             rail = rail.on_press(|s: &mut H, tx: &mut Tx| toggle_provider_fold(s, CONSOLE_GROUP_KEY, tx));
-         }
--        section = section.child(col().key("settings-models-console-groups").ml(14.0).pl(16.0).child(rail).child(cards));
-+        section = section.child(col().key("settings-models-console-groups").w_full().pl(30.0).child(rail).child(cards));
-     }
-     section
- }
 diff --git a/features/settings/src/pages/projects.rs b/features/settings/src/pages/projects.rs
-index eec6d640564a61953b23f3987bd4c12927f3b9ae..396cf32588bce53c9e4ac4ae77083aeb8302c5ba 100644
+index eec6d640..396cf325 100644
 --- a/features/settings/src/pages/projects.rs
 +++ b/features/settings/src/pages/projects.rs
 @@ -81,7 +81,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
@@ -238,121 +217,8 @@ index eec6d640564a61953b23f3987bd4c12927f3b9ae..396cf32588bce53c9e4ac4ae77083aeb
          (a, sw) => a.or(sw),
      };
      let mut head = col().w_full().gap(24.0).child(header_with(p, t!("settings.projects.title"), t!("settings.projects.description"), actions));
-diff --git a/features/settings/src/pages/providers.rs b/features/settings/src/pages/providers.rs
-index 35067565880533a83acc987b8a6252f4ac1d9a16..611ba4a0365cdc34e069e9f8779f27ba229206ee 100644
---- a/features/settings/src/pages/providers.rs
-+++ b/features/settings/src/pages/providers.rs
-@@ -365,14 +365,15 @@ fn console_row<H: SettingsHost + PopupHost + 'static>(
-                 .child(badge(p, &cg.workspace)),
-         )
-         .children(toggle);
--    let lead = row()
--        .grow(1.0)
-+    let wrap = crate::rows_wrap();
-+    let mut lead = row()
-         .shrink()
-         .min_w(0.0)
-         .gap(8.0)
-         .center_y()
-         .child(widgets::provider_mark("opencode", if p.dark { Color::WHITE } else { Color::BLACK }))
-         .child(summary);
-+    lead = if wrap { lead.w_full() } else { lead.grow(1.0) };
-     let accounts = integration.map(Integration::accounts).unwrap_or_default();
-     let id = pi.integration.clone().unwrap_or_else(|| pi.id.clone());
-     let trailing = if !accounts.is_empty() {
-@@ -383,18 +384,25 @@ fn console_row<H: SettingsHost + PopupHost + 'static>(
-             .on_press(move |s: &mut H, tx: &mut Tx| ask_disconnect_provider(s, &id_owned, display, tx))
-             .build(&kit(p))
-     };
--    let mut header = row()
--        .key("settings-provider-console-header")
--        .w_full()
--        .min_h(48.0)
--        .py(10.0)
--        .gap(16.0)
--        .center_y()
--        .child(lead)
--        .child(trailing);
--    if crate::rows_wrap() {
--        header = header.wrap();
--    }
-+    let header = if wrap {
-+        col()
-+            .key("settings-provider-console-header")
-+            .w_full()
-+            .py(10.0)
-+            .gap(8.0)
-+            .child(lead)
-+            .child(row().w_full().gap(8.0).center_y().justify_end().flex_wrap().child(trailing))
-+    } else {
-+        row()
-+            .key("settings-provider-console-header")
-+            .w_full()
-+            .min_h(48.0)
-+            .py(10.0)
-+            .gap(16.0)
-+            .center_y()
-+            .child(lead)
-+            .child(trailing)
-+    };
-     let mut block = col().key(format!("settings-provider-{}", pi.id)).w_full().child(header);
-     if expanded {
-         let mut list = col()
-@@ -464,22 +472,25 @@ fn account_trailing<H: SettingsHost + PopupHost + 'static>(
- }
- 
- fn connected_row<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, pi: &ProviderRow, integration: Option<&Integration>) -> El {
--    let lead = row()
--        .grow(1.0)
-+    let wrap = crate::rows_wrap();
-+    let mut name_row = row()
-+        .gap(8.0)
-+        .shrink()
-+        .min_w(0.0)
-+        .center_y()
-+        .child(text(pi.name.clone()).font(NAME).color(p.text).truncate().help_when_truncated(pi.name.clone()).help_above())
-+        .child(badge(p, source(integration)));
-+    if wrap {
-+        name_row = name_row.flex_wrap();
-+    }
-+    let mut lead = row()
-         .shrink()
-         .min_w(0.0)
-         .gap(8.0)
-         .center_y()
-         .child(widgets::provider_mark(&pi.id, if p.dark { Color::WHITE } else { Color::BLACK }))
--        .child(
--            row()
--                .gap(8.0)
--                .shrink()
--                .min_w(0.0)
--                .center_y()
--                .child(text(pi.name.clone()).font(NAME).color(p.text).truncate().help_when_truncated(pi.name.clone()).help_above())
--                .child(badge(p, source(integration))),
--        );
-+        .child(name_row);
-+    lead = if wrap { lead.w_full() } else { lead.grow(1.0) };
-     let accounts = integration.map(Integration::accounts).unwrap_or_default();
-     let can_disconnect = integration.is_some_and(|i| i.connections.iter().any(|c| c.credential));
-     let env_connected = integration.is_some_and(|i| i.connections.iter().any(|c| !c.credential));
-@@ -506,6 +517,15 @@ fn connected_row<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, pi: &Pro
-         None
-     };
-     let go_usage = (pi.id == "opencode-go").then(|| super::go_usage::trigger(s, p)).flatten();
-+    if wrap {
-+        return col()
-+            .key(format!("settings-provider-{}", pi.id))
-+            .w_full()
-+            .py(10.0)
-+            .gap(8.0)
-+            .child(lead)
-+            .child(row().w_full().gap(8.0).center_y().justify_end().flex_wrap().children(go_usage).children(trailing));
-+    }
-     row()
-         .key(format!("settings-provider-{}", pi.id))
-         .w_full()
 diff --git a/features/settings/src/search/mod.rs b/features/settings/src/search/mod.rs
-index 266554c3f5643b6a4df5c1c63394a7983eecc3ef..1f7c797459c2c083411bf187d0ffd4d6167dc0f0 100644
+index 266554c3..1f7c7974 100644
 --- a/features/settings/src/search/mod.rs
 +++ b/features/settings/src/search/mod.rs
 @@ -585,6 +585,9 @@ pub fn reveal(s: &mut dyn SettingsHost, e: &Entry, tx: &mut Tx) {
@@ -376,7 +242,7 @@ index 266554c3f5643b6a4df5c1c63394a7983eecc3ef..1f7c797459c2c083411bf187d0ffd4d6
          clear(s);
          s.settings_pages_mut().find.query.focused = focused;
 diff --git a/features/settings/src/shell.rs b/features/settings/src/shell.rs
-index a9ba3a366d620a5518edbd94d68c6dface7accdb..cdbf5b875fb13e11331eb987c7afe653b639f286 100644
+index a9ba3a36..cdbf5b87 100644
 --- a/features/settings/src/shell.rs
 +++ b/features/settings/src/shell.rs
 @@ -66,9 +66,8 @@ fn glyph(s: &dyn SettingsHost, page: &Page) -> rune::IconSource {

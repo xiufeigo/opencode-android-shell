@@ -1,18 +1,5 @@
-diff --git a/apps/desktop/Cargo.toml b/apps/desktop/Cargo.toml
-index d6e715e18..b39372db3 100644
---- a/apps/desktop/Cargo.toml
-+++ b/apps/desktop/Cargo.toml
-@@ -133,7 +133,7 @@ rune-mac.workspace = true
- # `std::alloc::System` backed by `SegmentHeap` (`apps/desktop/assets/windows/app.manifest`, #2685),
- # and macOS uses `std::alloc::System` backed by `libmalloc` / `xzone_malloc` so Rust shares one
- # 16 KiB-scavenging heap with AppKit/CoreText/Metal instead of pinning 64 KiB–4 MiB mimalloc slices.
--[target.'cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))'.dependencies]
-+[target.'cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos", target_os = "android"))))'.dependencies]
- mimalloc = { version = "0.1", default-features = false }
- 
- # Browser (`wasm32`) equivalents used by desktop's own cross-target modules (ureq-web, audio
 diff --git a/apps/desktop/src/shell/perf/process.rs b/apps/desktop/src/shell/perf/process.rs
-index acef4c403..a8ab48613 100644
+index acef4c40..a8ab4861 100644
 --- a/apps/desktop/src/shell/perf/process.rs
 +++ b/apps/desktop/src/shell/perf/process.rs
 @@ -380,17 +380,17 @@ fn build_maintenance_reclaim(

@@ -1,8 +1,18 @@
 diff --git a/crates/opencode-plugin-runtime/src/audio/capture.rs b/crates/opencode-plugin-runtime/src/audio/capture.rs
-index e8b896acf..7fdaa0995 100644
+index e8b896ac..9718cb35 100644
 --- a/crates/opencode-plugin-runtime/src/audio/capture.rs
 +++ b/crates/opencode-plugin-runtime/src/audio/capture.rs
-@@ -31,6 +31,8 @@ pub(super) use encoding::{encode_capture, pcm16_bytes_to_wav};
+@@ -9,7 +9,8 @@
+ #[cfg(not(target_arch = "wasm32"))]
+ mod encoding;
+ #[cfg(not(target_arch = "wasm32"))]
+-#[path = "capture_platform.rs"]
++#[cfg_attr(target_os = "android", path = "capture_android.rs")]
++#[cfg_attr(not(target_os = "android"), path = "capture_platform.rs")]
+ mod platform;
+ #[cfg(not(target_arch = "wasm32"))]
+ mod sink;
+@@ -31,6 +32,8 @@ pub(super) use encoding::{encode_capture, pcm16_bytes_to_wav};
  pub(super) use platform::{list_input_devices, start_platform_capture};
  #[cfg(not(target_arch = "wasm32"))]
  pub(super) use sink::CaptureSink;
@@ -11,56 +21,17 @@ index e8b896acf..7fdaa0995 100644
  
  /// Maximum captured PCM payload (32 MiB = 16M i16 samples).
  #[cfg(not(target_arch = "wasm32"))]
-diff --git a/crates/opencode-plugin-runtime/src/audio/capture/sink.rs b/crates/opencode-plugin-runtime/src/audio/capture/sink.rs
-index 2631c7777..0ac8db64f 100644
---- a/crates/opencode-plugin-runtime/src/audio/capture/sink.rs
-+++ b/crates/opencode-plugin-runtime/src/audio/capture/sink.rs
-@@ -24,7 +24,7 @@ pub(in crate::audio) struct CaptureSink {
-     prev_frame: [f32; 2],
-     has_prev: bool,
-     last_level_at: Option<Instant>,
--    #[cfg(any(target_os = "macos", target_os = "windows"))]
-+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
-     f32_scratch: Vec<f32>,
-     out_scratch: Vec<i16>,
-     samples: Arc<Mutex<Vec<i16>>>,
-@@ -58,7 +58,7 @@ impl CaptureSink {
-             prev_frame: [0.0; 2],
-             has_prev: false,
-             last_level_at: None,
--            #[cfg(any(target_os = "macos", target_os = "windows"))]
-+            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
-             f32_scratch: Vec::with_capacity(4096),
-             out_scratch: Vec::with_capacity(4096),
-             samples,
-@@ -70,7 +70,8 @@ impl CaptureSink {
-         }
-     }
- 
--    #[cfg(any(target_os = "macos", target_os = "windows"))]
-+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
-+    #[allow(dead_code)]
-     pub(in crate::audio) fn push_i16(&mut self, data: &[i16]) {
-         self.f32_scratch.clear();
-         self.f32_scratch.extend(data.iter().map(|&s| f32::from(s) / 32768.0));
-@@ -79,7 +80,8 @@ impl CaptureSink {
-         self.f32_scratch = buf;
-     }
- 
--    #[cfg(any(target_os = "macos", target_os = "windows"))]
-+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
-+    #[allow(dead_code)]
-     pub(in crate::audio) fn push_u16(&mut self, data: &[u16]) {
-         self.f32_scratch.clear();
-         self.f32_scratch.extend(data.iter().map(|&s| (f32::from(s) - 32768.0) / 32768.0));
-diff --git a/crates/opencode-plugin-runtime/src/audio/capture_platform.rs b/crates/opencode-plugin-runtime/src/audio/capture_platform.rs
-index 6c9130ea4..bc1f1cc7b 100644
---- a/crates/opencode-plugin-runtime/src/audio/capture_platform.rs
-+++ b/crates/opencode-plugin-runtime/src/audio/capture_platform.rs
-@@ -199,8 +199,118 @@ pub(in crate::audio) fn start_platform_capture(
-     )
- }
- 
+diff --git a/crates/opencode-plugin-runtime/src/audio/capture_android.rs b/crates/opencode-plugin-runtime/src/audio/capture_android.rs
+new file mode 100644
+index 00000000..68d3439c
+--- /dev/null
++++ b/crates/opencode-plugin-runtime/src/audio/capture_android.rs
+@@ -0,0 +1,121 @@
++use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
++use std::sync::{Arc, Mutex};
++use rune::Waker;
++use super::{ActiveCapture, CaptureConfig, CaptureDeviceInfo, CaptureSink};
++
 +/// Safe Rust bridge allowing Android `AudioRecord` PCM16 streams to feed [`CaptureSink`].
 +#[cfg(target_os = "android")]
 +pub struct AndroidCaptureSession {
@@ -74,7 +45,14 @@ index 6c9130ea4..bc1f1cc7b 100644
 +impl AndroidCaptureSession {
 +    /// Appends signed 16-bit PCM samples captured from the Android microphone.
 +    pub fn push_i16(&self, samples: &[i16]) {
-+        self.sink.lock().unwrap_or_else(|e| e.into_inner()).push_i16(samples);
++        let mut sink = self.sink.lock().unwrap_or_else(|e| e.into_inner());
++        let mut pcm = [0.0_f32; 1024];
++        for chunk in samples.chunks(pcm.len()) {
++            for (dst, src) in pcm.iter_mut().zip(chunk) {
++                *dst = f32::from(*src) / 32768.0;
++            }
++            sink.push_f32(&pcm[..chunk.len()]);
++        }
 +    }
 +
 +    /// Marks the capture stream as ended and wakes the UI loop.
@@ -170,24 +148,8 @@ index 6c9130ea4..bc1f1cc7b 100644
 +        ended,
 +    })
 +}
-+
- /// Lists Linux audio input devices via `pactl` or `arecord -L`, without linking `libasound`.
--#[cfg(not(any(target_os = "macos", target_os = "windows")))]
-+#[cfg(all(not(any(target_os = "macos", target_os = "windows")), not(target_os = "android")))]
- pub(in crate::audio) fn list_input_devices() -> Vec<CaptureDeviceInfo> {
-     use std::process::Command;
-     let default_src = Command::new("pactl")
-@@ -250,7 +360,7 @@ pub(in crate::audio) fn list_input_devices() -> Vec<CaptureDeviceInfo> {
- }
- 
- /// Captures microphone PCM16 audio on Linux via `pw-record --raw`, `parec`, or `arecord` stdout pipes.
--#[cfg(not(any(target_os = "macos", target_os = "windows")))]
-+#[cfg(all(not(any(target_os = "macos", target_os = "windows")), not(target_os = "android")))]
- pub(in crate::audio) fn start_platform_capture(
-     opts: CaptureConfig,
-     cancel: Arc<AtomicBool>,
 diff --git a/crates/opencode-plugin-runtime/src/audio/mod.rs b/crates/opencode-plugin-runtime/src/audio/mod.rs
-index 3d562355f..2bd9cf827 100644
+index 3d562355..2bd9cf82 100644
 --- a/crates/opencode-plugin-runtime/src/audio/mod.rs
 +++ b/crates/opencode-plugin-runtime/src/audio/mod.rs
 @@ -30,6 +30,10 @@ use playback::{ActiveClip, TempReadyPayload};
@@ -202,7 +164,7 @@ index 3d562355f..2bd9cf827 100644
  #[cfg(not(target_arch = "wasm32"))]
  use capture::{ActiveCapture, PendingBuffers, run_capture_effect};
 diff --git a/crates/opencode-plugin-runtime/src/audio/native.rs b/crates/opencode-plugin-runtime/src/audio/native.rs
-index e38d16cfd..90c19ec7a 100644
+index e38d16cf..90c19ec7 100644
 --- a/crates/opencode-plugin-runtime/src/audio/native.rs
 +++ b/crates/opencode-plugin-runtime/src/audio/native.rs
 @@ -108,7 +108,7 @@ pub(super) fn list_os_voices() -> Vec<VoiceInfo> {
@@ -342,7 +304,7 @@ index e38d16cfd..90c19ec7a 100644
 +    backend.play_source(&target, volume.clamp(0.0, 1.0), cancel.cancelled_flag())
 +}
 diff --git a/crates/opencode-plugin-runtime/src/open_path.rs b/crates/opencode-plugin-runtime/src/open_path.rs
-index e09a2e7e3..1821d2c9b 100644
+index e09a2e7e..1821d2c9 100644
 --- a/crates/opencode-plugin-runtime/src/open_path.rs
 +++ b/crates/opencode-plugin-runtime/src/open_path.rs
 @@ -82,10 +82,32 @@ pub fn open_local_path(abs_path: &Path) -> bool {
@@ -380,7 +342,7 @@ index e09a2e7e3..1821d2c9b 100644
 +    handler.is_some_and(|f| f(clean))
 +}
 diff --git a/crates/opencode-plugin-runtime/src/power.rs b/crates/opencode-plugin-runtime/src/power.rs
-index e42dafdf9..b3b653b8e 100644
+index e42dafdf..b3b653b8 100644
 --- a/crates/opencode-plugin-runtime/src/power.rs
 +++ b/crates/opencode-plugin-runtime/src/power.rs
 @@ -6,6 +6,7 @@
@@ -481,7 +443,7 @@ index e42dafdf9..b3b653b8e 100644
          None => {}
      }
 diff --git a/crates/opencode-plugin-runtime/src/process/worker.rs b/crates/opencode-plugin-runtime/src/process/worker.rs
-index 50050cc4d..ec1895c3e 100644
+index 793924ca..895fa584 100644
 --- a/crates/opencode-plugin-runtime/src/process/worker.rs
 +++ b/crates/opencode-plugin-runtime/src/process/worker.rs
 @@ -12,6 +12,21 @@ use super::{
@@ -507,7 +469,7 @@ index 50050cc4d..ec1895c3e 100644
      if job.ctl.life.lock().is_ok_and(|l| matches!(*l, Life::Cancelled(_))) {
          detached_guard.finish();
 diff --git a/crates/opencode-plugin-runtime/src/secrets.rs b/crates/opencode-plugin-runtime/src/secrets.rs
-index 4da3e263c..ad8072509 100644
+index 4da3e263..ad807250 100644
 --- a/crates/opencode-plugin-runtime/src/secrets.rs
 +++ b/crates/opencode-plugin-runtime/src/secrets.rs
 @@ -152,6 +152,52 @@ fn has_session_bus() -> bool {
@@ -618,7 +580,7 @@ index 4da3e263c..ad8072509 100644
  
  /// Deletes a secret in `plugin_id`'s isolated namespace. Returns `false` if absent, invalid, or
 diff --git a/crates/terminal/build.rs b/crates/terminal/build.rs
-index b97f9b984..d3d922d48 100644
+index f65e411e..c17144bc 100644
 --- a/crates/terminal/build.rs
 +++ b/crates/terminal/build.rs
 @@ -63,6 +63,9 @@ fn main() {
@@ -775,10 +737,10 @@ index b97f9b984..d3d922d48 100644
          "aarch64-apple-ios-sim" => Ok("aarch64-ios-simulator"),
          other => Err(format!(
 diff --git a/crates/terminal/src/persistent_pty.rs b/crates/terminal/src/persistent_pty.rs
-index ddeb3d7ef..7f9ed9c28 100644
+index 76dc6135..9800a22c 100644
 --- a/crates/terminal/src/persistent_pty.rs
 +++ b/crates/terminal/src/persistent_pty.rs
-@@ -106,7 +106,7 @@ pub(crate) fn run_persistent_worker(
+@@ -111,7 +111,7 @@ pub(crate) fn run_persistent_worker(
          Err(status) => return finish(&shared, &waker, status),
      };
      let Some(mut worker) = Worker::new(&config, &snapshot, &shared, &waker, &id) else { return };
@@ -787,7 +749,7 @@ index ddeb3d7ef..7f9ed9c28 100644
          Ok(socket) => socket,
          // Setting the socket up failed (`socket.errored`).
          Err(_) => return worker.errored(),
-@@ -173,10 +173,20 @@ fn interleave_addrs(addrs: Vec<std::net::SocketAddr>) -> Vec<std::net::SocketAdd
+@@ -178,10 +178,20 @@ fn interleave_addrs(addrs: Vec<std::net::SocketAddr>) -> Vec<std::net::SocketAdd
  /// [`CONNECT_TIMEOUT`] deadline, then clears socket timeouts before switching to non-blocking mode
  /// for [`SocketWait::watch`].
  #[cfg(not(target_arch = "wasm32"))]

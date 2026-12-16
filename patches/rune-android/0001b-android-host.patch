@@ -1,6 +1,6 @@
 diff --git a/apps/android/Cargo.toml b/apps/android/Cargo.toml
 new file mode 100644
-index 000000000..37e310fc4
+index 00000000..37e310fc
 --- /dev/null
 +++ b/apps/android/Cargo.toml
 @@ -0,0 +1,30 @@
@@ -34,37 +34,9 @@ index 000000000..37e310fc4
 +
 +[lints]
 +workspace = true
-diff --git a/apps/android/build.rs b/apps/android/build.rs
-new file mode 100644
-index 000000000..5cf84ad52
---- /dev/null
-+++ b/apps/android/build.rs
-@@ -0,0 +1,22 @@
-+fn main() {
-+    println!("cargo:rerun-if-changed=build.rs");
-+    println!("cargo:rerun-if-changed=src/tls_mux.c");
-+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("android") {
-+        return;
-+    }
-+
-+    cc::Build::new()
-+        .file("src/tls_mux.c")
-+        .flag("-fvisibility=hidden")
-+        .flag("-O2")
-+        .compile("rune_android_tls_mux");
-+
-+    for sym in [
-+        "pthread_key_create",
-+        "pthread_key_delete",
-+        "pthread_getspecific",
-+        "pthread_setspecific",
-+    ] {
-+        println!("cargo:rustc-cdylib-link-arg=-Wl,--wrap={sym}");
-+    }
-+}
 diff --git a/apps/android/src/lib.rs b/apps/android/src/lib.rs
 new file mode 100644
-index 000000000..03adb904f
+index 00000000..03adb904
 --- /dev/null
 +++ b/apps/android/src/lib.rs
 @@ -0,0 +1,1466 @@
@@ -1536,7 +1508,7 @@ index 000000000..03adb904f
 +rune::android_main!(android::start);
 diff --git a/apps/android/src/tls_mux.c b/apps/android/src/tls_mux.c
 new file mode 100644
-index 000000000..5820a0094
+index 00000000..5820a009
 --- /dev/null
 +++ b/apps/android/src/tls_mux.c
 @@ -0,0 +1,255 @@
@@ -1794,4 +1766,32 @@ index 000000000..5820a0094
 +    t->entries[idx].val = (void *)value;
 +    t->entries[idx].gen = cur_gen;
 +    return 0;
++}
+diff --git a/apps/android/build.rs b/apps/android/build.rs
+new file mode 100644
+index 00000000..5cf84ad5
+--- /dev/null
++++ b/apps/android/build.rs
+@@ -0,0 +1,22 @@
++fn main() {
++    println!("cargo:rerun-if-changed=build.rs");
++    println!("cargo:rerun-if-changed=src/tls_mux.c");
++    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("android") {
++        return;
++    }
++
++    cc::Build::new()
++        .file("src/tls_mux.c")
++        .flag("-fvisibility=hidden")
++        .flag("-O2")
++        .compile("rune_android_tls_mux");
++
++    for sym in [
++        "pthread_key_create",
++        "pthread_key_delete",
++        "pthread_getspecific",
++        "pthread_setspecific",
++    ] {
++        println!("cargo:rustc-cdylib-link-arg=-Wl,--wrap={sym}");
++    }
 +}
