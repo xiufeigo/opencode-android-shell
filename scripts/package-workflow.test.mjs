@@ -7,6 +7,7 @@ const workflow = readFileSync(new URL(".github/workflows/package.yml", root), "u
 const nativeWorkflow = readFileSync(new URL(".github/workflows/native-android.yml", root), "utf8")
 const release = readFileSync(new URL(".github/workflows/build.yml", root), "utf8")
 const gradle = readFileSync(new URL("webapp/build.gradle.kts", root), "utf8")
+const nativeGradle = readFileSync(new URL("nativeapp/build.gradle.kts", root), "utf8")
 const stage = readFileSync(new URL("scripts/stage-distribution.mjs", root), "utf8")
 
 test("package workflow ships the committed rune bundle and does not call the old UI build", () => {
@@ -27,18 +28,25 @@ test("package workflow ships the committed rune bundle and does not call the old
   }
 })
 
-test("rune branch releases with the native development version", () => {
-  assert.match(release, /branches: \[rune\]/)
+test("main branch releases with the main package id and version line", () => {
+  assert.match(release, /branches: \[main\]/)
   assert.match(release, /tags: \['\*'\]/)
-  assert.match(release, /pull_request:\r?\n\s+branches: \[rune\]/)
+  assert.match(release, /pull_request:\r?\n\s+branches: \[main\]/)
   assert.match(release, /workflow_dispatch:/)
   assert.match(release, /publish: true/)
   const codeMatch = gradle.match(/versionCode = (\d+)/)
-  const nameMatch = gradle.match(/versionName = "(0\.0\.0-dev-(\d+))"/)
+  const nameMatch = gradle.match(/versionName = "(\d+\.\d+\.\d+)"/)
   assert.ok(codeMatch, "webapp/build.gradle.kts must set versionCode")
-  assert.ok(nameMatch, "webapp/build.gradle.kts versionName must follow 0.0.0-dev-<N>")
-  assert.equal(Number(codeMatch[1]), Number(nameMatch[2]) * 100, "versionCode must be N * 100")
-  assert.match(gradle, /applicationId = "com\.xiufeigo\.opencodeshell\.rune"/)
+  assert.ok(Number(codeMatch[1]) >= 83, "webapp/build.gradle.kts versionCode must be >= 83")
+  assert.ok(nameMatch, "webapp/build.gradle.kts versionName must follow semver without -dev/-rune")
+  assert.match(gradle, /applicationId = "com\.xiufeigo\.opencodeshell"/)
+  assert.match(workflow, /test "\$PKG" = "com\.xiufeigo\.opencodeshell"/)
+  const nativeCodeMatch = nativeGradle.match(/versionCode = (\d+)/)
+  const nativeNameMatch = nativeGradle.match(/versionName = "([^"]+)"/)
+  assert.ok(nativeCodeMatch && Number(nativeCodeMatch[1]) > 0, "nativeapp/build.gradle.kts must set positive versionCode")
+  assert.equal(nativeNameMatch?.[1], nameMatch[1], "nativeapp versionName must match webapp versionName")
+  assert.match(nativeGradle, /applicationId = "com\.xiufeigo\.opencodeshell\.native"/)
+  assert.match(nativeWorkflow, /test "\$PKG" = "com\.xiufeigo\.opencodeshell\.native"/)
 })
 
 test("distribution stages the rune web folder and the server plugin", () => {

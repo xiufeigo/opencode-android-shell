@@ -22,12 +22,12 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.xiufeigo.opencodeshell.rune.native"
+        applicationId = "com.xiufeigo.opencodeshell.native"
         minSdk = 26
         targetSdk = 35
-        // The previous native APK shipped with code 61001. Keep upgrades monotonic.
-        versionCode = 61003
-        versionName = "0.0.0-dev-567"
+        // Align with main's version line under the com.xiufeigo.opencodeshell.native package id.
+        versionCode = 83
+        versionName = "2.0.54"
 
         if (!splitsEnabled) {
             ndk {

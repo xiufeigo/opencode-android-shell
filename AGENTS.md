@@ -11,9 +11,9 @@
 
 # 版本号与发版 Tag 规则
 
-- `:webapp` 发版版本号统一采用 `0.0.0-dev-<N>` 格式，每次发版将 `<N>` 递增 `1`。
-- `webapp/build.gradle.kts` 中的 `versionName` 填 `0.0.0-dev-<N>`，`versionCode` 按 `<N> * 100` 同步递增（保证 Android 原地升级）。
-- 发版 Git Tag 固定为 `v<versionName>`（即 `v0.0.0-dev-<N>`），与 `.github/workflows/package.yml` 的标签校验规则一致。
+- `main` 分支沿用既有正式版本线（`2.0.<N>`），每次发版将 `versionName` 末段和 `versionCode` 同步递增 `1`（保证 Android 原地升级）。
+- `:webapp` 正式包名为 `com.xiufeigo.opencodeshell`（应用名 `OpenCode`）；`:nativeapp` 正式包名为 `com.xiufeigo.opencodeshell.native`（应用名 `OpenCode Native`），其 `versionName` 与 `:webapp` 保持一致、`versionCode` 单调递增。
+- 发版 Git Tag 固定为 `v<versionName>`（如 `v2.0.54`），与 `.github/workflows/package.yml` 和 `.github/workflows/native-android.yml` 的标签校验规则一致。
 
 # 本地 Android 签名
 

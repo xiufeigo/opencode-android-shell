@@ -15,7 +15,7 @@ import { REPO_ROOT } from "./build.mjs"
 const serial = process.env.ANDROID_SERIAL
 const manual = process.argv.includes("--manual")
 const fixtureOnly = process.argv.includes("--check-fixture")
-const id = "com.xiufeigo.opencodeshell.rune.native"
+const id = "com.xiufeigo.opencodeshell.native"
 const component = `${id}/com.xiufeigo.opencodeshell.nativeapp.PairingActivity`
 const run = promisify(execFile)
 async function adb(...args) {

@@ -2,10 +2,10 @@ name: web-shell
 
 on:
   push:
-    branches: [rune]
+    branches: [main]
     tags: ['*']
   pull_request:
-    branches: [rune]
+    branches: [main]
   workflow_dispatch:
 
 permissions:

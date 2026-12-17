@@ -24,7 +24,7 @@ android {
 
     defaultConfig {
         // 全变体共用这一个包名（= 历史发版包的包名）。
-        applicationId = "com.xiufeigo.opencodeshell.rune"
+        applicationId = "com.xiufeigo.opencodeshell"
         minSdk = 26
         targetSdk = 35
         // 27 原生壳版本线（1.4.0/26）续号；28 幻影 4173；29 弹层键盘；30 窄屏终端列数；
@@ -64,15 +64,12 @@ android {
         // 78 v2.0.49 的发布构建失败：ui.patch 重复改了 upstream.patch 已改过的 terminal convertEol。
         //    convertEol 只留在 upstream.patch，ui.patch 在其后仍能套上官方 v2.4.3。
         // 79 官方 UI 升到 2.4.4，重放 Android 补丁并补齐 161 条新中文。
-        // 80 内置官方 rune web 包（upstream-rune.json 钉的提交），WebView 下限升到 137（JSPI）。
-        // 81 rune web 包同步到上游最新提交；新增“上次意外退出”诊断，闪退后下次启动可复制退出原因。
-        // 56200 按 0.0.0-dev-<N>（versionCode = N * 100）递增发版；包含 APK 静态资源瘦身（压缩 wasm、排除 *.br）。
-        // 56300 修复手机端终端无法输入、Android Gboard 退格、断联横幅重连与 wasm 状态丢失，双端 E2E 验证通过。
-        // 56400 跟进 opencode-rune 与 rune 上游优化并重新打包双端制品。
-        // 56500 同步 Rune，优化静态资源加载和手机布局，修复原生启动与配对恢复。
-        versionCode = 56700
+        // 80 官方 UI 升到 2.4.5，重放 Android 补丁并补齐 53 条新中文。
+        // 82 官方 UI 升到 2.5.1（跳过单独的 2.5.0）。81 已由同包名的 rune 3.0.1 占用，这里跳过。
+        // 83 合并 rune 分支到 main（切换为 Rune web 静态包，沿用 main 包名与 2.0.x 版本线原地升级）。
+        versionCode = 83
         // 保持正式包名和原 CI 签名，允许从旧版原地升级。
-        versionName = "0.0.0-dev-567"
+        versionName = "2.0.54"
     }
 
     signingConfigs {

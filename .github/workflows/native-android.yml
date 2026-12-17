@@ -153,7 +153,7 @@ jobs:
             CODE=$(sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p" /tmp/badging.txt)
             NAME=$(sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p" /tmp/badging.txt)
             echo "$(basename "$APK"): package=$PKG versionCode=$CODE versionName=$NAME"
-            test "$PKG" = "com.xiufeigo.opencodeshell.rune.native"
+            test "$PKG" = "com.xiufeigo.opencodeshell.native"
             test "$CODE" = "$EXPECTED_CODE"
             test "$NAME" = "$EXPECTED_NAME"
             apksigner verify --print-certs "$APK" | tee /tmp/certs.txt | grep -E "Signer #1|SHA-256"
