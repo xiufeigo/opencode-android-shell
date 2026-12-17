@@ -1,6 +1,7 @@
 package com.xiufeigo.opencodeshell.web
 
 import com.xiufeigo.opencodeshell.web.testutil.TestSource
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -66,7 +67,7 @@ class PowerWiringTest {
 
     @Test
     fun onPauseClearsKeepScreenOnUnconditionally() {
-        val body = bodyOf(lifecycleSrc, "fun onPause()", "\n    private val backgroundRoundRelease")
+        val body = bodyOf(lifecycleSrc, "fun onPause()", "\n    fun onResume()")
         assertTrue(
             "onPause 必须委托 KeepScreenOnHost 执行 T1 §7.3 的忘关路径兜底",
             body.contains("keepScreenOn.onBackground()"),
@@ -75,15 +76,10 @@ class PowerWiringTest {
 
     @Test
     fun clearKeepScreenOnUsesClearFlagsNotMasking() {
-        // 直接 clearFlags 才幂等、且不依赖"当前值是什么"
-        val power = powerSrc
-        val idx = power.indexOf("fun clearKeepScreenOnOnBackground()")
-        assertTrue("找不到 clearKeepScreenOnOnBackground()", idx >= 0)
-        val snippet = power.substring(idx, minOf(idx + 400, power.length))
-        assertTrue(
-            "兜底清常亮必须用 clearFlags",
-            snippet.contains("clearFlags"),
-        )
+        val idx = powerSrc.indexOf("fun onBackground()")
+        assertTrue("找不到 onBackground()", idx >= 0)
+        val snippet = powerSrc.substring(idx, minOf(idx + 400, powerSrc.length))
+        assertTrue(snippet.contains("clearFlags(PowerPolicy.FLAG_KEEP_SCREEN_ON_BIT)"))
     }
 
     @Test
@@ -98,15 +94,11 @@ class PowerWiringTest {
     // ---- 桥侧：置位常亮要过前台校验 ---------------------------------------
 
     @Test
-    fun bridgeGatesKeepScreenOnOnForeground() {
-        val bridge = bridgeSrc
-        val idx = bridge.indexOf("fun setKeepScreenOn(")
-        assertTrue("找不到 setKeepScreenOn", idx >= 0)
-        val snippet = bridge.substring(idx, minOf(idx + 900, bridge.length))
+    fun keepScreenOnUsesForegroundAndScreenState() {
         assertTrue(
-            "setKeepScreenOn(true) 必须过 [PowerPolicy] 的前台校验（P6 刀 1）",
-            snippet.contains("PowerPolicy.mustClearKeepScreenOn"),
+            powerSrc.contains("PowerPolicy.shouldKeepScreenOn(foregroundProvider(), screenInteractive())"),
         )
+        assertFalse(bridgeSrc.contains("fun setKeepScreenOn"))
     }
 
     // ---- UX6：后台断流接线已随代理删除（反向断言，防残留） -----------------
@@ -116,7 +108,7 @@ class PowerWiringTest {
         // 代理删除后，这两个调用不应再出现；出现 = 有人把代理相关代码接了回来。
         assertTrue(
             "onPause 里不应再有 proxy?.suspendStreaming()（代理已删）",
-            !bodyOf(lifecycleSrc, "fun onPause()", "\n    private val backgroundRoundRelease").contains("suspendStreaming()"),
+            !bodyOf(lifecycleSrc, "fun onPause()", "\n    fun onResume()").contains("suspendStreaming()"),
         )
         assertTrue(
             "onResume 里不应再有 proxy?.resumeStreaming()（代理已删）",

@@ -1,158 +1,546 @@
 <!doctype html>
-<html lang="en" style="background-color: var(--v2-background-bg-deep, #fafafa)">
-  <head>
-    <meta charset="utf-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1, interactive-widget=resizes-content, viewport-fit=cover"
-    />
-    <!-- data-sm lets the MetaProvider replace this pre-load title with the app's <Title> tags. -->
-    <title data-sm>OpenCode</title>
-    <link rel="icon" type="image/x-icon" href="/icons/prod/favicon.ico" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/icons/prod/apple-touch-icon.png" />
-    <link rel="manifest" href="/site.webmanifest" crossorigin="use-credentials" />
-    <meta name="theme-color" content="#fafafa" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta property="og:image" content="/social-share.png" />
-    <meta property="twitter:image" content="/social-share.png" />
-    <script id="oc-theme-preload-script">;(function () {
-  var key = "opencode-theme-id"
-  var themeId = localStorage.getItem(key) || "oc-2"
-
-  var scheme = localStorage.getItem("opencode-color-scheme") || "system"
-  var isDark = scheme === "dark" || (scheme === "system" && matchMedia("(prefers-color-scheme: dark)").matches)
-  var mode = isDark ? "dark" : "light"
-
-  // A custom theme's cached background, so the page keeps its colour until the bundle applies the theme.
-  var cachedBg = themeId === "oc-2" ? null : localStorage.getItem("opencode-theme-bg-" + mode)
-  var bg = cachedBg || (isDark ? "#080808" : "#fafafa")
-
-  document.documentElement.dataset.theme = themeId
-  document.documentElement.dataset.colorScheme = mode
-  document.documentElement.style.backgroundColor = bg
-
-  // Update theme-color meta tag to match app color scheme
-  var metas = document.querySelectorAll("meta[name='theme-color']")
-  if (metas.length > 0) metas[0].setAttribute("content", bg)
-
-  if (themeId === "oc-2") return
-
-  var css = localStorage.getItem("opencode-theme-css-" + mode)
-  if (css) {
-    var style = document.createElement("style")
-    style.id = "oc-theme-preload"
-    style.textContent =
-      ":root{color-scheme:" +
-      mode +
-      ";--text-mix-blend-mode:" +
-      (isDark ? "plus-lighter" : "multiply") +
-      ";" +
-      css +
-      "}"
-    document.head.appendChild(style)
+<html lang="en">
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<link rel="modulepreload" href="boot.js">
+<link rel="modulepreload" href="boot-ui.js">
+<link rel="modulepreload" href="boot-sw.js">
+<link rel="modulepreload" href="boot-pairing.js">
+<link rel="modulepreload" href="boot-auth.js">
+<link rel="preload" href="app_bg.wasm?v=4e5622199759" as="fetch" type="application/wasm" crossorigin>
+<link rel="preload" href="fonts/InterVariable.woff2" as="fetch" crossorigin>
+<link rel="preload" href="fonts/OpenMono-Regular.woff2" as="fetch" crossorigin>
+<link rel="preload" href="fonts/OpenMono-Bold.woff2" as="fetch" crossorigin>
+<link rel="modulepreload" href="app.js">
+<link rel="modulepreload" href="snippets/opencode-desktop-ad7dd083478b0aa3/inline0.js">
+<link rel="modulepreload" href="snippets/opencode-i18n-7af88877ef4885d3/inline0.js">
+<link rel="modulepreload" href="snippets/opencode-kit-1381225e0224fb36/inline0.js">
+<link rel="modulepreload" href="snippets/opencode-storage-379e7731394b2659/inline0.js">
+<link rel="modulepreload" href="snippets/opencode-web-394183289b1a235e/inline0.js">
+<link rel="modulepreload" href="snippets/opencode-web-394183289b1a235e/inline1.js">
+<link rel="modulepreload" href="snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js">
+<link rel="modulepreload" href="snippets/rune-bcdf3621eaa7cec8/src/platform/web/cpu_canvas.js">
+<link rel="modulepreload" href="snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js">
+<link rel="modulepreload" href="snippets/rune-bcdf3621eaa7cec8/src/platform/web/native_surfaces.js">
+<link rel="modulepreload" href="snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js">
+<link rel="modulepreload" href="snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js">
+<link rel="modulepreload" href="snippets/rune-bcdf3621eaa7cec8/src/platform/web/wasm_worker.js">
+<link rel="modulepreload" href="snippets/rune-gpu-4303e599f0048915/src/webgpu/hot.js">
+<link rel="modulepreload" href="snippets/rune-highlights-131a16d28ed8fb0b/src/web.js">
+<link rel="modulepreload" href="snippets/rune-i18n-4faa529be8ef1b2e/inline0.js">
+<link rel="modulepreload" href="snippets/rune-image-290a1f3643548f35/src/from_url.js">
+<link rel="modulepreload" href="snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js">
+<link rel="modulepreload" href="snippets/rune-spell-b55301a9d71ab36f/src/web.js">
+<link rel="modulepreload" href="snippets/rune-text-3b942e9dab7e9790/src/fonts/collate/web.js">
+<link rel="modulepreload" href="snippets/rune-text-3b942e9dab7e9790/src/fonts/platform_text.js">
+<link rel="modulepreload" href="snippets/rune-text-3b942e9dab7e9790/src/raster/browser_platform.js">
+<link rel="modulepreload" href="snippets/rune-text-3b942e9dab7e9790/src/segmenter/web.js">
+<link rel="modulepreload" href="snippets/rune-window-24441365a5c360a3/inline0.js">
+<link rel="modulepreload" href="snippets/session-view-73efff891aeb808e/inline0.js">
+<link rel="modulepreload" href="snippets/ureq-web-698f7f84f95eb6d9/src/body.js">
+<!-- Every URL here is relative to the page, so it runs wherever it's mounted (`/rune/` behind a
+     proxy that strips it). Under strict CSP (no inline scripts), subpath servers perform an HTTP
+     redirect for bare mount paths (`/rune` -> `/rune/`) before serving HTML, and `boot.js` checks
+     trailing-slash normalization and stamps saved theme/layout synchronously before first paint. -->
+<script type="module" blocking="render" src="boot.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-visual">
+<meta name="color-scheme" content="light dark">
+<!-- On a phone's Home Screen: the app's icon and name, opened without the browser's bars, its
+     colour under the status bar (the app keeps its content inside the safe area), and no launch
+     image: iOS shows the window's colour until the first frame. -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="96x96" href="icons/favicon-96.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#080808">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="OpenCode Dev">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>OpenCode Dev</title>
+<style>
+  /* `oc-2` light/dark shell surfaces so the 0 ms first paint matches Frame 0 with zero flash. */
+  :root, :root[data-scheme="light"] {
+    color-scheme: light;
+    --bg-deep: #fafafa;
+    --bg-surface: #fcfcfc;
+    --border: #e5e5e5;
+    --sk-ink: rgba(23, 23, 23, 0.065);
+    --sk-ink-soft: rgba(23, 23, 23, 0.035);
+    --fg: #171717;
+    --fg-muted: #6f6f6f;
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
   }
-})()
-</script>
-    <script type="module" crossorigin src="/_assets/index-BhKk-uW3.js"></script>
-    <link rel="modulepreload" crossorigin href="/_assets/rolldown-runtime-hePW80VL.js">
-    <link rel="modulepreload" crossorigin href="/_assets/solid-DqNkeKnl.js">
-    <link rel="modulepreload" crossorigin href="/_assets/web-9Hb5TzXy.js">
-    <link rel="modulepreload" crossorigin href="/_assets/helper-lIsiF35T.js">
-    <link rel="modulepreload" crossorigin href="/_assets/dist-3e61_V1I.js">
-    <link rel="modulepreload" crossorigin href="/_assets/eventListener-DveANrYu.js">
-    <link rel="modulepreload" crossorigin href="/_assets/JNCCF6MP-R54PXiTU.js">
-    <link rel="modulepreload" crossorigin href="/_assets/XNF3WGZ2-BDqVMjN9.js">
-    <link rel="modulepreload" crossorigin href="/_assets/EHGSTO6V-Ck1N7YyU.js">
-    <link rel="modulepreload" crossorigin href="/_assets/UKTBL2JL-Bk5ioJK9.js">
-    <link rel="modulepreload" crossorigin href="/_assets/dist-DugCKMb4.js">
-    <link rel="modulepreload" crossorigin href="/_assets/dist-BhESyvBA.js">
-    <link rel="modulepreload" crossorigin href="/_assets/reduced-BIXeuSmH.js">
-    <link rel="modulepreload" crossorigin href="/_assets/store-Dd_eI9Ib.js">
-    <link rel="modulepreload" crossorigin href="/_assets/dist-BCzSB-0r.js">
-    <link rel="modulepreload" crossorigin href="/_assets/menu-scroll-r5j9TH5e.js">
-    <link rel="modulepreload" crossorigin href="/_assets/ZZYKR3VO-Bxsw8akD.js">
-    <link rel="modulepreload" crossorigin href="/_assets/YFEENJN5-CncJIywX.js">
-    <link rel="modulepreload" crossorigin href="/_assets/OGE3DKII-BEm3QuAe.js">
-    <link rel="modulepreload" crossorigin href="/_assets/overlay-focus-eh0ze4dO.js">
-    <link rel="modulepreload" crossorigin href="/_assets/BDJEWKR2-DFCpBdsD.js">
-    <link rel="modulepreload" crossorigin href="/_assets/select-XMSKYrg1.js">
-    <link rel="modulepreload" crossorigin href="/_assets/dist-QXOOOQd2.js">
-    <link rel="modulepreload" crossorigin href="/_assets/uuid-DhWL7h7D.js">
-    <link rel="modulepreload" crossorigin href="/_assets/dialog-5JcpYHUi.js">
-    <link rel="modulepreload" crossorigin href="/_assets/i18n-CkUXB4Qj.js">
-    <link rel="modulepreload" crossorigin href="/_assets/encode-CY3bSsXo.js">
-    <link rel="modulepreload" crossorigin href="/_assets/dist-DLmJnSBj.js">
-    <link rel="modulepreload" crossorigin href="/_assets/toast-emGUHukm.js">
-    <link rel="modulepreload" crossorigin href="/_assets/path-CSGjNB_s.js">
-    <link rel="modulepreload" crossorigin href="/_assets/preload-helper-Czpn1I53.js">
-    <link rel="modulepreload" crossorigin href="/_assets/language-BeNa1Rht.js">
-    <link rel="modulepreload" crossorigin href="/_assets/shared-events-kEt_aMY0.js">
-    <link rel="modulepreload" crossorigin href="/_assets/promise-CRvC1AnJ.js">
-    <link rel="modulepreload" crossorigin href="/_assets/health-DSfMHe5w.js">
-    <link rel="modulepreload" crossorigin href="/_assets/core-BXqU3ikT.js">
-    <link rel="modulepreload" crossorigin href="/_assets/internal-DPEqReiF.js">
-    <link rel="modulepreload" crossorigin href="/_assets/gui-B_ZczzYZ.js">
-    <link rel="modulepreload" crossorigin href="/_assets/session-mention-BwZ3qiRD.js">
-    <link rel="modulepreload" crossorigin href="/_assets/host-CgmEXMvN.js">
-    <link rel="modulepreload" crossorigin href="/_assets/icon-CsrkyGCk.js">
-    <link rel="modulepreload" crossorigin href="/_assets/fuzzysort-ukaRp9PC.js">
-    <link rel="modulepreload" crossorigin href="/_assets/button-CZMK_I1G.js">
-    <link rel="modulepreload" crossorigin href="/_assets/dialog-BbVVDjBQ.js">
-    <link rel="modulepreload" crossorigin href="/_assets/text-input-Bd4ZuxPe.js">
-    <link rel="modulepreload" crossorigin href="/_assets/current-tool-state-Dp7lSsjV.js">
-    <link rel="modulepreload" crossorigin href="/_assets/session-message-ChmW-vN2.js">
-    <link rel="modulepreload" crossorigin href="/_assets/session-DSo4xtzk.js">
-    <link rel="modulepreload" crossorigin href="/_assets/persistent-pty-B7B6JkKu.js">
-    <link rel="modulepreload" crossorigin href="/_assets/solid-CYVl-1Zw.js">
-    <link rel="modulepreload" crossorigin href="/_assets/runtime-Dy65S25t.js">
-    <link rel="modulepreload" crossorigin href="/_assets/loop-BI4bKJ7M.js">
-    <link rel="modulepreload" crossorigin href="/_assets/motion-tuning-BWGaRYo_.js">
-    <link rel="modulepreload" crossorigin href="/_assets/icon-button-5V8LVpiQ.js">
-    <link rel="modulepreload" crossorigin href="/_assets/loader-CHndaJ-_.js">
-    <link rel="modulepreload" crossorigin href="/_assets/current-D97c8kA0.js">
-    <link rel="modulepreload" crossorigin href="/_assets/oc-2-DVLxeAWM.js">
-    <link rel="modulepreload" crossorigin href="/_assets/context-e2RpA9h-.js">
-    <link rel="modulepreload" crossorigin href="/_assets/command-CoRmlptc.js">
-    <link rel="modulepreload" crossorigin href="/_assets/keybind-BdU4y62Y.js">
-    <link rel="modulepreload" crossorigin href="/_assets/project-avatar-DJxFocsj.js">
-    <link rel="modulepreload" crossorigin href="/_assets/tooltip-B6D5F0aZ.js">
-    <link rel="modulepreload" crossorigin href="/_assets/SOM3K36D-BirSk-1T.js">
-    <link rel="modulepreload" crossorigin href="/_assets/VI7QYH27-BmNUvMI8.js">
-    <link rel="modulepreload" crossorigin href="/_assets/menu-CmBp1DEn.js">
-    <link rel="modulepreload" crossorigin href="/_assets/copy-CBB0hBKp.js">
-    <link rel="modulepreload" crossorigin href="/_assets/media-Bj1HggtO.js">
-    <link rel="modulepreload" crossorigin href="/_assets/markdown-DL-RGiCv.js">
-    <link rel="modulepreload" crossorigin href="/_assets/builtin-DQNTfPMs.js">
-    <link rel="modulepreload" crossorigin href="/_assets/switch-DtqwX-8u.js">
-    <link rel="modulepreload" crossorigin href="/_assets/host-apis-BlB1Mpl-.js">
-    <link rel="modulepreload" crossorigin href="/_assets/context-fVMZU40G.js">
-    <link rel="modulepreload" crossorigin href="/_assets/session-index-BXaOw_3p.js">
-    <link rel="modulepreload" crossorigin href="/_assets/queries-TfjGP_VO.js">
-    <link rel="modulepreload" crossorigin href="/_assets/location-BIEo_36F.js">
-    <link rel="stylesheet" crossorigin href="/_assets/menu-scroll-DvCj7oVt.css">
-    <link rel="stylesheet" crossorigin href="/_assets/select-fuBqRmq3.css">
-    <link rel="stylesheet" crossorigin href="/_assets/toast-H4Zvf7UO.css">
-    <link rel="stylesheet" crossorigin href="/_assets/button-DQzmIBHc.css">
-    <link rel="stylesheet" crossorigin href="/_assets/icon-BDQzFLnz.css">
-    <link rel="stylesheet" crossorigin href="/_assets/dialog-BgtmlnIV.css">
-    <link rel="stylesheet" crossorigin href="/_assets/text-input-BaqG4JBx.css">
-    <link rel="stylesheet" crossorigin href="/_assets/runtime-BxTMPzyV.css">
-    <link rel="stylesheet" crossorigin href="/_assets/icon-button-BeDAAS7C.css">
-    <link rel="stylesheet" crossorigin href="/_assets/loader-CIHSOx9a.css">
-    <link rel="stylesheet" crossorigin href="/_assets/keybind-CLxpfiUC.css">
-    <link rel="stylesheet" crossorigin href="/_assets/project-avatar-BWZWAhKE.css">
-    <link rel="stylesheet" crossorigin href="/_assets/tooltip-B43-Vp1r.css">
-    <link rel="stylesheet" crossorigin href="/_assets/menu-BbvrI84l.css">
-    <link rel="stylesheet" crossorigin href="/_assets/switch-PvhATUwz.css">
-    <link rel="stylesheet" crossorigin href="/_assets/context-DG2XMYc9.css">
-    <link rel="stylesheet" crossorigin href="/_assets/index-chhjVX5X.css">
-  </head>
-  <body
-    class="antialiased overscroll-none font-(family-name:--font-family-text) text-[13px] font-[440] overflow-hidden bg-v2-background-bg-deep"
-  >
-    <noscript>You need to enable JavaScript to run this app.</noscript>
-    <div id="root" class="flex flex-col h-dvh bg-v2-background-bg-deep p-px"></div>
-  </body>
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-scheme="light"]) {
+      color-scheme: dark;
+      --bg-deep: #080808;
+      --bg-surface: #151515;
+      --border: #262626;
+      --sk-ink: rgba(237, 237, 237, 0.075);
+      --sk-ink-soft: rgba(237, 237, 237, 0.04);
+      --fg: #ededed;
+      --fg-muted: #a0a0a0;
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+  }
+  :root[data-scheme="dark"] {
+    color-scheme: dark;
+    --bg-deep: #080808;
+    --bg-surface: #151515;
+    --border: #262626;
+    --sk-ink: rgba(237, 237, 237, 0.075);
+    --sk-ink-soft: rgba(237, 237, 237, 0.04);
+    --fg: #ededed;
+    --fg-muted: #a0a0a0;
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: none; }
+  html { background: var(--bg-deep); }
+  body { font: 13px/18px system-ui, sans-serif; color: CanvasText; background: var(--bg-deep); }
+  /* While the sign-in form is showing, keep `html[data-connect]` as the sole scroll container
+     so iPhone landscape sign-in scrolls cleanly when the soft keyboard shrinks visualViewport. */
+  html[data-connect] { height: auto; min-height: 100%; overflow-y: auto; touch-action: manipulation; }
+  html[data-connect] body { height: auto; min-height: 100%; overflow: visible; touch-action: manipulation; }
+
+  /* Pure-CSS 0 ms FCP shell skeleton matching desktop sidebar + header + composer and mobile bars. */
+  #shell-skeleton {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    display: flex;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background: var(--bg-deep);
+    pointer-events: none;
+    user-select: none;
+  }
+  #shell-skeleton[hidden] { display: none; }
+  .sk-side {
+    box-sizing: border-box;
+    width: var(--sk-side-w, 240px);
+    flex: 0 0 auto;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px 12px 12px;
+  }
+  :root[data-sidebar="open"] .sk-side { display: flex; }
+  .sk-side-top { display: flex; align-items: center; justify-content: space-between; height: 28px; margin-bottom: 6px; padding: 0 4px; }
+  .sk-side-icons { display: flex; gap: 8px; }
+  .sk-dot { width: 18px; height: 18px; border-radius: 5px; background: var(--sk-ink); }
+  .sk-row { height: 10px; border-radius: 4px; margin: 5px 4px; background: var(--sk-ink-soft); }
+  .sk-row-1 { width: 72%; background: var(--sk-ink); }
+  .sk-row-2 { width: 56%; }
+  .sk-row-3 { width: 78%; }
+  .sk-row-4 { width: 44%; }
+  .sk-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 8px;
+  }
+  :root[data-sidebar="open"] .sk-main { padding-inline-start: 0; }
+  .sk-panel {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .sk-head {
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    border-bottom: 1px solid var(--border);
+  }
+  .sk-head-inner {
+    box-sizing: border-box;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+  }
+  .sk-title { width: 132px; height: 10px; border-radius: 4px; background: var(--sk-ink); }
+  .sk-pill { width: 52px; height: 10px; border-radius: 4px; background: var(--sk-ink-soft); }
+  .sk-body { flex: 1; min-height: 0; }
+  .sk-foot {
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: center;
+    padding: 0 24px 20px;
+  }
+  .sk-composer {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 720px;
+    height: 84px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 13px 14px 11px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--bg-deep);
+  }
+  .sk-prompt { width: 32%; max-width: 168px; height: 10px; border-radius: 4px; background: var(--sk-ink-soft); }
+  .sk-bar { display: flex; align-items: center; justify-content: space-between; }
+  .sk-chip { width: 72px; height: 18px; border-radius: 5px; background: var(--sk-ink-soft); }
+  .sk-send { width: 24px; height: 24px; border-radius: 6px; background: var(--sk-ink); }
+
+  .box { box-sizing: border-box; border: 1px solid var(--border); background: var(--bg-surface); }
+  button { height: 28px; padding: 0 12px; font: inherit; border: 1px solid #009fff; border-radius: 0; background: #009fff; color: #fff; cursor: pointer; }
+  .limits { margin: 12px 0 0; color: color-mix(in srgb, CanvasText 60%, transparent); }
+  #status {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: minmax(0, 420px);
+    justify-content: center;
+    align-content: center;
+    padding: 24px max(24px, env(safe-area-inset-right)) 96px max(24px, env(safe-area-inset-left));
+    font-size: 12px;
+    text-align: center;
+    color: var(--fg-muted);
+    pointer-events: none;
+  }
+  :root[data-sidebar="open"] #status:not([data-kind="error"]) {
+    inset-inline-start: var(--sk-side-w, 240px);
+  }
+  #status[data-kind="error"] {
+    padding-bottom: 24px;
+    font-size: 13px;
+    color: CanvasText;
+  }
+  #notice, #stay { position: fixed; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 10; display: none; max-width: 360px; padding: 8px 12px; }
+  #notice button { margin-top: 8px; height: 24px; }
+  #stay h2 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+  #stay p { margin: 0 0 8px; color: color-mix(in srgb, CanvasText 70%, transparent); }
+  #stay .actions { display: flex; gap: 8px; }
+  button.quiet { border-color: color-mix(in srgb, CanvasText 20%, transparent); background: var(--bg-deep); color: CanvasText; }
+  #update {
+    position: fixed;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    z-index: 12;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: min(360px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    padding: 8px 8px 8px 12px;
+    border-radius: 8px;
+    color: var(--fg);
+    box-shadow: var(--shadow);
+    touch-action: manipulation;
+  }
+  #update[hidden] { display: none; }
+  #update-label { font-size: 13px; font-weight: 500; white-space: nowrap; }
+  #update .actions { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; }
+  #update-reload { height: 26px; padding: 0 10px; border-radius: 5px; font-size: 12px; font-weight: 500; }
+  #update-reload:disabled { opacity: 0.6; cursor: default; }
+  #update-dismiss {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border-color: transparent;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--fg-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    line-height: 1;
+  }
+  #update-dismiss:hover { background: var(--sk-ink); color: var(--fg); }
+  #offline {
+    position: fixed;
+    inset: 0;
+    z-index: 6;
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+    background: var(--bg-deep);
+    touch-action: manipulation;
+  }
+  #offline[hidden] { display: none; }
+  #offline .card {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 360px;
+    padding: 18px 18px 16px;
+    border-radius: 10px;
+    color: var(--fg);
+    box-shadow: var(--shadow);
+  }
+  #offline p { margin: 0 0 14px; font-size: 13px; line-height: 19px; color: var(--fg); }
+  #offline .actions { display: flex; justify-content: flex-end; }
+  #offline-retry { border-radius: 6px; font-weight: 500; }
+
+  @media (max-width: 767px) {
+    #shell-skeleton { padding: 0; }
+    .sk-side, :root[data-sidebar="open"] .sk-side { display: none; }
+    .sk-main, :root[data-sidebar="open"] .sk-main { padding: 0; }
+    .sk-panel { border: 0; border-radius: 0; background: var(--bg-surface); }
+    .sk-head {
+      background: var(--bg-deep);
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    }
+    .sk-head-inner { padding: 0 12px; }
+    .sk-foot {
+      padding: 8px max(12px, env(safe-area-inset-right)) max(12px, min(21px, env(safe-area-inset-bottom))) max(12px, env(safe-area-inset-left));
+    }
+    .sk-composer { max-width: none; height: 52px; flex-direction: row; align-items: center; padding: 0 12px; }
+    .sk-bar { flex: 0 0 auto; }
+    .sk-chip { display: none; }
+    :root[data-mobile-titlebar="bottom"] .sk-head {
+      order: 3;
+      border-bottom: 0;
+      border-top: 1px solid var(--border);
+      padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    :root[data-mobile-titlebar="bottom"] .sk-body { padding-top: env(safe-area-inset-top); }
+    :root[data-mobile-titlebar="bottom"] .sk-foot {
+      padding-bottom: 8px;
+    }
+    #status, :root[data-sidebar="open"] #status:not([data-kind="error"]) { inset: 0; padding-bottom: 72px; }
+  }
+
+  /* A finger: 44 px targets, and 16 px text so iOS doesn't zoom into a field it focuses. */
+  @media (pointer: coarse) {
+
+
+
+    /* Below the title row, not over the composer at the screen's foot. */
+    #notice, #stay { top: calc(env(safe-area-inset-top) + 52px); bottom: auto; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); max-width: none; padding: 12px; }
+    #notice button, #stay button { height: 44px; padding: 0 20px; font-size: 16px; }
+    #stay .actions button { flex: 1; }
+    #update {
+      top: calc(env(safe-area-inset-top) + 52px);
+      bottom: auto;
+      left: max(12px, env(safe-area-inset-left));
+      right: max(12px, env(safe-area-inset-right));
+      max-width: none;
+      padding: 8px 8px 8px 14px;
+    }
+    #update-label { font-size: 15px; }
+    #update-reload { height: 44px; padding: 0 18px; font-size: 15px; }
+    #update-dismiss { width: 44px; height: 44px; font-size: 20px; }
+    #offline .card { max-width: none; padding: 20px; }
+    #offline p { font-size: 15px; line-height: 22px; margin-bottom: 16px; }
+    #offline .actions { display: block; }
+    #offline-retry { width: 100%; height: 44px; font-size: 16px; }
+  }
+  #connect { display: none; box-sizing: border-box; width: 100%; min-height: 100%; padding: max(28px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); border: 0; background: Canvas; overflow: auto; }
+  #connect[hidden], #connect [hidden] { display: none !important; }
+  .pair-wrap { box-sizing: border-box; width: min(100%, 480px); min-height: calc(100dvh - 24px); margin: 0 auto; display: flex; flex-direction: column; justify-content: flex-end; gap: 17px; padding-bottom: max(18px, env(safe-area-inset-bottom)); }
+  .mark-field { position: relative; width: min(62vw, 280px); aspect-ratio: 1; margin: auto auto 8px; display: grid; place-items: center; overflow: hidden; }
+  .mark-field::before { content: ""; position: absolute; inset: -18%; background-image: radial-gradient(circle, color-mix(in srgb, CanvasText 28%, transparent) 0 1px, transparent 1.45px); background-size: 7px 7px; -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 68%); mask-image: radial-gradient(circle, #000 0%, transparent 68%); opacity: 0.9; }
+  .pair-mark { position: relative; width: 58px; height: 58px; margin: 0; border-radius: 15px; box-shadow: 0 8px 24px color-mix(in srgb, #ff6a00 26%, transparent); }
+  #connect h1 { margin: 0; font-size: 24px; line-height: 30px; font-weight: 650; text-align: center; letter-spacing: -0.02em; }
+  .segments { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: 176px; margin: 0 auto; padding: 3px; border: 1px solid color-mix(in srgb, CanvasText 10%, transparent); border-radius: 9px; background: color-mix(in srgb, CanvasText 5%, transparent); }
+  .segments button { height: 30px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: color-mix(in srgb, CanvasText 62%, transparent); font-weight: 520; }
+  .segments button[aria-pressed="true"] { background: Canvas; color: CanvasText; box-shadow: 0 1px 3px color-mix(in srgb, CanvasText 14%, transparent); }
+  .steps { width: max-content; max-width: 100%; margin: 0 auto; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 12px; font-size: 15px; line-height: 22px; }
+  .steps li { counter-increment: step; display: flex; align-items: flex-start; min-height: 22px; color: color-mix(in srgb, CanvasText 78%, transparent); }
+  .steps li::before { content: counter(step); flex: 0 0 25px; width: 25px; height: 22px; color: color-mix(in srgb, CanvasText 48%, transparent); font: 500 11.5px/22px ui-monospace, monospace; }
+  .cli-run { min-width: 0; display: grid; gap: 5px; }
+  .command { display: flex; align-items: center; min-width: 0; flex: 1; height: 36px; padding: 0 6px 0 12px; border: 1px solid color-mix(in srgb, CanvasText 12%, transparent); border-radius: 7px; background: color-mix(in srgb, CanvasText 3%, transparent); font: 12px/16px ui-monospace, monospace; }
+  .command code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .command button { flex: 0 0 auto; height: 26px; padding: 0 8px; font-size: 11px; }
+  .pair-actions { display: grid; gap: 2px; margin-top: 16px; }
+  #scan-code { min-height: 50px; border-radius: 8px; border-color: CanvasText; background: CanvasText; color: Canvas; font-weight: 650; }
+  #add-manually { min-height: 44px; border: 0; background: transparent; color: color-mix(in srgb, CanvasText 62%, transparent); font-weight: 500; }
+  button { height: 32px; padding: 0 14px; font: inherit; border: 1px solid #ff6a00; border-radius: 7px; background: #ff6a00; color: #fff; cursor: pointer; }
+  button:disabled { cursor: default; opacity: 0.55; }
+  button.quiet { border-color: color-mix(in srgb, CanvasText 16%, transparent); background: Canvas; color: CanvasText; }
+  button.textual { border: 0; background: transparent; color: CanvasText; font-weight: 560; }
+  .primary-action { height: 44px; font-size: 15px; font-weight: 620; }
+  .error { display: none; margin: 0; color: #e5484d; line-height: 20px; overflow-wrap: anywhere; }
+  .error:not(:empty) { display: block; }
+  .limits { margin: 0; color: color-mix(in srgb, CanvasText 52%, transparent); font-size: 11px; line-height: 17px; text-align: center; }
+  .scan-wrap { width: min(100%, 520px); min-height: calc(100vh - 56px); margin: 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+  .scan-frame { position: relative; overflow: hidden; aspect-ratio: 1; border-radius: 18px; background: #111; }
+  .scan-frame video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .scan-frame::after { content: ""; position: absolute; inset: 17%; border: 2px solid rgb(255 255 255 / 86%); border-radius: 14px; box-shadow: 0 0 0 999px rgb(0 0 0 / 24%); pointer-events: none; }
+  .scan-title { margin: 0; font-size: 19px; line-height: 25px; font-weight: 640; text-align: center; }
+  .scan-actions { display: flex; justify-content: center; gap: 10px; }
+  .sheet { position: fixed; inset: auto 0 0 0; z-index: 20; box-sizing: border-box; max-height: calc(100% - env(safe-area-inset-top) - 18px); overflow: auto; padding: 7px 20px max(12px, env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; border-top: 1px solid var(--hair); background: var(--sheet); color: var(--fg); box-shadow: 0 -12px 40px rgb(0 0 0 / 18%); --sheet: #f2f2f4; --fg: #111113; --fg2: rgb(17 17 19 / 62%); --fg3: rgb(17 17 19 / 38%); --hair: rgb(0 0 0 / 16%); --sep: rgb(0 0 0 / 8%); --track: rgb(118 118 128 / 14%); --group: #fff; --cta: #111113; --ctafg: #fff; }
+  @media (prefers-color-scheme: dark) {
+    .sheet { --sheet: #1c1c1e; --fg: #f7f7f8; --fg2: rgb(235 235 245 / 62%); --fg3: rgb(235 235 245 / 38%); --hair: rgb(255 255 255 / 14%); --sep: rgb(255 255 255 / 8%); --track: rgb(118 118 128 / 22%); --group: rgb(118 118 128 / 18%); --cta: #fff; --ctafg: #0a0a0c; }
+  }
+  #connect:has(#manual-view:not([hidden]))::before { content: ""; position: fixed; inset: 0; z-index: 15; background: rgb(0 0 0 / 22%); pointer-events: none; }
+  #connect:has(#manual-view:not([hidden])) .pair-wrap, #connect:has(#manual-view:not([hidden])) .scan-wrap { pointer-events: none; }
+  .sheet::before { content: ""; display: block; width: 36px; height: 4px; margin: 0 auto 3px; border-radius: 2px; background: var(--fg3); }
+  .sheet-inner { width: 100%; margin: 0 auto; display: grid; }
+  .sheet-head { position: relative; min-height: 48px; display: grid; align-items: center; }
+  .sheet-head h2 { margin: 0; font-size: 15px; line-height: 20px; font-weight: 650; text-align: center; }
+  .sheet-head button { position: absolute; left: -10px; top: 5px; height: 38px; padding: 0 10px; border: 0; background: transparent; color: var(--fg); font-weight: 500; }
+  .field-group { display: grid; gap: 8px; margin-top: 16px; }
+  #link-group, #address-group { margin-top: 8px; }
+  .field-group label, .headers-title { padding: 0 14px; font-size: 12px; font-weight: 500; line-height: 22px; color: var(--fg3); }
+  #connect input { box-sizing: border-box; width: 100%; height: 48px; padding: 0 14px; font: 15px/20px system-ui, sans-serif; border: 1px solid var(--sep); border-radius: 10px; background: var(--group); color: var(--fg); outline: none; }
+  #pair-link, #server, .header-row input { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+  #connect input:focus { border-color: var(--fg2); box-shadow: none; }
+  #connect input::placeholder { color: var(--fg3); opacity: 1; }
+  .input-shell { position: relative; }
+  .input-shell input { padding-right: 62px; }
+  .input-shell .inset-action { position: absolute; right: 7px; top: 50%; transform: translateY(-50%); height: 30px; min-width: 38px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--track); color: var(--fg); font-size: 12px; display: grid; place-items: center; }
+  .input-shell .icon-action { padding: 0; width: 38px; background: transparent; color: var(--fg2); }
+  .input-shell svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .hint { margin: 0; padding: 0 14px; color: var(--fg3); font-size: 11px; line-height: 17px; overflow-wrap: anywhere; }
+  .hint code { font-weight: 600; color: var(--fg2); }
+  .headers-section { display: grid; }
+  .headers-title { margin-top: 16px; }
+  .headers-section:not(.has-rows) .headers-title, .headers-section:not(.has-rows) .headers-hint { display: none; }
+  #header-rows { display: grid; gap: 8px; margin-top: 8px; }
+  .header-row { display: grid; grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr) 38px; align-items: center; min-height: 48px; border: 1px solid var(--sep); border-radius: 10px; background: var(--group); padding-right: 4px; }
+  .header-row input { min-width: 0; height: 46px; padding: 0 10px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  .header-divider { width: 1px; height: 24px; background: var(--sep); }
+  .header-remove { width: 34px; height: 34px; padding: 0; border: 0; background: transparent; color: var(--fg3); font-size: 20px; line-height: 1; }
+  .add-header { justify-self: start; min-height: 40px; margin: 2px 0 0 4px; padding: 0 6px; border: 0; background: transparent; color: var(--fg2); font-size: 12px; font-weight: 650; }
+  .headers-hint { margin-top: 0; }
+  #manual-connect { min-height: 50px; margin: 28px 4px 0; border-radius: 8px; border-color: var(--cta); background: var(--cta); color: var(--ctafg); font-size: 15px; font-weight: 650; }
+  .switch-method { min-height: 44px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--fg3); }
+  .switch-method button { height: 40px; padding: 0 4px; border: 0; background: transparent; color: var(--fg); font-size: 12px; font-weight: 650; }
+  #use-origin { width: 100%; }
+  @media (min-width: 700px) {
+    .sheet { left: 50%; right: auto; width: min(640px, calc(100% - 40px)); transform: translateX(-50%); }
+  }
+  @media (min-width: 700px) {
+    .sheet { left: 50%; right: auto; bottom: 28px; width: min(520px, calc(100% - 40px)); transform: translateX(-50%); border: 1px solid color-mix(in srgb, CanvasText 14%, transparent); border-radius: 18px; }
+  }
+  @media (pointer: coarse) {
+    .pair-actions button, #manual-connect { min-height: 48px; font-size: 16px; }
+    #connect input { min-height: 48px; font-size: 16px; }
+    .scan-actions button { min-height: 44px; padding: 0 18px; }
+    /* Below the title row, not over the composer at the screen's foot. */
+    #notice, #stay { top: calc(env(safe-area-inset-top) + 52px); bottom: auto; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); max-width: none; padding: 12px; }
+    #notice button, #stay button { height: 44px; padding: 0 20px; font-size: 16px; }
+    #stay .actions button { flex: 1; }
+  }
+  html[data-connect] #shell-skeleton { display: none; }
+</style>
+<div id="shell-skeleton" aria-hidden="true">
+  <aside class="sk-side">
+    <div class="sk-side-top">
+      <div class="sk-side-icons"><span class="sk-dot"></span><span class="sk-dot"></span></div>
+      <span class="sk-dot"></span>
+    </div>
+    <div class="sk-row sk-row-1"></div>
+    <div class="sk-row sk-row-2"></div>
+    <div class="sk-row sk-row-3"></div>
+    <div class="sk-row sk-row-4"></div>
+  </aside>
+  <main class="sk-main">
+    <div class="sk-panel">
+      <div class="sk-head"><div class="sk-head-inner"><span class="sk-title"></span><span class="sk-pill"></span></div></div>
+      <div class="sk-body"></div>
+      <div class="sk-foot">
+        <div class="sk-composer">
+          <span class="sk-prompt"></span>
+          <div class="sk-bar"><span class="sk-chip"></span><span class="sk-send"></span></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<form id="connect" method="post" action="#" novalidate>
+  <div class="pair-wrap" id="pair-home">
+    <div class="mark-field"><img class="pair-mark" src="icons/icon-192.png" alt=""></div>
+    <h1 data-say="rune.web.pair.title"></h1>
+    <div class="segments" role="group" aria-label="OpenCode runs on">
+      <button type="button" id="mode-desktop" aria-pressed="true" data-say="rune.web.pair.desktop"></button>
+      <button type="button" id="mode-cli" aria-pressed="false" data-say="rune.web.pair.cli"></button>
+    </div>
+    <ol class="steps" id="desktop-steps">
+      <li data-say="rune.web.pair.desktopStepOpen"></li>
+      <li data-say="rune.web.pair.desktopStepSettings"></li>
+      <li data-say="rune.web.pair.desktopStepPair"></li>
+    </ol>
+    <ol class="steps" id="cli-steps" hidden>
+      <li><div class="cli-run"><span data-say="rune.web.pair.cliStepRun"></span><div class="command"><code>opencode pair --remote</code><button type="button" class="quiet" id="copy-command" data-say="rune.web.pair.copy"></button></div></div></li>
+      <li data-say="rune.web.pair.cliStepScan"></li>
+    </ol>
+    <p class="error" id="connect-error" role="alert"></p>
+    <div class="pair-actions">
+      <button type="button" class="primary-action" id="scan-code" data-say="rune.web.pair.scan"></button>
+      <button type="button" class="quiet primary-action" id="add-manually" data-say="rune.web.pair.manual"></button>
+    </div>
+    <p class="limits" data-say="rune.web.limits"></p>
+  </div>
+
+  <div class="scan-wrap" id="scan-view" hidden>
+    <h2 class="scan-title" data-say="rune.web.pair.scanTitle"></h2>
+    <div class="scan-frame"><video id="scan-video" playsinline muted></video></div>
+    <p class="hint" id="scan-message" data-say="rune.web.pair.scanHint"></p>
+    <p class="error" id="scan-error" role="alert"></p>
+    <div class="scan-actions">
+      <button type="button" class="quiet" id="scan-cancel" data-say="common.cancel"></button>
+      <button type="button" id="scan-paste" data-say="rune.web.pair.pasteLink"></button>
+    </div>
+  </div>
+
+  <div class="sheet" id="manual-view" hidden>
+    <div class="sheet-inner">
+      <div class="sheet-head">
+        <button type="button" class="textual" id="manual-cancel" data-say="common.cancel"></button>
+        <h2 data-say="rune.web.pair.addServer"></h2>
+      </div>
+      <div class="field-group" id="link-group">
+        <label for="pair-link" data-say="rune.web.pair.link"></label>
+        <div class="input-shell"><input id="pair-link" type="url" inputmode="url" autocomplete="off" placeholder="https://…/auth/connect/…"><button type="button" class="inset-action" id="paste-link" data-say="rune.web.pair.paste"></button></div>
+        <p class="hint" data-say="rune.web.pair.linkHint"></p>
+      </div>
+      <div class="field-group" id="address-group" hidden>
+        <label for="server" data-say="rune.web.connect.server"></label>
+        <input id="server" name="url" type="url" autocomplete="url" placeholder="http://192.168.1.20:4096">
+      </div>
+      <div class="field-group" id="username-group" hidden>
+        <label for="username" data-say="rune.web.pair.username"></label>
+        <input id="username" name="username" autocomplete="username" placeholder="opencode">
+      </div>
+      <div class="field-group" id="password-group" hidden>
+        <label for="password" data-say="rune.web.connect.password"></label>
+        <div class="input-shell"><input id="password" name="password" type="password" autocomplete="current-password" data-placeholder="rune.web.connect.password"><button type="button" class="inset-action icon-action" id="toggle-password" aria-label="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.8"/></svg></button></div>
+        <p class="hint" data-say="rune.web.pair.passwordHint"></p>
+      </div>
+      <button type="button" id="use-origin" class="quiet" hidden></button>
+      <div class="field-group">
+        <label for="server-name" data-say="rune.web.pair.name"></label>
+        <input id="server-name" autocomplete="off" data-placeholder="rune.web.pair.namePlaceholder">
+      </div>
+      <div class="headers-section" id="headers-group" hidden>
+        <div class="headers-title" data-say="rune.web.pair.headers"></div>
+        <div id="header-rows"></div>
+        <button type="button" class="add-header" id="add-header">＋ <span data-say="rune.web.pair.addHeader"></span></button>
+        <p class="hint headers-hint" data-say="rune.web.pair.headersHint"></p>
+      </div>
+      <p class="error" id="manual-error" role="alert"></p>
+      <button type="submit" class="primary-action" id="manual-connect" data-say="common.connect"></button>
+      <div class="switch-method"><span id="method-hint"></span><button type="button" id="method-switch"></button></div>
+    </div>
+  </div>
+
+</form>
+<div id="stay" class="box" role="dialog" aria-labelledby="stay-title" aria-describedby="stay-body">
+  <h2 id="stay-title" data-say="rune.web.stay.title"></h2>
+  <p id="stay-body"></p>
+  <div class="actions"><button type="button" id="stay-yes" data-say="rune.web.stay.yes"></button><button type="button" id="stay-no" class="quiet" data-say="rune.web.stay.no"></button></div>
+</div>
+<div id="notice" class="box" role="status"><span data-say="rune.web.limits"></span><br><button type="button" data-say="common.ok"></button></div>
+<div id="update" class="box" role="status" aria-live="polite" hidden><span id="update-label">Update ready</span><div class="actions"><button type="button" id="update-reload">Reload</button><button type="button" id="update-dismiss" class="quiet" aria-label="Dismiss">&times;</button></div></div>
+<div id="offline" role="alert" aria-live="polite" hidden><div class="card box"><p id="offline-body">You're offline — OpenCode will retry automatically when back online.</p><div class="actions"><button type="button" id="offline-retry">Retry</button></div></div></div>
+<div id="status" role="status" aria-live="polite"></div>
+<script id="page" type="application/json">{"build":"4e5622199759","shared":["common.connect","common.cancel","common.ok","server.connect.link.expired"],"locales":[["en","en"],["zh","zh-Hans"],["zht","zh-Hant"],["ko","ko"],["de","de"],["es","es"],["fr","fr"],["da","da"],["ja","ja"],["pl","pl"],["ru","ru"],["uk","uk"],["bs","bs"],["ar","ar",1],["he","he-IL",1],["no","nb-NO"],["br","pt-BR"],["th","th"],["tr","tr"],["hi","hi-IN"],["nl","nl-NL"],["id","id-ID"],["vi","vi-VN"],["it","it-IT"],["ur","ur-PK",1],["pa","pa-Arab-PK",1],["az","az-Latn-AZ"],["fi","fi-FI"],["sv","sv-SE"],["am","am-ET"],["bg","bg-BG"],["bn","bn-BD"],["ca","ca-AD"],["cs","cs-CZ"],["dv","dv-MV",1],["dz","dz-BT"],["el","el-GR"],["et","et-EE"],["fa","fa-IR",1],["fo","fo-FO"],["hr","hr-HR"],["hu","hu-HU"],["hy","hy-AM"],["is","is-IS"],["ka","ka-GE"],["km","km-KH"],["lo","lo-LA"],["lt","lt-LT"],["lv","lv-LV"],["mk","mk-MK"],["mn","mn-MN"],["ms","ms-MY"],["my","my-MM"],["ne","ne-NP"],["ro","ro-RO"],["si","si-LK"],["sk","sk-SK"],["sl","sl-SI"],["sq","sq-AL"],["sr","sr-Cyrl-RS"],["tg","tg-Cyrl-TJ"],["tk","tk-Latn-TM"],["uz","uz-Latn-UZ"]],"en":{"common.cancel":"Cancel","common.connect":"Connect","common.ok":"OK","server.connect.link.expired":"This pairing link expired or was already used. Run opencode pair to get a new one.","rune.web.loading":"Loading…","rune.web.needsJspi":"Update your browser to use OpenCode: Chrome or Edge 137, Firefox 153, Safari 27 or newer. On iPhone and iPad every browser needs iOS 27.","rune.web.signOut":"Sign out","rune.web.check.code":"Your code: {{code}}","rune.web.check.failed":"Failed","rune.web.check.field":"Tap here","rune.web.check.intro":"Measures this phone and sends only numbers: no password, no screenshot.","rune.web.check.keyboard":"Tap the field. When the keyboard is up, tap Done.","rune.web.check.measuring":"Measuring. Hold still for a few seconds.","rune.web.check.none":"Not measured","rune.web.check.notSent":"Couldn't send. Try again.","rune.web.check.rotate":"Turn the phone sideways, wait two seconds, then turn it back.","rune.web.check.send":"Send results","rune.web.check.sending":"Sending…","rune.web.check.sent":"Sent. Your code: {{code}}","rune.web.check.signIn":"Sign in above. The check goes on after.","rune.web.check.title":"Phone check","rune.web.check.works":"Works","rune.web.connect.insecure":"This page is on https, and the browser won't let it reach a server on plain http. Use the server's https address.","rune.web.connect.needsPassword":"This server needs its password.","rune.web.connect.notServer":"That address answers, but it isn't an OpenCode server: check the address.","rune.web.connect.password":"Password (if it has one)","rune.web.connect.refused":"That password didn't work: {{host}} turned down the {{count}}-character password it was sent.","rune.web.connect.server":"Server URL","rune.web.connect.title":"Connect to an OpenCode server","rune.web.connect.unreachable":"Couldn't reach that server: check the address, and that the server is running.","rune.web.connect.useOrigin":"Use {{origin}}","rune.web.limits":"A preview: the embedded browser, dictation and updates don't work in the browser yet. Sessions you open are the server's own: what you send, rename and delete reaches it.","rune.web.stay.body":"This browser keeps your sign-in token for {{server}} in local storage on this device so future visits open without asking again. Anyone who can use this device unlocked can use it. Sign out, in Settings › Server, removes it.","rune.web.stay.no":"Not now","rune.web.stay.title":"Stay signed in on this device?","rune.web.stay.yes":"Stay signed in","rune.web.pair.title":"Pair with your computer","rune.web.pair.desktop":"Desktop","rune.web.pair.cli":"CLI","rune.web.pair.desktopStepOpen":"Open OpenCode on your computer","rune.web.pair.desktopStepSettings":"Open Settings → Pairing","rune.web.pair.desktopStepPair":"Tap Pair Device, then scan the code","rune.web.pair.cliStepRun":"Run this on your computer","rune.web.pair.cliStepScan":"Scan the code or paste the printed link","rune.web.pair.copy":"Copy","rune.web.pair.scan":"Scan code","rune.web.pair.manual":"Add server manually","rune.web.pair.scanTitle":"Scan pairing code","rune.web.pair.scanHint":"Point the camera at the code on your computer.","rune.web.pair.pasteLink":"Paste link","rune.web.pair.addServer":"Add server","rune.web.pair.link":"Pairing link","rune.web.pair.paste":"Paste","rune.web.pair.pasted":"Pasted","rune.web.pair.linkHint":"Copy it from Settings → Pairing on desktop, or run `opencode pair --remote`.","rune.web.pair.username":"Username","rune.web.pair.passwordHint":"On the server's computer, run `opencode service get password` to see it.","rune.web.pair.name":"Server name (optional)","rune.web.pair.namePlaceholder":"Home server","rune.web.pair.connecting":"Connecting…","rune.web.pair.pair":"Pair","rune.web.pair.useAddress":"Use server URL","rune.web.pair.useLink":"Use pairing link","rune.web.pair.invalidAddress":"Enter a valid server address.","rune.web.pair.invalidLink":"Paste a valid pairing link.","rune.web.pair.invalidQr":"That code is not an OpenCode pairing code.","rune.web.pair.expired":"That pairing link expired. Create a new one and try again.","rune.web.pair.pairUnreachable":"Couldn't reach a server in the pairing link.","rune.web.pair.redeemed":"The pairing link worked, but the server did not connect:","rune.web.pair.cameraDenied":"Camera access is off. Allow it to scan the code, or paste the link.","rune.web.pair.cameraUnavailable":"The camera isn't available. Paste the link instead.","rune.web.pair.unsupportedScanner":"This browser can't scan codes. Paste the link instead.","rune.web.pair.noClipboard":"Couldn't read the clipboard.","rune.web.pair.headers":"Request headers","rune.web.pair.addHeader":"Add header","rune.web.pair.headersHint":"Sent with every request, for a proxy in front of the server (such as Cloudflare Access).","rune.web.pair.headerName":"Header name","rune.web.pair.headerValue":"Header value","rune.web.pair.removeHeader":"Remove header","rune.web.pair.invalidHeader":"Enter valid header names and values.","rune.web.pair.noPairingLink":"No pairing link?","rune.web.pair.havePairingLink":"Have a pairing link?"}}</script>
 </html>

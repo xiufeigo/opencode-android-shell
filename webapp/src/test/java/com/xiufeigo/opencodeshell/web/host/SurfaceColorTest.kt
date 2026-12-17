@@ -2,6 +2,7 @@ package com.xiufeigo.opencodeshell.web.host
 
 import com.xiufeigo.opencodeshell.web.testutil.TestSource
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -52,46 +53,20 @@ class SurfaceColorTest {
     private val insetsHost: String by lazy { TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/host/InsetsHost.kt") }
     private val resizeHost: String by lazy { TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/host/ImeViewportResizeHost.kt") }
     private val bridge: String by lazy { TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/host/WebHostBridge.kt") }
-    private val activity: String by lazy { TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/WebHostActivity.kt") }
-    private val facade: String by lazy { TestSource.read("src/main/assets/www/oc-host.js").replace("\r\n", "\n") }
 
     @Test
-    fun `页面表面色经桥接到露出层`() {
-        assertTrue(
-            "桥必须暴露 reportSurfaceColor",
-            bridge.contains("fun reportSurfaceColor(cssColor: String?)"),
+    fun `页面表面色不再走通用桥，露出层仍由 resize owner 上色`() {
+        assertFalse(
+            "rune 页面没有 reportSurfaceColor 这条通用桥",
+            bridge.contains("fun reportSurfaceColor"),
         )
         assertTrue(
-            "Activity 必须解析 CSS 颜色并交给 InsetsHost",
-            activity.contains("SurfaceColor.parse(css)") && activity.contains("insets.setSurfaceColor(color)"),
-        )
-        assertTrue(
-            "InsetsHost 必须把表面色委托给 resize owner",
+            "InsetsHost 仍把表面色委托给 resize owner",
             insetsHost.contains("viewportResize.setSurfaceColor(color)"),
         )
         assertTrue(
             "resize owner 必须把色刷在真正被压矮的那一层（resizeTarget），不是别处",
             resizeHost.contains("resizeTarget().setBackgroundColor(color)"),
-        )
-    }
-
-    @Test
-    fun `页面必须在主题变化与首帧都把表面色推上来`() {
-        assertTrue(
-            "推送必须取页面解析后的背景色（getComputedStyle），不能靠猜",
-            facade.contains("getComputedStyle(el).backgroundColor"),
-        )
-        assertTrue(
-            "主题切换不改 insets，必须另挂 MutationObserver 盯主题属性",
-            facade.contains("MutationObserver") && facade.contains("data-color-scheme"),
-        )
-        assertTrue(
-            "首帧（load/rAF）要补推一次：从没调过 reportTheme 的页面也要着色",
-            facade.contains("requestAnimationFrame(pushSurfaceColor)"),
-        )
-        assertTrue(
-            "insets 应用路径也要推（replay 后主题已稳定）",
-            facade.contains("pushSurfaceColor();"),
         )
     }
 }

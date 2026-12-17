@@ -15,7 +15,7 @@ import org.junit.Test
  * 取代旧 `TerminalReattachTest` 的 StableOrigin 部分（`StableOrigin.kt` 已随
  * 回环代理删除）。它守的性质是：**页面 origin 跨启动必须稳定**，否则上游
  * 「持久化 `pty id` + 进终端页自动 attach」的机制（
- * `_upstream/packages/app/src/session/terminal/context.tsx:104` 起，数据存
+ * 上游 `packages/app/src/session/terminal/context.tsx:104` 起，数据存
  * `localStorage`）在杀进程重启后读不到，回来必然是空终端。
  *
  * 旧架构里 origin = `http://127.0.0.1:<代理端口>`，端口随机 ⇒ 需要 StableOrigin

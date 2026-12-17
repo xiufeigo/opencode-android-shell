@@ -1,0 +1,52 @@
+diff --git a/crates/opencode-kit/src/client/mcp/mod.rs b/crates/opencode-kit/src/client/mcp/mod.rs
+index c24863ca..00783d01 100644
+--- a/crates/opencode-kit/src/client/mcp/mod.rs
++++ b/crates/opencode-kit/src/client/mcp/mod.rs
+@@ -406,7 +406,7 @@ impl Server {
+ 
+     /// True when both [`Server`] handles point at the same base URL with the same auth credentials.
+     pub fn same_target(&self, other: &Server) -> bool {
+-        self.base == other.base && self.auth == other.auth
++        self.base == other.base && self.auth == other.auth && self.extra_headers == other.extra_headers
+     }
+ 
+     /// Opaque `(base, auth_hash)` key suitable for deduplicating connections without exposing credentials.
+@@ -414,6 +414,7 @@ impl Server {
+         use std::hash::{DefaultHasher, Hash, Hasher};
+         let mut h = DefaultHasher::new();
+         self.auth.hash(&mut h);
++        self.extra_headers.hash(&mut h);
+         (self.base.clone(), h.finish())
+     }
+ 
+diff --git a/crates/opencode-kit/src/client/mcp/native/dial.rs b/crates/opencode-kit/src/client/mcp/native/dial.rs
+index 6b6c168e..2f9937f7 100644
+--- a/crates/opencode-kit/src/client/mcp/native/dial.rs
++++ b/crates/opencode-kit/src/client/mcp/native/dial.rs
+@@ -7,7 +7,7 @@ use std::time::Duration;
+ use serde_json::Value;
+ use tungstenite::WebSocket;
+ use tungstenite::client::IntoClientRequest;
+-use tungstenite::http::HeaderValue;
++use tungstenite::http::{HeaderName, HeaderValue};
+ use tungstenite::protocol::CloseFrame;
+ use tungstenite::protocol::frame::coding::CloseCode;
+ use tungstenite::stream::MaybeTlsStream;
+@@ -31,6 +31,17 @@ pub(super) fn dial(server: &Server, url: &str) -> ConnectOutcome {
+     {
+         req.headers_mut().insert("Authorization", val);
+     }
++    // Use the same sanitized routing headers as history and SSE, without
++    // overriding the WebSocket handshake or the server's Authorization.
++    for (name, value) in server.extra_headers() {
++        if let Ok(key) = HeaderName::from_bytes(name.as_bytes())
++            && !key.as_str().starts_with("sec-websocket-")
++            && !req.headers().contains_key(&key)
++            && let Ok(value) = HeaderValue::from_str(value)
++        {
++            req.headers_mut().insert(key, value);
++        }
++    }
+     let Some(addr) = resolve_ws_addr(url) else { return ConnectOutcome::Failed };
+     let Ok(tcp) = TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT) else { return ConnectOutcome::Failed };
+     tcp.set_nodelay(true).ok();

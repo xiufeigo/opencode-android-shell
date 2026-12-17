@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-04",
+  "prototypeBranch": "rune",
+  "prototypeBaseSha": "414374ff11ab871cde1db06077cfaf9f00e88457",
+  "targetRepo": "https://github.com/anomalyco/opencode-rune",
+  "targetBranch": "dev",
+  "targetArtifactCommit": "51567bcb028ba0525109dd9cae0e60cfbd480c98",
+  "targetWorkflowRun": 47324712459,
+  "artifact": {
+    "app_bg_wasm_bytes": 44030270,
+    "app_bg_wasm_sha256": "ce7a1ac645de57feb925003137b4bf160f96a20b65e8f03b7fcb5f45ecc5c9d0",
+    "app_js_sha256": "d32d9d05095d58b65abb9f831a85f0707af84bac185fe9f75fd7ca2466c875f2",
+    "index_html_sha256": "bfe23124cf4c87816a2633c9e652e80fce83658549902108138071eb31b06c68",
+    "folder_bytes": 76976788
+  },
+  "device": {
+    "avd": "Pixel_10",
+    "api": 35,
+    "webView": "145.0.7632.218"
+  },
+  "server": {
+    "url": "http://127.0.0.1:4096",
+    "version": "0.0.0-dev-1394"
+  },
+  "observations": {
+    "jspi": true,
+    "navigatorGpu": true,
+    "webgpuFailedMarkMs": 1046,
+    "compiledMarkMs": 685,
+    "firstPresentedMarkMs": 938,
+    "wasmMemoryMiB": 36,
+    "canvasCount": 2,
+    "rafFps5s": 60,
+    "serviceWorkerControlled": true,
+    "sessionListRendered": true
+  },
+  "localEvidence": {
+    "screenshot": "C:/tmp/rune-shot2.png",
+    "probeLog": ".devin/plans/evidence/rune-webview-probe.log"
+  }
+}

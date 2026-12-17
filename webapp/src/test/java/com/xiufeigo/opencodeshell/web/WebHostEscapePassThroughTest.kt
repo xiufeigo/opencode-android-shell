@@ -18,7 +18,7 @@ import org.junit.Test
  * ### 两层
  * 1. **判据层**（[WebHostEscapePolicy] 纯函数）：哪些 `KEYCODE_BACK` 其实是
  *    物理键盘上的 ESC（该还原成 ESCAPE），哪些是系统返回（不许动）。
- * 2. **资产契约层**（读 `WebHostActivity.kt` + `oc-host.js`）：断言修法**真的在**
+ * 2. **资产契约层**（读 `WebHostActivity.kt` + `BackNavigationHost.kt`）：断言修法**真的在**
  *    源码里。撤回修法 ⇒ 必红。
  *
  * 与 `:app` 的 `AndroidBackJsTest` 同构：ESC 不被消费、不 finish，
@@ -180,7 +180,8 @@ class WebHostEscapePassThroughTest {
         val host = TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/host/BackNavigationHost.kt")
         assertTrue("入口必须把 Android Back 交给 BackNavigationHost", src.contains("BackNavigationHost(this) { webView }.install()"))
         assertTrue("返回回调仍然注册在 onBackPressedDispatcher 上", host.contains("onBackPressedDispatcher.addCallback"))
-        assertTrue("返回仍然问页面 __ocAndroid.onBack", host.contains("__ocAndroid.onBack"))
+        assertTrue("有历史时走 WebView.goBack", host.contains("webView.goBack()"))
+        assertFalse("返回不再调用 __ocAndroid.onBack", host.contains("__ocAndroid.onBack"))
     }
 }
 

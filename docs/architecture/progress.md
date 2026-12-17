@@ -1,5 +1,7 @@
 # 架构治理进度
 
+2026-12 起，现行 UI 和构建以 `docs/rune-web.md`、`upstream-rune.json` 和 `docs/architecture/adr/0002-rune-web-upstream.md` 为准。下面是 2026-11 的治理日志。其中的 `frontend/android`、`frontend/terminal` 和 `oc-host.js` 命令不再是现行构建。
+
 ## 运行框架
 
 目标：在保留现有功能、数据兼容性和对外契约的前提下，把仓库收敛到唯一权威来源、标准实现、深模块、高内聚低耦合、局部变更和可执行架构约束。

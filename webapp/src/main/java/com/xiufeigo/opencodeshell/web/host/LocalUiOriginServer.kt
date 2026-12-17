@@ -4,6 +4,7 @@ import android.content.res.AssetManager
 import android.util.Log
 import java.io.BufferedOutputStream
 import java.io.BufferedReader
+import java.io.InputStream
 import java.io.InputStreamReader
 import java.io.IOException
 import java.net.InetAddress
@@ -69,7 +70,7 @@ class LocalUiOriginServer(
          */
         const val DEFAULT_PORT = 4173
 
-        /** assets 内的根目录（官方前端产物由 `_upstream/packages/app` 的 `vite build` 产出）。 */
+        /** assets 内的根目录（`scripts/rune-web/build.mjs --stage-android` 写入的官方 rune web 产物）。 */
         const val ASSET_ROOT = "www/ui"
 
         /** 页面来源。宿主启动链加载它。 */
@@ -89,7 +90,7 @@ class LocalUiOriginServer(
             }
         }
 
-        private fun contentTypeOf(path: String): String = when {
+        internal fun contentTypeOf(path: String): String = when {
             path.endsWith(".html") -> "text/html; charset=utf-8"
             path.endsWith(".js") || path.endsWith(".mjs") -> "text/javascript; charset=utf-8"
             path.endsWith(".css") -> "text/css; charset=utf-8"
@@ -101,7 +102,10 @@ class LocalUiOriginServer(
             path.endsWith(".woff2") -> "font/woff2"
             path.endsWith(".woff") -> "font/woff"
             path.endsWith(".ttf") -> "font/ttf"
+            path.endsWith(".otf") -> "font/otf"
+            // WebAssembly.compileStreaming rejects any other type, parameters included.
             path.endsWith(".wasm") -> "application/wasm"
+            path.endsWith(".aff") || path.endsWith(".dic") -> "application/octet-stream"
             path.endsWith(".txt") -> "text/plain; charset=utf-8"
             path.endsWith(".xml") -> "application/xml; charset=utf-8"
             else -> "application/octet-stream"
@@ -196,46 +200,34 @@ class LocalUiOriginServer(
                 return
             }
 
-            val hit = readAsset(path)
-            if (hit != null) {
-                respond(out, 200, contentTypeOf(hit.path), hit.bytes, isHead)
+            // SPA 回落只在打开失败时进行，传输中断后不能再写第二个响应。
+            val hit = readAsset(path) ?: readAsset("/index.html")
+            if (hit == null) {
+                respond(out, 404, "text/plain; charset=utf-8", "not found".toByteArray(), isHead)
                 return
             }
-            // 🔴 SPA 回落：官方前端是单页应用，深链（/session/xxx、/settings）必须回到 index.html，
-            // 否则页面会 404 成空白。这与服务端自托管 SPA 的行为一致。
-            val index = readAsset("/index.html")
-            if (index != null) {
-                respond(out, 200, contentTypeOf(index.path), index.bytes, isHead)
-            } else {
-                respond(out, 404, "text/plain; charset=utf-8", "not found".toByteArray(), isHead)
+            hit.stream.use { stream ->
+                // AssetInputStream.available() reports the remaining uncompressed length.
+                writeHeaders(out, 200, contentTypeOf(hit.path), stream.available())
+                if (!isHead) stream.copyTo(out, 64 * 1024)
+                out.flush()
             }
         }
     }
 
-    /** 一次资源命中：字节 + 实际命中的磁盘相对路径（Content-Type 必须按它判，不能按请求路径）。 */
-    private data class Hit(val path: String, val bytes: ByteArray)
+    /** 按实际命中的路径判定 MIME，深链回落时使用 index.html 的类型。 */
+    private data class Hit(val path: String, val stream: InputStream)
 
-    /**
-     * 读一个 assets 内的 UI 文件；不存在返回 `null`（调用方走 SPA 回落）。
-     *
-     * ⚠️ 返回的 [Hit.path] 是**实际命中的那个资源**，不是请求路径：根路径 `/` 命中的是
-     * `index.html`，按请求路径判类型会得到 `application/octet-stream` ⇒ WebView
-     * 会把首页当**文件下载**而不是渲染（实测过：5.98 KB 的"File downloaded"）。
-     */
     private fun readAsset(path: String): Hit? {
         val normalized = LocalUiRoutePolicy.normalize(path)
-        // The pinned source imports the Android terminal by this stable URL.
-        if (normalized == "/oc-terminal.js") {
-            val bytes = assets.open("www/oc-terminal.js").use { it.readBytes() }
-            return Hit("/oc-terminal.js", bytes)
-        }
         val clean = LocalUiRoutePolicy.toDiskPath(normalized)
         val resolved = if (clean == "/") "/index.html" else clean
         val assetPath = "$ASSET_ROOT/${resolved.removePrefix("/")}"
-        val bytes = runCatching {
-            assets.open(assetPath).use { it.readBytes() }
-        }.getOrNull() ?: return null
-        return Hit(resolved, bytes)
+        return try {
+            Hit(resolved, assets.open(assetPath))
+        } catch (_: IOException) {
+            null
+        }
     }
 
     private fun respond(
@@ -245,18 +237,22 @@ class LocalUiOriginServer(
         body: ByteArray,
         isHead: Boolean,
     ) {
+        writeHeaders(out, code, type, body.size)
+        if (!isHead) out.write(body)
+        out.flush()
+    }
+
+    private fun writeHeaders(out: BufferedOutputStream, code: Int, type: String, length: Int) {
         val header = buildString {
             append("HTTP/1.1 ").append(code).append(' ').append(reasonOf(code)).append("\r\n")
             append("Content-Type: ").append(type).append("\r\n")
-            append("Content-Length: ").append(body.size).append("\r\n")
+            append("Content-Length: ").append(length).append("\r\n")
             // 官方 UI 产物带内容哈希，但 SPA 回落/未来重建会变 ⇒ 不做强缓存。
             append("Cache-Control: no-cache\r\n")
             append("Connection: close\r\n")
             append("\r\n")
         }
         out.write(header.toByteArray(Charsets.UTF_8))
-        if (!isHead) out.write(body)
-        out.flush()
     }
 
     private fun reasonOf(code: Int): String = when (code) {

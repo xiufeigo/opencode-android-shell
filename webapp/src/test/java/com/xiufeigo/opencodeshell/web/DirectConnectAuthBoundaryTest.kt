@@ -22,7 +22,7 @@ import java.io.File
  * > **宿主不持有、不注入、不转发任何口令；宿主不存在"替用户完成认证决策"的
  * > 代码路径。认证完全由官方 UI（`ConnectServerScreen` / 「设置 → 服务器」）
  * > 与后端之间协商**（官方前端把密码以 Basic `opencode:<password>` 直接发给
- * > 后端，存页面自己的 localStorage，见 `_upstream/packages/app/src/runtime/server/api.ts:5-7`）。
+ * > 后端，存页面自己的 localStorage，见上游 `packages/app/src/runtime/server/api.ts:5-7`）。
  *
  * 这条性质由**结构**保障而不是运行时闸门：回环代理整个删掉了，宿主想注入
  * 凭据都没有注入点。能静态断言的就把它钉死 —— 任何"顺手把口令接回来"的
@@ -106,7 +106,7 @@ class DirectConnectAuthBoundaryTest {
         assertTrue("StartupNavigationHost 必须执行 loadUrl", body.contains("loadUrl(url)"))
         assertTrue("Activity 必须把 launch 委托给 StartupNavigationHost", activitySrc.contains("startupNavigation.launch(uiOrigin)"))
         assertTrue("启动类型必须显式传给 Web UI", body.contains("ocStartup=") && body.contains("startupKindProvider()"))
-        assertTrue("通知启动必须分类为 notification", activitySrc.contains("isNotificationLaunch(intent) -> \"notification\""))
+        assertFalse("通知启动分类已随通知删除", activitySrc.contains("isNotificationLaunch"))
         assertFalse(
             "launch() 里不允许再出现回环代理（代理已删）",
             body.contains("LoopbackProxy"),
@@ -216,10 +216,10 @@ class DirectConnectAuthBoundaryTest {
     // ---- 3) 保留面回归：桥与默认地址仍在 -------------------------------------
 
     @Test
-    fun bridgeStillExposesSecretStoreBackendUrlForNotificationRoutes() {
-        assertTrue(
-            "通知点击回会话仍需要 KEY_BACKEND_URL（NotifierHost 路由由它推导）",
-            bridgeSrc.contains("SecretStore.KEY_BACKEND_URL"),
+    fun bridgeDoesNotReadTheServerUrl() {
+        assertFalse(
+            "通知路由已删除，桥不再读取后端地址",
+            bridgeSrc.contains("SecretStore.KEY_BACKEND_URL") || bridgeSrc.contains("NotifierHost"),
         )
     }
 

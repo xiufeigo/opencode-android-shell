@@ -9,8 +9,6 @@ import android.view.KeyEvent
  *
  * 背景（v2.0.25 真机：Android 平板 + 物理键盘）：
  * - 终端里按 ESC 没能退出 Vim 的插入模式，反而整页跳回了首页。
- * - 路径是 `KEYCODE_BACK` → `BackNavigationHost` → `window.__ocAndroid.onBack()`
- *   → `frontend/android/back.ts` 的 `navigate("/")`。
  * - 也就是说，部分 OEM 键盘把 ESC 报成了 `KEYCODE_BACK`；而
  *   `ComponentActivity.dispatchKeyEvent` 会把 `KEYCODE_BACK` 交给
  *   `onBackPressedDispatcher`，于是宿主自己的返回逻辑被误触发。
@@ -23,8 +21,7 @@ import android.view.KeyEvent
  *
  * ⚠️ 导航栏 / 手势返回**不能**被改写：系统合成的导航栏 BACK 带
  * `FLAG_VIRTUAL_HARD_KEY`，手势返回根本不是 KeyEvent（走
- * `OnBackInvokedCallback`）—— 两者都会继续走
- * [WebHostActivity.installBackHandler] → `__ocAndroid.onBack()` 那条老路。
+ * `OnBackInvokedCallback`）。
  */
 object WebHostEscapePolicy {
     /**

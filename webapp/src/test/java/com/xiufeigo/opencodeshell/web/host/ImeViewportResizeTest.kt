@@ -28,8 +28,7 @@ import org.junit.Test
  * ### 两层断言
  * 1. **几何层**（[ImeResize] 纯函数）：用真机读数 + 平台僵死读数做固定输入。
  * 2. **契约层**：宿主源码必须压"WebView 的父（content 层）"而不是往下找 `android.R.id.content`
- *    （旧实现恒为 null ⇒ 从来没生效）；注入层必须把页面侧抬升**只在 vars 模式**生效
- *    （resize 下再垫一次 = 双倍留白，composer 会飘到半空）。
+ *    （旧实现恒为 null ⇒ 从来没生效）。
  */
 class ImeViewportResizeTest {
 
@@ -112,7 +111,7 @@ class ImeViewportResizeTest {
         val src = TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/host/ImeViewportResizeHost.kt")
         val insets = TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/host/InsetsHost.kt")
         assertTrue("必须按 max(ime, nav) 压矮", src.contains("ImeResize.bottomPadPx("))
-        assertTrue("InsetsHost 必须把归一后的值交给 resize 执行器", insets.contains("viewportResize.apply(imeMode, imeBottom, navBottom)"))
+        assertTrue("InsetsHost 必须把归一后的值交给 resize 执行器", insets.contains("viewportResize.apply(imeMode, imeBottom, navBottom, bars.top)"))
         assertTrue("必须作用在真正那一层上（WebView 的父）", src.contains("val p = root.parent"))
         val activity = TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/WebHostActivity.kt")
         val viewportFactory = TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/host/WebViewViewportFactory.kt")
@@ -154,10 +153,10 @@ class ImeViewportResizeTest {
         val insets = TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/host/InsetsHost.kt")
         val resize = TestSource.read("src/main/java/com/xiufeigo/opencodeshell/web/host/ImeResize.kt")
         assertTrue("必须有合并窗口常量（纯函数宿主侧可测）", resize.contains("COMMIT_DELAY_MS"))
-        assertTrue("InsetsHost 必须委托 resize 执行器而不是自带状态机", insets.contains("viewportResize.apply(imeMode, imeBottom, navBottom)"))
+        assertTrue("InsetsHost 必须委托 resize 执行器而不是自带状态机", insets.contains("viewportResize.apply(imeMode, imeBottom, navBottom, bars.top)"))
         assertTrue("必须 postDelayed 提交", src.contains("postDelayed(commitResizeRunnable"))
         assertTrue("新的上报必须撤掉上一个挂起的提交", src.contains("removeCallbacks(commitResizeRunnable)"))
-        assertTrue("值回到已提交值时不得多压一次", src.contains("if (want == committedPadPx)"))
+        assertTrue("值回到已提交值且顶部让位未变时不得多压一次", src.contains("if (want == committedPadPx && statusTop == committedTopPx)"))
         assertTrue("首次必须立即生效（启动时 inset 是静态读数，等窗口没意义）", src.contains("if (committedPadPx < 0)"))
         assertTrue(
             "窗口高度还是 0 时不得把 pad=0 写成已提交（否则点进会话才突然让位）",
@@ -175,39 +174,5 @@ class ImeViewportResizeTest {
             "不得再把平台 isVisible 直接当成键盘可见",
             src.contains("val imeVisible = insets.isVisible("),
         )
-    }
-
-    // ---- 3. 注入层契约层（防"双倍留白"） -----------------------------------
-
-    private fun facade(): String = TestSource.read("src/main/assets/www/oc-host.js")
-
-    @Test
-    fun `页面侧抬升只在 vars 模式生效 避免双倍留白`() {
-        val src = facade()
-        assertTrue(
-            "必须把 imeMode 透成 html 属性供 CSS 判据用",
-            src.contains("setAttribute(\"data-oc-ime-mode\"") && src.contains("d.imeMode"),
-        )
-        // 每条会让位的 CSS 规则前面都必须有 resize 闸门。
-        // （JS 源码里引号是转义过的，所以只看闸门前缀，别去匹配带引号的整串。）
-        val gate = "data-oc-ime-mode="
-        assertTrue(
-            "至少要有闸门（实测 ${Regex(Regex.escape(gate)).findAll(src).count()} 处）",
-            Regex(Regex.escape(gate)).findAll(src).count() >= 2,
-        )
-        Regex(Regex.escape("form:has(")).findAll(src).forEach { m ->
-            val before = src.substring(maxOf(0, m.range.first - 90), m.range.first)
-            assertTrue(
-                "composer 的 form:has(...) 规则必须带 resize 闸门（resize 下会再垫一次 IME ⇒ composer 飘到半空）",
-                before.contains(gate),
-            )
-        }
-        val lift = src.indexOf("[data-oc-ime-lift]{")
-        assertTrue("兜底规则必须还在", lift > 0)
-        assertTrue(
-            "兜底的 [data-oc-ime-lift] 规则也必须带 resize 闸门",
-            src.substring(maxOf(0, lift - 90), lift).contains(gate),
-        )
-        assertTrue("抬升仍由宿主实测值驱动", src.contains("var(--oc-ime-bottom"))
     }
 }

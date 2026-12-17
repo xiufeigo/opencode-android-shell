@@ -16,18 +16,13 @@ package com.xiufeigo.opencodeshell.web.host
  * 但脚本一个模块都没执行 ⇒ 屏幕**纯白**（截图 `B5730_official_ui.png` 仅 21295 字节 = 极低熵，
  * 肉眼只有状态栏 + 导航栏）。用户既看不到提示，也无法自救。
  *
- * 对照实测：**124.0.6367.219**（E6/E7/P5）与 **149.0.7827.5**（E3/E4）都正常渲染官方 UI。
+ * 对照实测：**124.0.6367.219**（E6/E7/P5）与 **149.0.7827.5**（E3/E4）都正常渲染旧版官方 UI。
  *
- * ## 为什么阈值是 [MIN_MAJOR] = 105（三条依据）
- * 1. **下限侧（必须挡住的）**：83 实测失败 ⇒ 83 < 105 落进"过旧"分支。
- * 2. **通过侧（不能误伤的）**：124 / 149 实测成功 ⇒ 都 ≥ 105，走正常加载。
- * 3. **本仓自身依赖**：`IME_OCCLUSION_FIX.md:254/541` 明确记录 IME 遮挡修复用了 CSS `:has()`，
- *    其最低支持版本是 **Chrome 105**；低于 105 这条修复规则**整条失效**（静默退化）。
- *    ⇒ 105 是"壳自己也不完整"的真实地板，不是一个凭空的数。
- *
- * ⚠️ **未核对**：105–123 这个区间**没有本仓实测数据**（本机只有 83 / 124 / 149 三个点）。
- * 选 105 是**偏保守**的下界 —— 它只保证"124 及以上一定不被挡"，代价是 105–123 仍会走兜底。
- * 若将来在 105–123 上实测通过，把 [MIN_MAJOR] 调低即可（单测会跟着红，红了才是提醒）。
+ * ## 为什么阈值是 [MIN_MAJOR] = 137
+ * 自带的官方 rune web 包把应用跑在 wasm 里，等网络时靠 **JSPI**（JavaScript Promise
+ * Integration，`WebAssembly.Suspending`）挂起；没有 JSPI 页面只会停在
+ * `rune.web.needsJspi` 报错（上游 `apps/web/index.html`）。Chromium 从 **137** 起默认开启
+ * JSPI，所以低于 137 的 WebView 直接进诊断页，提示用户把 Android System WebView 升到 137+。
  *
  * ## 为什么**读不出**版本时不拦（防误伤的关键设计）
  * `WebView.getCurrentWebViewPackage()` 理论上可能返回 null（部分定制 ROM / 极少数设备）。
@@ -37,8 +32,8 @@ package com.xiufeigo.opencodeshell.web.host
  */
 object WebViewPreflight {
 
-    /** 低于这个主版本号就判"过旧"。依据见类注释（83 失败 / 124·149 成功 / `:has()` 需 105）。 */
-    const val MIN_MAJOR = 105
+    /** 低于这个主版本号就判"过旧"：JSPI 从 Chromium 137 起默认开启，依据见类注释。 */
+    const val MIN_MAJOR = 137
 
     /**
      * 首屏"有内容"的看门狗时限：**12 000 ms**。
@@ -136,7 +131,7 @@ object WebViewPreflight {
     fun isTooOld(major: Int?): Boolean = major != null && major < MIN_MAJOR
 
     /**
-     * 前置检查。**唯一**的入口判定：调用方不许自己写 `major < 105`。
+     * 前置检查。**唯一**的入口判定：调用方不许自己写 `major < MIN_MAJOR`。
      *
      * @param versionName `WebView.getCurrentWebViewPackage()?.versionName`，读不到传 `null`。
      */

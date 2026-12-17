@@ -1,0 +1,213 @@
+name: native-android
+
+on:
+  push:
+    paths:
+      - 'nativeapp/**'
+      - 'scripts/rune-upstream.mjs'
+      - 'patches/rune-common/**'
+      - 'patches/rune-android/**'
+      - 'scripts/rune-android/**'
+      - 'scripts/rune-web/verify.mjs'
+      - 'scripts/rune-web/package*.json'
+      - '.github/workflows/native-android.yml'
+  pull_request:
+    paths:
+      - 'nativeapp/**'
+      - 'scripts/rune-upstream.mjs'
+      - 'patches/rune-common/**'
+      - 'patches/rune-android/**'
+      - 'scripts/rune-android/**'
+      - 'scripts/rune-web/verify.mjs'
+      - 'scripts/rune-web/package*.json'
+      - '.github/workflows/native-android.yml'
+  workflow_dispatch:
+    inputs:
+      abis:
+        description: 'Comma-separated ABIs to build (arm64-v8a,x86_64)'
+        required: false
+        default: 'arm64-v8a,x86_64'
+      universal:
+        description: 'Build universal APK instead of per-ABI splits'
+        type: boolean
+        required: false
+        default: false
+      publish:
+        description: 'Publish APKs to GitHub Release (requires tag ref)'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      ABIS: ${{ github.event.inputs.abis || 'arm64-v8a,x86_64' }}
+      UNIVERSAL: ${{ github.event.inputs.universal || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check architecture boundaries
+        run: node scripts/check-architecture.mjs
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Validate ABI selection
+        id: selection
+        run: |
+          node --input-type=module -e '
+            import { resolveAbiSpec } from "./scripts/rune-android/build.mjs"
+            const abis = resolveAbiSpec(process.env.ABIS).map(s => s.abi).sort()
+            console.log("abis=" + abis.join(","))
+            console.log("cache_id=" + abis.join("-"))
+          ' >> "$GITHUB_OUTPUT"
+
+      - name: Restore native libraries and sounds
+        uses: actions/cache@v4
+        id: native
+        with:
+          path: _scratch/rune-android/bundle
+          key: rune-android-${{ runner.os }}-${{ runner.arch }}-ndk28.2.13676358-rust1.99.1-${{ steps.selection.outputs.cache_id }}-${{ hashFiles('nativeapp/upstream-rune-android.json', 'patches/rune-common/*.patch', 'patches/rune-android/*.patch', 'scripts/rune-upstream.mjs', 'scripts/rune-android/build.mjs') }}
+
+      - name: Install Rust toolchain & Android targets
+        if: steps.native.outputs.cache-hit != 'true'
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.99.1'
+          targets: aarch64-linux-android,x86_64-linux-android
+          components: llvm-tools
+
+      - name: Ensure Android platform and build tools
+        run: |
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Install NDK for source build
+        if: steps.native.outputs.cache-hit != 'true'
+        run: '"$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"'
+
+      - name: Restore shared debug keystore
+        env:
+          KS_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+          ANDROID_DEBUG_STORE_PASSWORD: ${{ secrets.ANDROID_DEBUG_STORE_PASSWORD }}
+        run: |
+          echo "$KS_B64" | base64 -d > .ci-debug.keystore
+          chmod 600 .ci-debug.keystore
+          keytool -list -v -keystore .ci-debug.keystore \
+            -storepass "$ANDROID_DEBUG_STORE_PASSWORD" 2>/dev/null | grep -E "Alias name|SHA256" || true
+
+      - name: Test native-android build script
+        run: node --test scripts/rune-android/build.test.mjs
+
+      - name: Build native Android Rust shared libraries
+        if: steps.native.outputs.cache-hit != 'true'
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/28.2.13676358"
+          export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
+          node scripts/rune-android/build.mjs \
+            --abis "$ABIS" \
+            --profile release-android \
+            --rust 1.99.1
+
+      - name: Verify native bundle against pinned inputs
+        run: node scripts/rune-android/build.mjs --verify --abis "${{ steps.selection.outputs.abis }}"
+
+      - name: Run nativeapp unit tests & assemble release APKs
+        env:
+          DEBUG_KEYSTORE_PATH: ${{ github.workspace }}/.ci-debug.keystore
+          DEBUG_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_DEBUG_STORE_PASSWORD }}
+          DEBUG_KEY_ALIAS: ${{ secrets.ANDROID_DEBUG_KEY_ALIAS }}
+          DEBUG_KEY_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEY_PASSWORD }}
+        run: |
+          ./gradlew --no-daemon \
+            :nativeapp:testReleaseUnitTest \
+            :nativeapp:assembleRelease \
+            -Pnativeapp.abis="$ABIS" \
+            -Pnativeapp.universal="$UNIVERSAL"
+
+      - name: Verify APK identity, metadata and signature
+        run: |
+          export PATH="$ANDROID_SDK_ROOT/build-tools/35.0.0:$PATH"
+          EXPECTED_CODE=$(sed -n 's/^[[:space:]]*versionCode = \([0-9]*\).*/\1/p' nativeapp/build.gradle.kts)
+          EXPECTED_NAME=$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' webapp/build.gradle.kts)
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            test "$GITHUB_REF_NAME" = "v$EXPECTED_NAME"
+          fi
+          mkdir -p dist
+          for APK in nativeapp/build/outputs/apk/release/*.apk; do
+            aapt2 dump badging "$APK" > /tmp/badging.txt
+            PKG=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" /tmp/badging.txt)
+            CODE=$(sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p" /tmp/badging.txt)
+            NAME=$(sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p" /tmp/badging.txt)
+            echo "$(basename "$APK"): package=$PKG versionCode=$CODE versionName=$NAME"
+            test "$PKG" = "com.xiufeigo.opencodeshell.rune.native"
+            test "$CODE" = "$EXPECTED_CODE"
+            test "$NAME" = "$EXPECTED_NAME"
+            apksigner verify --print-certs "$APK" | tee /tmp/certs.txt | grep -E "Signer #1|SHA-256"
+            grep -q "760dc05fb4d1a125ed82cf9bff8eee622c7244d44b6ddc82a4c34e0b37b820e6" /tmp/certs.txt
+            cp "$APK" "dist/$(basename "$APK")"
+          done
+          (cd dist && sha256sum *.apk | tee SHA256SUMS-native)
+
+      - name: Install pinned CLI for emulator test
+        if: contains(steps.selection.outputs.abis, 'x86_64')
+        working-directory: scripts/rune-web
+        run: npm ci
+
+      - name: Enable KVM
+        if: contains(steps.selection.outputs.abis, 'x86_64')
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Check native cold launch, authentication and profile restore
+        if: contains(steps.selection.outputs.abis, 'x86_64')
+        uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 12
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-port: 5554
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
+          script: |
+            adb -s emulator-5554 install -g "$(find dist -name '*x86_64*.apk' -o -name 'nativeapp-release.apk' | head -1)"
+            ANDROID_SERIAL=emulator-5554 node scripts/rune-android/smoke.mjs
+
+      - name: Upload reusable native bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencode-rune-native-bundle
+          path: _scratch/rune-android/bundle/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload native Android APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencode-rune-native-android
+          path: dist/
+
+      - name: Publish native Android APKs to Release
+        if: startsWith(github.ref, 'refs/tags/') && (github.event_name == 'push' || github.event.inputs.publish == 'true')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.apk
+            dist/SHA256SUMS-native
+          name: OpenCode ${{ github.ref_name }}
+          tag_name: ${{ github.ref_name }}

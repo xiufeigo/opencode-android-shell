@@ -1,0 +1,22 @@
+diff --git a/apps/desktop/src/shell/view/composer.rs b/apps/desktop/src/shell/view/composer.rs
+index 501d6386..184c317d 100644
+--- a/apps/desktop/src/shell/view/composer.rs
++++ b/apps/desktop/src/shell/view/composer.rs
+@@ -477,13 +477,13 @@ impl App {
+         if crate::keys::field_overlay_key(self, ev, tx) {
+             return true;
+         }
+-        // editor.tsx:343, 387-395: on touch, Return writes a line and Mod+Return submits (never stops).
++        // editor.tsx:204-215: Enter submits, Shift+Enter writes a line, Mod+Enter uses alternate delivery.
+         if ev.key == Key::Enter && self.composer_docked_actions() && !self.composer.is_composing() {
+-            if ev.mods.cmd || ev.mods.ctrl {
+-                if !tx.key_repeat() { self.send(tx); }
+-            } else {
++            if ev.mods.shift {
+                 self.composer.insert("\n");
+                 self.composer_on_change(tx);
++            } else if !tx.key_repeat() {
++                self.submit(ev.mods.cmd || ev.mods.ctrl, tx);
+             }
+             return true;
+         }

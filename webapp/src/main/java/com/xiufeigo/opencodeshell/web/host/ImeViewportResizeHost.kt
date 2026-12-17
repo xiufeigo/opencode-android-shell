@@ -26,10 +26,14 @@ class ImeViewportResizeHost(
     private var pendingPadPx = -1
     private var pendingImePx = 0
     private var pendingNavPx = 0
+    private var pendingTopPx = 0
+
+    /** 已落地的顶部状态栏让位量（px）；静态，但旋转/折叠形态切换时会变。 */
+    private var committedTopPx = -1
 
     private val commitResizeRunnable = Runnable {
         val pad = pendingPadPx
-        if (pad >= 0) commitResize(pad, pendingImePx, pendingNavPx, "settled")
+        if (pad >= 0) commitResize(pad, pendingImePx, pendingNavPx, pendingTopPx, "settled")
     }
 
     init {
@@ -66,7 +70,7 @@ class ImeViewportResizeHost(
      * 0 / 整条导航带，WebView 仍是整屏。子 View 是 MATCH_PARENT ⇒ 内容区变矮。
      * 取 `max(nav, ime)`，并用 [ImeResize.bottomPadPx] 挡掉平台的"僵死读数"。
      */
-    fun apply(mode: ImeMode, imeBottom: Int, navBottom: Int) {
+    fun apply(mode: ImeMode, imeBottom: Int, navBottom: Int, statusTop: Int) {
         val windowH = windowHeightPx()
         // 首帧 onCreate 时 decor 高度经常是 0。ImeResize 这时会给出 pad=0；
         // 若把 0 写成已提交，后面同一份 insets 被 payload 去重，视口一直不让位，
@@ -83,15 +87,15 @@ class ImeViewportResizeHost(
 
         // 第一次（还没有已提交值）立即生效：启动时的 inset 就是静态读数，等 80ms 没意义。
         if (committedPadPx < 0) {
-            commitResize(want, imeBottom, navBottom, "first")
+            commitResize(want, imeBottom, navBottom, statusTop, "first")
             return
         }
         if (imeBottom == 0) {
             root.removeCallbacks(commitResizeRunnable)
-            commitResize(want, imeBottom, navBottom, "ime-hidden")
+            commitResize(want, imeBottom, navBottom, statusTop, "ime-hidden")
             return
         }
-        if (want == committedPadPx) {
+        if (want == committedPadPx && statusTop == committedTopPx) {
             // 回到已提交值（例如键盘动画来回抖了一下）⇒ 撤掉挂起的提交，别多压一次。
             pendingPadPx = -1
             root.removeCallbacks(commitResizeRunnable)
@@ -102,28 +106,30 @@ class ImeViewportResizeHost(
         pendingPadPx = want
         pendingImePx = imeBottom
         pendingNavPx = navBottom
+        pendingTopPx = statusTop
         root.removeCallbacks(commitResizeRunnable)
         root.postDelayed(commitResizeRunnable, ImeResize.COMMIT_DELAY_MS)
     }
 
     /** 真正落 padding 的那一次（合并窗口到期 / 首次）。 */
-    private fun commitResize(pad: Int, imeBottom: Int, navBottom: Int, why: String) {
+    private fun commitResize(pad: Int, imeBottom: Int, navBottom: Int, statusTop: Int, why: String) {
         committedPadPx = pad
+        committedTopPx = statusTop
         pendingPadPx = -1
         val layer = resizeTarget()
-        if (layer.paddingBottom != pad) {
-            layer.setPadding(layer.paddingLeft, layer.paddingTop, layer.paddingRight, pad)
-            Log.i(TAG, "viewport bottom pad = $pad px (ime=$imeBottom nav=$navBottom window=${windowHeightPx()} target=${layer.javaClass.simpleName} why=$why)")
+        if (layer.paddingBottom != pad || layer.paddingTop != statusTop) {
+            layer.setPadding(layer.paddingLeft, statusTop, layer.paddingRight, pad)
+            Log.i(TAG, "viewport pad top=$statusTop bottom=$pad px (ime=$imeBottom nav=$navBottom window=${windowHeightPx()} target=${layer.javaClass.simpleName} why=$why)")
         }
         // Pixel Tablet 实测：AppCompat content 的 padding 留不住，WebView 仍是整屏
         // 1600px，innerHeight=800，env(safe-area-inset-bottom)=32。给 WebView 写死
         // 像素高度，布局视口才会真的矮下来。
         val lp = root.layoutParams
         if (lp is ViewGroup.LayoutParams) {
-            val wantH = if (pad <= 0) {
+            val wantH = if (pad <= 0 && statusTop <= 0) {
                 ViewGroup.LayoutParams.MATCH_PARENT
             } else {
-                (windowHeightPx() - pad).coerceAtLeast(1)
+                (windowHeightPx() - pad - statusTop).coerceAtLeast(1)
             }
             if (lp.height != wantH || lp.width != ViewGroup.LayoutParams.MATCH_PARENT) {
                 lp.width = ViewGroup.LayoutParams.MATCH_PARENT

@@ -1,8 +1,6 @@
 package com.xiufeigo.opencodeshell.web.host
 
 /**
- * 页面报上来的 CSS 颜色 → ARGB int（[WebHostBridge.reportSurfaceColor] 消费）。
- *
  * `getComputedStyle().backgroundColor` 只吐 `rgb(...)` / `rgba(...)` 两种形态，
  * `#hex` 顺带支持。透明（alpha=0）返回 null：没有可跟随的表面色，留在
  * `oc_host_bg`（DayNight）兜底，而不是把透明黑写进条带。
