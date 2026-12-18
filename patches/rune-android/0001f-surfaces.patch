@@ -4699,3 +4699,21 @@ index a525c426cb..66c095b8bf 100644
  use lifecycle::{
      can_open_tab, current_host_context, evict_excess_entries, evict_hidden_tabs, is_drifted_url,
      is_entry_wanted, open_tab, register_document, remove_keys, session_dir, spawn_resource_load,
+
+diff --git a/apps/desktop/src/surfaces/mcp_apps/web.rs b/apps/desktop/src/surfaces/mcp_apps/web.rs
+index ee764f8c40..cdfec6cc9f 100644
+--- a/apps/desktop/src/surfaces/mcp_apps/web.rs
++++ b/apps/desktop/src/surfaces/mcp_apps/web.rs
+@@ -18,6 +18,12 @@ impl Feature<App> for McpAppsFeature {
+ 
+     fn register(&self, builder: &mut KernelBuilder<App>) {
+         builder.register_slot(&MCP_APPS);
++        // Desktop registers `mcp_apps.poll` from the native module. Android still
++        // schedules `browser.poll` after that name, so the system has to exist.
++        #[cfg(target_os = "android")]
++        builder
++            .schedule(crate::tick::stage::REACT_PANELS, "mcp_apps.poll", |_s, _, _tx| false)
++            .after("files.poll");
+     }
+ }
+ 
