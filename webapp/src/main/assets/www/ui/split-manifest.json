@@ -1,0 +1,114 @@
+{
+  "build_id": "30885bfddeb50239",
+  "chunks": [
+    {
+      "brotli_bytes": null,
+      "file": "connect.15834cd94a1b.wasm",
+      "hash": "15834cd94a1b8d54959c98a05ded19fa50a1ea9056b0552d0ec7164119f7fb73",
+      "imports": [
+        "main",
+        "shared"
+      ],
+      "name": "connect",
+      "raw_bytes": 526776,
+      "split_points": [
+        "__rune_split_impl_connect_load_connect_dialogs_module_58607835"
+      ],
+      "sha256": "b347967799a5bbaa880dbc16956fb77ac727bee4ac22267114f22022383f2c49"
+    },
+    {
+      "brotli_bytes": null,
+      "file": "devtools.74b6fc0b8fbe.wasm",
+      "hash": "74b6fc0b8fbe70b1aa9c500b1627d859b99fd3ce8906a326c7fcd68c9df7e723",
+      "imports": [
+        "main",
+        "shared"
+      ],
+      "name": "devtools",
+      "raw_bytes": 72867,
+      "split_points": [
+        "__rune_split_impl_devtools_load_devtools_module_23fa7948"
+      ],
+      "sha256": "ae4d384ebf1c26b86b8d163e4ce9d26d934f5ec136fc636b90cc65f1879de722"
+    },
+    {
+      "brotli_bytes": null,
+      "file": "psychoscript.8a4c50b43260.wasm",
+      "hash": "8a4c50b432600a0231eed42252a295ffecd8a17c63ea6e50bb350d70e536b98b",
+      "imports": [
+        "main",
+        "shared"
+      ],
+      "name": "psychoscript",
+      "raw_bytes": 4627790,
+      "split_points": [
+        "__rune_split_impl_psychoscript_load_psychoscript_engine_43a1af82"
+      ],
+      "sha256": "a50f41611d9302e9ac730ef79c620bf33307bd4b42142934770a400a397e330b"
+    },
+    {
+      "brotli_bytes": null,
+      "file": "settings.d9392ac230a1.wasm",
+      "hash": "d9392ac230a16f5153cda3f5e05d33d53b633c303ddbbb773b417229fc169524",
+      "imports": [
+        "main",
+        "shared"
+      ],
+      "name": "settings",
+      "raw_bytes": 779054,
+      "split_points": [
+        "__rune_split_impl_settings_load_settings_module_6bc84077"
+      ],
+      "sha256": "e82ee42774d9514db46e52820f5de0e8746f3652292f3b12d81eedbd98407fad"
+    },
+    {
+      "brotli_bytes": null,
+      "file": "terminal_surface.f12912cbab35.wasm",
+      "hash": "f12912cbab3531365386eb537af41a17431663148b4d923dc3f954f512342158",
+      "imports": [
+        "main",
+        "shared"
+      ],
+      "name": "terminal_surface",
+      "raw_bytes": 366630,
+      "split_points": [
+        "__rune_split_impl_terminal_surface_load_terminal_surface_module_84699fb6"
+      ],
+      "sha256": "3e376effc595c2ee6d8ca3bc3401b59ef06f2bb6d414bb2434aad65dbcb62427"
+    },
+    {
+      "brotli_bytes": null,
+      "file": "workspace_code.0eb72417b65b.wasm",
+      "hash": "0eb72417b65b56863e911957dc77b0941c23ff539ef2ee2b5d99e49948185b87",
+      "imports": [
+        "main",
+        "shared"
+      ],
+      "name": "workspace_code",
+      "raw_bytes": 1846761,
+      "split_points": [
+        "__rune_split_impl_workspace_code_load_workspace_code_module_a8e7030d"
+      ],
+      "sha256": "fd945a3cf751b3a917eaa2bb33c731e85fae7b842760df8ccd1fdf1481735229"
+    }
+  ],
+  "main": {
+    "brotli_bytes": null,
+    "file": "app_bg.wasm",
+    "hash": "6f31852dfb79cd6d8dfd8e8ed479c84d47b1e5912f361da525b9512663387865",
+    "raw_bytes": 28241106,
+    "sha256": "9f7e7406e1daf1c1b3b8320fb84047ef1abda5edc71a0747cc7b0e7316a8adf8"
+  },
+  "shared": {
+    "brotli_bytes": null,
+    "file": "shared.590d5bfbb5d3.wasm",
+    "hash": "590d5bfbb5d3740deff0c42c67e2fe7352bdd76d5965b495be44562516caafae",
+    "imports": [
+      "main"
+    ],
+    "name": "shared",
+    "raw_bytes": 212453,
+    "split_points": [],
+    "sha256": "5c355cc7017f06e07664669351191d5e46f83075feca31cbae2294c5b0864220"
+  }
+}

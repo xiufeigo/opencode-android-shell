@@ -1,5 +1,5 @@
 diff --git a/apps/web/pwa/manifest.webmanifest b/apps/web/pwa/manifest.webmanifest
-index 823c9fe1..433b2c47 100644
+index 823c9fe171..433b2c47e4 100644
 --- a/apps/web/pwa/manifest.webmanifest
 +++ b/apps/web/pwa/manifest.webmanifest
 @@ -1,7 +1,7 @@

@@ -28,6 +28,32 @@ async function adb(...args) {
   }
 }
 
+async function adbText(...args) {
+  try {
+    const { stdout, stderr } = await run("adb", ["-s", serial, ...args], { timeout: 20000, maxBuffer: 2 * 1024 * 1024 })
+    return `${stdout ?? ""}${stderr ? `\n${stderr}` : ""}`.trim()
+  } catch (error) {
+    const stdout = error.stdout?.toString?.() ?? ""
+    const stderr = error.stderr?.toString?.() ?? ""
+    return `${stdout}\n${stderr}`.trim()
+  }
+}
+
+function redact(text) {
+  return text.split(token).join("[redacted]").split("\n")
+    .filter((line) => !/password|authorization|x-test-workspace/i.test(line))
+    .join("\n")
+}
+
+async function diagnostics(label) {
+  const pid = await adbText("shell", "pidof", `${id}:rune`)
+  const crash = await adbText("logcat", "-d", "-b", "crash", "-t", "80")
+  const errors = await adbText("logcat", "-d", "-t", "200", "*:E")
+  const text = redact([`${label} pid=${pid || "dead"}`, "--- crash ---", crash, "--- errors ---", errors].join("\n"))
+  const lines = text.split("\n")
+  return lines.length > 160 ? lines.slice(-160).join("\n") : text
+}
+
 async function listen(server) {
   await new Promise((resolve, reject) => {
     server.once("error", reject)
@@ -167,17 +193,37 @@ function relay(cli) {
 
 async function launch(label, extras) {
   await adb("shell", "am", "force-stop", id)
+  await adbText("logcat", "-c")
   const pending = new Set(["/api/info", "/api/project", "/api/session", "/api/event"])
   const connected = new Promise((ready) => { phase = { pending, ready, rejected: 0, messages: false } })
   const status = await adb("shell", "am", "start", "-W", "-a", "android.intent.action.MAIN",
     "-c", "android.intent.category.LAUNCHER", "-n", component, ...extras)
   assert.match(status, /^Status: ok\r?$/m, `${label}: Activity did not draw in time`)
   let timeout
+  let settled = false
   try {
-    await Promise.race([connected, new Promise((_, reject) => {
-      timeout = setTimeout(() => reject(new Error(`${label}: missing ${[...pending]}, rejected ${phase.rejected}`)), 30000)
-    })])
+    await Promise.race([
+      connected.then(() => { settled = true }),
+      new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error(`${label}: missing ${[...pending]}, rejected ${phase.rejected}`)), 30000)
+      }),
+      (async () => {
+        for (;;) {
+          await delay(2000)
+          if (settled) return
+          const pid = (await adbText("shell", "pidof", `${id}:rune`)).trim()
+          if (/^\d+$/.test(pid)) continue
+          await delay(1500)
+          if (settled) return
+          const again = (await adbText("shell", "pidof", `${id}:rune`)).trim()
+          if (!/^\d+$/.test(again)) throw new Error(`${label}: Rune process exited before the server answered`)
+        }
+      })(),
+    ])
+  } catch (error) {
+    throw new Error(`${error.message}\n${await diagnostics(label)}`)
   } finally {
+    settled = true
     clearTimeout(timeout)
   }
   const pid = await activePid(label)
@@ -185,13 +231,19 @@ async function launch(label, extras) {
   return pid
 }
 
+async function resumedPid() {
+  const pid = (await adb("shell", "pidof", `${id}:rune`)).trim()
+  if (!/^\d+$/.test(pid)) return ""
+  const foreground = (await adb("shell", "dumpsys", "activity", "activities"))
+    .split("\n").find((line) => line.includes("topResumedActivity")) ?? ""
+  if (!foreground.includes(`${id}/`) || !foreground.includes("OpenCodeRuneActivity")) return ""
+  return pid
+}
+
 async function activePid(label) {
   assert.equal(phase.rejected, 0, `${label}: missing custom headers or authentication`)
-  const pid = await adb("shell", "pidof", `${id}:rune`)
-  assert.match(pid, /^\d+$/)
-  const foreground = (await adb("shell", "dumpsys", "activity", "activities"))
-    .split("\n").find((line) => line.includes("topResumedActivity"))
-  assert.ok(foreground?.includes(`${id}/`) && foreground.includes("OpenCodeRuneActivity"), `${label}: Rune is not active`)
+  const pid = await resumedPid()
+  assert.match(pid, /^\d+$/, `${label}: Rune is not active`)
   return pid
 }
 
@@ -234,9 +286,40 @@ function marker(frame) {
   return best
 }
 
+// One sample per cell, so a missed tap still shows whether Home or the transcript is up.
+function sketch(frame) {
+  if (!frame || frame.length < 16) return ""
+  const w = frame.readUInt32LE(0)
+  const h = frame.readUInt32LE(4)
+  const offset = frame.length - w * h * 4
+  if (offset < 12 || w < 8 || h < 8) return ""
+  const cols = 40
+  const rows = 24
+  const cw = Math.max(1, Math.floor(w / cols))
+  const ch = Math.max(1, Math.floor(h / rows))
+  const ramp = " .:-=+*#%@"
+  let out = `${w}x${h}`
+  for (let row = 0; row < rows; row++) {
+    const y = Math.min(h - 1, row * ch + (ch >> 1))
+    let line = ""
+    for (let col = 0; col < cols; col++) {
+      const x = Math.min(w - 1, col * cw + (cw >> 1))
+      const i = offset + (y * w + x) * 4
+      const lum = Math.max(frame[i] ?? 0, frame[i + 1] ?? 0, frame[i + 2] ?? 0)
+      line += ramp[Math.min(ramp.length - 1, Math.floor((lum * ramp.length) / 256))]
+    }
+    out += `\n${line}`
+  }
+  return out
+}
+
 async function openSession(label, pid) {
   const deadline = Date.now() + (manual ? 90000 : 30000)
   let tapped = false
+  let taps = 0
+  let titleSeen = 0
+  let best = 0
+  let last
   if (manual && label !== "resume") console.log(`${label}: tap "${title}" if Home is visible`)
   while (Date.now() < deadline) {
     assert.equal(phase.rejected, 0, `${label}: missing custom headers or authentication`)
@@ -244,24 +327,35 @@ async function openSession(label, pid) {
     const { stdout } = await run("adb", ["-s", serial, "exec-out", "screencap"], {
       encoding: "buffer", maxBuffer: 64 * 1024 * 1024, timeout: 15000,
     })
+    last = stdout
     const hit = marker(stdout)
+    if (hit) best = Math.max(best, hit.count)
     if (hit?.count >= messageBars - 3) {
       assert.ok(manual || tapped || label !== "pair", `${label}: expected to open the session from Home`)
-      if (phase.messages) {
+      // A frame can still show the previous surface after Home. Count it only while Rune is resumed.
+      if (phase.messages && await resumedPid() === pid) {
         // Give a late native crash a chance to surface after the first rendered turn.
         await delay(manual ? 5000 : 1500)
         assert.equal(await activePid(label), pid, `${label}: Rune restarted with the transcript open`)
         console.log(`${label}: authenticated history loaded, saved message visible and Rune still active`)
         return
       }
-    } else if (hit && hit.count <= titleBars + 2 && !tapped && !manual && label !== "resume") {
-      console.log(`${label}: tapping Rune smoke at ${hit.x},${hit.y}`)
-      await adb("shell", "input", "tap", String(hit.x), String(hit.y))
-      tapped = true
+      titleSeen = 0
+    } else if (hit && hit.count <= titleBars + 2 && !manual && label !== "resume" && taps < 3) {
+      // A dropped tap leaves the Home title on screen. Wait through the transition, then tap again.
+      if (!tapped || ++titleSeen >= 3) {
+        console.log(`${label}: tapping Rune smoke at ${hit.x},${hit.y} (try ${taps + 1})`)
+        await adb("shell", "input", "tap", String(hit.x), String(hit.y))
+        tapped = true
+        taps++
+        titleSeen = 0
+      }
+    } else {
+      titleSeen = 0
     }
     await delay(400)
   }
-  throw new Error(`${label}: saved message not visible (tapped=${tapped}, history=${phase.messages}, rejected=${phase.rejected})`)
+  throw new Error(`${label}: saved message not visible (tapped=${tapped}, taps=${taps}, best=${best}, history=${phase.messages}, rejected=${phase.rejected})\n${sketch(last)}`)
 }
 
 async function main() {
@@ -286,6 +380,8 @@ async function main() {
     ])
     await openSession("pair", pid)
     await adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    const homeDeadline = Date.now() + 8000
+    while (Date.now() < homeDeadline && await resumedPid()) await delay(300)
     await adb("shell", "am", "start", "-W", "-a", "android.intent.action.MAIN",
       "-c", "android.intent.category.LAUNCHER", "-n", component)
     await openSession("resume", pid)

@@ -1,10 +1,10 @@
 export function fetchIconPack(url, baseUrl, maxBytes, onDone) {
   (async () => {
     const resolved = new URL(url, baseUrl || document.baseURI).href;
-    const r = await fetch(resolved, { credentials: 'omit' });
-    if (!r.ok) {
+    const r = await fetch(resolved, { credentials: 'same-origin', redirect: 'manual' });
+    if (r.type === 'opaqueredirect' || !r.ok) {
       await r.body?.cancel().catch(() => {});
-      throw new Error(`${url}: HTTP ${r.status}`);
+      throw new Error(`${url}: HTTP ${r.status || 302}`);
     }
     const cl = Number(r.headers.get('content-length'));
     if (Number.isFinite(cl) && cl > maxBytes) {

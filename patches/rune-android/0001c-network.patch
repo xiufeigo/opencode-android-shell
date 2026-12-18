@@ -1,8 +1,8 @@
 diff --git a/crates/opencode-kit/src/client.rs b/crates/opencode-kit/src/client.rs
-index b82c99fc..7611dce8 100644
+index d8d2f26d36..04bca22a1c 100644
 --- a/crates/opencode-kit/src/client.rs
 +++ b/crates/opencode-kit/src/client.rs
-@@ -160,6 +160,7 @@ pub struct Server {
+@@ -271,6 +271,7 @@ pub struct Server {
      /// it bypasses the shared cached agent in [`Server::agent`]).
      pub base: String,
      pub(crate) auth: Option<String>,
@@ -10,7 +10,7 @@ index b82c99fc..7611dce8 100644
      pub(crate) media_refs: bool,
      /// Its files aren't this machine's even on a loopback address (a WSL distro's server, an SSH
      /// tunnel), as Desktop treats a contributed server.
-@@ -197,6 +198,44 @@ pub(crate) fn base64_into(input: &[u8], out: &mut Vec<u8>) {
+@@ -308,6 +309,44 @@ pub(crate) fn base64_into(input: &[u8], out: &mut Vec<u8>) {
  impl Server {
      /// Interrupt only sleeping stream retries; healthy streams stay connected.
      pub fn wake_reconnects() { worker::wake_reconnects(); }
@@ -55,7 +55,7 @@ index b82c99fc..7611dce8 100644
      pub fn new(base: &str) -> Server {
          let clean = base.trim_end_matches('/').to_owned();
          // Public standalone client API; opencode-kit has no app config.rs layer.
-@@ -204,16 +243,19 @@ impl Server {
+@@ -315,16 +354,19 @@ impl Server {
          let password = std::env::var("OPENCODE_SERVER_PASSWORD")
              .ok()
              .or_else(|| crate::local_service::password_for_base(&clean));
@@ -77,8 +77,8 @@ index b82c99fc..7611dce8 100644
 +        Server { agent: std::sync::Arc::new(std::sync::OnceLock::new()), base: clean, auth: None, extra_headers, media_refs: false, remote_files: false, scope: None }
      }
  
-     /// Binds this connection to server scope `scope` (typically `ServerKey::as_str()`) so
-@@ -243,7 +285,23 @@ impl Server {
+     /// Joins `self.base` (without surrounding whitespace, `#fragment`, or trailing `/`) with
+@@ -370,7 +412,23 @@ impl Server {
  
      /// Uses `password` (a token from a connect link, say) in place of the one `new` found.
      pub fn with_password(self, password: &str) -> Server {
@@ -103,7 +103,7 @@ index b82c99fc..7611dce8 100644
      }
  
      /// The `Authorization` header value this connection sends, if any.
-@@ -656,6 +714,59 @@ impl Server {
+@@ -775,6 +833,59 @@ impl Server {
          out.extend(self.pending_forms(session).unwrap_or_default());
          out
      }
@@ -164,7 +164,7 @@ index b82c99fc..7611dce8 100644
  
  /// Non-blocking approximate heap bytes retained by the native shared SSE reactor's active stream
 diff --git a/crates/opencode-kit/src/client/http.rs b/crates/opencode-kit/src/client/http.rs
-index a20c4639..7f4e9e6f 100644
+index 9941e07356..e58e41973c 100644
 --- a/crates/opencode-kit/src/client/http.rs
 +++ b/crates/opencode-kit/src/client/http.rs
 @@ -377,6 +377,11 @@ impl Server {
@@ -180,7 +180,7 @@ index a20c4639..7f4e9e6f 100644
              req = req.header(*k, *v);
          }
 diff --git a/crates/opencode-kit/src/client/preview.rs b/crates/opencode-kit/src/client/preview.rs
-index 77ca9f58..db2337e9 100644
+index 77ca9f586d..db2337e9e6 100644
 --- a/crates/opencode-kit/src/client/preview.rs
 +++ b/crates/opencode-kit/src/client/preview.rs
 @@ -389,6 +389,11 @@ impl Server {
@@ -208,10 +208,10 @@ index 77ca9f58..db2337e9 100644
                  req = req.header("Range", r);
              }
 diff --git a/crates/opencode-kit/src/client/sse/dial.rs b/crates/opencode-kit/src/client/sse/dial.rs
-index de65fd90..c87c6aaf 100644
+index bace1c359e..6617587202 100644
 --- a/crates/opencode-kit/src/client/sse/dial.rs
 +++ b/crates/opencode-kit/src/client/sse/dial.rs
-@@ -80,6 +80,15 @@ pub(in crate::client) fn dial_sse(server: &Server) -> Result<ConnectedSse, WireE
+@@ -96,6 +96,15 @@ pub(in crate::client) fn dial_sse(server: &Server) -> Result<ConnectedSse, WireE
          req.push_str(auth);
          req.push_str("\r\n");
      }
@@ -228,7 +228,7 @@ index de65fd90..c87c6aaf 100644
      write_all_deadline(&mut transport, req.as_bytes(), deadline)?;
  
 diff --git a/crates/opencode-kit/src/client/streams.rs b/crates/opencode-kit/src/client/streams.rs
-index 0f3c9394..0f393212 100644
+index 0f3c939442..0f39321201 100644
 --- a/crates/opencode-kit/src/client/streams.rs
 +++ b/crates/opencode-kit/src/client/streams.rs
 @@ -230,6 +230,9 @@ fn answers(server: &Server) -> Result<bool, WireError> {
@@ -242,7 +242,7 @@ index 0f3c9394..0f393212 100644
          .map(|resp| (200..300).contains(&resp.status().as_u16()))
          .map_err(|e| WireError::new("GET", "/api/info", transport(e)))
 diff --git a/crates/opencode-kit/src/lib.rs b/crates/opencode-kit/src/lib.rs
-index 8720a179..3db86e53 100644
+index 8720a179ac..3db86e53f9 100644
 --- a/crates/opencode-kit/src/lib.rs
 +++ b/crates/opencode-kit/src/lib.rs
 @@ -23,6 +23,8 @@ pub mod project;
@@ -255,7 +255,7 @@ index 8720a179..3db86e53 100644
  mod session_ops;
  pub mod wire_error;
 diff --git a/crates/opencode-kit/src/local_service.rs b/crates/opencode-kit/src/local_service.rs
-index 9ad0da3c..26954120 100644
+index 9ad0da3cdd..26954120a6 100644
 --- a/crates/opencode-kit/src/local_service.rs
 +++ b/crates/opencode-kit/src/local_service.rs
 @@ -117,7 +117,7 @@ fn local_port(base: &str) -> Option<u16> {
@@ -437,7 +437,7 @@ index 9ad0da3c..26954120 100644
 -
 diff --git a/crates/opencode-kit/src/release.rs b/crates/opencode-kit/src/release.rs
 new file mode 100644
-index 00000000..3ebb718b
+index 0000000000..3ebb718baa
 --- /dev/null
 +++ b/crates/opencode-kit/src/release.rs
 @@ -0,0 +1,122 @@
@@ -565,7 +565,7 @@ index 00000000..3ebb718b
 +}
 diff --git a/crates/opencode-kit/src/server_monitor.rs b/crates/opencode-kit/src/server_monitor.rs
 new file mode 100644
-index 00000000..25e1d9f4
+index 0000000000..25e1d9f4bc
 --- /dev/null
 +++ b/crates/opencode-kit/src/server_monitor.rs
 @@ -0,0 +1,640 @@

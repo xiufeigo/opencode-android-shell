@@ -1,22 +1,27 @@
 diff --git a/apps/desktop/src/shell/nav/route.rs b/apps/desktop/src/shell/nav/route.rs
-index 4f77fe38..db4fba5f 100644
+index 6b5a94d39f..6055f55b00 100644
 --- a/apps/desktop/src/shell/nav/route.rs
 +++ b/apps/desktop/src/shell/nav/route.rs
-@@ -18,7 +18,8 @@ impl crate::App {
+@@ -28,7 +28,13 @@ impl crate::App {
              self.select_tab(&tab.uid(), tx);
              return true;
          }
 -        if crate::view::home::connection_required(self) {
 +        // Keep the server and session list available on mobile when no tab was restored.
-+        if cfg!(any(target_os = "android", target_arch = "wasm32")) || crate::view::home::connection_required(self) {
++        // Home's session list paints only while `home_open` is set.
++        if cfg!(any(target_os = "android", target_arch = "wasm32")) {
++            *self.gestures.home_open = true;
++            return true;
++        }
++        if crate::view::home::connection_required(self) {
              return false;
          }
          if self.default_dir.is_empty() && let Some(dir) = crate::start_location::server_directory(self) {
 diff --git a/apps/desktop/src/shell/tabs/actions.rs b/apps/desktop/src/shell/tabs/actions.rs
-index 2f983427..d0be7afd 100644
+index 9a838072b4..116b81fcf1 100644
 --- a/apps/desktop/src/shell/tabs/actions.rs
 +++ b/apps/desktop/src/shell/tabs/actions.rs
-@@ -274,19 +274,21 @@ impl App {
+@@ -279,19 +279,21 @@ impl App {
          if !self.shows_sidebar() {
              return false;
          }
@@ -46,7 +51,7 @@ index 2f983427..d0be7afd 100644
  
      /// The open draft's folder, where its session will start; off a draft, the folder last picked.
 diff --git a/apps/desktop/src/shell/view/composer/touch.rs b/apps/desktop/src/shell/view/composer/touch.rs
-index 52919d4c..bb200bab 100644
+index 52919d4c9c..bb200bab55 100644
 --- a/apps/desktop/src/shell/view/composer/touch.rs
 +++ b/apps/desktop/src/shell/view/composer/touch.rs
 @@ -12,7 +12,10 @@ pub(super) fn mounted(s: &App) -> bool {
@@ -61,10 +66,10 @@ index 52919d4c..bb200bab 100644
          || s.settings_open()
          || s.fixture_run.stage.is_some()
 diff --git a/apps/desktop/src/shell/view/draft.rs b/apps/desktop/src/shell/view/draft.rs
-index f64d4ae0..c371b3c3 100644
+index 25c6548361..6f685b3dbb 100644
 --- a/apps/desktop/src/shell/view/draft.rs
 +++ b/apps/desktop/src/shell/view/draft.rs
-@@ -134,7 +134,7 @@ pub(crate) fn draft_page(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
+@@ -189,7 +189,7 @@ pub(crate) fn draft_page(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
      #[cfg(not(target_arch = "wasm32"))]
      let root = root.children(crate::egg::view::under(s).into_iter().flatten());
      let root = root
@@ -74,10 +79,10 @@ index f64d4ae0..c371b3c3 100644
          .child(col().key("draft-column").w_full().px(24.0).center().child(content))
          .child(el().key("below").grow(0.7))
 diff --git a/apps/desktop/src/shell/view/header.rs b/apps/desktop/src/shell/view/header.rs
-index 68a20a9d..56aaac4b 100644
+index 4756bb96aa..3704755462 100644
 --- a/apps/desktop/src/shell/view/header.rs
 +++ b/apps/desktop/src/shell/view/header.rs
-@@ -348,7 +348,7 @@ fn header_in_with_toggle(
+@@ -409,7 +409,7 @@ fn header_in_with_toggle(
          .center_y()
          .window_drag()
          .motion(crate::panels::view::SIDE_SPRING)
@@ -87,10 +92,10 @@ index 68a20a9d..56aaac4b 100644
          .child(actions)
          .children(scope.is_empty().then(|| el().key(ANCHOR).size(0.0, 28.0).pin(None, Some(10.0), Some(inset_end), None)));
 diff --git a/apps/desktop/src/shell/view/home.rs b/apps/desktop/src/shell/view/home.rs
-index c505f600..004a8107 100644
+index de03099ccb..da5d767d74 100644
 --- a/apps/desktop/src/shell/view/home.rs
 +++ b/apps/desktop/src/shell/view/home.rs
-@@ -112,7 +112,7 @@ pub(super) fn connection(s: &App, p: &Pal) -> El {
+@@ -129,7 +129,7 @@ pub(super) fn connection(s: &App, p: &Pal) -> El {
          return el();
      }
      if crate::servers::local_server_disabled() && crate::servers::registry::visible(s).is_empty() {
@@ -99,17 +104,17 @@ index c505f600..004a8107 100644
      }
      if servers::grouped(s) {
          return col().w_full().grow(1.0).center().child(col().w_full().max_w(460.0).child(servers::groups(s, p, false, 460.0)));
-@@ -137,6 +137,9 @@ pub(crate) fn home(s: &App, p: &Pal, [panel_w, panel_h]: [f32; 2], window: [f32;
+@@ -151,6 +151,9 @@ pub(crate) fn home(s: &App, p: &Pal, [panel_w, panel_h]: [f32; 2], window: [f32;
      let grid_max = if scope { SCOPED_MAX } else { GRID_MAX };
      let grid_w = panel.min(grid_max) - 2.0 * pad;
      let column_w = if tier == Tier::Wide && !scope { (grid_w - PROJECTS_W - GRID_GAP).min(SESSIONS_MAX) } else { grid_w };
-+    if tier == Tier::Narrow && !project_scope {
++    if tier == Tier::Narrow {
 +        return mobile_home(s, p, s.home_selected(), column_w, window_h);
 +    }
      // Isolate `home-grid` (projects column, search, grouped session rows) from raw `panel_w`
      // above `grid_max`: wide-window sidebar toggles still update `gutter_end` on the outer
      // scroller while reusing the entire `home-grid` subtree untouched.
-@@ -150,7 +153,7 @@ pub(crate) fn home(s: &App, p: &Pal, [panel_w, panel_h]: [f32; 2], window: [f32;
+@@ -164,7 +167,7 @@ pub(crate) fn home(s: &App, p: &Pal, [panel_w, panel_h]: [f32; 2], window: [f32;
      );
      let grid = rune::region_with("home-grid", grid_inputs, || {
          let selected = s.home_selected();
@@ -118,16 +123,7 @@ index c505f600..004a8107 100644
          match tier {
              _ if scope => col().key("home-grid").w_full().max_w(SCOPED_MAX).px(pad).child(sessions),
              Tier::Wide => row().key("home-grid").w_full().max_w(GRID_MAX).px(pad).gap(GRID_GAP).child(projects::column(s, p, selected, true, panel_h)).child(sessions),
-@@ -191,13 +194,59 @@ pub(crate) fn home(s: &App, p: &Pal, [panel_w, panel_h]: [f32; 2], window: [f32;
-     }
-     // The scroller takes what the dropdown and the foot leave; the provider tip floats over its foot (#64885).
-     page = page.child(col().key("home-body").w_full().grow(1.0).shrink().min_h(0.0).child(scroller).children(tip::tip(s, p)));
--    if tier == Tier::Medium && !project_scope {
--        // `hidden shrink-0 px-3 py-2 md:block lg:hidden`: a row, Settings and Help at its ends.
-+    if tier != Tier::Wide && !project_scope {
-+        // Tablet and phone Home both keep Automations, Settings and Help reachable at the foot.
-         page = page.child(projects::utility(p, false).key("home-utility-foot").px(12.0).py(8.0));
-     }
+@@ -212,6 +215,52 @@ pub(crate) fn home(s: &App, p: &Pal, [panel_w, panel_h]: [f32; 2], window: [f32;
      page
  }
  
@@ -180,7 +176,7 @@ index c505f600..004a8107 100644
  /// How far in from the page's end the sessions column's gutter ends: the grid is centred at most
  /// `grid_max` wide, the column ends `pad` in from it, and its 12 pt track lies past the column
  /// (`-mr-3`).
-@@ -206,7 +255,7 @@ fn gutter_end(panel: f32, grid_max: f32, pad: f32) -> f32 {
+@@ -220,7 +269,7 @@ fn gutter_end(panel: f32, grid_max: f32, pad: f32) -> f32 {
  }
  
  /// `HomeSessionsView`: the sticky search header, then the sessions grouped by day.
@@ -189,7 +185,7 @@ index c505f600..004a8107 100644
      let show_project = selected.is_none();
      let can_create = selected.is_some() || !s.used_projects().is_empty() || crate::start_location::no_project(s);
      let open = s.kernel.slots.get(&crate::restore::RESTORE).inbox.home_automations;
-@@ -222,7 +271,9 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
+@@ -236,7 +285,9 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
      let home_main = crate::plugin_host::home_main_slots(s, p);
      let show_new_btn = !groups.is_empty() && can_create;
      header = header.child(search::field(s, p, selected, width, window_h, tier == Tier::Narrow, scoped));
@@ -200,7 +196,7 @@ index c505f600..004a8107 100644
          // `absolute right-0 top-[108px] z-20`: on the first group's line, staying while the list
          // scrolls, under the search's results (`z-30`), and after the search in Tab order, as in
          // Desktop's DOM. `right-0` is physical, so it stays on the right right to left as well.
-@@ -236,7 +287,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
+@@ -250,7 +301,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
      // While the pointer is on the list its order holds, so no row moves under it (`list.rs`).
      // Every row is a Tab stop of its own, as Desktop's row buttons are; arrows don't move between them.
      let mut list = col().key("groups").role("list").w_full().on_hover_change(|s: &mut App, inside, tx: &mut Tx| s.hold_home_order(inside, tx));
@@ -209,7 +205,7 @@ index c505f600..004a8107 100644
      // Headers and rows are siblings, as Desktop's are, so a stuck header stays until the next
      // one, drawn over it, takes its place; its title fades out as that one comes up
      // (`packages/app/src/home/scroll.ts`: `fadeEnd = stickyTop + 16` over 16, opencode#64665).
-@@ -250,15 +301,18 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
+@@ -264,15 +315,18 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
          let title = group.title;
          // `sticky h-7 ps-1.5 md:ps-3`, the label `text-muted [font-weight:440]`.
          let mut head = row().key(format!("h-{title}")).w_full().h(28.0).pl(tier.pick(6.0, 12.0)).center_y()
@@ -237,7 +233,7 @@ index c505f600..004a8107 100644
          }
          // `gap-px pt-2 md:pt-4`, `mb-6` but the last. Rows are the list's own children, so one
          // that changes day glides to its new group rather than leaving one and entering another.
-@@ -271,7 +325,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
+@@ -285,7 +339,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
              list = list.child(fold::view(p, title, f, open, folded, tier).mb(1.0));
          }
          if n + 1 < count {
@@ -246,7 +242,7 @@ index c505f600..004a8107 100644
          }
      }
      let filtering = s.settings.home_search() && !s.search.text.trim().is_empty();
-@@ -331,7 +385,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
+@@ -345,7 +399,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
      } else {
          list
      };
@@ -255,7 +251,7 @@ index c505f600..004a8107 100644
      let column = if tier == Tier::Wide { column.max_w(SESSIONS_MAX) } else { column };
      column
          .child(header)
-@@ -569,10 +623,23 @@ fn no_server_home(s: &App, p: &Pal) -> El {
+@@ -590,10 +644,23 @@ fn no_server_home(s: &App, p: &Pal) -> El {
          .child(row().w_full().gap(8.0).center_y().child(retry).children(add_server).children(disable_local));
  
      // `connect-server`: a plain `overflow: auto` box's bar (`servers/connect/screen.css:5-7`).
@@ -281,7 +277,7 @@ index c505f600..004a8107 100644
      let forced = crate::servers::local_server_forced_disabled();
      let kit = &crate::palette::kit(p);
      let add = crate::widgets::button(t!("dialog.server.add.button"), ButtonVariant::Contrast)
-@@ -606,7 +673,20 @@ fn no_servers_connected_home(p: &Pal) -> El {
+@@ -627,7 +694,20 @@ fn no_servers_connected_home(p: &Pal) -> El {
                  .child(text(desc).font(PROMPT).color(p.muted).wrap()),
          )
          .child(row().w_full().gap(8.0).center_y().child(add).child(enable));
@@ -304,7 +300,7 @@ index c505f600..004a8107 100644
  
  #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
 diff --git a/apps/desktop/src/shell/view/home/projects.rs b/apps/desktop/src/shell/view/home/projects.rs
-index 3a1a4bea..9b7ca4ec 100644
+index cd85d13f82..4f27dc01c1 100644
 --- a/apps/desktop/src/shell/view/home/projects.rs
 +++ b/apps/desktop/src/shell/view/home/projects.rs
 @@ -68,6 +68,27 @@ pub(super) fn column(s: &App, p: &Pal, selected: Option<&model::Project>, wide:
@@ -335,63 +331,19 @@ index 3a1a4bea..9b7ca4ec 100644
  /// `HomeUtilityNav`: Automations, Settings and Help. Under the projects (`lg:flex-col lg:pr-3`, full-width
  /// rows `gap-1`), or along Home's foot, one at each end.
  pub(super) fn utility(p: &Pal, stacked: bool) -> El {
-diff --git a/apps/desktop/src/shell/view/inbox.rs b/apps/desktop/src/shell/view/inbox.rs
-index b0874bab..ef85e682 100644
---- a/apps/desktop/src/shell/view/inbox.rs
-+++ b/apps/desktop/src/shell/view/inbox.rs
-@@ -193,11 +193,16 @@ fn items(order: &Order, ui: InboxUi, drafts: usize) -> Vec<Line> {
- /// above the ones in view, so that row coming in at the top of a list at its top would push
- /// itself out of sight, where Desktop's list (a page at `scrollTop` 0) shows it. With every
- /// row's key new, there's no place to hold and the list stays where it is.
--fn epoch(items: &[Line], order: &Order) -> String {
--    items.iter().find_map(|l| match l {
--        Line::Card { g: Group::Current, at, .. } => Some(order.rows[*at].id.clone()),
--        _ => None,
--    }).unwrap_or_default()
-+fn epoch(items: &[Line], order: &Order, drafts: &[String]) -> String {
-+    let current = items
-+        .iter()
-+        .find_map(|l| match l {
-+            Line::Card { g: Group::Current, at, .. } => Some(order.rows[*at].id.as_str()),
-+            _ => None,
-+        })
-+        .unwrap_or("");
-+    let top_draft = drafts.first().map_or("", String::as_str);
-+    format!("{current}:{top_draft}:{}", drafts.len())
- }
- 
- struct InboxSnapshot {
-@@ -224,7 +229,7 @@ impl InboxSnapshot {
-         let ui = s.kernel.slots.untracked(&crate::restore::RESTORE).inbox;
-         let drafts: Rc<[String]> = Rc::from(draft_ids(s));
-         let items: Rc<[Line]> = Rc::from(items(&order, ui, drafts.len()));
--        let epoch = epoch(&items, &order);
-+        let epoch = epoch(&items, &order, &drafts);
-         Self { order, ui, drafts, items, epoch }
-     }
- }
-@@ -496,7 +501,7 @@ fn inbox_card_base(s: &App, p: &Pal, key: String, title: String, project: Option
- 
- fn on_card_focus_change(s: &mut App, focused: bool, key: &str, group: Group, in_shelf: bool, card_epoch: &str, tx: &mut Tx) {
-     use crate::session::inbox::focus::{self, FocusEffect, FocusEvent};
--    if s.tab_layout() != crate::layout_state::TabLayout::Inbox { tx.live_only(); return; }
-+    if s.shell_layout() != crate::layout_state::TabLayout::Inbox { tx.live_only(); return; }
-     if focused {
-         let order = focus::visible_card_keys(s);
-         let _ = focus::step(&mut s.inbox_focus, FocusEvent::Focused { key: key.to_owned(), group, in_shelf, epoch: card_epoch.to_owned(), order, ring: tx.focus_visible() });
 diff --git a/apps/desktop/src/shell/view/mod.rs b/apps/desktop/src/shell/view/mod.rs
-index 25c60417..5b5d0da1 100644
+index 19bee628c0..2dc269307c 100644
 --- a/apps/desktop/src/shell/view/mod.rs
 +++ b/apps/desktop/src/shell/view/mod.rs
-@@ -27,6 +27,7 @@ pub(crate) mod location;
+@@ -26,6 +26,7 @@ pub(crate) mod home;
+ pub(crate) mod location;
  pub(crate) mod location_card;
  pub(crate) mod move_recovery;
- pub(crate) mod inbox;
 +pub(crate) mod mobile_edges;
  mod narrow;
  #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
  mod narrow_story;
-@@ -176,8 +177,8 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
+@@ -169,8 +170,8 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
              .and_then(|id| s.timeline_fx.ends.recall.place(id).map(|(key, y)| (id.to_owned(), key, y)));
          *s.layout.narrow.reading.borrow_mut() = reading;
      }
@@ -402,7 +354,7 @@ index 25c60417..5b5d0da1 100644
      // A phone's notch, status bar and home indicator (a browser's safe area; zero natively),
      // plus any overlay soft keyboard inset (both raw logical points before `zoom`). Drop bottom
      // safe area while the keyboard resizes the layout viewport (paired with `packages/app/src/runtime/platform/keyboard.ts:17-24`'s visual/layout viewport height check).
-@@ -365,6 +366,8 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
+@@ -355,6 +356,8 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
          // Hovers land and leave at once, like Desktop.
          .hover_motion_within(INSTANT, INSTANT)
          .child(crate::glitch::wrap(s, el().key("zoomed").w_full().h_full().child(inner)))
@@ -411,7 +363,7 @@ index 25c60417..5b5d0da1 100644
          // Stays outside `OverlayDispatcher` and `glitch::wrap(zoomed(inner))`: the developer knobs
          // panel must draw above the paused glitch scrubber and outside the zoomed shell subtree.
          .child(crate::knobs::layer(s, p.dark))
-@@ -428,7 +431,7 @@ fn shell(s: &App, cx: &mut Cx<App>, zoom: f32) -> El {
+@@ -418,7 +421,7 @@ fn shell(s: &App, cx: &mut Cx<App>, zoom: f32) -> El {
      let side_tabs = s.shows_sidebar();
      // A narrow window's panel runs edge to edge, 1 pt clear for its outline (`--shell-inline-inset`).
      let inset = if s.narrow() { 1.0 } else { 8.0 };
@@ -420,24 +372,6 @@ index 25c60417..5b5d0da1 100644
      // The side region's width comes from the row's while it's open or sliding shut (it keeps the
      // last as the far end of a close's travel); shut, nothing reads it, so a resize runs no view.
      // Opening reads it fresh, in the frame it opens.
-@@ -452,7 +455,7 @@ fn shell(s: &App, cx: &mut Cx<App>, zoom: f32) -> El {
-         s.kernel.slots.get(&crate::panels::SIDE).laid_w.set(measured_w);
-     }
-     let win_w = if s.side_mounted() { measured_w } else { 0.0 };
--    let need_panel_sz = (!s.settings_open() && matches!(*s.route, Route::Draft(_) | Route::Automations))
-+    let need_panel_sz = (!s.settings_open() && matches!(*s.route, Route::Home | Route::Draft(_) | Route::Automations))
-         || s.composer_ext.attach.drop.present();
-     let panel_sz = if need_panel_sz {
-         cx.layout_size("panel").map_or((0.0, 0.0), |[w, h]| (w, h))
-@@ -535,7 +538,7 @@ fn shell(s: &App, cx: &mut Cx<App>, zoom: f32) -> El {
-     };
-     let panel_body = draft_handoff(s, panel_body)
-         .child(if s.settings_open() { settings_region(s, p, settings_sz) } else { match &*s.route {
--            Route::Home => home::connection(s, p),
-+            Route::Home => home::home(s, p, [panel_sz.0, panel_sz.1], cx.layout_with("window-main", |r| [r[2], r[3]]).unwrap_or_default()),
-             Route::Automations => automations_region(s, p, [panel_sz.0, panel_sz.1]),
-             Route::Session { id, .. } => session_page(s, p, id),
-             Route::Draft(_) => draft_region(s, p, panel_sz),
 @@ -545,8 +548,11 @@ fn shell(s: &App, cx: &mut Cx<App>, zoom: f32) -> El {
          .key("panel")
          .role("main")
@@ -465,7 +399,7 @@ index 25c60417..5b5d0da1 100644
      let foot_clear = sb.foot_clear;
      // Full-width row hosting `window-main` + optional `window.right` below the pinned titlebar band.
 diff --git a/apps/desktop/src/shell/view/session.rs b/apps/desktop/src/shell/view/session.rs
-index 270a30ff..9cac943b 100644
+index 4fa0b83435..373d490a1f 100644
 --- a/apps/desktop/src/shell/view/session.rs
 +++ b/apps/desktop/src/shell/view/session.rs
 @@ -51,7 +51,16 @@ pub(in crate::shell::view) fn stack_region_key<'a>(
@@ -487,10 +421,10 @@ index 270a30ff..9cac943b 100644
      // A narrow window hides the header under its view switcher (`screen.tsx`'s `hideHeader`).
      if s.narrow() {
 diff --git a/apps/desktop/src/shell/view/sidebar.rs b/apps/desktop/src/shell/view/sidebar.rs
-index 47ae3537..0535912a 100644
+index 345bbd3680..f982a395c0 100644
 --- a/apps/desktop/src/shell/view/sidebar.rs
 +++ b/apps/desktop/src/shell/view/sidebar.rs
-@@ -30,7 +30,8 @@ pub(crate) use dock::{dock_arming, docked_flight, toggle_dock};
+@@ -20,7 +20,8 @@ pub(crate) use dock::{dock_arming, docked_flight, toggle_dock};
  use peek_chrome::CORRIDOR;
  pub use peek_chrome::{PEEK_DELAY, PEEK_IN, PEEK_OUT, PEEK_SHADOW, PEEK_SHADOW_BLUR};
  pub(crate) use peek_chrome::{collapsed_slot, peek};
@@ -500,7 +434,7 @@ index 47ae3537..0535912a 100644
  
  // ---------------------------------------------------------------------------------------------
  // Sidebar: Desktop's vertical tabs (`shell.tsx`, `titlebar.tsx`, `tab-strip.tsx`). Top tabs have
-@@ -109,6 +110,17 @@ pub(super) fn action_row(p: &Pal, key: &str, glyph: &'static Icon, label: &str,
+@@ -99,6 +100,17 @@ pub(super) fn action_row(p: &Pal, key: &str, glyph: &'static Icon, label: &str,
  /// The hover peek is the same contents, slid out over the panel while the aside stays shut
  /// (`sidebar-peek.css`): one layer that mounts nothing, so no row flies on its own, and docking
  /// from a peek only widens the aside under it.
@@ -518,7 +452,7 @@ index 47ae3537..0535912a 100644
  pub(crate) fn sidebar(s: &App, p: &Pal) -> El {
      let switching = s.switching_layout();
      // The aside reaches into the gap before the panel, taking it back with its end margin so the
-@@ -121,7 +133,7 @@ pub(crate) fn sidebar(s: &App, p: &Pal) -> El {
+@@ -111,7 +123,7 @@ pub(crate) fn sidebar(s: &App, p: &Pal) -> El {
          return aside.w(GAP_ROOM).clip_soft(0.0);
      }
      let dragging = matches!(*s.gestures.sidebar_drag, Resize::Dragging(_));
@@ -527,7 +461,7 @@ index 47ae3537..0535912a 100644
      let peek_shown = peek.shown();
      let reduced = *s.appearance_state.reduced_motion;
      // Past the window's start: closed, or a peek sliding away. Under Reduce Motion a peek fades
-@@ -258,6 +270,7 @@ pub(crate) static SIDEBAR_LIVE: opencode_kernel::Slot<SidebarLive> = opencode_ke
+@@ -248,6 +260,7 @@ pub(crate) static SIDEBAR_LIVE: opencode_kernel::Slot<SidebarLive> = opencode_ke
  
  /// Effective sidebar width: active interior-mutable drag width while dragging, else `*s.sidebar_w`.
  pub(crate) fn effective_w(s: &App) -> f32 {
@@ -535,7 +469,7 @@ index 47ae3537..0535912a 100644
      let base = *s.sidebar_w;
      if matches!(rune::Tracked::untracked(&s.gestures.sidebar_drag), Resize::Dragging(_))
          && let Some(w) = s.kernel.slots.untracked(&SIDEBAR_LIVE).drag.get().current_value()
-@@ -303,7 +316,7 @@ fn sidebar_sessions_stamp(s: &App) -> (u8, u64, u64) {
+@@ -284,7 +297,7 @@ fn sidebar_sessions_stamp(s: &App) -> (u8, u64, u64) {
  pub(super) fn region_inputs(s: &App, p: &Pal) -> impl std::hash::Hash {
      (
          (p.theme, p.generation, p.dark),
@@ -544,14 +478,14 @@ index 47ae3537..0535912a 100644
          opencode_i18n::locale().id(),
          crate::plugin_host::sidebar_surfaces_version(s, chrome().layout != crate::layout_state::TabLayout::Horizontal),
          crate::plugin_host::ui::tooltip::slot_version_any(s, &["slot:sidebar.header:", "slot:sidebar.section:", "slot:sidebar.footer:", "titlebar:"]),
-@@ -342,39 +355,84 @@ fn contents_region(s: &App, p: &Pal, top: f32, peek_shown: bool) -> El {
+@@ -325,40 +338,85 @@ fn contents_region(s: &App, p: &Pal, top: f32, peek_shown: bool) -> El {
  /// share it, navigation actions, then the tabs (or the inbox).
  fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash::Hash) -> El {
      let chrome = chrome();
--    let show_actions = s.nav_surface() != crate::tabs::actions::NavSurface::NewNavSessions;
+-    let show_actions = s.nav_surface() != crate::tabs::actions::NavSurface::Sessions;
 -    let actions_el = show_actions.then(|| {
 +    let mobile_header = s.narrow();
-+    let has_actions = s.nav_surface() != crate::tabs::actions::NavSurface::NewNavSessions;
++    let has_actions = s.nav_surface() != crate::tabs::actions::NavSurface::Sessions;
 +    let header_slots = crate::plugin_host::sidebar_header_slots(s, p);
 +    let has_native_header = chrome.sidebar_header() && !mobile_header;
 +    let header_in_row = (has_native_header || mobile_header) && !header_slots.is_empty();
@@ -561,19 +495,20 @@ index 47ae3537..0535912a 100644
          let settings_open = s.settings_open();
          let route = rune::Tracked::untracked(&s.route);
          let automations_open = *route == Route::Automations && !settings_open;
+         let home = *route == Route::Home && *rune::Tracked::untracked(&s.gestures.home_open) && !settings_open;
 -        let actions_inputs = (
 -            (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp()),
 -            opencode_i18n::locale().id(),
 -            session_view::scroller::device_scale().to_bits(),
 -            crate::keymap::overrides::version(),
--            (automations_open, settings_open),
+-            (home, automations_open, settings_open),
 -        );
 -        rune::region_with("sidebar-actions", actions_inputs, || {
 -            col()
 -                .key("sidebar-actions")
 -                .w_full()
 -                .gap(3.0)
--                .children(actions(p, automations_open, settings_open))
+-                .children(actions(p, home, automations_open))
 -        })
 -    });
 -    let header_slots = crate::plugin_host::sidebar_header_slots(s, p);
@@ -581,7 +516,7 @@ index 47ae3537..0535912a 100644
 -    let header_standalone = !has_native_header && !header_slots.is_empty();
 -    let mut header_slots_iter = Some(header_slots);
 +        if mobile_header {
-+            let mut rows = actions(p, automations_open, settings_open);
++            let mut rows = actions(p, home, automations_open);
 +            if !rows.is_empty() {
 +                let first = rows.remove(0);
 +                let top_row = row()
@@ -607,14 +542,14 @@ index 47ae3537..0535912a 100644
 +                opencode_i18n::locale().id(),
 +                session_view::scroller::device_scale().to_bits(),
 +                crate::keymap::overrides::version(),
-+                (automations_open, settings_open),
++                (home, automations_open, settings_open),
 +            );
 +            Some(rune::region_with("sidebar-actions", actions_inputs, || {
 +                col()
 +                    .key("sidebar-actions")
 +                    .w_full()
 +                    .gap(3.0)
-+                    .children(actions(p, automations_open, settings_open))
++                    .children(actions(p, home, automations_open))
 +            }))
 +        }
 +    } else {
@@ -651,7 +586,7 @@ index 47ae3537..0535912a 100644
          // Shares the session header's 48px centre line with the traffic lights; drags the window.
          // A titlebar row above holds the toggle instead (`titlebar.tsx` on Windows).
          .children(has_native_header.then(|| native_header(s, p, chrome.lights_end, header_slots_iter.take().unwrap_or_default())))
-@@ -388,12 +446,12 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
+@@ -372,12 +430,12 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
                  .center_y()
                  .children(header_slots_iter.take().unwrap_or_default())
          }))
@@ -661,12 +596,12 @@ index 47ae3537..0535912a 100644
              let sections = crate::plugin_host::sidebar_section_slots(s, p);
              (!sections.is_empty()).then(|| col().key("plugin-sidebar-sections").w_full().mt(10.0).gap(8.0).children(sections))
          })
--        .children(show_actions.then(|| {
-+        .children(has_actions.then(|| {
-             if crate::tabs::groups::on(s) { tab_groups::controls(s, p) } else { el().key("tabs-gap").w_full().h(16.0) }
-         }))
+-        .children(show_actions.then(|| el().key("tabs-gap").w_full().h(16.0)))
++        .children(has_actions.then(|| el().key("tabs-gap").w_full().h(16.0)))
          // The history header reads sidebar_w to decide which buttons fit. Its resize must
-@@ -414,6 +472,32 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
+         // not rebuild the session list, whose rows only need the new layout constraints.
+         .child(rune::region_with("sidebar-list", inputs, || {
+@@ -396,6 +454,32 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
              })
          })
          .children(crate::plugin_host::sidebar_items(s, p))
@@ -674,7 +609,7 @@ index 47ae3537..0535912a 100644
 +}
 +
 +fn mobile_footer(s: &App, p: &Pal) -> El {
-+    let has_settings_above = s.settings.navigation_prototype() || s.project_navigation();
++    let has_settings_above = false;
 +    let help = action_row(p, "sidebar-mobile-help", &ic::HELP, t!("sidebar.help"), vec![], false)
 +        .on_press(|s: &mut App, tx: &mut Tx| {
 +            s.close_mobile_sidebar(tx);
@@ -699,7 +634,7 @@ index 47ae3537..0535912a 100644
  }
  
  /// Native sidebar header row (macOS/Linux side tabs), isolated in its own `"sidebar-header"`
-@@ -441,7 +525,10 @@ fn actions(p: &Pal, automations_open: bool, settings_open: bool) -> Vec<El> {
+@@ -423,7 +507,10 @@ fn actions(p: &Pal, home: bool, automations_open: bool) -> Vec<El> {
      let new = action_row(p, "new", &ic::EDIT, t!("command.session.new"), crate::keymap::Bind::TabNew.keycaps(), false)
          .matched(super::titlebar::NAV_NEW).matched_crop().motion(GLIDE)
          .preserve_focus_on_press(true)
@@ -709,10 +644,10 @@ index 47ae3537..0535912a 100644
 +            s.close_mobile_sidebar(tx);
 +        })
          .on_secondary_press(|s: &mut App, press, tx| crate::recently_closed::open(s, press, tx));
-     let search = action_row(p, "search", &ic::MAGNIFYING_GLASS, t!("command.session.search"), crate::keymap::Bind::SessionSearch.keycaps(), false)
-         .matched(super::titlebar::NAV_SEARCH).matched_crop().motion(GLIDE)
+     let home = action_row(p, "home", &pinned_area::SESSIONS_STACK, t!("home.title"), crate::keymap::Bind::Home.keycaps(), home)
+         .matched(super::titlebar::NAV_HOME).matched_crop().motion(GLIDE)
 diff --git a/apps/desktop/src/shell/view/sidebar/peek_chrome.rs b/apps/desktop/src/shell/view/sidebar/peek_chrome.rs
-index 9163de90..53b9b076 100644
+index 3cf1995492..30dba89688 100644
 --- a/apps/desktop/src/shell/view/sidebar/peek_chrome.rs
 +++ b/apps/desktop/src/shell/view/sidebar/peek_chrome.rs
 @@ -29,7 +29,7 @@ pub const PEEK_SHADOW_BLUR: f32 = 28.0;
@@ -724,7 +659,7 @@ index 9163de90..53b9b076 100644
          return vec![];
      }
      let chrome = chrome();
-@@ -191,7 +191,14 @@ pub(crate) fn collapsed_width(s: &App) -> f32 {
+@@ -189,7 +189,14 @@ pub(crate) fn collapsed_width(s: &App) -> f32 {
      }
  }
  
@@ -741,7 +676,7 @@ index 9163de90..53b9b076 100644
      if chrome().sidebar_header() && docked_flight(s) {
          let lv = s.kernel.slots.untracked(&SIDEBAR_LIVE);
 diff --git a/apps/desktop/src/surfaces/automations/view.rs b/apps/desktop/src/surfaces/automations/view.rs
-index 1bccef63..d8379db5 100644
+index 1bccef63af..d8379db569 100644
 --- a/apps/desktop/src/surfaces/automations/view.rs
 +++ b/apps/desktop/src/surfaces/automations/view.rs
 @@ -66,7 +66,7 @@ fn empty_header(s: &App, p: &Pal) -> El {
@@ -765,10 +700,10 @@ index 1bccef63..d8379db5 100644
      if has_draft {
          let new_btn = IconButton::new(&ic::PLUS)
 diff --git a/apps/desktop/src/workspace/servers/runtime.rs b/apps/desktop/src/workspace/servers/runtime.rs
-index a3739833..25e3a4c0 100644
+index 7d4d12a843..f282e108e8 100644
 --- a/apps/desktop/src/workspace/servers/runtime.rs
 +++ b/apps/desktop/src/workspace/servers/runtime.rs
-@@ -544,6 +544,12 @@ pub fn enter(s: &mut App) {
+@@ -536,6 +536,12 @@ pub fn enter(s: &mut App) {
  /// `App::turn_scope`: the turn ends; the copy goes back.
  pub fn leave(s: &mut App) {
      crate::windows::sync_shown(s);
@@ -782,7 +717,7 @@ index a3739833..25e3a4c0 100644
  }
  
 diff --git a/crates/opencode-ui/src/sheet.rs b/crates/opencode-ui/src/sheet.rs
-index 0a07c75c..71b3eab5 100644
+index 0a07c75cce..71b3eab5ef 100644
 --- a/crates/opencode-ui/src/sheet.rs
 +++ b/crates/opencode-ui/src/sheet.rs
 @@ -55,7 +55,7 @@ pub fn draggable_sheet<S: 'static>(p: &Pal, key: &str, leaving: bool, travel: f3
@@ -794,26 +729,8 @@ index 0a07c75c..71b3eab5 100644
          .corners([16.0, 16.0, 0.0, 0.0])
          .fill(p.bg_deep)
          .elevate(p.overlay)
-diff --git a/features/projects/src/remote_picker/mod.rs b/features/projects/src/remote_picker/mod.rs
-index c07b982c..9333095a 100644
---- a/features/projects/src/remote_picker/mod.rs
-+++ b/features/projects/src/remote_picker/mod.rs
-@@ -268,11 +268,11 @@ fn open_dialog(
- pub fn pick_settling(host: &mut dyn ProjectsHost, server: &ServerKey, title: String, tx: &mut Tx, on_pick: OnPick, on_cancel: Option<OnCancel>) {
-     let entry = host.listed_servers().into_iter().find(|e| e.key() == *server);
-     let own = host.own_server_base();
--    let local = !host.is_live()
-+    let local = !cfg!(target_arch = "wasm32") && (!host.is_live()
-         || entry.as_ref().map_or_else(
-             || server.is_sidecar() && own.as_deref().is_none_or(|url| url.is_empty() || opencode_kit::servers::loopback_origin(url).is_some()),
-             |e| e.conn.local(own.as_deref()),
--        );
-+        ));
-     tx.instant();
-     if local {
-         // Explicit existing local directory prevents Windows `IFileOpenDialog` from failing with
 diff --git a/features/projects/src/remote_picker/view.rs b/features/projects/src/remote_picker/view.rs
-index 0242e89b..ba575405 100644
+index 0242e89b8d..ba57540580 100644
 --- a/features/projects/src/remote_picker/view.rs
 +++ b/features/projects/src/remote_picker/view.rs
 @@ -26,6 +26,7 @@ const INDENT: f32 = 16.0;

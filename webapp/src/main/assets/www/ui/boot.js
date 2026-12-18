@@ -156,7 +156,7 @@ function dispatchLocale(event) {
     } else if (effect.type === 'resolveWaiter') {
       effect.resolve?.();
     } else if (effect.type === 'fetchCatalog') {
-      fetch(`i18n/${effect.id}.json`, { credentials: 'omit' })
+      fetch(`i18n/${effect.id}.json`, { credentials: 'same-origin', redirect: 'manual' })
         .then(async response => {
           if (!response.ok) { dispatchLocale({ type: 'fetchFailed' }); return; }
           const raw = await response.text();
@@ -462,6 +462,8 @@ function stepWasmLoad(state, event) {
 }
 
 function startWasmPromises(attemptId, cachedAppModule) {
+  const buildSuffix = PAGE.build ? `?v=${encodeURIComponent(PAGE.build)}` : '';
+  const compileWasmBytes = response => response.arrayBuffer().then(bytes => WebAssembly.compile(bytes));
   const fetched = download(wasmUrl);
   const appModule = cachedAppModule
     ? Promise.resolve(cachedAppModule)
@@ -471,19 +473,32 @@ function startWasmPromises(attemptId, cachedAppModule) {
   appModule.catch(() => {
     dispatchWasmLoad({ type: 'moduleImportFailed', attemptId, online: navigator.onLine });
   });
+  const splitLoader = PAGE.split === true
+    ? import(new URL(`chunk-loader.js${buildSuffix}`, import.meta.url).href).then(({ createSplitLoader }) => {
+        const loader = createSplitLoader({
+          baseUrl: new URL('.', import.meta.url).href,
+          manifestUrl: new URL(`split-manifest.json${buildSuffix}`, import.meta.url).href,
+          mainWasmUrl: wasmUrl.href,
+        });
+        loader.getManifest().catch(() => {});
+        return loader;
+      })
+    : Promise.resolve(null);
+  splitLoader.catch(() => {});
   const compiled = (typeof WebAssembly.compileStreaming === 'function'
     ? WebAssembly.compileStreaming(fetched).catch(error => {
         if (!navigator.onLine) throw { stage: 'wasm', online: false, error };
-        return download(wasmUrl);
+        return download(wasmUrl).then(compileWasmBytes);
       })
-    : fetched
+    : fetched.then(compileWasmBytes)
   ).catch(error => {
     if (error && typeof error === 'object' && 'stage' in error) throw error;
     throw { stage: 'wasm', online: navigator.onLine, error };
   });
-  const ready = Promise.all([appModule, compiled])
-    .then(async ([app, mod]) => {
+  const ready = Promise.all([appModule, compiled, splitLoader])
+    .then(async ([app, mod, loader]) => {
       const wasm = await app.default({ module_or_path: mod });
+      if (loader) loader.bindMain(wasm, { mainModule: mod });
       globalThis.__runeWasm = wasm;
       return { app, wasm };
     })
@@ -539,8 +554,30 @@ if (!needsSlash && hasJspi) {
   dispatchWasmLoad({ type: 'startEager', attemptId: ++wasmLoadSeq });
 }
 
+const WARM_CRASH_KEY = 'opencode-rune.warm-pending';
+const warmPrefix = typeof PAGE.build === 'string' && PAGE.build ? `${WARM_CRASH_KEY}:${PAGE.build}:` : null;
+let warmSentinelKey = null;
+function hasWarmSentinel(prefix) {
+  try {
+    for (let i = 0; i < localStorage.length; i++) if (localStorage.key(i)?.startsWith(prefix)) return true;
+  } catch {}
+  return false;
+}
+function clearWarmSentinel() {
+  if (!warmSentinelKey) return;
+  const key = warmSentinelKey;
+  warmSentinelKey = null;
+  window.removeEventListener('pagehide', clearWarmSentinel);
+  try { localStorage.removeItem(key); } catch {}
+}
 const cores = navigator.hardwareConcurrency ?? 2;
-const warming = !needsSlash && hasJspi && !!navigator.userAgentData && !(navigator.deviceMemory < 4) && cores >= 4;
+const userAgentData = navigator.userAgentData;
+const headless = !!navigator.webdriver
+  || /HeadlessChrome/i.test(navigator.userAgent ?? '')
+  || (Array.isArray(userAgentData?.brands) && userAgentData.brands.some(brand => /HeadlessChrome/i.test(brand?.brand ?? '')));
+const warming = !needsSlash && hasJspi && !!userAgentData && !headless && params.get('warm') !== '0'
+  && !(navigator.deviceMemory < 4) && cores >= 4
+  && (!warmPrefix || !hasWarmSentinel(warmPrefix));
 const warmWorkerCount = warming ? Math.min(3, Math.max(1, (cores >> 1) - 1)) : 0;
 const warmer = warming ? new URL('warm.js', import.meta.url) : null;
 const spawnWarmer = () => { if (!warmer) return null; try { return new Worker(warmer, { name: 'warm' }); } catch { return null; } };
@@ -548,6 +585,7 @@ const initialLanes = warmWorkerCount > 0 ? Array.from({ length: warmWorkerCount 
 let warmState = initialLanes.length > 0 ? { kind: 'active', workers: new Set(initialLanes), timers: new Set() } : { kind: 'idle' };
 
 function stopWarming() {
+  clearWarmSentinel();
   if (warmState.kind !== 'active') { warmState = { kind: 'stopped' }; return; }
   const { workers, timers } = warmState;
   warmState = { kind: 'stopped' };
@@ -563,6 +601,15 @@ if (warmState.kind === 'active' && isLoadingWasm(wasmState) && wasmState.compile
     if (!(compiled instanceof WebAssembly.Module) || !WebAssembly.Module.customSections(compiled, 'rune.warm').length) {
       stopWarming();
       return;
+    }
+    if (warmPrefix) {
+      if (hasWarmSentinel(warmPrefix)) { stopWarming(); return; }
+      const key = warmPrefix + (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+      try {
+        localStorage.setItem(key, '1');
+        warmSentinelKey = key;
+        window.addEventListener('pagehide', clearWarmSentinel, { once: true });
+      } catch {}
     }
     const run = (worker, lane, after = -1) => {
       if (warmState.kind !== 'active') { worker.terminate(); return; }

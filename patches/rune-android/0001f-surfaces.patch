@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/surfaces/browser/activity.rs b/apps/desktop/src/surfaces/browser/activity.rs
-index 7f9af8ce..0c843342 100644
+index 7f9af8ceac..0c84334205 100644
 --- a/apps/desktop/src/surfaces/browser/activity.rs
 +++ b/apps/desktop/src/surfaces/browser/activity.rs
 @@ -2,13 +2,13 @@
@@ -20,7 +20,7 @@ index 7f9af8ce..0c843342 100644
      /// True when tab `id` is waiting on user input while not visible in the side panel
      /// (`prompt.tab` amber strip dot, `model.ts:900-904`).
 diff --git a/apps/desktop/src/surfaces/browser/links.rs b/apps/desktop/src/surfaces/browser/links.rs
-index e0389806..55ae1018 100644
+index 3d6848ce6b..4e9d186848 100644
 --- a/apps/desktop/src/surfaces/browser/links.rs
 +++ b/apps/desktop/src/surfaces/browser/links.rs
 @@ -4,7 +4,7 @@
@@ -32,8 +32,8 @@ index e0389806..55ae1018 100644
  mod review;
  
  use browser_policy::{
-@@ -34,7 +34,7 @@ pub enum LinkOpen {
-     External,
+@@ -36,7 +36,7 @@ pub enum LinkOpen {
+     Pane,
  }
  
 -#[cfg(not(target_arch = "wasm32"))]
@@ -41,7 +41,7 @@ index e0389806..55ae1018 100644
  pub use self::review::AppLinkReview;
  
  fn copy_link_with_toast(app: &mut App, tx: &mut Tx, text: String) {
-@@ -79,7 +79,7 @@ impl App {
+@@ -80,7 +80,7 @@ impl App {
              if browser_policy::preview::is_artifact_scheme(trimmed) {
                  return;
              }
@@ -50,8 +50,8 @@ index e0389806..55ae1018 100644
              if let Some((_, srv)) = self.preview_server_for(sid)
                  && browser_policy::preview::artifact_link(trimmed, &srv.base).is_some()
              {
-@@ -125,13 +125,13 @@ impl App {
-                 && !self.browser_unsupported_for_links();
+@@ -122,13 +122,13 @@ impl App {
+             let open_in_pane = pane && !external && !middle && self.links_open_in_pane(sid);
              if open_in_pane {
                  self.show_pane_tab(tx, |s| {
 -                    #[cfg(not(target_arch = "wasm32"))]
@@ -66,7 +66,7 @@ index e0389806..55ae1018 100644
                      {
                          let _ = agent;
                          s.open_new_browser_tab_for_session(sid, trimmed, None, true);
-@@ -170,6 +170,10 @@ impl App {
+@@ -167,6 +167,10 @@ impl App {
                  {
                      return;
                  }
@@ -77,8 +77,8 @@ index e0389806..55ae1018 100644
                  copy_link_with_toast(self, tx, href.to_owned());
              }
              Some(AppSchemeAction::Copy) => copy_link_with_toast(self, tx, href.to_owned()),
-@@ -177,20 +181,22 @@ impl App {
-         }
+@@ -180,20 +184,22 @@ impl App {
+         sid.is_some() && !self.narrow() && !self.browser_unsupported_for_links()
      }
  
 -    #[cfg(target_arch = "wasm32")]
@@ -106,7 +106,7 @@ index e0389806..55ae1018 100644
              self.workspace_panes.browser.active_app_reviews.borrow_mut().clear();
              crate::plugin_host::bump_scope(crate::plugin_host::SurfaceScope::Panels);
 diff --git a/apps/desktop/src/surfaces/browser/mod.rs b/apps/desktop/src/surfaces/browser/mod.rs
-index 0f69bb95..5fb47baf 100644
+index a4e87e6f98..762fd9a9a1 100644
 --- a/apps/desktop/src/surfaces/browser/mod.rs
 +++ b/apps/desktop/src/surfaces/browser/mod.rs
 @@ -8,55 +8,55 @@
@@ -190,7 +190,7 @@ index 0f69bb95..5fb47baf 100644
  mod web {
      use rune::{Tx, Waker};
  
-@@ -136,10 +136,214 @@ mod web {
+@@ -104,10 +104,215 @@ mod web {
      }
  }
  
@@ -202,10 +202,11 @@ index 0f69bb95..5fb47baf 100644
 +#[cfg(target_os = "android")]
 +mod android_app {
 +    impl crate::App {
-+        pub fn session_browser_heard(&self, _: &str) -> Option<u64> { None }
++        pub fn session_browser_heard(&self, _: &opencode_kit::servers::ServerKey, _: &str) -> Option<u64> { None }
 +        pub fn browser_heard_stamp(&self) -> u64 { 0 }
-+        pub fn session_browser_audio(&self, _: &str) -> Option<bool> { None }
-+        pub fn set_session_browser_muted(&mut self, _: &str, _: bool) {}
++        pub fn session_browser_audio(&self, _: &opencode_kit::servers::ServerKey, _: &str) -> Option<bool> { None }
++        pub fn set_session_browser_muted(&mut self, _: &opencode_kit::servers::ServerKey, _: &str, _: bool) {}
++        pub fn side_tab_on_active_server(&self, _: &str) -> bool { true }
 +        pub fn reveal_browser_tab(&mut self, _: u64, _: &mut Tx) {}
 +    }
 +    use rune::{Tx, Waker};
@@ -388,14 +389,14 @@ index 0f69bb95..5fb47baf 100644
 +        pub fn sync_visible_browser_tabs(&mut self) {}
 +        pub(crate) fn note_closing_browser_tab_viewport(&self, _: SessionPane, _: u64) {}
 +        pub fn set_browser_window_minimized(&mut self, _: bool) {}
-+        pub fn close_browser_tabs_for_session(&mut self, sid: &str) {
++        pub fn close_browser_tabs_for_session(&mut self, _server: &opencode_kit::servers::ServerKey, sid: &str) {
 +            if let Some(ids) = self.workspace_panes.browser.session_tabs.remove(sid) {
 +                for id in ids {
 +                    self.workspace_panes.browser.host.close_tab(id);
 +                }
 +            }
 +        }
-+        pub fn hibernate_browser_tabs_for_session(&mut self, _: &str) {}
++        pub fn hibernate_browser_tabs_for_session(&mut self, _: &opencode_kit::servers::ServerKey, _: &str) {}
 +        pub fn hibernate_orphaned_browser_tabs(&mut self) {}
 +    }
 +}
@@ -407,7 +408,7 @@ index 0f69bb95..5fb47baf 100644
  mod native {
      use std::collections::HashMap;
      use rune::time::Instant;
-@@ -794,7 +998,7 @@ mod native {
+@@ -751,7 +956,7 @@ mod native {
      }
  }
  
@@ -418,7 +419,7 @@ index 0f69bb95..5fb47baf 100644
 +#[cfg(desktop_host)]
  pub(crate) use native::permission_store;
 diff --git a/apps/desktop/src/surfaces/browser/persist.rs b/apps/desktop/src/surfaces/browser/persist.rs
-index a18d4df1..cd83b3e3 100644
+index 8f1758b20f..728e4f8850 100644
 --- a/apps/desktop/src/surfaces/browser/persist.rs
 +++ b/apps/desktop/src/surfaces/browser/persist.rs
 @@ -6,7 +6,7 @@
@@ -441,7 +442,7 @@ index a18d4df1..cd83b3e3 100644
      use std::hash::{DefaultHasher, Hash, Hasher};
 diff --git a/apps/desktop/src/surfaces/browser/remote.rs b/apps/desktop/src/surfaces/browser/remote.rs
 new file mode 100644
-index 00000000..daadcda3
+index 0000000000..daadcda3ef
 --- /dev/null
 +++ b/apps/desktop/src/surfaces/browser/remote.rs
 @@ -0,0 +1,1959 @@
@@ -2405,7 +2406,7 @@ index 00000000..daadcda3
 +    )
 +}
 diff --git a/apps/desktop/src/surfaces/egg.rs b/apps/desktop/src/surfaces/egg.rs
-index 9f6289a4..09a824bc 100644
+index 9f6289a49d..09a824bc61 100644
 --- a/apps/desktop/src/surfaces/egg.rs
 +++ b/apps/desktop/src/surfaces/egg.rs
 @@ -8,7 +8,7 @@ use opencode_kernel::Slot;
@@ -2438,10 +2439,10 @@ index 9f6289a4..09a824bc 100644
 +#[cfg(not(desktop_host))]
  pub use web::*;
 diff --git a/apps/desktop/src/surfaces/files/mod.rs b/apps/desktop/src/surfaces/files/mod.rs
-index b7a82ebd..e363e84b 100644
+index 15813a10c7..a2f3014eb2 100644
 --- a/apps/desktop/src/surfaces/files/mod.rs
 +++ b/apps/desktop/src/surfaces/files/mod.rs
-@@ -10,11 +10,11 @@ pub(crate) use self::pose::{
+@@ -11,11 +11,11 @@ pub(crate) use self::pose::{
      code_pose_stamp, html_pose_doc_stamp, narrow_owns_pose, pane_pose_bottom_corners,
      pose_chrome_stamp,
  };
@@ -2456,13 +2457,13 @@ index b7a82ebd..e363e84b 100644
  mod stories;
  mod workspace;
  
-@@ -26,7 +26,13 @@ use serde_json::Value;
+@@ -27,7 +27,13 @@ use serde_json::Value;
  use session_view::palette::Pal;
  
  use crate::panels::SessionPane;
 +#[cfg(target_os = "android")]
 +use crate::jobs::Apply;
- use crate::{App, Source};
+ use crate::{App, Route, Source};
 +#[cfg(target_os = "android")]
 +use opencode_kit::client::Server;
 +#[cfg(target_os = "android")]
@@ -2470,7 +2471,7 @@ index b7a82ebd..e363e84b 100644
  
  pub(crate) static FILES: Slot<FilesPane> = Slot::new();
  
-@@ -53,7 +59,6 @@ impl FilesHost for App {
+@@ -63,7 +69,6 @@ impl FilesHost for App {
      );
      crate::kernel::forward_self_to!(crate::plugin_host =>
          fn plugin_open_link(&mut self, href: &str, tx: &mut Tx) -> bool = open_link;
@@ -2478,7 +2479,7 @@ index b7a82ebd..e363e84b 100644
      );
      crate::kernel::forward_self_to!(pdf =>
          fn sync_pdf_preview(&mut self, sid: &str, path: &str, bytes: std::sync::Arc<[u8]>) = sync_preview;
-@@ -152,6 +157,12 @@ impl FilesHost for App {
+@@ -230,6 +235,13 @@ impl FilesHost for App {
              .filter(|v| !v.is_null())
      }
  
@@ -2488,10 +2489,11 @@ index b7a82ebd..e363e84b 100644
 +        #[cfg(not(target_os = "android"))]
 +        let _ = (sid, dir, path);
 +    }
-     fn route_web_link(&mut self, sid: Option<&str>, url: &str, from_file: bool, tx: &mut Tx) {
-         let source = if from_file {
-             crate::surfaces::browser::links::LinkSource::FileViewer
-@@ -167,7 +178,7 @@ impl FilesHost for App {
++
+     fn web_link_menu(&mut self, url: &str, press: rune::PointerPress, tx: &mut Tx) -> bool {
+         reply::web_menu(self, url, crate::surfaces::browser::links::LinkSource::FileViewer, press, tx)
+     }
+@@ -249,7 +261,7 @@ impl FilesHost for App {
      }
  
      fn open_in_menu_options(&self, with_current: bool) -> Vec<OpenInMenuOption> {
@@ -2500,7 +2502,7 @@ index b7a82ebd..e363e84b 100644
          {
              crate::open_in::menu_options(self, with_current)
                  .into_iter()
-@@ -179,7 +190,7 @@ impl FilesHost for App {
+@@ -261,7 +273,7 @@ impl FilesHost for App {
                  })
                  .collect()
          }
@@ -2509,7 +2511,7 @@ index b7a82ebd..e363e84b 100644
          {
              let _ = with_current;
              Vec::new()
-@@ -428,6 +439,20 @@ impl FilesHost for App {
+@@ -510,6 +522,20 @@ impl FilesHost for App {
          pose::code_pose_layer_id(self, p, sid, path)
      }
  
@@ -2530,7 +2532,7 @@ index b7a82ebd..e363e84b 100644
      fn pdf_file_viewer(
          &self,
          p: &Pal,
-@@ -443,7 +468,7 @@ impl FilesHost for App {
+@@ -525,7 +551,7 @@ impl FilesHost for App {
          !data::is_outside(path) && App::opens_as_page_for_session(self, self.active_session_id(), path)
      }
  
@@ -2539,15 +2541,15 @@ index b7a82ebd..e363e84b 100644
      fn try_open_outside_html(&mut self, sid: &str, path: &str, tx: &mut Tx) -> bool {
          let Some((url, spec)) = self.outside_html_preview(sid, path) else { return false };
          self.show_pane_tab(tx, |s| {
-@@ -474,7 +499,6 @@ impl FilesHost for App {
+@@ -556,7 +582,6 @@ impl FilesHost for App {
          });
      }
  
 -
      fn review_file_status(&self, sid: &str, path: &str) -> Option<FileStatus> {
+         let live_base = self.live_server_ref().map(|s| s.base.as_str());
          self.kernel
-             .slots
-@@ -507,6 +531,61 @@ impl FilesHost for App {
+@@ -589,6 +614,61 @@ impl FilesHost for App {
              crate::quote::quote_selected_from(self, selected, crate::quote::file_source(path), false, None, tx);
          }
      }
@@ -2609,7 +2611,7 @@ index b7a82ebd..e363e84b 100644
  }
  
  /// Kernel feature registration for the Files panel engine.
-@@ -545,3 +624,719 @@ impl Feature<App> for FilesFeature {
+@@ -640,3 +720,719 @@ impl Feature<App> for FilesFeature {
              .after("review.poll");
      }
  }
@@ -3330,7 +3332,7 @@ index b7a82ebd..e363e84b 100644
 +    )
 +}
 diff --git a/apps/desktop/src/surfaces/files/pdf/mod.rs b/apps/desktop/src/surfaces/files/pdf/mod.rs
-index 0850341e..ba7c5a9a 100644
+index 0850341e73..ba7c5a9a09 100644
 --- a/apps/desktop/src/surfaces/files/pdf/mod.rs
 +++ b/apps/desktop/src/surfaces/files/pdf/mod.rs
 @@ -2,7 +2,7 @@
@@ -3696,7 +3698,7 @@ index 0850341e..ba7c5a9a 100644
      let t = current.trim();
      if t.is_empty() || t.eq_ignore_ascii_case("about:blank") || t.starts_with(own_url) {
 diff --git a/apps/desktop/src/surfaces/files/pdf/view.rs b/apps/desktop/src/surfaces/files/pdf/view.rs
-index 027ad485..ccf0fb74 100644
+index 027ad48578..ccf0fb74cd 100644
 --- a/apps/desktop/src/surfaces/files/pdf/view.rs
 +++ b/apps/desktop/src/surfaces/files/pdf/view.rs
 @@ -10,20 +10,20 @@ use rune::{Align, El, Tx, col, el, icon, row, text};
@@ -3755,12 +3757,12 @@ index 027ad485..ccf0fb74 100644
      s.composer.focused = false;
      s.kernel.slots.get_mut(&crate::panels::SIDE).focus.focus();
 diff --git a/apps/desktop/src/surfaces/files/reply.rs b/apps/desktop/src/surfaces/files/reply.rs
-index 489585c2..e95a3d1f 100644
+index e2eec531da..48d9c60241 100644
 --- a/apps/desktop/src/surfaces/files/reply.rs
 +++ b/apps/desktop/src/surfaces/files/reply.rs
-@@ -128,13 +128,10 @@ fn web_url(href: &str) -> bool {
+@@ -161,13 +161,10 @@ fn web_url(href: &str) -> bool {
  
- fn is_remote_session(app: &App, session: Option<&str>) -> bool {
+ pub(crate) fn is_remote_session(app: &App, session: Option<&str>) -> bool {
      let non_local = app.live_server().is_some_and(|s| !s.is_local());
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
@@ -3775,8 +3777,8 @@ index 489585c2..e95a3d1f 100644
      non_local || non_sidecar
  }
  
-@@ -243,7 +240,7 @@ pub(crate) fn media_version(app: &App, session: &str) -> u64 {
-     resolve_session(app, Some(session)).map_or(0, |sid| app.kernel.slots.untracked(&crate::files::FILES).reply_media_version(sid))
+@@ -310,7 +307,7 @@ pub(crate) fn media_version(app: &App, session: &str) -> u64 {
+     })
  }
  
 -#[cfg(not(target_arch = "wasm32"))]
@@ -3784,7 +3786,7 @@ index 489585c2..e95a3d1f 100644
  fn keep_reply_temp_media(temp: opencode_kit::client::TempMediaFile) -> Option<String> {
      use std::collections::VecDeque;
      use std::sync::{Mutex, OnceLock};
-@@ -296,7 +293,7 @@ fn from_local_path_error(err: browser_policy::LocalPathError) -> LoadMediaError
+@@ -365,7 +362,7 @@ fn from_local_path_error(err: browser_policy::LocalPathError) -> LoadMediaError
  /// `rune::video` and the underlying OS media players (`AVURLAsset` on macOS and Media Foundation
  /// on Windows) accept a canonical filesystem path rather than an open file descriptor or handle,
  /// so returning the verified canonical local regular file path here is the playback boundary.
@@ -3793,7 +3795,7 @@ index 489585c2..e95a3d1f 100644
  struct AuthMediaCandidate {
      req: String,
      ext: String,
-@@ -305,7 +302,7 @@ struct AuthMediaCandidate {
+@@ -374,7 +371,7 @@ struct AuthMediaCandidate {
      machine_path: String,
  }
  
@@ -3802,7 +3804,7 @@ index 489585c2..e95a3d1f 100644
  enum DownloadedReplyMedia {
      Stream(String),
      Temp(opencode_kit::client::TempMediaFile),
-@@ -313,7 +310,7 @@ enum DownloadedReplyMedia {
+@@ -382,7 +379,7 @@ enum DownloadedReplyMedia {
  
  enum MediaResolution {
      Ready(String),
@@ -3811,7 +3813,7 @@ index 489585c2..e95a3d1f 100644
      AuthDownload(AuthMediaCandidate),
  }
  
-@@ -331,7 +328,7 @@ fn try_load_media(app: &App, session: Option<&str>, href: &str, allow_audio: boo
+@@ -400,7 +397,7 @@ fn try_load_media(app: &App, session: Option<&str>, href: &str, allow_audio: boo
              if remote || is_machine {
                  return match app.live_server() {
                      Some(srv) if srv.has_auth() => {
@@ -3820,7 +3822,7 @@ index 489585c2..e95a3d1f 100644
                          {
                              let (req, ext) = video::remote_read_request(&resolved.dir, &path);
                              Ok(MediaResolution::AuthDownload(AuthMediaCandidate {
-@@ -342,7 +339,7 @@ fn try_load_media(app: &App, session: Option<&str>, href: &str, allow_audio: boo
+@@ -411,7 +408,7 @@ fn try_load_media(app: &App, session: Option<&str>, href: &str, allow_audio: boo
                                  machine_path: path,
                              }))
                          }
@@ -3829,7 +3831,7 @@ index 489585c2..e95a3d1f 100644
                          {
                              Err(LoadMediaError::NotFound(t!("rune.files.link.notFound").to_owned()))
                          }
-@@ -369,7 +366,7 @@ fn try_load_media(app: &App, session: Option<&str>, href: &str, allow_audio: boo
+@@ -448,7 +445,7 @@ fn try_load_media(app: &App, session: Option<&str>, href: &str, allow_audio: boo
      }
  }
  
@@ -3838,7 +3840,7 @@ index 489585c2..e95a3d1f 100644
  fn spawn_auth_media_load(
      app: &App,
      kind: session_view::media::ClipKind,
-@@ -444,7 +441,7 @@ pub(crate) fn load_video(
+@@ -523,7 +520,7 @@ pub(crate) fn load_video(
      }
      match try_load_media(app, Some(&key.0), href, false) {
          Ok(MediaResolution::Ready(src)) => session_view::media::ReplyMediaLoad::Ready(src),
@@ -3847,9 +3849,9 @@ index 489585c2..e95a3d1f 100644
          Ok(MediaResolution::AuthDownload(cand)) => {
              spawn_auth_media_load(
                  app,
-@@ -483,12 +480,12 @@ pub(crate) fn load_media(
+@@ -562,12 +559,12 @@ pub(crate) fn load_media(
      let sid = resolve_session(app, Some(&key.0)).map(str::to_owned);
-     let dir = sid.as_deref().map(|id| links::link_directory(app, id));
+     let dir = sid.as_deref().map(|id| super::app_link_directory(app, id));
      let mut best_err: Option<LoadMediaError> = None;
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
@@ -3862,7 +3864,7 @@ index 489585c2..e95a3d1f 100644
              Ok(MediaResolution::AuthDownload(dl)) => auth_candidates.push(dl),
              Err(err) => {
                  // Keep the first specific policy/path refusal instead of letting later fallback
-@@ -499,7 +496,7 @@ pub(crate) fn load_media(
+@@ -578,7 +575,7 @@ pub(crate) fn load_media(
              }
          }
      }
@@ -3872,7 +3874,7 @@ index 489585c2..e95a3d1f 100644
          spawn_auth_media_load(
              app,
 diff --git a/apps/desktop/src/surfaces/files/reply/visibility.rs b/apps/desktop/src/surfaces/files/reply/visibility.rs
-index 70bc542a..678815ed 100644
+index 70bc542ab2..678815ed94 100644
 --- a/apps/desktop/src/surfaces/files/reply/visibility.rs
 +++ b/apps/desktop/src/surfaces/files/reply/visibility.rs
 @@ -9,7 +9,7 @@ enum VisibilitySurfaces {
@@ -3912,7 +3914,7 @@ index 70bc542a..678815ed 100644
          && other.adopted_script().is_some()
          && let Ok(id) = tab_id.parse::<u64>()
 diff --git a/apps/desktop/src/surfaces/updater.rs b/apps/desktop/src/surfaces/updater.rs
-index 1dd506ab..9e3b1162 100644
+index 1dd506abd8..3f124c7240 100644
 --- a/apps/desktop/src/surfaces/updater.rs
 +++ b/apps/desktop/src/surfaces/updater.rs
 @@ -5,36 +5,234 @@
@@ -4158,7 +4160,35 @@ index 1dd506ab..9e3b1162 100644
  #[path = "updater_progress.rs"]
  mod progress;
  
-@@ -88,9 +286,13 @@ pub(crate) fn msg(key: &str, fallback: &str) -> String {
+@@ -52,6 +250,27 @@ pub(crate) struct WebUpdatePill {
+     pub busy: bool,
+ }
+ 
++/// The browser / PWA titlebar pill while a newer service-worker build is ready or reloading.
++pub(crate) fn web_update_pill(app: &App) -> Option<WebUpdatePill> {
++    #[cfg(target_arch = "wasm32")]
++    {
++        web::pill(app)
++    }
++    #[cfg(not(target_arch = "wasm32"))]
++    {
++        let _ = app;
++        None
++    }
++}
++
++/// The browser / PWA update titlebar pill was pressed: apply the waiting service worker.
++pub(crate) fn web_update_pill_pressed(s: &mut App, tx: &mut Tx) {
++    #[cfg(target_arch = "wasm32")]
++    web::pill_pressed(s, tx);
++    #[cfg(not(target_arch = "wasm32"))]
++    let _ = (s, tx);
++}
++
+ /// A button of the toast a check someone asked for ends in (`updater_progress.rs`).
+ #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+@@ -88,9 +307,13 @@ pub(crate) fn msg(key: &str, fallback: &str) -> String {
      crate::plugin_host::sources::builtin_message("updater", lang, key).unwrap_or(fallback).to_owned()
  }
  
@@ -4173,7 +4203,7 @@ index 1dd506ab..9e3b1162 100644
          phase: UpdaterPhase::parse(view.phase).unwrap_or(UpdaterPhase::Error),
          version: view.version,
          progress: view.progress,
-@@ -107,7 +309,20 @@ fn state_from_view(view: StateView) -> UpdaterState {
+@@ -107,7 +330,20 @@ fn state_from_view(view: StateView) -> UpdaterState {
  /// Where the updater stands, as a typed contract `UpdaterState` (`None` when unavailable).
  #[cfg(not(target_arch = "wasm32"))]
  pub fn state_record(s: &App) -> Option<UpdaterState> {
@@ -4195,7 +4225,7 @@ index 1dd506ab..9e3b1162 100644
  }
  
  /// Where the updater stands, as the `UpdaterState` plugin record (`Data::Nil` when unavailable).
-@@ -119,31 +334,61 @@ pub fn state_data(s: &App) -> Data {
+@@ -119,31 +355,61 @@ pub fn state_data(s: &App) -> Data {
  /// `Updater:CheckAsync()`: checks now and completes `done` with the `UpdaterState` record.
  #[cfg(not(target_arch = "wasm32"))]
  pub fn check_async(s: &App, done: TypedCompleter<UpdaterState>) {
@@ -4260,7 +4290,7 @@ index 1dd506ab..9e3b1162 100644
  impl Drop for DialogGuard {
      fn drop(&mut self) {
          CHECK_DIALOG_ACTIVE.store(false, std::sync::atomic::Ordering::Release);
-@@ -156,7 +401,7 @@ impl Drop for DialogGuard {
+@@ -156,7 +422,7 @@ impl Drop for DialogGuard {
  /// window showing (macOS keeps running after the last one closes), the outcome is a native OS
  /// dialog, as official reports it (`packages/gui-plugins/src/updater/main.ts:69-128`).
  pub fn check_with_dialog(s: &mut App) {
@@ -4269,7 +4299,7 @@ index 1dd506ab..9e3b1162 100644
      {
          use std::sync::atomic::Ordering;
          use opencode_feature_updater::dialog;
-@@ -241,17 +486,17 @@ pub fn check_with_dialog(s: &mut App) {
+@@ -241,17 +507,17 @@ pub fn check_with_dialog(s: &mut App) {
              }
          });
      }
@@ -4291,7 +4321,7 @@ index 1dd506ab..9e3b1162 100644
  thread_local! {
      static AUTO_CHECK_STORE_VER: std::cell::Cell<u64> = const { std::cell::Cell::new(u64::MAX) };
      static INSTALL_ON_QUIT_STORE_VER: std::cell::Cell<u64> = const { std::cell::Cell::new(u64::MAX) };
-@@ -280,7 +525,7 @@ fn parse_bool_pref(raw: &str) -> Option<bool> {
+@@ -280,7 +546,7 @@ fn parse_bool_pref(raw: &str) -> Option<bool> {
  /// Syncs `plugin.updater` / `autoCheck` (`{"enabled": bool}` or bool, default `true`) into
  /// `opencode_feature_updater::set_auto_check` whenever the store version changes
  /// (`packages/gui-plugins/src/updater/main.ts:33-40`, `opencode#68277`).
@@ -4300,7 +4330,7 @@ index 1dd506ab..9e3b1162 100644
  pub(crate) fn sync_auto_check_pref() {
      let ver = crate::plugin_host::services::store::store_version("updater", "autoCheck");
      let changed = AUTO_CHECK_STORE_VER.with(|v| {
-@@ -303,7 +548,7 @@ pub(crate) fn sync_auto_check_pref() {
+@@ -303,7 +569,7 @@ pub(crate) fn sync_auto_check_pref() {
  /// Syncs `plugin.updater` / `installOnQuit` (`{"enabled": bool}` or bool, default `false`) into
  /// `opencode_feature_updater::set_install_on_quit` whenever the store version changes
  /// (`packages/gui-plugins/src/updater/main.ts:33-68`, `opencode#66501`).
@@ -4309,7 +4339,7 @@ index 1dd506ab..9e3b1162 100644
  pub(crate) fn sync_install_on_quit_pref() {
      let ver = crate::plugin_host::services::store::store_version("updater", "installOnQuit");
      let changed = INSTALL_ON_QUIT_STORE_VER.with(|v| {
-@@ -326,20 +571,29 @@ pub(crate) fn sync_install_on_quit_pref() {
+@@ -326,20 +592,29 @@ pub(crate) fn sync_install_on_quit_pref() {
  /// Starts the update service after the first frame when this build updates itself.
  #[cfg(not(target_arch = "wasm32"))]
  pub fn start_if_packaged(s: &mut App) {
@@ -4344,7 +4374,7 @@ index 1dd506ab..9e3b1162 100644
      {
          let _ = s;
          0
-@@ -348,11 +602,16 @@ pub(crate) fn revision(s: &App) -> u64 {
+@@ -348,11 +623,16 @@ pub(crate) fn revision(s: &App) -> u64 {
  
  /// Untracked revision of the updater service for stamp hashing (`0` on `wasm32`).
  pub(crate) fn revision_untracked(s: &App) -> u64 {
@@ -4363,7 +4393,7 @@ index 1dd506ab..9e3b1162 100644
      {
          let _ = s;
          0
-@@ -362,11 +621,11 @@ pub(crate) fn revision_untracked(s: &App) -> u64 {
+@@ -362,11 +642,11 @@ pub(crate) fn revision_untracked(s: &App) -> u64 {
  /// Moves as a check someone waits on stages its release (`0` on `wasm32`): only Settings ›
  /// Updates redraws on it; the progress toast and pill follow the updater's poll themselves.
  pub(crate) fn progress_revision_untracked(s: &App) -> u64 {
@@ -4377,7 +4407,7 @@ index 1dd506ab..9e3b1162 100644
      {
          let _ = s;
          0
-@@ -375,45 +634,24 @@ pub(crate) fn progress_revision_untracked(s: &App) -> u64 {
+@@ -375,45 +655,24 @@ pub(crate) fn progress_revision_untracked(s: &App) -> u64 {
  
  /// The titlebar pill's words while a check someone asked for runs on behind its closed toast.
  pub(crate) fn progress_pill(app: &App) -> Option<String> {
@@ -4387,19 +4417,6 @@ index 1dd506ab..9e3b1162 100644
          progress::pill_label(app)
      }
 -    #[cfg(target_arch = "wasm32")]
--    {
--        let _ = app;
--        None
--    }
--}
--
--/// The browser / PWA titlebar pill while a newer service-worker build is ready or reloading.
--pub(crate) fn web_update_pill(app: &App) -> Option<WebUpdatePill> {
--    #[cfg(target_arch = "wasm32")]
--    {
--        web::pill(app)
--    }
--    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(not(desktop_host))]
      {
          let _ = app;
@@ -4407,6 +4424,19 @@ index 1dd506ab..9e3b1162 100644
      }
  }
  
+-/// The browser / PWA titlebar pill while a newer service-worker build is ready or reloading.
+-pub(crate) fn web_update_pill(app: &App) -> Option<WebUpdatePill> {
+-    #[cfg(target_arch = "wasm32")]
+-    {
+-        web::pill(app)
+-    }
+-    #[cfg(not(target_arch = "wasm32"))]
+-    {
+-        let _ = app;
+-        None
+-    }
+-}
+-
 -/// The browser / PWA update titlebar pill was pressed: apply the waiting service worker.
 -pub(crate) fn web_update_pill_pressed(s: &mut App, tx: &mut Tx) {
 -    #[cfg(target_arch = "wasm32")]
@@ -4428,7 +4458,7 @@ index 1dd506ab..9e3b1162 100644
      {
          let _ = app;
          None
-@@ -422,35 +660,35 @@ pub(crate) fn progress_summary(app: &App) -> Option<String> {
+@@ -422,35 +681,35 @@ pub(crate) fn progress_summary(app: &App) -> Option<String> {
  
  /// The progress pill was pressed: the check's toast shows again.
  pub(crate) fn progress_pill_pressed(s: &mut App, tx: &mut Tx) {
@@ -4474,7 +4504,7 @@ index 1dd506ab..9e3b1162 100644
      {
          MenuItem::Check
      }
-@@ -476,7 +714,7 @@ fn sanitize_label(raw: &str) -> String {
+@@ -476,7 +735,7 @@ fn sanitize_label(raw: &str) -> String {
  /// Update opens the download, and the rest checks or brings the check's toast back.
  pub(crate) fn run_menu(s: &mut App) {
      match menu_item() {
@@ -4483,7 +4513,7 @@ index 1dd506ab..9e3b1162 100644
          MenuItem::Restart(_) | MenuItem::Download(_) if !opencode_feature_updater::is_suppressed() => progress::install(s),
          _ => check_with_dialog(s),
      }
-@@ -484,7 +722,7 @@ pub(crate) fn run_menu(s: &mut App) {
+@@ -484,7 +743,7 @@ pub(crate) fn run_menu(s: &mut App) {
  
  /// Staged or required update version string while an update pill is shown (`None` otherwise or on `wasm32`).
  pub(crate) fn pending_version_untracked(s: &App) -> Option<String> {
@@ -4492,7 +4522,7 @@ index 1dd506ab..9e3b1162 100644
      {
          s.kernel.slots.untracked(&UPDATER).service().and_then(|svc| match &svc.borrow().snapshot().state {
              opencode_feature_updater::machine::View::Ready(v)
-@@ -493,7 +731,14 @@ pub(crate) fn pending_version_untracked(s: &App) -> Option<String> {
+@@ -493,7 +752,14 @@ pub(crate) fn pending_version_untracked(s: &App) -> Option<String> {
              _ => None,
          })
      }
@@ -4508,7 +4538,7 @@ index 1dd506ab..9e3b1162 100644
      {
          let _ = s;
          None
-@@ -520,7 +765,7 @@ pub(crate) fn needs_whats_new() -> bool {
+@@ -520,7 +786,7 @@ pub(crate) fn needs_whats_new() -> bool {
  
  /// Running version shown in Settings › About (bundle version once reported, else build version).
  pub(crate) fn display_version(s: &App) -> String {
@@ -4517,7 +4547,7 @@ index 1dd506ab..9e3b1162 100644
      {
          let updater = s.kernel.slots.get(&UPDATER);
          if updater.version.is_empty() {
-@@ -529,7 +774,7 @@ pub(crate) fn display_version(s: &App) -> String {
+@@ -529,7 +795,7 @@ pub(crate) fn display_version(s: &App) -> String {
              updater.version.clone()
          }
      }
@@ -4526,7 +4556,7 @@ index 1dd506ab..9e3b1162 100644
      {
          let _ = s;
          build_version().to_owned()
-@@ -591,7 +836,7 @@ fn request_update_quit(on_decision: Box<dyn FnOnce(bool) + Send>) -> bool {
+@@ -591,7 +857,7 @@ fn request_update_quit(on_decision: Box<dyn FnOnce(bool) + Send>) -> bool {
  
  /// Configures the extracted updater crate with desktop's provenance and updates path.
  pub fn init() {
@@ -4535,7 +4565,7 @@ index 1dd506ab..9e3b1162 100644
      opencode_feature_updater::configure(UpdaterConfig {
          build: BuildInfo {
              channel: build_channel(),
-@@ -609,11 +854,7 @@ pub fn init() {
+@@ -609,11 +875,7 @@ pub fn init() {
      });
  }
  
@@ -4548,7 +4578,7 @@ index 1dd506ab..9e3b1162 100644
  #[derive(Clone, Debug, Default, PartialEq, Eq)]
  enum InstalledNoticeState {
      #[default]
-@@ -621,19 +862,19 @@ enum InstalledNoticeState {
+@@ -621,19 +883,19 @@ enum InstalledNoticeState {
      Announced { version: String },
  }
  
@@ -4571,7 +4601,7 @@ index 1dd506ab..9e3b1162 100644
  fn step_installed_notice(
      state: &mut InstalledNoticeState,
      event: InstalledNoticeEvent<'_>,
-@@ -668,13 +909,13 @@ fn step_installed_notice(
+@@ -668,13 +930,13 @@ fn step_installed_notice(
      }
  }
  
@@ -4588,7 +4618,7 @@ index 1dd506ab..9e3b1162 100644
  impl UpdaterHost for App {
      fn updater(&self) -> &Updater {
          self.kernel.slots.get(&UPDATER)
-@@ -690,10 +931,10 @@ impl UpdaterHost for App {
+@@ -690,10 +952,10 @@ impl UpdaterHost for App {
  }
  
  /// Kernel feature registration for the self-updater.
@@ -4601,3 +4631,89 @@ index 1dd506ab..9e3b1162 100644
  impl Feature<App> for UpdaterFeature {
      fn id(&self) -> &'static str {
          "feature.updater"
+diff --git a/apps/desktop/src/surfaces/mcp_apps/mod.rs b/apps/desktop/src/surfaces/mcp_apps/mod.rs
+index a525c426cb..66c095b8bf 100644
+--- a/apps/desktop/src/surfaces/mcp_apps/mod.rs
++++ b/apps/desktop/src/surfaces/mcp_apps/mod.rs
+@@ -6,29 +6,29 @@
+ //! JSON-RPC 2.0 bridge (`protocol`, `bridge`). Views can move to a native transient `"mcp-app"`
+ //! side-panel tab (`panel`) while staying live. On `wasm32`, `web` exposes zero-sized no-op stubs.
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ mod web;
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ pub use web::*;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod bridge;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod lifecycle;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod machine;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod panel;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod poll;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod protocol;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod server;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod view;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod native {
+     use std::cell::RefCell;
+     use std::collections::hash_map::DefaultHasher;
+@@ -544,19 +544,19 @@ mod native {
+ 
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub use native::{
+     MCP_APPS, McpApps, McpAppsFeature, PLUGIN, ViewKey, active_visible_tab_ids, close_all,
+     forget_session_on, has_pending_work, height, is_empty, is_mcp_app_tab, on_engine_tab_closed,
+     on_flag_disabled, on_ime, on_rest, panel_closed, panel_list, panel_registration, panel_render,
+     panel_tab_on_active_server, panel_version, render, stamp,
+ };
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use native::{
+     LoadReply, MAX_ENTRIES, MAX_LIVE_TABS, McpAppEntry, PendingEnsure, bump_panel_rev,
+     bump_session_rev, retry_view,
+ };
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use lifecycle::{
+     can_open_tab, current_host_context, evict_excess_entries, evict_hidden_tabs, is_drifted_url,
+     is_entry_wanted, open_tab, register_document, remove_keys, session_dir, spawn_resource_load,
+
+diff --git a/apps/desktop/src/surfaces/mcp_apps/web.rs b/apps/desktop/src/surfaces/mcp_apps/web.rs
+index ee764f8c40..cdfec6cc9f 100644
+--- a/apps/desktop/src/surfaces/mcp_apps/web.rs
++++ b/apps/desktop/src/surfaces/mcp_apps/web.rs
+@@ -18,6 +18,12 @@ impl Feature<App> for McpAppsFeature {
+ 
+     fn register(&self, builder: &mut KernelBuilder<App>) {
+         builder.register_slot(&MCP_APPS);
++        // Desktop registers `mcp_apps.poll` from the native module. Android still
++        // schedules `browser.poll` after that name, so the system has to exist.
++        #[cfg(target_os = "android")]
++        builder
++            .schedule(crate::tick::stage::REACT_PANELS, "mcp_apps.poll", |_s, _, _tx| false)
++            .after("files.poll");
+     }
+ }
+ 

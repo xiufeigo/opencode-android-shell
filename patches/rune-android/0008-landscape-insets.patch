@@ -1,5 +1,5 @@
 diff --git a/crates/opencode-ui/src/dialog.rs b/crates/opencode-ui/src/dialog.rs
-index cc5e5d43..d0d23691 100644
+index cc5e5d4349..d0d23691bb 100644
 --- a/crates/opencode-ui/src/dialog.rs
 +++ b/crates/opencode-ui/src/dialog.rs
 @@ -46,6 +46,8 @@ impl DialogSize {
@@ -41,7 +41,7 @@ index cc5e5d43..d0d23691 100644
 +    }
  }
 diff --git a/features/switcher/src/view.rs b/features/switcher/src/view.rs
-index feacec2e..ef56bbe8 100644
+index 68c5b4ed99..433bd0f7a3 100644
 --- a/features/switcher/src/view.rs
 +++ b/features/switcher/src/view.rs
 @@ -68,7 +68,7 @@ pub fn view<H: SwitcherPalette>(s: &H, p: &Pal, cx: &Cx<H>) -> [El; 2] {

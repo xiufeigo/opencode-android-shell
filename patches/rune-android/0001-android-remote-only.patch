@@ -1,10 +1,10 @@
 diff --git a/Cargo.lock b/Cargo.lock
-index 70256a86..31614e95 100644
+index 901d1af252..8b146a02da 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
-@@ -387,6 +387,12 @@ version = "1.5.0"
- source = "registry+https://github.com/rust-lang/crates.io-index"
- checksum = "1fd0f2584146f6f2ef48085050886acf353beff7305ebd1ae69500e27c67f64b"
+@@ -286,6 +286,12 @@ dependencies = [
+  "syn 3.0.9",
+ ]
  
 +[[package]]
 +name = "byteorder-lite"
@@ -15,7 +15,16 @@ index 70256a86..31614e95 100644
  [[package]]
  name = "bytes"
  version = "1.12.1"
-@@ -1102,6 +1108,21 @@ dependencies = [
+@@ -490,7 +496,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
+ dependencies = [
+  "libc",
+- "windows-sys 0.52.0",
++ "windows-sys 0.61.2",
+ ]
+ 
+ [[package]]
+@@ -928,6 +934,21 @@ dependencies = [
   "icu_properties",
  ]
  
@@ -37,7 +46,7 @@ index 70256a86..31614e95 100644
  [[package]]
  name = "indexmap"
  version = "2.14.2"
-@@ -1153,6 +1174,34 @@ version = "1.0.18"
+@@ -979,6 +1000,34 @@ version = "1.0.18"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
  
@@ -72,7 +81,7 @@ index 70256a86..31614e95 100644
  [[package]]
  name = "jobserver"
  version = "0.1.35"
-@@ -1363,6 +1412,16 @@ dependencies = [
+@@ -1148,6 +1197,16 @@ dependencies = [
   "windows-sys 0.61.2",
  ]
  
@@ -87,9 +96,9 @@ index 70256a86..31614e95 100644
 +]
 +
  [[package]]
- name = "multiversion_no_op"
- version = "1.0.0"
-@@ -1658,6 +1717,21 @@ version = "1.21.4"
+ name = "net-trust"
+ version = "0.0.1"
+@@ -1254,6 +1313,21 @@ version = "1.21.4"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
  
@@ -111,7 +120,7 @@ index 70256a86..31614e95 100644
  [[package]]
  name = "opencode-code-view"
  version = "0.0.1"
-@@ -1685,6 +1759,7 @@ dependencies = [
+@@ -1281,6 +1355,7 @@ dependencies = [
   "getrandom 0.4.3",
   "harness-log",
   "hex-client",
@@ -119,8 +128,8 @@ index 70256a86..31614e95 100644
   "jpeg-encoder",
   "js-sys",
   "libc",
-@@ -2927,6 +3002,12 @@ dependencies = [
-  "unicase",
+@@ -2468,6 +2543,12 @@ dependencies = [
+  "web-time",
  ]
  
 +[[package]]
@@ -132,7 +141,16 @@ index 70256a86..31614e95 100644
  [[package]]
  name = "qrcode"
  version = "0.14.1"
-@@ -4064,7 +4145,7 @@ version = "1.4.8"
+@@ -3610,7 +3691,7 @@ dependencies = [
+  "errno 0.3.14",
+  "libc",
+  "linux-raw-sys",
+- "windows-sys 0.52.0",
++ "windows-sys 0.61.2",
+ ]
+ 
+ [[package]]
+@@ -3874,7 +3955,7 @@ version = "1.4.8"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "c4db69cba1110affc0e9f7bcd48bbf87b3f4fc7c61fc9155afd4c469eb3d6c1b"
  dependencies = [
@@ -141,7 +159,7 @@ index 70256a86..31614e95 100644
   "libc",
  ]
  
-@@ -4341,7 +4422,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -3998,10 +4079,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
  dependencies = [
   "fastrand",
@@ -149,9 +167,22 @@ index 70256a86..31614e95 100644
 + "getrandom 0.4.3",
   "once_cell",
   "rustix",
-  "windows-sys 0.61.2",
+- "windows-sys 0.52.0",
++ "windows-sys 0.61.2",
+ ]
+ 
+ [[package]]
+@@ -4516,7 +4597,7 @@ version = "0.1.11"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
+ dependencies = [
+- "windows-sys 0.52.0",
++ "windows-sys 0.61.2",
+ ]
+ 
+ [[package]]
 diff --git a/Cargo.toml b/Cargo.toml
-index 25cd9320..99422268 100644
+index 7e43f70650..11a4da92cf 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
 @@ -1,6 +1,7 @@
@@ -162,7 +193,7 @@ index 25cd9320..99422268 100644
      "apps/desktop",
      "apps/desktop-library",
      "apps/desktop-thin",
-@@ -196,6 +197,14 @@ inherits = "release"
+@@ -223,6 +224,14 @@ inherits = "release"
  lto = "thin"
  codegen-units = 4
  
@@ -178,10 +209,10 @@ index 25cd9320..99422268 100644
  inherits = "release-quick"
  incremental = false
 diff --git a/apps/desktop/Cargo.toml b/apps/desktop/Cargo.toml
-index 41f212ff..79568e5b 100644
+index ea5c5c487f..692f78b639 100644
 --- a/apps/desktop/Cargo.toml
 +++ b/apps/desktop/Cargo.toml
-@@ -99,17 +99,27 @@ sha2 = "0.10"
+@@ -98,17 +98,27 @@ sha2 = "0.10"
  session-view = { path = "../../crates/session-view" }
  terminal = { path = "../../crates/terminal" }
  
@@ -213,7 +244,7 @@ index 41f212ff..79568e5b 100644
  hex-client = { path = "../../crates/hex-client" }
  jpeg-encoder = { version = "0.6", default-features = false, features = ["std"] }
  png = "0.18"
-@@ -117,23 +127,17 @@ zune-core = { version = "0.5", default-features = false, features = ["std"] }
+@@ -116,23 +126,17 @@ zune-core = { version = "0.5", default-features = false, features = ["std"] }
  zune-jpeg = { version = "0.5", default-features = false, features = ["std", "x86", "neon"] }
  opencode-feature-dictation = { path = "../../features/dictation" }
  opencode-feature-egg = { path = "../../features/egg" }
@@ -239,18 +270,18 @@ index 41f212ff..79568e5b 100644
  
  # Browser (`wasm32`) equivalents used by desktop's own cross-target modules (ureq-web, audio
 diff --git a/apps/desktop/build.rs b/apps/desktop/build.rs
-index 0c51394e..74be182b 100644
+index 5af028791e..70433f83b9 100644
 --- a/apps/desktop/build.rs
 +++ b/apps/desktop/build.rs
-@@ -19,6 +19,7 @@ fn main() {
+@@ -22,6 +22,7 @@ fn main() {
      // before the fast exit (`launch::write_profile`).
      println!("cargo:rustc-check-cfg=cfg(pgo_generate)");
      println!("cargo:rustc-check-cfg=cfg(disk_builtins)");
 +    println!("cargo:rustc-check-cfg=cfg(desktop_host)");
+     println!("cargo:rustc-check-cfg=cfg(rune_wasm_split)");
      // A packaged macOS app carries its fonts and sounds as files in its bundle (`system::bundle`):
      // `build-app.sh` sets the variable and copies the files. On Windows, `OPENCODE_RUNE_BUNDLE_ASSETS=1`
-     // only externalizes non-English locales in `crates/opencode-i18n` (`i18n/` beside the exe); fonts
-@@ -51,11 +52,15 @@ fn main() {
+@@ -55,11 +56,15 @@ fn main() {
          || env("OPENCODE_RUNE_TRACK_GIT_HEAD").as_deref() == Some("1");
      let release_profile = std::env::var_os("CARGO_CFG_DEBUG_ASSERTIONS").is_none();
      let wasm = env("CARGO_CFG_TARGET_ARCH").as_deref() == Some("wasm32");
@@ -268,7 +299,7 @@ index 0c51394e..74be182b 100644
      } else {
          println!("cargo:rustc-cfg=disk_builtins");
          write_disk_builtins_stub(out_path);
-@@ -260,6 +265,7 @@ fn embed_js_plugins(
+@@ -266,6 +271,7 @@ fn embed_js_plugins(
      out: &std::path::Path,
      wasm: bool,
      office: bool,
@@ -276,7 +307,7 @@ index 0c51394e..74be182b 100644
      rune_pin: Option<&str>,
  ) {
      use std::fmt::Write as _;
-@@ -307,6 +313,9 @@ fn embed_js_plugins(
+@@ -313,6 +319,9 @@ fn embed_js_plugins(
              continue;
          }
          let id = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -287,7 +318,7 @@ index 0c51394e..74be182b 100644
              && (WASM_EXCLUDED_PLUGINS.contains(&id.as_str())
                  || (id == "microsoft-office" && !office))
 diff --git a/apps/desktop/src/app.rs b/apps/desktop/src/app.rs
-index f2e66d89..19e5aca9 100644
+index cd0eac6e7c..6cfe49283e 100644
 --- a/apps/desktop/src/app.rs
 +++ b/apps/desktop/src/app.rs
 @@ -67,7 +67,7 @@ pub(crate) static CODE_WRAP: Slot<crate::view::CodeWrapState> = Slot::new();
@@ -299,16 +330,16 @@ index f2e66d89..19e5aca9 100644
  pub(crate) static FRAMED: Slot<bool> = Slot::new();
  /// Monotonic fixture send counter for synthetic reply/prompt IDs.
  pub(crate) static FIXTURE_SENDS: Slot<u32> = Slot::new();
-@@ -371,7 +371,7 @@ impl App {
-             }
+@@ -377,7 +377,7 @@ impl App {
          }
          *self.diag.status = "Fixture".into();
+         *self.layout = layout_state::Shell::at_rest(self.settings.effective_tab_layout());
 -        #[cfg(not(target_arch = "wasm32"))]
 +        #[cfg(desktop_host)]
          {
              *self.kernel.slots.get_mut(&crate::open_in::OPEN_IN) = crate::open_in::OpenIn::with(std::sync::Arc::new(crate::open_in::Fixed(vec!["vscode", "cursor", "zed", "terminal", "ghostty", "xcode", "powershell"])));
              self.kernel.slots.get_mut(&crate::open_in::OPEN_IN).detect();
-@@ -397,7 +397,7 @@ impl App {
+@@ -403,7 +403,7 @@ impl App {
          let setting_changed = servers::sync_local_server_disabled(self.settings.disable_local_server, attended());
          appearance::reconcile_settings_renderer(&mut self.settings, attended());
          let local_disabled = servers::local_server_disabled();
@@ -317,7 +348,7 @@ index f2e66d89..19e5aca9 100644
          if setting_changed {
              if local_disabled {
                  servers::sidecar::disable();
-@@ -405,7 +405,7 @@ impl App {
+@@ -411,7 +411,7 @@ impl App {
                  servers::sidecar::start();
              }
          }
@@ -326,7 +357,7 @@ index f2e66d89..19e5aca9 100644
          let _ = setting_changed;
          // A headless snapshot reads the server now; a window reads it and probes after its first frame.
          let deferred = launch::deferred();
-@@ -732,7 +732,7 @@ impl App {
+@@ -747,7 +747,7 @@ impl App {
  
      /// Records the window's latest reported display refresh rate (`FrameEncoded::refresh_hz`)
      /// without invalidating tracked view regions.
@@ -336,10 +367,10 @@ index f2e66d89..19e5aca9 100644
          if hz.is_finite() && hz > 0.0 {
              self.kernel.slots.untracked(&DISPLAY_HZ).0.set(Some(hz));
 diff --git a/apps/desktop/src/kernel.rs b/apps/desktop/src/kernel.rs
-index d192868f..fd7dc748 100644
+index f1b792402a..755bc93479 100644
 --- a/apps/desktop/src/kernel.rs
 +++ b/apps/desktop/src/kernel.rs
-@@ -228,15 +228,16 @@ pub fn build() -> Kernel<App> {
+@@ -229,15 +229,16 @@ pub fn build() -> Kernel<App> {
      b.with_feature(&crate::surfaces::egg::EggFeature);
      #[cfg(feature = "office")]
      b.with_feature(&crate::surfaces::office::OfficeFeature);
@@ -359,7 +390,7 @@ index d192868f..fd7dc748 100644
      b.with_feature(&crate::dictation::DictationFeature);
      b.with_feature(&crate::files::FilesFeature);
      b.with_feature(&crate::find::FindFeature);
-@@ -249,9 +250,9 @@ pub fn build() -> Kernel<App> {
+@@ -251,9 +252,9 @@ pub fn build() -> Kernel<App> {
      b.with_feature(&crate::mentions::MentionsFeature);
      b.with_feature(&crate::narrow::NarrowFeature);
      b.with_feature(&crate::view::tab_preview::TabPreviewFeature);
@@ -371,8 +402,8 @@ index d192868f..fd7dc748 100644
      b.with_feature(&crate::open_in::OpenInFeature);
      b.with_feature(&crate::panels::PanelsFeature);
      b.with_feature(&crate::projects::ProjectsFeature);
-@@ -371,13 +372,13 @@ pub fn build() -> Kernel<App> {
-         crate::plugin_host::WINDOW_SLOT_REGIONS, crate::shell::view::inbox::AGE_REGIONS, crate::knobs::SAVED_KNOBS,
+@@ -373,13 +374,13 @@ pub fn build() -> Kernel<App> {
+         crate::plugin_host::WINDOW_SLOT_REGIONS, crate::knobs::SAVED_KNOBS,
          crate::view::splash::SPLASH, crate::view::HEADER_FIT, crate::shell::chrome::forms::DOCK_FACE_CACHE,
      );
 -    #[cfg(not(target_arch = "wasm32"))]
@@ -388,7 +419,7 @@ index d192868f..fd7dc748 100644
      b.register_slot(&crate::stories::prototypes::status_activity::LAB);
      let kernel = b.build();
      crate::shortcuts::validate(&kernel.commands);
-@@ -426,9 +427,13 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
+@@ -425,9 +426,13 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
          .after("servers.runtime");
      b.schedule(stage::INGEST_SERVERS, "servers.connect_screen", |s, _, tx| crate::servers::connect_screen::poll(s, tx))
          .after("servers.health");
@@ -403,8 +434,8 @@ index d192868f..fd7dc748 100644
          .per_server(|s, _, tx| { crate::launch::poll(s, tx); false });
      // Known: `launch.trace` observes `rune::marks` emitted by `launch.poll`.
      b.schedule(stage::INGEST_SERVERS, "launch.trace", |_, _, tx| { crate::launch::trace::poll(tx); false })
-@@ -447,16 +452,16 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
-     b.schedule(stage::INGEST_LOCAL, "glitch.poll", |s, _, tx| crate::glitch::poll(s, tx)).after("knobs.sync");
+@@ -446,16 +451,16 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
+     crate::glitch::register(b);
      // Precaution: `egg.poll` reads `reduced_motion`, which `appearance.poll` updates.
      let appearance_poll = b.schedule(stage::INGEST_LOCAL, "appearance.poll", |s, _, tx| crate::appearance::poll(s, tx));
 -    #[cfg(not(target_arch = "wasm32"))]
@@ -424,7 +455,7 @@ index d192868f..fd7dc748 100644
      let _ = language_poll;
      // Precaution: `export_logs.poll`, `install_cli.poll`, and `diag_capture.poll` format toasts via `I18N`.
      b.schedule(stage::INGEST_LOCAL, "export_logs.poll", |s, _, _| crate::export_logs::poll(s)).after("language.poll");
-@@ -465,9 +470,9 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
+@@ -464,9 +469,9 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
  
      // Precaution: `notifications.poll` can change `route` or answer `pending`/`requests` read by `speech.poll`.
      let speech_poll = b.schedule(stage::INGEST_DISPATCH, "speech.poll", |s, _, tx| crate::speech::poll(s, tx));
@@ -436,7 +467,7 @@ index d192868f..fd7dc748 100644
      let _ = speech_poll;
      // Known: requires `launch.poll` (`INGEST_SERVERS`) for `Source::Live { writes: Some(_) }`;
      // precaution: mutates `settings_open`, `route`, `tabs`, `projects`, and `composer.focused`.
-@@ -512,7 +517,7 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
+@@ -511,7 +516,7 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
          .after("session_pages.poll");
      // Precaution: `jobs.poll` executes arbitrary `Apply` closures that can touch any `App` state.
      b.schedule(stage::INGEST_PAGES, "jobs.poll", |s, _, tx| s.poll_jobs(tx))
@@ -445,14 +476,14 @@ index d192868f..fd7dc748 100644
              &["context_window.poll", "inbox.outbox"]
          } else {
              &["context_window.poll", "inbox.outbox", "open_in.poll"]
-@@ -573,14 +578,14 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
+@@ -576,14 +581,14 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
  
      // ── Phase 3: React ───────────────────────────────────────────────────────────────────────────
      // Precaution: `browser.poll` fires `Browser.Picked` into plugins; run after review/files/terminal.
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(any(desktop_host, target_os = "android"))]
      b.schedule(stage::REACT_PANELS, "browser.poll", |s, _, tx| crate::plugin_host::native::browser::poll(s, tx))
-         .after_all(&["review.poll", "files.poll", "terminal.poll"]);
+         .after_all(&["review.poll", "files.poll", "mcp_apps.poll", "terminal.poll"]);
      // Known: `plugin_watched_stamp` hashes `review::REVIEW` and `workspace_panes.browser` and `browser.poll`
      // completes CDP promises / fires `Browser.Picked` before plugin VMs poll.
 -    #[cfg(not(target_arch = "wasm32"))]
@@ -464,7 +495,7 @@ index d192868f..fd7dc748 100644
          .after_all(&["review.poll", "files.poll", "terminal.poll"]);
      // Precaution: `plugin_host.poll` and `workspace_tools.rune_mcp` (`tools::execute`) can mutate
 diff --git a/apps/desktop/src/lib.rs b/apps/desktop/src/lib.rs
-index 2a7aa129..d7e17cfd 100644
+index e10b4c8189..7f53098104 100644
 --- a/apps/desktop/src/lib.rs
 +++ b/apps/desktop/src/lib.rs
 @@ -2,11 +2,15 @@
