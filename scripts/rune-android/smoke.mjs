@@ -231,13 +231,19 @@ async function launch(label, extras) {
   return pid
 }
 
+async function resumedPid() {
+  const pid = (await adb("shell", "pidof", `${id}:rune`)).trim()
+  if (!/^\d+$/.test(pid)) return ""
+  const foreground = (await adb("shell", "dumpsys", "activity", "activities"))
+    .split("\n").find((line) => line.includes("topResumedActivity")) ?? ""
+  if (!foreground.includes(`${id}/`) || !foreground.includes("OpenCodeRuneActivity")) return ""
+  return pid
+}
+
 async function activePid(label) {
   assert.equal(phase.rejected, 0, `${label}: missing custom headers or authentication`)
-  const pid = await adb("shell", "pidof", `${id}:rune`)
-  assert.match(pid, /^\d+$/)
-  const foreground = (await adb("shell", "dumpsys", "activity", "activities"))
-    .split("\n").find((line) => line.includes("topResumedActivity"))
-  assert.ok(foreground?.includes(`${id}/`) && foreground.includes("OpenCodeRuneActivity"), `${label}: Rune is not active`)
+  const pid = await resumedPid()
+  assert.match(pid, /^\d+$/, `${label}: Rune is not active`)
   return pid
 }
 
@@ -326,7 +332,8 @@ async function openSession(label, pid) {
     if (hit) best = Math.max(best, hit.count)
     if (hit?.count >= messageBars - 3) {
       assert.ok(manual || tapped || label !== "pair", `${label}: expected to open the session from Home`)
-      if (phase.messages) {
+      // A frame can still show the previous surface after Home. Count it only while Rune is resumed.
+      if (phase.messages && await resumedPid() === pid) {
         // Give a late native crash a chance to surface after the first rendered turn.
         await delay(manual ? 5000 : 1500)
         assert.equal(await activePid(label), pid, `${label}: Rune restarted with the transcript open`)
@@ -373,6 +380,8 @@ async function main() {
     ])
     await openSession("pair", pid)
     await adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    const homeDeadline = Date.now() + 8000
+    while (Date.now() < homeDeadline && await resumedPid()) await delay(300)
     await adb("shell", "am", "start", "-W", "-a", "android.intent.action.MAIN",
       "-c", "android.intent.category.LAUNCHER", "-n", component)
     await openSession("resume", pid)
