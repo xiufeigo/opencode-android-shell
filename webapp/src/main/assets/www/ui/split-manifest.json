@@ -1,5 +1,5 @@
 {
-  "build_id": "deaaf5dfd6d184f7",
+  "build_id": "30885bfddeb50239",
   "chunks": [
     {
       "brotli_bytes": null,
@@ -33,8 +33,8 @@
     },
     {
       "brotli_bytes": null,
-      "file": "psychoscript.ede3ed49e742.wasm",
-      "hash": "ede3ed49e742b76bc4e2b544ef0f41ecf9195bf59e80e81ff3987d295613a2ec",
+      "file": "psychoscript.8a4c50b43260.wasm",
+      "hash": "8a4c50b432600a0231eed42252a295ffecd8a17c63ea6e50bb350d70e536b98b",
       "imports": [
         "main",
         "shared"
@@ -44,12 +44,12 @@
       "split_points": [
         "__rune_split_impl_psychoscript_load_psychoscript_engine_43a1af82"
       ],
-      "sha256": "f1ae910c4eac28fd1df12bd03c845d518cdf87c24d04a19d0908c9695ce23e33"
+      "sha256": "a50f41611d9302e9ac730ef79c620bf33307bd4b42142934770a400a397e330b"
     },
     {
       "brotli_bytes": null,
-      "file": "settings.696acf88c689.wasm",
-      "hash": "696acf88c689103805db4144c8e08ae9370ae51ceb839f00182108e354dfeb9b",
+      "file": "settings.d9392ac230a1.wasm",
+      "hash": "d9392ac230a16f5153cda3f5e05d33d53b633c303ddbbb773b417229fc169524",
       "imports": [
         "main",
         "shared"
@@ -59,7 +59,7 @@
       "split_points": [
         "__rune_split_impl_settings_load_settings_module_6bc84077"
       ],
-      "sha256": "860c28fb64fb9e0e23cfde64b11de300ff082672bd384edfbac06db8555826f6"
+      "sha256": "e82ee42774d9514db46e52820f5de0e8746f3652292f3b12d81eedbd98407fad"
     },
     {
       "brotli_bytes": null,
@@ -95,9 +95,9 @@
   "main": {
     "brotli_bytes": null,
     "file": "app_bg.wasm",
-    "hash": "c8a0adb7068b91235715ab41499159986f82fd3f0642370356c0afce82b35304",
-    "raw_bytes": 28241086,
-    "sha256": "dfaf74da83a0f08db4a681cc2abf25d7b52a0d323b6970039b27e74b14293dc3"
+    "hash": "6f31852dfb79cd6d8dfd8e8ed479c84d47b1e5912f361da525b9512663387865",
+    "raw_bytes": 28241106,
+    "sha256": "9f7e7406e1daf1c1b3b8320fb84047ef1abda5edc71a0747cc7b0e7316a8adf8"
   },
   "shared": {
     "brotli_bytes": null,

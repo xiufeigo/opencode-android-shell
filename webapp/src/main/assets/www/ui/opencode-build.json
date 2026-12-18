@@ -5,8 +5,8 @@
     "workspace": "packages/desktop",
     "commit": "af61279cc079a90a911258eea4d20790a4ad2ac7"
   },
-  "builtAt": "2026-12-18T03:44:46.981Z",
-  "totalBytes": 84887530,
+  "builtAt": "2026-12-18T06:12:59.486Z",
+  "totalBytes": 84885829,
   "files": [
     {
       "path": "LICENSE",
@@ -40,13 +40,13 @@
     },
     {
       "path": "app_bg.wasm",
-      "bytes": 28241086,
-      "sha256": "dfaf74da83a0f08db4a681cc2abf25d7b52a0d323b6970039b27e74b14293dc3"
+      "bytes": 28241106,
+      "sha256": "9f7e7406e1daf1c1b3b8320fb84047ef1abda5edc71a0747cc7b0e7316a8adf8"
     },
     {
       "path": "app_bg.wasm.br",
-      "bytes": 8646386,
-      "sha256": "b9fcd87fa8e8c31f37f4c6c13d72d230d714f5105a33da7d218ce617a71a955b"
+      "bytes": 8644969,
+      "sha256": "fea7a5fb610fea258cfa863e392f587a82060ac86da8ef2959121b89e7ea55da"
     },
     {
       "path": "app_bg.wasm.d.ts",
@@ -921,12 +921,12 @@
     {
       "path": "index.html",
       "bytes": 39815,
-      "sha256": "376013e306f51ae451e9a01ac9928bbf3acb0d5235b95f0c6879f7e324c0a124"
+      "sha256": "736783b2b36ccafe05779e1c04e81ef5e1e868a61a1a55553799084dc67c8287"
     },
     {
       "path": "index.html.br",
-      "bytes": 8697,
-      "sha256": "82882adeb596e3ca01e7d5c213513e12f39d8173295720e8fd6cccddbb934dd9"
+      "bytes": 8704,
+      "sha256": "c47197a994ca7fd93c9c7bc8b4791b89bcb8471c64ac1ad3b2eaf0958054347c"
     },
     {
       "path": "manifest.webmanifest",
@@ -1079,24 +1079,24 @@
       "sha256": "47f81db6f98391455e50176283198b0ce3a8fa0e2f4bba259a11b9aa18f32b37"
     },
     {
-      "path": "psychoscript.ede3ed49e742.wasm",
+      "path": "psychoscript.8a4c50b43260.wasm",
       "bytes": 4627790,
-      "sha256": "f1ae910c4eac28fd1df12bd03c845d518cdf87c24d04a19d0908c9695ce23e33"
+      "sha256": "a50f41611d9302e9ac730ef79c620bf33307bd4b42142934770a400a397e330b"
     },
     {
-      "path": "psychoscript.ede3ed49e742.wasm.br",
-      "bytes": 1146169,
-      "sha256": "b601b3afbd3dd2753b18c245c73ed72ea611da8463bd6d3c555ccd9a0662d1bf"
+      "path": "psychoscript.8a4c50b43260.wasm.br",
+      "bytes": 1145819,
+      "sha256": "8ec9523eab0f0a23b542d730f41213972c07cfefdc8e2831fd81c8e4306e2673"
     },
     {
-      "path": "settings.696acf88c689.wasm",
+      "path": "settings.d9392ac230a1.wasm",
       "bytes": 779054,
-      "sha256": "860c28fb64fb9e0e23cfde64b11de300ff082672bd384edfbac06db8555826f6"
+      "sha256": "e82ee42774d9514db46e52820f5de0e8746f3652292f3b12d81eedbd98407fad"
     },
     {
-      "path": "settings.696acf88c689.wasm.br",
-      "bytes": 223314,
-      "sha256": "30413c27e9edbe7047b5e8b404b7edd6efd57e36795dbd3791c4aefe1794d76c"
+      "path": "settings.d9392ac230a1.wasm.br",
+      "bytes": 223346,
+      "sha256": "9c1e6891ec4b6e1eb70073837d908c23556257f29da8702d33e0ee2f7b8916de"
     },
     {
       "path": "shared.590d5bfbb5d3.wasm",
@@ -1641,22 +1641,22 @@
     {
       "path": "split-manifest.json",
       "bytes": 3528,
-      "sha256": "a954b8d4ade2be7d96515720afedae18ddce559b6cb20788a9edfae4797177c3"
+      "sha256": "de88581230c4c1c6d8892be6820d7531d365684a8cbb9f86066a3ab9bef82454"
     },
     {
       "path": "split-manifest.json.br",
-      "bytes": 1038,
-      "sha256": "1e65b0fb2b5e8fb033946413657271053dc4a7c8b829b40e7aa375f5596ae001"
+      "bytes": 1045,
+      "sha256": "8bb60ad6e7a3a5aef9b3b6fa0a4b61a60330be7f9933a1018f8c8e73304fc998"
     },
     {
       "path": "sw.js",
       "bytes": 9417,
-      "sha256": "0997ad991f254a176b3ad677e407101570e40e8abf7c394d71cc6de4631e101d"
+      "sha256": "edc9c04d0405e8e160a4c5236cd2970040c5092668dc5adb530c19791e8f5d62"
     },
     {
       "path": "sw.js.br",
       "bytes": 3106,
-      "sha256": "4c53bbfada8b9fb9f20af5c692c283afbab938ef38fa09723f76bb961b371b9e"
+      "sha256": "3dbaf7691704b52f8dbcafbe3befd94d52b0c31646b6ce755a42da57290d3cd4"
     },
     {
       "path": "terminal.wasm",
