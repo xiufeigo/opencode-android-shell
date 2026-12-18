@@ -1697,13 +1697,18 @@ diff --git a/apps/desktop/src/shell/nav/route.rs b/apps/desktop/src/shell/nav/ro
 index 6b5a94d39f..6055f55b00 100644
 --- a/apps/desktop/src/shell/nav/route.rs
 +++ b/apps/desktop/src/shell/nav/route.rs
-@@ -28,7 +28,8 @@ impl crate::App {
+@@ -28,7 +28,13 @@ impl crate::App {
              self.select_tab(&tab.uid(), tx);
              return true;
          }
 -        if crate::view::home::connection_required(self) {
 +        // Keep the server and session list available on mobile when no tab was restored.
-+        if cfg!(any(target_os = "android", target_arch = "wasm32")) || crate::view::home::connection_required(self) {
++        // Home's session list paints only while `home_open` is set.
++        if cfg!(any(target_os = "android", target_arch = "wasm32")) {
++            *self.gestures.home_open = true;
++            return true;
++        }
++        if crate::view::home::connection_required(self) {
              return false;
          }
          if self.default_dir.is_empty() && let Some(dir) = crate::start_location::server_directory(self) {
