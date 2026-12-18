@@ -28,6 +28,32 @@ async function adb(...args) {
   }
 }
 
+async function adbText(...args) {
+  try {
+    const { stdout, stderr } = await run("adb", ["-s", serial, ...args], { timeout: 20000, maxBuffer: 2 * 1024 * 1024 })
+    return `${stdout ?? ""}${stderr ? `\n${stderr}` : ""}`.trim()
+  } catch (error) {
+    const stdout = error.stdout?.toString?.() ?? ""
+    const stderr = error.stderr?.toString?.() ?? ""
+    return `${stdout}\n${stderr}`.trim()
+  }
+}
+
+function redact(text) {
+  return text.split(token).join("[redacted]").split("\n")
+    .filter((line) => !/password|authorization|x-test-workspace/i.test(line))
+    .join("\n")
+}
+
+async function diagnostics(label) {
+  const pid = await adbText("shell", "pidof", `${id}:rune`)
+  const crash = await adbText("logcat", "-d", "-b", "crash", "-t", "80")
+  const errors = await adbText("logcat", "-d", "-t", "200", "*:E")
+  const text = redact([`${label} pid=${pid || "dead"}`, "--- crash ---", crash, "--- errors ---", errors].join("\n"))
+  const lines = text.split("\n")
+  return lines.length > 160 ? lines.slice(-160).join("\n") : text
+}
+
 async function listen(server) {
   await new Promise((resolve, reject) => {
     server.once("error", reject)
@@ -167,17 +193,37 @@ function relay(cli) {
 
 async function launch(label, extras) {
   await adb("shell", "am", "force-stop", id)
+  await adbText("logcat", "-c")
   const pending = new Set(["/api/info", "/api/project", "/api/session", "/api/event"])
   const connected = new Promise((ready) => { phase = { pending, ready, rejected: 0, messages: false } })
   const status = await adb("shell", "am", "start", "-W", "-a", "android.intent.action.MAIN",
     "-c", "android.intent.category.LAUNCHER", "-n", component, ...extras)
   assert.match(status, /^Status: ok\r?$/m, `${label}: Activity did not draw in time`)
   let timeout
+  let settled = false
   try {
-    await Promise.race([connected, new Promise((_, reject) => {
-      timeout = setTimeout(() => reject(new Error(`${label}: missing ${[...pending]}, rejected ${phase.rejected}`)), 30000)
-    })])
+    await Promise.race([
+      connected.then(() => { settled = true }),
+      new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error(`${label}: missing ${[...pending]}, rejected ${phase.rejected}`)), 30000)
+      }),
+      (async () => {
+        for (;;) {
+          await delay(2000)
+          if (settled) return
+          const pid = (await adbText("shell", "pidof", `${id}:rune`)).trim()
+          if (/^\d+$/.test(pid)) continue
+          await delay(1500)
+          if (settled) return
+          const again = (await adbText("shell", "pidof", `${id}:rune`)).trim()
+          if (!/^\d+$/.test(again)) throw new Error(`${label}: Rune process exited before the server answered`)
+        }
+      })(),
+    ])
+  } catch (error) {
+    throw new Error(`${error.message}\n${await diagnostics(label)}`)
   } finally {
+    settled = true
     clearTimeout(timeout)
   }
   const pid = await activePid(label)

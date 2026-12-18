@@ -132,11 +132,19 @@ jobs:
           DEBUG_KEY_ALIAS: ${{ secrets.ANDROID_DEBUG_KEY_ALIAS }}
           DEBUG_KEY_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEY_PASSWORD }}
         run: |
-          ./gradlew --no-daemon \
-            :nativeapp:testReleaseUnitTest \
-            :nativeapp:assembleRelease \
-            -Pnativeapp.abis="$ABIS" \
-            -Pnativeapp.universal="$UNIVERSAL"
+          set +e
+          ok=0
+          for attempt in 1 2 3; do
+            ./gradlew --no-daemon \
+              :nativeapp:testReleaseUnitTest \
+              :nativeapp:assembleRelease \
+              -Pnativeapp.abis="$ABIS" \
+              -Pnativeapp.universal="$UNIVERSAL" && ok=1 && break
+            echo "Gradle attempt ${attempt} failed; retrying after a Maven Central 429 or a transient resolve error"
+            sleep $((attempt * 20))
+          done
+          set -e
+          test "$ok" = 1
 
       - name: Verify APK identity, metadata and signature
         run: |
