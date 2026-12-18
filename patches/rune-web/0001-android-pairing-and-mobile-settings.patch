@@ -1,8 +1,8 @@
 diff --git a/apps/desktop/src/shell/narrow.rs b/apps/desktop/src/shell/narrow.rs
-index 7c2f97a5..c28d5c09 100644
+index 6c7b5907fc..9d9478a796 100644
 --- a/apps/desktop/src/shell/narrow.rs
 +++ b/apps/desktop/src/shell/narrow.rs
-@@ -31,6 +31,8 @@ impl NarrowHost for App {
+@@ -55,6 +55,8 @@ impl NarrowHost for App {
      }
  
      fn layout_has_sidebar(&self) -> bool {
@@ -11,7 +11,7 @@ index 7c2f97a5..c28d5c09 100644
          self.tab_layout().has_sidebar()
      }
  
-@@ -188,6 +190,9 @@ impl NarrowHost for App {
+@@ -234,6 +236,9 @@ impl NarrowHost for App {
          view_title: Option<&str>,
          size: (f32, f32),
      ) -> El {
@@ -21,7 +21,7 @@ index 7c2f97a5..c28d5c09 100644
          let Some(reg) = self.resolve_side_region() else { return rune::el() };
          let fallback;
          let plugin_tab = crate::panels::split_panel_key(view).and_then(|(plugin, tab)| {
-@@ -239,7 +244,10 @@ impl NarrowHost for App {
+@@ -285,7 +290,10 @@ impl NarrowHost for App {
              tx.blur();
          }
          if let Some((plugin, _)) = crate::panels::split_panel_key(view) {
@@ -33,7 +33,7 @@ index 7c2f97a5..c28d5c09 100644
          }
          if view == "terminal:main" && self.active_session_id() == Some(session_id) {
              self.first_terminal(tx);
-@@ -257,6 +265,27 @@ impl NarrowHost for App {
+@@ -300,6 +308,27 @@ impl NarrowHost for App {
          }
      }
  
@@ -61,7 +61,7 @@ index 7c2f97a5..c28d5c09 100644
      fn open_settings(&mut self) {
          App::open_settings(self);
      }
-@@ -304,6 +333,12 @@ impl App {
+@@ -347,6 +376,12 @@ impl App {
          narrow(self)
      }
  
@@ -74,7 +74,7 @@ index 7c2f97a5..c28d5c09 100644
      pub fn shows_sidebar(&self) -> bool {
          shows_sidebar(self)
      }
-@@ -312,6 +347,38 @@ impl App {
+@@ -355,6 +390,38 @@ impl App {
          narrow_view(self)
      }
  
@@ -113,7 +113,7 @@ index 7c2f97a5..c28d5c09 100644
      pub fn select_narrow_view(&mut self, session: &str, view: &str, tx: &mut Tx) {
          if view != CONVERSATION && self.kernel.slots.untracked(&crate::find::FIND).input.focused {
              self.kernel.slots.get_mut(&crate::find::FIND).input.focused = false;
-@@ -339,6 +406,11 @@ impl App {
+@@ -382,6 +449,11 @@ impl App {
      }
  
      pub fn more_drawer(&mut self, event: MoreEvent, tx: &mut Tx) {
@@ -126,7 +126,7 @@ index 7c2f97a5..c28d5c09 100644
      }
  }
 diff --git a/apps/desktop/src/shell/nav/layout_state.rs b/apps/desktop/src/shell/nav/layout_state.rs
-index 4a3ee53a..100c415d 100644
+index c1c5a3afa1..dcb921521f 100644
 --- a/apps/desktop/src/shell/nav/layout_state.rs
 +++ b/apps/desktop/src/shell/nav/layout_state.rs
 @@ -120,6 +120,10 @@ pub enum PeekEvent {
@@ -163,7 +163,7 @@ index 4a3ee53a..100c415d 100644
              (Self::HandingOff { .. }, E::DockClosed) => leaving(false),
 diff --git a/apps/desktop/src/shell/view/mobile_edges.rs b/apps/desktop/src/shell/view/mobile_edges.rs
 new file mode 100644
-index 00000000..1aff625c
+index 0000000000..1aff625c0f
 --- /dev/null
 +++ b/apps/desktop/src/shell/view/mobile_edges.rs
 @@ -0,0 +1,99 @@
@@ -267,7 +267,7 @@ index 00000000..1aff625c
 +        })
 +}
 diff --git a/apps/desktop/src/workspace/servers/registry.rs b/apps/desktop/src/workspace/servers/registry.rs
-index 5397c8cf..02de874b 100644
+index 5397c8cf11..02de874b0c 100644
 --- a/apps/desktop/src/workspace/servers/registry.rs
 +++ b/apps/desktop/src/workspace/servers/registry.rs
 @@ -69,15 +69,30 @@ pub fn list(s: &App) -> Vec<Entry> {
@@ -304,7 +304,7 @@ index 5397c8cf..02de874b 100644
          out.push(Entry { conn: x.into_conn(), name });
      }
 diff --git a/apps/web/src/web.rs b/apps/web/src/web.rs
-index 6dab3797..7a9f745f 100644
+index 6dab3797ac..7a9f745f3e 100644
 --- a/apps/web/src/web.rs
 +++ b/apps/web/src/web.rs
 @@ -11,7 +11,7 @@ use wasm_bindgen::{JsCast, closure::Closure, prelude::wasm_bindgen};
@@ -317,15 +317,15 @@ index 6dab3797..7a9f745f 100644
      #[wasm_bindgen(js_name = initialPointer)]
      fn initial_pointer() -> u32;
 diff --git a/crates/opencode-i18n/locales/rune/am.json b/crates/opencode-i18n/locales/rune/am.json
-index ac33c6b7..1e322cc6 100644
+index 55551a643f..8629f13924 100644
 --- a/crates/opencode-i18n/locales/rune/am.json
 +++ b/crates/opencode-i18n/locales/rune/am.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "የአገልጋይ ሂደት ባልተጠበቀ ሁኔታ ተቋርጧል",
-   "rune.sidecar.startTimedOut": "የጀርባ አገልግሎቱ እስኪጀምር ሲጠበቅ ጊዜው አልፏል",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "ሌላ የOpenCode ቅጂ ለአካባቢያዊ የጀርባ አገልግሎት እየተሻማ ሊሆን ይችላል።",
--  "rune.sidecar.retrying": "አካባቢያዊ የጀርባ አገልግሎትን ማስጀመር እንደገና በመሞከር ላይ (ሙከራ #{{attempt}})። ሌላ የOpenCode ቅጂ እየተካው ሊሆን ይችላል።"
-+  "rune.sidecar.retrying": "አካባቢያዊ የጀርባ አገልግሎትን ማስጀመር እንደገና በመሞከር ላይ (ሙከራ #{{attempt}})። ሌላ የOpenCode ቅጂ እየተካው ሊሆን ይችላል።",
+   "rune.sidecar.retrying": "አካባቢያዊ የጀርባ አገልግሎትን ማስጀመር እንደገና በመሞከር ላይ (ሙከራ #{{attempt}})። ሌላ የOpenCode ቅጂ እየተካው ሊሆን ይችላል።",
+   "rune.settings.shortcuts.recordKeys": "ቁልፎችን ይቅረጹ",
+-  "rune.settings.shortcuts.stopRecording": "መቅረጽ አቁም"
++  "rune.settings.shortcuts.stopRecording": "መቅረጽ አቁም",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -402,15 +402,15 @@ index ac33c6b7..1e322cc6 100644
 +  "rune.web.stay.yes": "እንደገቡ ይቆዩ"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ar.json b/crates/opencode-i18n/locales/rune/ar.json
-index b1de71d2..88217891 100644
+index 34ed641ac3..1e4a9bc80a 100644
 --- a/crates/opencode-i18n/locales/rune/ar.json
 +++ b/crates/opencode-i18n/locales/rune/ar.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "انتهت عملية الخادم بشكل غير متوقع",
-   "rune.sidecar.startTimedOut": "انتهت مهلة انتظار بدء تشغيل خدمة الخلفية",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "قد تتنافس نسخة أخرى من OpenCode على خدمة الخلفية المحلية.",
--  "rune.sidecar.retrying": "جارٍ إعادة محاولة بدء تشغيل خدمة الخلفية المحلية (المحاولة رقم {{attempt}}). قد تحل نسخة أخرى من OpenCode محلها."
-+  "rune.sidecar.retrying": "جارٍ إعادة محاولة بدء تشغيل خدمة الخلفية المحلية (المحاولة رقم {{attempt}}). قد تحل نسخة أخرى من OpenCode محلها.",
+   "rune.sidecar.retrying": "جارٍ إعادة محاولة بدء تشغيل خدمة الخلفية المحلية (المحاولة رقم {{attempt}}). قد تحل نسخة أخرى من OpenCode محلها.",
+   "rune.settings.shortcuts.recordKeys": "تسجيل المفاتيح",
+-  "rune.settings.shortcuts.stopRecording": "إيقاف التسجيل"
++  "rune.settings.shortcuts.stopRecording": "إيقاف التسجيل",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -487,15 +487,15 @@ index b1de71d2..88217891 100644
 +  "rune.web.stay.yes": "البقاء مسجّلاً"
  }
 diff --git a/crates/opencode-i18n/locales/rune/az.json b/crates/opencode-i18n/locales/rune/az.json
-index 216f070c..5d40d78b 100644
+index 640533dc59..c67dfa201b 100644
 --- a/crates/opencode-i18n/locales/rune/az.json
 +++ b/crates/opencode-i18n/locales/rune/az.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Server prosesi gözlənilmədən dayandırıldı",
-   "rune.sidecar.startTimedOut": "Arxa plan xidmətinin işə düşməsini gözləmə vaxtı bitdi",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Başqa bir OpenCode nüsxəsi yerli arxa plan xidməti üçün rəqabət apara bilər.",
--  "rune.sidecar.retrying": "Yerli arxa plan xidmətinin işə salınmasına təkrar cəhd edilir (cəhd #{{attempt}}). Başqa bir OpenCode nüsxəsi onu əvəz edə bilər."
-+  "rune.sidecar.retrying": "Yerli arxa plan xidmətinin işə salınmasına təkrar cəhd edilir (cəhd #{{attempt}}). Başqa bir OpenCode nüsxəsi onu əvəz edə bilər.",
+   "rune.sidecar.retrying": "Yerli arxa plan xidmətinin işə salınmasına təkrar cəhd edilir (cəhd #{{attempt}}). Başqa bir OpenCode nüsxəsi onu əvəz edə bilər.",
+   "rune.settings.shortcuts.recordKeys": "Düymələri qeyd et",
+-  "rune.settings.shortcuts.stopRecording": "Qeydi dayandır"
++  "rune.settings.shortcuts.stopRecording": "Qeydi dayandır",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -572,15 +572,15 @@ index 216f070c..5d40d78b 100644
 +  "rune.web.stay.yes": "Daxil olmuş qal"
  }
 diff --git a/crates/opencode-i18n/locales/rune/bg.json b/crates/opencode-i18n/locales/rune/bg.json
-index 0909c0e4..9d61a240 100644
+index 87bc41d55c..3a3de331fd 100644
 --- a/crates/opencode-i18n/locales/rune/bg.json
 +++ b/crates/opencode-i18n/locales/rune/bg.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Сървърният процес беше прекратен неочаквано",
-   "rune.sidecar.startTimedOut": "Времето за изчакване за стартиране на фоновата услуга изтече",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Друга инстанция на OpenCode може да се конкурира за локалната фонова услуга.",
--  "rune.sidecar.retrying": "Повторен опит за стартиране на локалната фонова услуга (опит №{{attempt}}). Друга инстанция на OpenCode може да я заменя."
-+  "rune.sidecar.retrying": "Повторен опит за стартиране на локалната фонова услуга (опит №{{attempt}}). Друга инстанция на OpenCode може да я заменя.",
+   "rune.sidecar.retrying": "Повторен опит за стартиране на локалната фонова услуга (опит №{{attempt}}). Друга инстанция на OpenCode може да я заменя.",
+   "rune.settings.shortcuts.recordKeys": "Запис на клавиши",
+-  "rune.settings.shortcuts.stopRecording": "Спиране на записа"
++  "rune.settings.shortcuts.stopRecording": "Спиране на записа",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -657,15 +657,15 @@ index 0909c0e4..9d61a240 100644
 +  "rune.web.stay.yes": "Остани влязъл"
  }
 diff --git a/crates/opencode-i18n/locales/rune/bn.json b/crates/opencode-i18n/locales/rune/bn.json
-index f7608b01..6ed9a57d 100644
+index 0ac4229c54..e09d0c7f79 100644
 --- a/crates/opencode-i18n/locales/rune/bn.json
 +++ b/crates/opencode-i18n/locales/rune/bn.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "সার্ভার প্রসেস অপ্রত্যাশিতভাবে বন্ধ হয়েছে",
-   "rune.sidecar.startTimedOut": "ব্যাকগ্রাউন্ড সার্ভিস চালু হওয়ার অপেক্ষায় সময় শেষ হয়ে গেছে",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "অন্য একটি OpenCode ইনস্ট্যান্স লোকাল ব্যাকগ্রাউন্ড সার্ভিসের জন্য প্রতিদ্বন্দ্বিতা করতে পারে।",
--  "rune.sidecar.retrying": "লোকাল ব্যাকগ্রাউন্ড সার্ভিস পুনরায় চালু করার চেষ্টা করা হচ্ছে (চেষ্টা #{{attempt}})। অন্য একটি OpenCode ইনস্ট্যান্স এটি প্রতিস্থাপন করতে পারে।"
-+  "rune.sidecar.retrying": "লোকাল ব্যাকগ্রাউন্ড সার্ভিস পুনরায় চালু করার চেষ্টা করা হচ্ছে (চেষ্টা #{{attempt}})। অন্য একটি OpenCode ইনস্ট্যান্স এটি প্রতিস্থাপন করতে পারে।",
+   "rune.sidecar.retrying": "লোকাল ব্যাকগ্রাউন্ড সার্ভিস পুনরায় চালু করার চেষ্টা করা হচ্ছে (চেষ্টা #{{attempt}})। অন্য একটি OpenCode ইনস্ট্যান্স এটি প্রতিস্থাপন করতে পারে।",
+   "rune.settings.shortcuts.recordKeys": "কী রেকর্ড করুন",
+-  "rune.settings.shortcuts.stopRecording": "রেকর্ডিং বন্ধ করুন"
++  "rune.settings.shortcuts.stopRecording": "রেকর্ডিং বন্ধ করুন",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -742,15 +742,15 @@ index f7608b01..6ed9a57d 100644
 +  "rune.web.stay.yes": "সাইন ইন থাকুন"
  }
 diff --git a/crates/opencode-i18n/locales/rune/br.json b/crates/opencode-i18n/locales/rune/br.json
-index e26cb939..706ed9af 100644
+index e11859e101..b7b574ad1a 100644
 --- a/crates/opencode-i18n/locales/rune/br.json
 +++ b/crates/opencode-i18n/locales/rune/br.json
 @@ -716,5 +716,79 @@
-   "rune.web.needsJspi": "Atualize seu navegador para usar o OpenCode: Chrome ou Edge 137, Firefox 153, Safari 27 ou mais recente. No iPhone e no iPad, todo navegador precisa do iOS 27.",
-   "rune.web.signOut": "Sair",
    "session.markRead": "Marcar como lida",
--  "session.markUnread": "Marcar como não lida"
-+  "session.markUnread": "Marcar como não lida",
+   "session.markUnread": "Marcar como não lida",
+   "rune.settings.shortcuts.recordKeys": "Gravar teclas",
+-  "rune.settings.shortcuts.stopRecording": "Parar gravação"
++  "rune.settings.shortcuts.stopRecording": "Parar gravação",
 +  "rune.web.check.code": "Ho kod: {{code}}",
 +  "rune.web.check.failed": "C'hwitet",
 +  "rune.web.check.field": "Stokit amañ",
@@ -827,15 +827,15 @@ index e26cb939..706ed9af 100644
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/bs.json b/crates/opencode-i18n/locales/rune/bs.json
-index 29157cd6..0d358617 100644
+index 21dd72dbad..761ca17ccc 100644
 --- a/crates/opencode-i18n/locales/rune/bs.json
 +++ b/crates/opencode-i18n/locales/rune/bs.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Proces servera je neočekivano prekinut",
-   "rune.sidecar.startTimedOut": "Isteklo je vrijeme čekanja na pokretanje pozadinskog servisa",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Druga OpenCode instanca možda se nadmeće za lokalni pozadinski servis.",
--  "rune.sidecar.retrying": "Ponovni pokušaj pokretanja lokalnog pozadinskog servisa (pokušaj #{{attempt}}). Druga OpenCode instanca ga možda zamjenjuje."
-+  "rune.sidecar.retrying": "Ponovni pokušaj pokretanja lokalnog pozadinskog servisa (pokušaj #{{attempt}}). Druga OpenCode instanca ga možda zamjenjuje.",
+   "rune.sidecar.retrying": "Ponovni pokušaj pokretanja lokalnog pozadinskog servisa (pokušaj #{{attempt}}). Druga OpenCode instanca ga možda zamjenjuje.",
+   "rune.settings.shortcuts.recordKeys": "Snimi tipke",
+-  "rune.settings.shortcuts.stopRecording": "Zaustavi snimanje"
++  "rune.settings.shortcuts.stopRecording": "Zaustavi snimanje",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -912,15 +912,15 @@ index 29157cd6..0d358617 100644
 +  "rune.web.stay.yes": "Ostani prijavljen"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ca.json b/crates/opencode-i18n/locales/rune/ca.json
-index a5800f8d..8ef4dc63 100644
+index 7ac8dc88b2..c1709259ba 100644
 --- a/crates/opencode-i18n/locales/rune/ca.json
 +++ b/crates/opencode-i18n/locales/rune/ca.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "El procés del servidor ha finalitzat inesperadament",
-   "rune.sidecar.startTimedOut": "S'ha esgotat el temps d'espera per iniciar el servei en segon pla",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "És possible que una altra instància d'OpenCode estigui competint pel servei local en segon pla.",
--  "rune.sidecar.retrying": "S'està tornant a intentar iniciar el servei local en segon pla (intent #{{attempt}}). És possible que una altra instància d'OpenCode l'estigui substituint."
-+  "rune.sidecar.retrying": "S'està tornant a intentar iniciar el servei local en segon pla (intent #{{attempt}}). És possible que una altra instància d'OpenCode l'estigui substituint.",
+   "rune.sidecar.retrying": "S'està tornant a intentar iniciar el servei local en segon pla (intent #{{attempt}}). És possible que una altra instància d'OpenCode l'estigui substituint.",
+   "rune.settings.shortcuts.recordKeys": "Enregistra tecles",
+-  "rune.settings.shortcuts.stopRecording": "Atura l'enregistrament"
++  "rune.settings.shortcuts.stopRecording": "Atura l'enregistrament",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -997,15 +997,15 @@ index a5800f8d..8ef4dc63 100644
 +  "rune.web.stay.yes": "Mantén la sessió"
  }
 diff --git a/crates/opencode-i18n/locales/rune/cs.json b/crates/opencode-i18n/locales/rune/cs.json
-index e18aaf73..a29ecb9a 100644
+index a9e5f56715..cbea52ac3f 100644
 --- a/crates/opencode-i18n/locales/rune/cs.json
 +++ b/crates/opencode-i18n/locales/rune/cs.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Proces serveru byl neočekávaně ukončen",
-   "rune.sidecar.startTimedOut": "Vypršel časový limit při čekání na spuštění služby na pozadí",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "O místní službu na pozadí možná soupeří jiná instance OpenCode.",
--  "rune.sidecar.retrying": "Opakování spuštění místní služby na pozadí (pokus č. {{attempt}}). Možná ji nahrazuje jiná instance OpenCode."
-+  "rune.sidecar.retrying": "Opakování spuštění místní služby na pozadí (pokus č. {{attempt}}). Možná ji nahrazuje jiná instance OpenCode.",
+   "rune.sidecar.retrying": "Opakování spuštění místní služby na pozadí (pokus č. {{attempt}}). Možná ji nahrazuje jiná instance OpenCode.",
+   "rune.settings.shortcuts.recordKeys": "Zaznamenat klávesy",
+-  "rune.settings.shortcuts.stopRecording": "Zastavit záznam"
++  "rune.settings.shortcuts.stopRecording": "Zastavit záznam",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -1082,15 +1082,15 @@ index e18aaf73..a29ecb9a 100644
 +  "rune.web.stay.yes": "Zůstat přihlášen"
  }
 diff --git a/crates/opencode-i18n/locales/rune/da.json b/crates/opencode-i18n/locales/rune/da.json
-index ea372d1b..9f65e315 100644
+index 79f26d53af..f5e4325c46 100644
 --- a/crates/opencode-i18n/locales/rune/da.json
 +++ b/crates/opencode-i18n/locales/rune/da.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Serverprocessen blev uventet afsluttet",
-   "rune.sidecar.startTimedOut": "Timeout under venten på, at baggrundstjenesten startede",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "En anden OpenCode-instans konkurrerer muligvis om den lokale baggrundstjeneste.",
--  "rune.sidecar.retrying": "Prøver at starte den lokale baggrundstjeneste igen (forsøg nr. {{attempt}}). En anden OpenCode-instans er muligvis ved at erstatte den."
-+  "rune.sidecar.retrying": "Prøver at starte den lokale baggrundstjeneste igen (forsøg nr. {{attempt}}). En anden OpenCode-instans er muligvis ved at erstatte den.",
+   "rune.sidecar.retrying": "Prøver at starte den lokale baggrundstjeneste igen (forsøg nr. {{attempt}}). En anden OpenCode-instans er muligvis ved at erstatte den.",
+   "rune.settings.shortcuts.recordKeys": "Optag taster",
+-  "rune.settings.shortcuts.stopRecording": "Stop optagelse"
++  "rune.settings.shortcuts.stopRecording": "Stop optagelse",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -1167,15 +1167,15 @@ index ea372d1b..9f65e315 100644
 +  "rune.web.stay.yes": "Forbliv logget ind"
  }
 diff --git a/crates/opencode-i18n/locales/rune/de.json b/crates/opencode-i18n/locales/rune/de.json
-index 66dc15a7..b4ad2e89 100644
+index e831958928..7b71be3e34 100644
 --- a/crates/opencode-i18n/locales/rune/de.json
 +++ b/crates/opencode-i18n/locales/rune/de.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Serverprozess wurde unerwartet beendet",
-   "rune.sidecar.startTimedOut": "Zeitüberschreitung beim Warten auf den Start des Hintergrunddienstes",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Eine andere OpenCode-Instanz konkurriert möglicherweise um den lokalen Hintergrunddienst.",
--  "rune.sidecar.retrying": "Start des lokalen Hintergrunddienstes wird erneut versucht (Versuch #{{attempt}}). Eine andere OpenCode-Instanz ersetzt ihn möglicherweise."
-+  "rune.sidecar.retrying": "Start des lokalen Hintergrunddienstes wird erneut versucht (Versuch #{{attempt}}). Eine andere OpenCode-Instanz ersetzt ihn möglicherweise.",
+   "rune.sidecar.retrying": "Start des lokalen Hintergrunddienstes wird erneut versucht (Versuch #{{attempt}}). Eine andere OpenCode-Instanz ersetzt ihn möglicherweise.",
+   "rune.settings.shortcuts.recordKeys": "Tasten aufnehmen",
+-  "rune.settings.shortcuts.stopRecording": "Aufnahme stoppen"
++  "rune.settings.shortcuts.stopRecording": "Aufnahme stoppen",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -1252,15 +1252,15 @@ index 66dc15a7..b4ad2e89 100644
 +  "rune.web.stay.yes": "Angemeldet bleiben"
  }
 diff --git a/crates/opencode-i18n/locales/rune/dv.json b/crates/opencode-i18n/locales/rune/dv.json
-index 156ef728..f35d249c 100644
+index 8b75c4c26c..3061975d51 100644
 --- a/crates/opencode-i18n/locales/rune/dv.json
 +++ b/crates/opencode-i18n/locales/rune/dv.json
-@@ -185,5 +185,68 @@
-   "rune.sidecar.terminatedUnexpectedly": "ސާވަރު ޕްރޮސެސް ކުއްލިއަކަށް ހުއްޓިއްޖެ",
-   "rune.sidecar.startTimedOut": "ބެކްގްރައުންޑް ސާވިސް ފެށެންދެން އިންތިޒާރުކުރުމުގެ ވަގުތު ހަމަވެއްޖެ",
+@@ -187,5 +187,68 @@
    "rune.sidecar.competing": "OpenCode ގެ އެހެން އިންސްޓަންސްއެއް ލޯކަލް ބެކްގްރައުންޑް ސާވިސްއަށް ވާދަކުރަމުންދާ ކަމަށް ވެދާނެއެވެ.",
--  "rune.sidecar.retrying": "ލޯކަލް ބެކްގްރައުންޑް ސާވިސް ފެށުމަށް އަލުން މަސައްކަތްކުރަނީ (މަސައްކަތް #{{attempt}}). OpenCode ގެ އެހެން އިންސްޓަންސްއަކުން އެ ރީޕްލޭސްކުރަމުންދާ ކަމަށް ވެދާނެއެވެ."
-+  "rune.sidecar.retrying": "ލޯކަލް ބެކްގްރައުންޑް ސާވިސް ފެށުމަށް އަލުން މަސައްކަތްކުރަނީ (މަސައްކަތް #{{attempt}}). OpenCode ގެ އެހެން އިންސްޓަންސްއަކުން އެ ރީޕްލޭސްކުރަމުންދާ ކަމަށް ވެދާނެއެވެ.",
+   "rune.sidecar.retrying": "ލޯކަލް ބެކްގްރައުންޑް ސާވިސް ފެށުމަށް އަލުން މަސައްކަތްކުރަނީ (މަސައްކަތް #{{attempt}}). OpenCode ގެ އެހެން އިންސްޓަންސްއަކުން އެ ރީޕްލޭސްކުރަމުންދާ ކަމަށް ވެދާނެއެވެ.",
+   "rune.settings.shortcuts.recordKeys": "ކީތައް ރެކޯޑުކުރޭ",
+-  "rune.settings.shortcuts.stopRecording": "ރެކޯޑުކުރުން ހުއްޓާލާ"
++  "rune.settings.shortcuts.stopRecording": "ރެކޯޑުކުރުން ހުއްޓާލާ",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -1326,15 +1326,15 @@ index 156ef728..f35d249c 100644
 +  "rune.web.connect.server": "ސަރވަރ އެޑްރެސް"
  }
 diff --git a/crates/opencode-i18n/locales/rune/dz.json b/crates/opencode-i18n/locales/rune/dz.json
-index e5c2a926..a7915c6b 100644
+index 4c31eabaa8..8bb0b09064 100644
 --- a/crates/opencode-i18n/locales/rune/dz.json
 +++ b/crates/opencode-i18n/locales/rune/dz.json
-@@ -150,5 +150,68 @@
-   "rune.sidecar.terminatedUnexpectedly": "སར་བར་གྱི་ལས་སྦྱོར་འདི་རེ་བ་མེད་པར་མཚམས་འཇོག་འབད་ཡོད།",
-   "rune.sidecar.startTimedOut": "རྒྱབ་གཞིའི་ཞབས་ཏོག་འགོ་བཙུགས་ནིའི་དོན་ལུ་བསྒུག་པའི་སྐབས་དུས་ཚོད་རྫོགས་ཡོད།",
+@@ -152,5 +152,68 @@
    "rune.sidecar.competing": "OpenCode དཔེ་ཚད་གཞན་ཅིག་གིས་ཉེ་གནས་རྒྱབ་གཞིའི་ཞབས་ཏོག་གི་དོན་ལུ་འགྲན་བསྡུར་འབད་དོ་འོང་།",
--  "rune.sidecar.retrying": "ཉེ་གནས་རྒྱབ་གཞིའི་ཞབས་ཏོག་འགོ་བཙུགས་ནི་བསྐྱར་དུ་ཚོད་ལྟ་འབད་དོ་ (ཚོད་ལྟ་ #{{attempt}})། OpenCode དཔེ་ཚད་གཞན་ཅིག་གིས་དེ་གི་ཚབ་བཙུགས་དོ་འོང་།"
-+  "rune.sidecar.retrying": "ཉེ་གནས་རྒྱབ་གཞིའི་ཞབས་ཏོག་འགོ་བཙུགས་ནི་བསྐྱར་དུ་ཚོད་ལྟ་འབད་དོ་ (ཚོད་ལྟ་ #{{attempt}})། OpenCode དཔེ་ཚད་གཞན་ཅིག་གིས་དེ་གི་ཚབ་བཙུགས་དོ་འོང་།",
+   "rune.sidecar.retrying": "ཉེ་གནས་རྒྱབ་གཞིའི་ཞབས་ཏོག་འགོ་བཙུགས་ནི་བསྐྱར་དུ་ཚོད་ལྟ་འབད་དོ་ (ཚོད་ལྟ་ #{{attempt}})། OpenCode དཔེ་ཚད་གཞན་ཅིག་གིས་དེ་གི་ཚབ་བཙུགས་དོ་འོང་།",
+   "rune.settings.shortcuts.recordKeys": "ལྡེ་མིག་ཐོ་འགོད།",
+-  "rune.settings.shortcuts.stopRecording": "ཐོ་འགོད་བཀག།"
++  "rune.settings.shortcuts.stopRecording": "ཐོ་འགོད་བཀག།",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -1400,15 +1400,15 @@ index e5c2a926..a7915c6b 100644
 +  "rune.web.connect.server": "སར་བར་ཁ་བྱང་།"
  }
 diff --git a/crates/opencode-i18n/locales/rune/el.json b/crates/opencode-i18n/locales/rune/el.json
-index d5f3f0ca..dee6291b 100644
+index 06726ea4bc..ef60e52ee4 100644
 --- a/crates/opencode-i18n/locales/rune/el.json
 +++ b/crates/opencode-i18n/locales/rune/el.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Η διεργασία του διακομιστή τερματίστηκε απροσδόκητα",
-   "rune.sidecar.startTimedOut": "Έληξε το χρονικό όριο αναμονής για την εκκίνηση της υπηρεσίας παρασκηνίου",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Ένα άλλο στιγμιότυπο του OpenCode ενδέχεται να διεκδικεί την τοπική υπηρεσία παρασκηνίου.",
--  "rune.sidecar.retrying": "Επανάληψη εκκίνησης της τοπικής υπηρεσίας παρασκηνίου (προσπάθεια #{{attempt}}). Ένα άλλο στιγμιότυπο του OpenCode ενδέχεται να την αντικαθιστά."
-+  "rune.sidecar.retrying": "Επανάληψη εκκίνησης της τοπικής υπηρεσίας παρασκηνίου (προσπάθεια #{{attempt}}). Ένα άλλο στιγμιότυπο του OpenCode ενδέχεται να την αντικαθιστά.",
+   "rune.sidecar.retrying": "Επανάληψη εκκίνησης της τοπικής υπηρεσίας παρασκηνίου (προσπάθεια #{{attempt}}). Ένα άλλο στιγμιότυπο του OpenCode ενδέχεται να την αντικαθιστά.",
+   "rune.settings.shortcuts.recordKeys": "Καταγραφή πλήκτρων",
+-  "rune.settings.shortcuts.stopRecording": "Διακοπή καταγραφής"
++  "rune.settings.shortcuts.stopRecording": "Διακοπή καταγραφής",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -1485,15 +1485,15 @@ index d5f3f0ca..dee6291b 100644
 +  "rune.web.stay.yes": "Παραμονή σύνδεσης"
  }
 diff --git a/crates/opencode-i18n/locales/rune/en.json b/crates/opencode-i18n/locales/rune/en.json
-index beaa6e46..456e0e90 100644
+index b8080955af..b382f7931d 100644
 --- a/crates/opencode-i18n/locales/rune/en.json
 +++ b/crates/opencode-i18n/locales/rune/en.json
-@@ -734,5 +734,82 @@
-   "rune.settings.server.stopped.description": "Start {{server}} to view and change its settings.",
-   "rune.settings.server.starting.title": "Connecting to {{server}}…",
+@@ -785,5 +785,82 @@
    "rune.settings.server.starting.description": "{{server}} is starting. Its settings will appear here once it is ready.",
--  "rune.sidebar.unsentDraft": "Unsent draft"
-+  "rune.sidebar.unsentDraft": "Unsent draft",
+   "rune.sidebar.unsentDraft": "Unsent draft",
+   "rune.settings.shortcuts.recordKeys": "Record keys",
+-  "rune.settings.shortcuts.stopRecording": "Stop recording"
++  "rune.settings.shortcuts.stopRecording": "Stop recording",
 +  "rune.web.check.code": "Your code: {{code}}",
 +  "rune.web.check.failed": "Failed",
 +  "rune.web.check.field": "Tap here",
@@ -1573,15 +1573,15 @@ index beaa6e46..456e0e90 100644
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/es.json b/crates/opencode-i18n/locales/rune/es.json
-index 9c4a7a4a..7b3047b5 100644
+index 85bd2def1d..b8a04f551f 100644
 --- a/crates/opencode-i18n/locales/rune/es.json
 +++ b/crates/opencode-i18n/locales/rune/es.json
-@@ -476,5 +476,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "El proceso del servidor terminó de forma inesperada",
-   "rune.sidecar.startTimedOut": "Se agotó el tiempo de espera al iniciar el servicio en segundo plano",
+@@ -478,5 +478,79 @@
    "rune.sidecar.competing": "Es posible que otra instancia de OpenCode esté compitiendo por el servicio local en segundo plano.",
--  "rune.sidecar.retrying": "Reintentando iniciar el servicio local en segundo plano (intento n.º {{attempt}}). Es posible que otra instancia de OpenCode lo esté reemplazando."
-+  "rune.sidecar.retrying": "Reintentando iniciar el servicio local en segundo plano (intento n.º {{attempt}}). Es posible que otra instancia de OpenCode lo esté reemplazando.",
+   "rune.sidecar.retrying": "Reintentando iniciar el servicio local en segundo plano (intento n.º {{attempt}}). Es posible que otra instancia de OpenCode lo esté reemplazando.",
+   "rune.settings.shortcuts.recordKeys": "Grabar teclas",
+-  "rune.settings.shortcuts.stopRecording": "Detener grabación"
++  "rune.settings.shortcuts.stopRecording": "Detener grabación",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -1658,15 +1658,15 @@ index 9c4a7a4a..7b3047b5 100644
 +  "rune.web.stay.yes": "Mantener sesión"
  }
 diff --git a/crates/opencode-i18n/locales/rune/et.json b/crates/opencode-i18n/locales/rune/et.json
-index e0c36bc3..a5064e17 100644
+index 0808997224..5ce68e3545 100644
 --- a/crates/opencode-i18n/locales/rune/et.json
 +++ b/crates/opencode-i18n/locales/rune/et.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Serveriprotsess lõppes ootamatult",
-   "rune.sidecar.startTimedOut": "Taustateenuse käivitumise ootamine aegus",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Teine OpenCode'i eksemplar võib konkureerida kohaliku taustateenuse pärast.",
--  "rune.sidecar.retrying": "Kohaliku taustateenuse käivitamist proovitakse uuesti (katse #{{attempt}}). Teine OpenCode'i eksemplar võib seda asendada."
-+  "rune.sidecar.retrying": "Kohaliku taustateenuse käivitamist proovitakse uuesti (katse #{{attempt}}). Teine OpenCode'i eksemplar võib seda asendada.",
+   "rune.sidecar.retrying": "Kohaliku taustateenuse käivitamist proovitakse uuesti (katse #{{attempt}}). Teine OpenCode'i eksemplar võib seda asendada.",
+   "rune.settings.shortcuts.recordKeys": "Salvesta klahvid",
+-  "rune.settings.shortcuts.stopRecording": "Peata salvestamine"
++  "rune.settings.shortcuts.stopRecording": "Peata salvestamine",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -1743,15 +1743,15 @@ index e0c36bc3..a5064e17 100644
 +  "rune.web.stay.yes": "Jää sisselogituks"
  }
 diff --git a/crates/opencode-i18n/locales/rune/fa.json b/crates/opencode-i18n/locales/rune/fa.json
-index 1006a446..344fa65f 100644
+index 2a0a25ac1d..e8a85cccb4 100644
 --- a/crates/opencode-i18n/locales/rune/fa.json
 +++ b/crates/opencode-i18n/locales/rune/fa.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "فرایند سرور به‌طور غیرمنتظره خاتمه یافت",
-   "rune.sidecar.startTimedOut": "زمان انتظار برای راه‌اندازی سرویس پس‌زمینه به پایان رسید",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "ممکن است نمونه دیگری از OpenCode در حال رقابت برای سرویس پس‌زمینه محلی باشد.",
--  "rune.sidecar.retrying": "تلاش دوباره برای راه‌اندازی سرویس پس‌زمینه محلی (تلاش شماره {{attempt}}). ممکن است نمونه دیگری از OpenCode در حال جایگزین کردن آن باشد."
-+  "rune.sidecar.retrying": "تلاش دوباره برای راه‌اندازی سرویس پس‌زمینه محلی (تلاش شماره {{attempt}}). ممکن است نمونه دیگری از OpenCode در حال جایگزین کردن آن باشد.",
+   "rune.sidecar.retrying": "تلاش دوباره برای راه‌اندازی سرویس پس‌زمینه محلی (تلاش شماره {{attempt}}). ممکن است نمونه دیگری از OpenCode در حال جایگزین کردن آن باشد.",
+   "rune.settings.shortcuts.recordKeys": "ضبط کلیدها",
+-  "rune.settings.shortcuts.stopRecording": "توقف ضبط"
++  "rune.settings.shortcuts.stopRecording": "توقف ضبط",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -1828,15 +1828,15 @@ index 1006a446..344fa65f 100644
 +  "rune.web.stay.yes": "وارد بمانید"
  }
 diff --git a/crates/opencode-i18n/locales/rune/fi.json b/crates/opencode-i18n/locales/rune/fi.json
-index de5495e5..d12eb260 100644
+index 36a292cad2..27be5fa9fe 100644
 --- a/crates/opencode-i18n/locales/rune/fi.json
 +++ b/crates/opencode-i18n/locales/rune/fi.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Palvelinprosessi päättyi odottamatta",
-   "rune.sidecar.startTimedOut": "Taustapalvelun käynnistymisen odotus aikakatkaistiin",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Toinen OpenCode-instanssi saattaa kilpailla paikallisesta taustapalvelusta.",
--  "rune.sidecar.retrying": "Yritetään paikallisen taustapalvelun käynnistystä uudelleen (yritys #{{attempt}}). Toinen OpenCode-instanssi saattaa korvata sen."
-+  "rune.sidecar.retrying": "Yritetään paikallisen taustapalvelun käynnistystä uudelleen (yritys #{{attempt}}). Toinen OpenCode-instanssi saattaa korvata sen.",
+   "rune.sidecar.retrying": "Yritetään paikallisen taustapalvelun käynnistystä uudelleen (yritys #{{attempt}}). Toinen OpenCode-instanssi saattaa korvata sen.",
+   "rune.settings.shortcuts.recordKeys": "Tallenna näppäimet",
+-  "rune.settings.shortcuts.stopRecording": "Lopeta tallennus"
++  "rune.settings.shortcuts.stopRecording": "Lopeta tallennus",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -1913,15 +1913,15 @@ index de5495e5..d12eb260 100644
 +  "rune.web.stay.yes": "Pysy kirjautuneena"
  }
 diff --git a/crates/opencode-i18n/locales/rune/fo.json b/crates/opencode-i18n/locales/rune/fo.json
-index 6b5d25ed..98e2e9e1 100644
+index e853e13fcc..492dd99c82 100644
 --- a/crates/opencode-i18n/locales/rune/fo.json
 +++ b/crates/opencode-i18n/locales/rune/fo.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Ambætaratilgongdin steðgaði óvæntað",
-   "rune.sidecar.startTimedOut": "Tíðin rann út, meðan bíðað varð eftir, at bakgrundstænastan skuldi byrja",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Eitt annað eintak av OpenCode kappast møguliga um lokalu bakgrundstænastuna.",
--  "rune.sidecar.retrying": "Roynir aftur at byrja lokalu bakgrundstænastuna (roynd #{{attempt}}). Eitt annað eintak av OpenCode skiftir hana møguliga út."
-+  "rune.sidecar.retrying": "Roynir aftur at byrja lokalu bakgrundstænastuna (roynd #{{attempt}}). Eitt annað eintak av OpenCode skiftir hana møguliga út.",
+   "rune.sidecar.retrying": "Roynir aftur at byrja lokalu bakgrundstænastuna (roynd #{{attempt}}). Eitt annað eintak av OpenCode skiftir hana møguliga út.",
+   "rune.settings.shortcuts.recordKeys": "Tak upp knøttar",
+-  "rune.settings.shortcuts.stopRecording": "Steðga upptøku"
++  "rune.settings.shortcuts.stopRecording": "Steðga upptøku",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -1998,15 +1998,15 @@ index 6b5d25ed..98e2e9e1 100644
 +  "rune.web.stay.yes": "Verða verandi innritaður"
  }
 diff --git a/crates/opencode-i18n/locales/rune/fr.json b/crates/opencode-i18n/locales/rune/fr.json
-index aef70c64..4cfe99c2 100644
+index 46a6242fef..82af24d6f8 100644
 --- a/crates/opencode-i18n/locales/rune/fr.json
 +++ b/crates/opencode-i18n/locales/rune/fr.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Le processus du serveur s’est arrêté de manière inattendue",
-   "rune.sidecar.startTimedOut": "Délai d’attente dépassé lors du démarrage du service en arrière-plan",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Une autre instance d’OpenCode est peut-être en conflit pour le service local en arrière-plan.",
--  "rune.sidecar.retrying": "Nouvelle tentative de démarrage du service local en arrière-plan (tentative n° {{attempt}}). Une autre instance d’OpenCode est peut-être en train de le remplacer."
-+  "rune.sidecar.retrying": "Nouvelle tentative de démarrage du service local en arrière-plan (tentative n° {{attempt}}). Une autre instance d’OpenCode est peut-être en train de le remplacer.",
+   "rune.sidecar.retrying": "Nouvelle tentative de démarrage du service local en arrière-plan (tentative n° {{attempt}}). Une autre instance d’OpenCode est peut-être en train de le remplacer.",
+   "rune.settings.shortcuts.recordKeys": "Enregistrer des touches",
+-  "rune.settings.shortcuts.stopRecording": "Arrêter l'enregistrement"
++  "rune.settings.shortcuts.stopRecording": "Arrêter l'enregistrement",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -2083,15 +2083,15 @@ index aef70c64..4cfe99c2 100644
 +  "rune.web.stay.yes": "Rester connecté"
  }
 diff --git a/crates/opencode-i18n/locales/rune/he.json b/crates/opencode-i18n/locales/rune/he.json
-index 1a69a1b6..6992b5a0 100644
+index a4a2655447..d0981ba977 100644
 --- a/crates/opencode-i18n/locales/rune/he.json
 +++ b/crates/opencode-i18n/locales/rune/he.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "תהליך השרת הופסק באופן בלתי צפוי",
-   "rune.sidecar.startTimedOut": "תם הזמן להמתנה להפעלת שירות הרקע",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "ייתכן שמופע אחר של OpenCode מתחרה על שירות הרקע המקומי.",
--  "rune.sidecar.retrying": "מנסה שוב להפעיל את שירות הרקע המקומי (ניסיון מס' {{attempt}}). ייתכן שמופע אחר של OpenCode מחליף אותו."
-+  "rune.sidecar.retrying": "מנסה שוב להפעיל את שירות הרקע המקומי (ניסיון מס' {{attempt}}). ייתכן שמופע אחר של OpenCode מחליף אותו.",
+   "rune.sidecar.retrying": "מנסה שוב להפעיל את שירות הרקע המקומי (ניסיון מס' {{attempt}}). ייתכן שמופע אחר של OpenCode מחליף אותו.",
+   "rune.settings.shortcuts.recordKeys": "הקלט מקשים",
+-  "rune.settings.shortcuts.stopRecording": "עצור הקלטה"
++  "rune.settings.shortcuts.stopRecording": "עצור הקלטה",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -2168,15 +2168,15 @@ index 1a69a1b6..6992b5a0 100644
 +  "rune.web.stay.yes": "להישאר מחוברים"
  }
 diff --git a/crates/opencode-i18n/locales/rune/hi.json b/crates/opencode-i18n/locales/rune/hi.json
-index ba69dd4f..a1b7e268 100644
+index 05a8022207..b0480b138f 100644
 --- a/crates/opencode-i18n/locales/rune/hi.json
 +++ b/crates/opencode-i18n/locales/rune/hi.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "सर्वर प्रक्रिया अप्रत्याशित रूप से समाप्त हो गई",
-   "rune.sidecar.startTimedOut": "बैकग्राउंड सेवा शुरू होने की प्रतीक्षा का समय समाप्त हो गया",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "कोई अन्य OpenCode इंस्टेंस स्थानीय बैकग्राउंड सेवा के लिए प्रतिस्पर्धा कर रहा हो सकता है।",
--  "rune.sidecar.retrying": "स्थानीय बैकग्राउंड सेवा शुरू करने का पुन: प्रयास किया जा रहा है (प्रयास #{{attempt}})। कोई अन्य OpenCode इंस्टेंस इसे बदल रहा हो सकता है।"
-+  "rune.sidecar.retrying": "स्थानीय बैकग्राउंड सेवा शुरू करने का पुन: प्रयास किया जा रहा है (प्रयास #{{attempt}})। कोई अन्य OpenCode इंस्टेंस इसे बदल रहा हो सकता है।",
+   "rune.sidecar.retrying": "स्थानीय बैकग्राउंड सेवा शुरू करने का पुन: प्रयास किया जा रहा है (प्रयास #{{attempt}})। कोई अन्य OpenCode इंस्टेंस इसे बदल रहा हो सकता है।",
+   "rune.settings.shortcuts.recordKeys": "कुंजियाँ रिकॉर्ड करें",
+-  "rune.settings.shortcuts.stopRecording": "रिकॉर्डिंग रोकें"
++  "rune.settings.shortcuts.stopRecording": "रिकॉर्डिंग रोकें",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -2253,15 +2253,15 @@ index ba69dd4f..a1b7e268 100644
 +  "rune.web.stay.yes": "साइन इन रहें"
  }
 diff --git a/crates/opencode-i18n/locales/rune/hr.json b/crates/opencode-i18n/locales/rune/hr.json
-index d1be6fd5..89fd7d5c 100644
+index 44e08b5fc9..b7a68bd9f7 100644
 --- a/crates/opencode-i18n/locales/rune/hr.json
 +++ b/crates/opencode-i18n/locales/rune/hr.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Proces poslužitelja neočekivano je prekinut",
-   "rune.sidecar.startTimedOut": "Isteklo je vrijeme čekanja na pokretanje pozadinske usluge",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Druga instanca aplikacije OpenCode možda se natječe za lokalnu pozadinsku uslugu.",
--  "rune.sidecar.retrying": "Ponovni pokušaj pokretanja lokalne pozadinske usluge (pokušaj br. {{attempt}}). Druga instanca aplikacije OpenCode možda je zamjenjuje."
-+  "rune.sidecar.retrying": "Ponovni pokušaj pokretanja lokalne pozadinske usluge (pokušaj br. {{attempt}}). Druga instanca aplikacije OpenCode možda je zamjenjuje.",
+   "rune.sidecar.retrying": "Ponovni pokušaj pokretanja lokalne pozadinske usluge (pokušaj br. {{attempt}}). Druga instanca aplikacije OpenCode možda je zamjenjuje.",
+   "rune.settings.shortcuts.recordKeys": "Snimi tipke",
+-  "rune.settings.shortcuts.stopRecording": "Zaustavi snimanje"
++  "rune.settings.shortcuts.stopRecording": "Zaustavi snimanje",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -2338,15 +2338,15 @@ index d1be6fd5..89fd7d5c 100644
 +  "rune.web.stay.yes": "Ostani prijavljen"
  }
 diff --git a/crates/opencode-i18n/locales/rune/hu.json b/crates/opencode-i18n/locales/rune/hu.json
-index 5fd62839..5c12c388 100644
+index 8011798e6b..e9a31ff80f 100644
 --- a/crates/opencode-i18n/locales/rune/hu.json
 +++ b/crates/opencode-i18n/locales/rune/hu.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "A szerverfolyamat váratlanul leállt",
-   "rune.sidecar.startTimedOut": "Időtúllépés a háttérszolgáltatás indítására való várakozás közben",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Egy másik OpenCode-példány is versenghet a helyi háttérszolgáltatásért.",
--  "rune.sidecar.retrying": "A helyi háttérszolgáltatás indításának újrapróbálása ({{attempt}}. próbálkozás). Előfordulhat, hogy egy másik OpenCode-példány lecseréli."
-+  "rune.sidecar.retrying": "A helyi háttérszolgáltatás indításának újrapróbálása ({{attempt}}. próbálkozás). Előfordulhat, hogy egy másik OpenCode-példány lecseréli.",
+   "rune.sidecar.retrying": "A helyi háttérszolgáltatás indításának újrapróbálása ({{attempt}}. próbálkozás). Előfordulhat, hogy egy másik OpenCode-példány lecseréli.",
+   "rune.settings.shortcuts.recordKeys": "Billentyűk rögzítése",
+-  "rune.settings.shortcuts.stopRecording": "Rögzítés leállítása"
++  "rune.settings.shortcuts.stopRecording": "Rögzítés leállítása",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -2423,15 +2423,15 @@ index 5fd62839..5c12c388 100644
 +  "rune.web.stay.yes": "Bejelentkezve marad"
  }
 diff --git a/crates/opencode-i18n/locales/rune/hy.json b/crates/opencode-i18n/locales/rune/hy.json
-index 99f2f9a9..5bbe6ee1 100644
+index 8b4443e219..2554fd90cd 100644
 --- a/crates/opencode-i18n/locales/rune/hy.json
 +++ b/crates/opencode-i18n/locales/rune/hy.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Սերվերի գործընթացն անսպասելիորեն դադարեցվեց",
-   "rune.sidecar.startTimedOut": "Ֆոնային ծառայության գործարկման սպասման ժամանակը սպառվեց",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "OpenCode-ի մեկ այլ օրինակ կարող է մրցակցել տեղական ֆոնային ծառայության համար։",
--  "rune.sidecar.retrying": "Տեղական ֆոնային ծառայության կրկնակի գործարկում (փորձ #{{attempt}})։ OpenCode-ի մեկ այլ օրինակ կարող է փոխարինել դրան։"
-+  "rune.sidecar.retrying": "Տեղական ֆոնային ծառայության կրկնակի գործարկում (փորձ #{{attempt}})։ OpenCode-ի մեկ այլ օրինակ կարող է փոխարինել դրան։",
+   "rune.sidecar.retrying": "Տեղական ֆոնային ծառայության կրկնակի գործարկում (փորձ #{{attempt}})։ OpenCode-ի մեկ այլ օրինակ կարող է փոխարինել դրան։",
+   "rune.settings.shortcuts.recordKeys": "Գրանցել ստեղները",
+-  "rune.settings.shortcuts.stopRecording": "Դադարեցնել գրանցումը"
++  "rune.settings.shortcuts.stopRecording": "Դադարեցնել գրանցումը",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -2508,15 +2508,15 @@ index 99f2f9a9..5bbe6ee1 100644
 +  "rune.web.stay.yes": "Մնալ մուտք գործած"
  }
 diff --git a/crates/opencode-i18n/locales/rune/id.json b/crates/opencode-i18n/locales/rune/id.json
-index 3ad98f08..deafeffb 100644
+index eb768008bb..d7d07152d3 100644
 --- a/crates/opencode-i18n/locales/rune/id.json
 +++ b/crates/opencode-i18n/locales/rune/id.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Proses server berhenti secara tidak terduga",
-   "rune.sidecar.startTimedOut": "Waktu habis saat menunggu layanan latar belakang dimulai",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Instans OpenCode lain mungkin sedang memperebutkan layanan latar belakang lokal.",
--  "rune.sidecar.retrying": "Mencoba lagi memulai layanan latar belakang lokal (percobaan #{{attempt}}). Instans OpenCode lain mungkin sedang menggantikannya."
-+  "rune.sidecar.retrying": "Mencoba lagi memulai layanan latar belakang lokal (percobaan #{{attempt}}). Instans OpenCode lain mungkin sedang menggantikannya.",
+   "rune.sidecar.retrying": "Mencoba lagi memulai layanan latar belakang lokal (percobaan #{{attempt}}). Instans OpenCode lain mungkin sedang menggantikannya.",
+   "rune.settings.shortcuts.recordKeys": "Rekam tombol",
+-  "rune.settings.shortcuts.stopRecording": "Hentikan perekaman"
++  "rune.settings.shortcuts.stopRecording": "Hentikan perekaman",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -2593,15 +2593,15 @@ index 3ad98f08..deafeffb 100644
 +  "rune.web.stay.yes": "Tetap masuk"
  }
 diff --git a/crates/opencode-i18n/locales/rune/is.json b/crates/opencode-i18n/locales/rune/is.json
-index 5e8c262f..f96e4bfe 100644
+index 41039483c0..6c9962a41b 100644
 --- a/crates/opencode-i18n/locales/rune/is.json
 +++ b/crates/opencode-i18n/locales/rune/is.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Þjónsferlið stöðvaðist óvænt",
-   "rune.sidecar.startTimedOut": "Bið eftir ræsingu bakgrunnsþjónustunnar rann út á tíma",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Annað tilvik af OpenCode gæti verið að keppa um staðbundnu bakgrunnsþjónustuna.",
--  "rune.sidecar.retrying": "Reyni aftur að ræsa staðbundnu bakgrunnsþjónustuna (tilraun #{{attempt}}). Annað tilvik af OpenCode gæti verið að skipta henni út."
-+  "rune.sidecar.retrying": "Reyni aftur að ræsa staðbundnu bakgrunnsþjónustuna (tilraun #{{attempt}}). Annað tilvik af OpenCode gæti verið að skipta henni út.",
+   "rune.sidecar.retrying": "Reyni aftur að ræsa staðbundnu bakgrunnsþjónustuna (tilraun #{{attempt}}). Annað tilvik af OpenCode gæti verið að skipta henni út.",
+   "rune.settings.shortcuts.recordKeys": "Skrá lykla",
+-  "rune.settings.shortcuts.stopRecording": "Stöðva skráningu"
++  "rune.settings.shortcuts.stopRecording": "Stöðva skráningu",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -2678,15 +2678,15 @@ index 5e8c262f..f96e4bfe 100644
 +  "rune.web.stay.yes": "Vera áfram innskráð(ur)"
  }
 diff --git a/crates/opencode-i18n/locales/rune/it.json b/crates/opencode-i18n/locales/rune/it.json
-index 4236723e..dbec6549 100644
+index 2aac445633..fcc46efb21 100644
 --- a/crates/opencode-i18n/locales/rune/it.json
 +++ b/crates/opencode-i18n/locales/rune/it.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Il processo del server è terminato in modo imprevisto",
-   "rune.sidecar.startTimedOut": "Timeout in attesa dell'avvio del servizio in background",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Un'altra istanza di OpenCode potrebbe essere in conflitto per il servizio locale in background.",
--  "rune.sidecar.retrying": "Nuovo tentativo di avvio del servizio locale in background (tentativo #{{attempt}}). Un'altra istanza di OpenCode potrebbe sostituirlo."
-+  "rune.sidecar.retrying": "Nuovo tentativo di avvio del servizio locale in background (tentativo #{{attempt}}). Un'altra istanza di OpenCode potrebbe sostituirlo.",
+   "rune.sidecar.retrying": "Nuovo tentativo di avvio del servizio locale in background (tentativo #{{attempt}}). Un'altra istanza di OpenCode potrebbe sostituirlo.",
+   "rune.settings.shortcuts.recordKeys": "Registra tasti",
+-  "rune.settings.shortcuts.stopRecording": "Interrompi registrazione"
++  "rune.settings.shortcuts.stopRecording": "Interrompi registrazione",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -2763,15 +2763,15 @@ index 4236723e..dbec6549 100644
 +  "rune.web.stay.yes": "Resta connesso"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ja.json b/crates/opencode-i18n/locales/rune/ja.json
-index 8fb84ab4..9a2c8495 100644
+index 7779d11493..2876d8ff19 100644
 --- a/crates/opencode-i18n/locales/rune/ja.json
 +++ b/crates/opencode-i18n/locales/rune/ja.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "サーバープロセスが予期せず終了しました",
-   "rune.sidecar.startTimedOut": "バックグラウンドサービスの起動待機がタイムアウトしました",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "別の OpenCode インスタンスがローカルのバックグラウンドサービスをめぐって競合している可能性があります。",
--  "rune.sidecar.retrying": "ローカルのバックグラウンドサービスの起動を再試行しています（{{attempt}}回目）。別の OpenCode インスタンスが置き換えている可能性があります。"
-+  "rune.sidecar.retrying": "ローカルのバックグラウンドサービスの起動を再試行しています（{{attempt}}回目）。別の OpenCode インスタンスが置き換えている可能性があります。",
+   "rune.sidecar.retrying": "ローカルのバックグラウンドサービスの起動を再試行しています（{{attempt}}回目）。別の OpenCode インスタンスが置き換えている可能性があります。",
+   "rune.settings.shortcuts.recordKeys": "キーを記録",
+-  "rune.settings.shortcuts.stopRecording": "記録を停止"
++  "rune.settings.shortcuts.stopRecording": "記録を停止",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -2848,15 +2848,15 @@ index 8fb84ab4..9a2c8495 100644
 +  "rune.web.stay.yes": "サインインしたままにする"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ka.json b/crates/opencode-i18n/locales/rune/ka.json
-index cb3cf15f..90d7d00f 100644
+index 3557675182..d78ec12bdf 100644
 --- a/crates/opencode-i18n/locales/rune/ka.json
 +++ b/crates/opencode-i18n/locales/rune/ka.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "სერვერის პროცესი მოულოდნელად შეწყდა",
-   "rune.sidecar.startTimedOut": "ფონური სერვისის გაშვების მოლოდინის დრო ამოიწურა",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "შესაძლოა, OpenCode-ის სხვა ეგზემპლარი ლოკალური ფონური სერვისის დაკავებას ცდილობდეს.",
--  "rune.sidecar.retrying": "ლოკალური ფონური სერვისის ხელახლა გაშვება (მცდელობა #{{attempt}}). შესაძლოა, OpenCode-ის სხვა ეგზემპლარი მას ანაცვლებდეს."
-+  "rune.sidecar.retrying": "ლოკალური ფონური სერვისის ხელახლა გაშვება (მცდელობა #{{attempt}}). შესაძლოა, OpenCode-ის სხვა ეგზემპლარი მას ანაცვლებდეს.",
+   "rune.sidecar.retrying": "ლოკალური ფონური სერვისის ხელახლა გაშვება (მცდელობა #{{attempt}}). შესაძლოა, OpenCode-ის სხვა ეგზემპლარი მას ანაცვლებდეს.",
+   "rune.settings.shortcuts.recordKeys": "ღილაკების ჩაწერა",
+-  "rune.settings.shortcuts.stopRecording": "ჩაწერის შეჩერება"
++  "rune.settings.shortcuts.stopRecording": "ჩაწერის შეჩერება",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -2933,15 +2933,15 @@ index cb3cf15f..90d7d00f 100644
 +  "rune.web.stay.yes": "დარჩით შესული"
  }
 diff --git a/crates/opencode-i18n/locales/rune/km.json b/crates/opencode-i18n/locales/rune/km.json
-index 6970096a..fc1fe644 100644
+index 787a7f5093..86bb4eb977 100644
 --- a/crates/opencode-i18n/locales/rune/km.json
 +++ b/crates/opencode-i18n/locales/rune/km.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "ដំណើរការម៉ាស៊ីនមេត្រូវបានបញ្ចប់ដោយមិនបានរំពឹងទុក",
-   "rune.sidecar.startTimedOut": "អស់ពេលរង់ចាំសេវាកម្មផ្ទៃខាងក្រោយចាប់ផ្តើម",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "កម្មវិធី OpenCode មួយផ្សេងទៀតអាចកំពុងប្រជែងប្រើសេវាកម្មផ្ទៃខាងក្រោយក្នុងម៉ាស៊ីន។",
--  "rune.sidecar.retrying": "កំពុងព្យាយាមចាប់ផ្តើមសេវាកម្មផ្ទៃខាងក្រោយក្នុងម៉ាស៊ីនឡើងវិញ (លើកទី {{attempt}})។ កម្មវិធី OpenCode មួយផ្សេងទៀតអាចកំពុងជំនួសវា។"
-+  "rune.sidecar.retrying": "កំពុងព្យាយាមចាប់ផ្តើមសេវាកម្មផ្ទៃខាងក្រោយក្នុងម៉ាស៊ីនឡើងវិញ (លើកទី {{attempt}})។ កម្មវិធី OpenCode មួយផ្សេងទៀតអាចកំពុងជំនួសវា។",
+   "rune.sidecar.retrying": "កំពុងព្យាយាមចាប់ផ្តើមសេវាកម្មផ្ទៃខាងក្រោយក្នុងម៉ាស៊ីនឡើងវិញ (លើកទី {{attempt}})។ កម្មវិធី OpenCode មួយផ្សេងទៀតអាចកំពុងជំនួសវា។",
+   "rune.settings.shortcuts.recordKeys": "កត់ត្រាគ្រាប់ចុច",
+-  "rune.settings.shortcuts.stopRecording": "បញ្ឈប់ការកត់ត្រា"
++  "rune.settings.shortcuts.stopRecording": "បញ្ឈប់ការកត់ត្រា",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -3018,15 +3018,15 @@ index 6970096a..fc1fe644 100644
 +  "rune.web.stay.yes": "បន្តចូល"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ko.json b/crates/opencode-i18n/locales/rune/ko.json
-index dd04c58b..3af07599 100644
+index 1c92d797a7..18c878a311 100644
 --- a/crates/opencode-i18n/locales/rune/ko.json
 +++ b/crates/opencode-i18n/locales/rune/ko.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "서버 프로세스가 예기치 않게 종료되었습니다",
-   "rune.sidecar.startTimedOut": "백그라운드 서비스 시작 대기 시간이 초과되었습니다",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "다른 OpenCode 인스턴스가 로컬 백그라운드 서비스를 놓고 경합하고 있을 수 있습니다.",
--  "rune.sidecar.retrying": "로컬 백그라운드 서비스 시작을 재시도하는 중입니다({{attempt}}번째 시도). 다른 OpenCode 인스턴스가 서비스를 대체하고 있을 수 있습니다."
-+  "rune.sidecar.retrying": "로컬 백그라운드 서비스 시작을 재시도하는 중입니다({{attempt}}번째 시도). 다른 OpenCode 인스턴스가 서비스를 대체하고 있을 수 있습니다.",
+   "rune.sidecar.retrying": "로컬 백그라운드 서비스 시작을 재시도하는 중입니다({{attempt}}번째 시도). 다른 OpenCode 인스턴스가 서비스를 대체하고 있을 수 있습니다.",
+   "rune.settings.shortcuts.recordKeys": "키 입력 기록",
+-  "rune.settings.shortcuts.stopRecording": "기록 중지"
++  "rune.settings.shortcuts.stopRecording": "기록 중지",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -3103,15 +3103,15 @@ index dd04c58b..3af07599 100644
 +  "rune.web.stay.yes": "로그인 유지"
  }
 diff --git a/crates/opencode-i18n/locales/rune/lo.json b/crates/opencode-i18n/locales/rune/lo.json
-index 112bdc44..b8e4b02e 100644
+index db6293f44f..b15cd6a97e 100644
 --- a/crates/opencode-i18n/locales/rune/lo.json
 +++ b/crates/opencode-i18n/locales/rune/lo.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "ຂະບວນການເຊີບເວີຖືກຢຸດໂດຍບໍ່ຄາດຄິດ",
-   "rune.sidecar.startTimedOut": "ໝົດເວລາລໍຖ້າໃຫ້ບໍລິການພື້ນຫຼັງເລີ່ມເຮັດວຽກ",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "OpenCode ອີກຕົວໜຶ່ງອາດກຳລັງຍາດໃຊ້ບໍລິການພື້ນຫຼັງໃນເຄື່ອງ.",
--  "rune.sidecar.retrying": "ກຳລັງລອງເລີ່ມບໍລິການພື້ນຫຼັງໃນເຄື່ອງໃໝ່ (ຄັ້ງທີ {{attempt}}). OpenCode ອີກຕົວໜຶ່ງອາດກຳລັງແທນທີ່ມັນຢູ່."
-+  "rune.sidecar.retrying": "ກຳລັງລອງເລີ່ມບໍລິການພື້ນຫຼັງໃນເຄື່ອງໃໝ່ (ຄັ້ງທີ {{attempt}}). OpenCode ອີກຕົວໜຶ່ງອາດກຳລັງແທນທີ່ມັນຢູ່.",
+   "rune.sidecar.retrying": "ກຳລັງລອງເລີ່ມບໍລິການພື້ນຫຼັງໃນເຄື່ອງໃໝ່ (ຄັ້ງທີ {{attempt}}). OpenCode ອີກຕົວໜຶ່ງອາດກຳລັງແທນທີ່ມັນຢູ່.",
+   "rune.settings.shortcuts.recordKeys": "ບັນທຶກປຸ່ມ",
+-  "rune.settings.shortcuts.stopRecording": "ຢຸດການບັນທຶກ"
++  "rune.settings.shortcuts.stopRecording": "ຢຸດການບັນທຶກ",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -3188,15 +3188,15 @@ index 112bdc44..b8e4b02e 100644
 +  "rune.web.stay.yes": "ເຂົ້າສູ່ລະບົບຄ້າງໄວ້"
  }
 diff --git a/crates/opencode-i18n/locales/rune/lt.json b/crates/opencode-i18n/locales/rune/lt.json
-index 5b4c0e58..f2052ee9 100644
+index 92fc492124..5f3da9bb99 100644
 --- a/crates/opencode-i18n/locales/rune/lt.json
 +++ b/crates/opencode-i18n/locales/rune/lt.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Serverio procesas netikėtai nutrūko",
-   "rune.sidecar.startTimedOut": "Baigėsi foninės tarnybos paleidimo laukimo laikas",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Dėl vietinės foninės tarnybos gali konkuruoti kitas OpenCode egzempliorius.",
--  "rune.sidecar.retrying": "Iš naujo bandoma paleisti vietinę foninę tarnybą (bandymas Nr. {{attempt}}). Ją gali pakeisti kitas OpenCode egzempliorius."
-+  "rune.sidecar.retrying": "Iš naujo bandoma paleisti vietinę foninę tarnybą (bandymas Nr. {{attempt}}). Ją gali pakeisti kitas OpenCode egzempliorius.",
+   "rune.sidecar.retrying": "Iš naujo bandoma paleisti vietinę foninę tarnybą (bandymas Nr. {{attempt}}). Ją gali pakeisti kitas OpenCode egzempliorius.",
+   "rune.settings.shortcuts.recordKeys": "Įrašyti klavišus",
+-  "rune.settings.shortcuts.stopRecording": "Sustabdyti įrašymą"
++  "rune.settings.shortcuts.stopRecording": "Sustabdyti įrašymą",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -3273,15 +3273,15 @@ index 5b4c0e58..f2052ee9 100644
 +  "rune.web.stay.yes": "Likti prisijungus"
  }
 diff --git a/crates/opencode-i18n/locales/rune/lv.json b/crates/opencode-i18n/locales/rune/lv.json
-index 7eb48f95..197b06e3 100644
+index 047a82ffa2..f7b4518df1 100644
 --- a/crates/opencode-i18n/locales/rune/lv.json
 +++ b/crates/opencode-i18n/locales/rune/lv.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Servera process negaidīti pārtrauca darbību",
-   "rune.sidecar.startTimedOut": "Iestājās noildze, gaidot fona pakalpojuma palaišanu",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Cita OpenCode instance, iespējams, konkurē par vietējo fona pakalpojumu.",
--  "rune.sidecar.retrying": "Atkārtoti mēģina palaist vietējo fona pakalpojumu ({{attempt}}. mēģinājums). Cita OpenCode instance, iespējams, to aizstāj."
-+  "rune.sidecar.retrying": "Atkārtoti mēģina palaist vietējo fona pakalpojumu ({{attempt}}. mēģinājums). Cita OpenCode instance, iespējams, to aizstāj.",
+   "rune.sidecar.retrying": "Atkārtoti mēģina palaist vietējo fona pakalpojumu ({{attempt}}. mēģinājums). Cita OpenCode instance, iespējams, to aizstāj.",
+   "rune.settings.shortcuts.recordKeys": "Ierakstīt taustiņus",
+-  "rune.settings.shortcuts.stopRecording": "Apturēt ierakstīšanu"
++  "rune.settings.shortcuts.stopRecording": "Apturēt ierakstīšanu",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -3358,15 +3358,15 @@ index 7eb48f95..197b06e3 100644
 +  "rune.web.stay.yes": "Palikt pierakstītam"
  }
 diff --git a/crates/opencode-i18n/locales/rune/mk.json b/crates/opencode-i18n/locales/rune/mk.json
-index 0ea3ac2e..e41cd409 100644
+index 1c8bf2749e..c3e6d168fa 100644
 --- a/crates/opencode-i18n/locales/rune/mk.json
 +++ b/crates/opencode-i18n/locales/rune/mk.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Процесот на серверот е неочекувано прекинат",
-   "rune.sidecar.startTimedOut": "Истече времето за чекање да се стартува заднинската услуга",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Друга инстанца на OpenCode можеби се натпреварува за локалната заднинска услуга.",
--  "rune.sidecar.retrying": "Повторен обид за стартување на локалната заднинска услуга (обид бр. {{attempt}}). Друга инстанца на OpenCode можеби ја заменува."
-+  "rune.sidecar.retrying": "Повторен обид за стартување на локалната заднинска услуга (обид бр. {{attempt}}). Друга инстанца на OpenCode можеби ја заменува.",
+   "rune.sidecar.retrying": "Повторен обид за стартување на локалната заднинска услуга (обид бр. {{attempt}}). Друга инстанца на OpenCode можеби ја заменува.",
+   "rune.settings.shortcuts.recordKeys": "Сними копчиња",
+-  "rune.settings.shortcuts.stopRecording": "Запри снимање"
++  "rune.settings.shortcuts.stopRecording": "Запри снимање",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -3443,15 +3443,15 @@ index 0ea3ac2e..e41cd409 100644
 +  "rune.web.stay.yes": "Останете најавени"
  }
 diff --git a/crates/opencode-i18n/locales/rune/mn.json b/crates/opencode-i18n/locales/rune/mn.json
-index a40dc041..783610c4 100644
+index a56cdfddbb..f92352db2c 100644
 --- a/crates/opencode-i18n/locales/rune/mn.json
 +++ b/crates/opencode-i18n/locales/rune/mn.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Серверийн процесс гэнэт зогслоо",
-   "rune.sidecar.startTimedOut": "Арын үйлчилгээ эхлэхийг хүлээх хугацаа дууслаа",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Өөр нэг OpenCode процесс дотоод арын үйлчилгээний төлөө өрсөлдөж байж магадгүй.",
--  "rune.sidecar.retrying": "Дотоод арын үйлчилгээг эхлүүлэхээр дахин оролдож байна ({{attempt}}-р оролдлого). Өөр нэг OpenCode процесс үүнийг орлуулж байж магадгүй."
-+  "rune.sidecar.retrying": "Дотоод арын үйлчилгээг эхлүүлэхээр дахин оролдож байна ({{attempt}}-р оролдлого). Өөр нэг OpenCode процесс үүнийг орлуулж байж магадгүй.",
+   "rune.sidecar.retrying": "Дотоод арын үйлчилгээг эхлүүлэхээр дахин оролдож байна ({{attempt}}-р оролдлого). Өөр нэг OpenCode процесс үүнийг орлуулж байж магадгүй.",
+   "rune.settings.shortcuts.recordKeys": "Товч бүртгэх",
+-  "rune.settings.shortcuts.stopRecording": "Бүртгэлийг зогсоох"
++  "rune.settings.shortcuts.stopRecording": "Бүртгэлийг зогсоох",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -3528,15 +3528,15 @@ index a40dc041..783610c4 100644
 +  "rune.web.stay.yes": "Нэвтэрсэн хэвээр байх"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ms.json b/crates/opencode-i18n/locales/rune/ms.json
-index ce36d5cb..2ae953ad 100644
+index 0897ef307c..c18ebaddf4 100644
 --- a/crates/opencode-i18n/locales/rune/ms.json
 +++ b/crates/opencode-i18n/locales/rune/ms.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Proses pelayan ditamatkan secara tidak dijangka",
-   "rune.sidecar.startTimedOut": "Tamat masa menunggu perkhidmatan latar belakang dimulakan",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Instans OpenCode lain mungkin sedang bersaing untuk perkhidmatan latar belakang setempat.",
--  "rune.sidecar.retrying": "Mencuba semula permulaan perkhidmatan latar belakang setempat (cubaan #{{attempt}}). Instans OpenCode lain mungkin sedang menggantikannya."
-+  "rune.sidecar.retrying": "Mencuba semula permulaan perkhidmatan latar belakang setempat (cubaan #{{attempt}}). Instans OpenCode lain mungkin sedang menggantikannya.",
+   "rune.sidecar.retrying": "Mencuba semula permulaan perkhidmatan latar belakang setempat (cubaan #{{attempt}}). Instans OpenCode lain mungkin sedang menggantikannya.",
+   "rune.settings.shortcuts.recordKeys": "Rakam kekunci",
+-  "rune.settings.shortcuts.stopRecording": "Hentikan rakaman"
++  "rune.settings.shortcuts.stopRecording": "Hentikan rakaman",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -3613,15 +3613,15 @@ index ce36d5cb..2ae953ad 100644
 +  "rune.web.stay.yes": "Kekal log masuk"
  }
 diff --git a/crates/opencode-i18n/locales/rune/my.json b/crates/opencode-i18n/locales/rune/my.json
-index 7c9cf357..519112b5 100644
+index e70fa8ff56..8f1f1c564e 100644
 --- a/crates/opencode-i18n/locales/rune/my.json
 +++ b/crates/opencode-i18n/locales/rune/my.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "ဆာဗာ လုပ်ငန်းစဉ်သည် မမျှော်လင့်ဘဲ ရပ်တန့်သွားပါသည်",
-   "rune.sidecar.startTimedOut": "နောက်ခံဝန်ဆောင်မှု စတင်ရန် စောင့်ဆိုင်းချိန် ကုန်ဆုံးသွားပါသည်",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "အခြား OpenCode လုပ်ငန်းစဉ်တစ်ခုက စက်တွင်းနောက်ခံဝန်ဆောင်မှုကို အပြိုင်အသုံးပြုနေခြင်း ဖြစ်နိုင်ပါသည်။",
--  "rune.sidecar.retrying": "စက်တွင်းနောက်ခံဝန်ဆောင်မှု စတင်ခြင်းကို ထပ်မံကြိုးစားနေပါသည် (အကြိမ် #{{attempt}})။ အခြား OpenCode လုပ်ငန်းစဉ်တစ်ခုက ၎င်းကို အစားထိုးနေခြင်း ဖြစ်နိုင်ပါသည်။"
-+  "rune.sidecar.retrying": "စက်တွင်းနောက်ခံဝန်ဆောင်မှု စတင်ခြင်းကို ထပ်မံကြိုးစားနေပါသည် (အကြိမ် #{{attempt}})။ အခြား OpenCode လုပ်ငန်းစဉ်တစ်ခုက ၎င်းကို အစားထိုးနေခြင်း ဖြစ်နိုင်ပါသည်။",
+   "rune.sidecar.retrying": "စက်တွင်းနောက်ခံဝန်ဆောင်မှု စတင်ခြင်းကို ထပ်မံကြိုးစားနေပါသည် (အကြိမ် #{{attempt}})။ အခြား OpenCode လုပ်ငန်းစဉ်တစ်ခုက ၎င်းကို အစားထိုးနေခြင်း ဖြစ်နိုင်ပါသည်။",
+   "rune.settings.shortcuts.recordKeys": "ခလုတ်များ မှတ်တမ်းတင်ရန်",
+-  "rune.settings.shortcuts.stopRecording": "မှတ်တမ်းတင်ခြင်း ရပ်ရန်"
++  "rune.settings.shortcuts.stopRecording": "မှတ်တမ်းတင်ခြင်း ရပ်ရန်",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -3698,15 +3698,15 @@ index 7c9cf357..519112b5 100644
 +  "rune.web.stay.yes": "ဝင်ထားဆဲ ရှိမည်"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ne.json b/crates/opencode-i18n/locales/rune/ne.json
-index 9609e127..8bff3d61 100644
+index bbfdc2224e..884fc665ce 100644
 --- a/crates/opencode-i18n/locales/rune/ne.json
 +++ b/crates/opencode-i18n/locales/rune/ne.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "सर्भर प्रक्रिया अप्रत्याशित रूपमा समाप्त भयो",
-   "rune.sidecar.startTimedOut": "ब्याकग्राउन्ड सेवा सुरु हुने प्रतीक्षा गर्दा समय समाप्त भयो",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "अर्को OpenCode इन्स्ट्यान्सले स्थानीय ब्याकग्राउन्ड सेवाका लागि प्रतिस्पर्धा गरिरहेको हुन सक्छ।",
--  "rune.sidecar.retrying": "स्थानीय ब्याकग्राउन्ड सेवा सुरु गर्न पुनः प्रयास गरिँदैछ (प्रयास #{{attempt}})। अर्को OpenCode इन्स्ट्यान्सले यसलाई प्रतिस्थापन गरिरहेको हुन सक्छ।"
-+  "rune.sidecar.retrying": "स्थानीय ब्याकग्राउन्ड सेवा सुरु गर्न पुनः प्रयास गरिँदैछ (प्रयास #{{attempt}})। अर्को OpenCode इन्स्ट्यान्सले यसलाई प्रतिस्थापन गरिरहेको हुन सक्छ।",
+   "rune.sidecar.retrying": "स्थानीय ब्याकग्राउन्ड सेवा सुरु गर्न पुनः प्रयास गरिँदैछ (प्रयास #{{attempt}})। अर्को OpenCode इन्स्ट्यान्सले यसलाई प्रतिस्थापन गरिरहेको हुन सक्छ।",
+   "rune.settings.shortcuts.recordKeys": "कुञ्जीहरू रेकर्ड गर्नुहोस्",
+-  "rune.settings.shortcuts.stopRecording": "रेकर्डिङ रोक्नुहोस्"
++  "rune.settings.shortcuts.stopRecording": "रेकर्डिङ रोक्नुहोस्",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -3783,15 +3783,15 @@ index 9609e127..8bff3d61 100644
 +  "rune.web.stay.yes": "साइन इन रहनुहोस्"
  }
 diff --git a/crates/opencode-i18n/locales/rune/nl.json b/crates/opencode-i18n/locales/rune/nl.json
-index a5169207..6c35b155 100644
+index db740f4c47..3b157f579f 100644
 --- a/crates/opencode-i18n/locales/rune/nl.json
 +++ b/crates/opencode-i18n/locales/rune/nl.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Serverproces is onverwacht beëindigd",
-   "rune.sidecar.startTimedOut": "Time-out bij het wachten op het starten van de achtergrondservice",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Een andere OpenCode-instantie concurreert mogelijk om de lokale achtergrondservice.",
--  "rune.sidecar.retrying": "Opstarten van lokale achtergrondservice wordt opnieuw geprobeerd (poging #{{attempt}}). Een andere OpenCode-instantie vervangt deze mogelijk."
-+  "rune.sidecar.retrying": "Opstarten van lokale achtergrondservice wordt opnieuw geprobeerd (poging #{{attempt}}). Een andere OpenCode-instantie vervangt deze mogelijk.",
+   "rune.sidecar.retrying": "Opstarten van lokale achtergrondservice wordt opnieuw geprobeerd (poging #{{attempt}}). Een andere OpenCode-instantie vervangt deze mogelijk.",
+   "rune.settings.shortcuts.recordKeys": "Toetsen opnemen",
+-  "rune.settings.shortcuts.stopRecording": "Opname stoppen"
++  "rune.settings.shortcuts.stopRecording": "Opname stoppen",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -3868,15 +3868,15 @@ index a5169207..6c35b155 100644
 +  "rune.web.stay.yes": "Ingelogd blijven"
  }
 diff --git a/crates/opencode-i18n/locales/rune/no.json b/crates/opencode-i18n/locales/rune/no.json
-index aa7aeee5..79eb80c5 100644
+index dc8cb7f5fa..62805092c8 100644
 --- a/crates/opencode-i18n/locales/rune/no.json
 +++ b/crates/opencode-i18n/locales/rune/no.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Serverprosessen ble avsluttet uventet",
-   "rune.sidecar.startTimedOut": "Tidsavbrudd under venting på at bakgrunnstjenesten skulle starte",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "En annen OpenCode-instans konkurrerer kanskje om den lokale bakgrunnstjenesten.",
--  "rune.sidecar.retrying": "Prøver å starte den lokale bakgrunnstjenesten på nytt (forsøk nr. {{attempt}}). En annen OpenCode-instans erstatter den kanskje."
-+  "rune.sidecar.retrying": "Prøver å starte den lokale bakgrunnstjenesten på nytt (forsøk nr. {{attempt}}). En annen OpenCode-instans erstatter den kanskje.",
+   "rune.sidecar.retrying": "Prøver å starte den lokale bakgrunnstjenesten på nytt (forsøk nr. {{attempt}}). En annen OpenCode-instans erstatter den kanskje.",
+   "rune.settings.shortcuts.recordKeys": "Registrer taster",
+-  "rune.settings.shortcuts.stopRecording": "Stopp registrering"
++  "rune.settings.shortcuts.stopRecording": "Stopp registrering",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -3953,7 +3953,7 @@ index aa7aeee5..79eb80c5 100644
 +  "rune.web.stay.yes": "Forbli pålogget"
  }
 diff --git a/crates/opencode-i18n/locales/rune/pa.json b/crates/opencode-i18n/locales/rune/pa.json
-index c61eebb5..2c689a69 100644
+index e773347629..a5d19576d8 100644
 --- a/crates/opencode-i18n/locales/rune/pa.json
 +++ b/crates/opencode-i18n/locales/rune/pa.json
 @@ -149,33 +149,33 @@
@@ -4028,12 +4028,12 @@ index c61eebb5..2c689a69 100644
    "rune.activity.read": "پڑھیا",
    "rune.outbox.retryNow": "ہن فیر کوشش کرو",
    "rune.outbox.editInComposer": "کمپوزر وچ ترمیم کرو",
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "سرور پروسیس غیر متوقع طور تے ختم ہو گیا",
-   "rune.sidecar.startTimedOut": "بیک گراؤنڈ سروس شروع ہون دے انتظار دا وقت مک گیا",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "ہو سکدا اے OpenCode دا کوئی ہور انسٹینس مقامی بیک گراؤنڈ سروس لئی مقابلہ کر رہیا ہووے۔",
--  "rune.sidecar.retrying": "مقامی بیک گراؤنڈ سروس شروع کرن دی فیر کوشش کیتی جا رہی اے (کوشش #{{attempt}})۔ ہو سکدا اے OpenCode دا کوئی ہور انسٹینس ایہدی تھاں لے رہیا ہووے۔"
-+  "rune.sidecar.retrying": "مقامی بیک گراؤنڈ سروس شروع کرن دی فیر کوشش کیتی جا رہی اے (کوشش #{{attempt}})۔ ہو سکدا اے OpenCode دا کوئی ہور انسٹینس ایہدی تھاں لے رہیا ہووے۔",
+   "rune.sidecar.retrying": "مقامی بیک گراؤنڈ سروس شروع کرن دی فیر کوشش کیتی جا رہی اے (کوشش #{{attempt}})۔ ہو سکدا اے OpenCode دا کوئی ہور انسٹینس ایہدی تھاں لے رہیا ہووے۔",
+   "rune.settings.shortcuts.recordKeys": "ਕੁੰਜੀਆਂ ਰਿਕਾਰਡ ਕਰੋ",
+-  "rune.settings.shortcuts.stopRecording": "ਰਿਕਾਰਡਿੰਗ ਰੋਕੋ"
++  "rune.settings.shortcuts.stopRecording": "ਰਿਕਾਰਡਿੰਗ ਰੋਕੋ",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -4110,15 +4110,15 @@ index c61eebb5..2c689a69 100644
 +  "rune.web.stay.yes": "سائن ان رہو"
  }
 diff --git a/crates/opencode-i18n/locales/rune/pl.json b/crates/opencode-i18n/locales/rune/pl.json
-index ad0b1dce..021fdff4 100644
+index 066d0bc458..adeb47c495 100644
 --- a/crates/opencode-i18n/locales/rune/pl.json
 +++ b/crates/opencode-i18n/locales/rune/pl.json
-@@ -312,5 +312,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Proces serwera zakończył się nieoczekiwanie",
-   "rune.sidecar.startTimedOut": "Upłynął limit czasu oczekiwania na uruchomienie usługi w tle",
+@@ -314,5 +314,79 @@
    "rune.sidecar.competing": "Inna instancja OpenCode może konkurować o lokalną usługę w tle.",
--  "rune.sidecar.retrying": "Ponawianie uruchamiania lokalnej usługi w tle (próba nr {{attempt}}). Inna instancja OpenCode może ją zastępować."
-+  "rune.sidecar.retrying": "Ponawianie uruchamiania lokalnej usługi w tle (próba nr {{attempt}}). Inna instancja OpenCode może ją zastępować.",
+   "rune.sidecar.retrying": "Ponawianie uruchamiania lokalnej usługi w tle (próba nr {{attempt}}). Inna instancja OpenCode może ją zastępować.",
+   "rune.settings.shortcuts.recordKeys": "Nagraj klawisze",
+-  "rune.settings.shortcuts.stopRecording": "Zatrzymaj nagrywanie"
++  "rune.settings.shortcuts.stopRecording": "Zatrzymaj nagrywanie",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -4195,15 +4195,15 @@ index ad0b1dce..021fdff4 100644
 +  "rune.web.stay.yes": "Pozostań zalogowany"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ro.json b/crates/opencode-i18n/locales/rune/ro.json
-index 55245735..073ac87c 100644
+index 37796397ed..c9ead37125 100644
 --- a/crates/opencode-i18n/locales/rune/ro.json
 +++ b/crates/opencode-i18n/locales/rune/ro.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Procesul serverului s-a oprit neașteptat",
-   "rune.sidecar.startTimedOut": "A expirat timpul de așteptare pentru pornirea serviciului în fundal",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "O altă instanță OpenCode ar putea concura pentru serviciul local în fundal.",
--  "rune.sidecar.retrying": "Se reîncearcă pornirea serviciului local în fundal (încercarea #{{attempt}}). Este posibil ca o altă instanță OpenCode să îl înlocuiască."
-+  "rune.sidecar.retrying": "Se reîncearcă pornirea serviciului local în fundal (încercarea #{{attempt}}). Este posibil ca o altă instanță OpenCode să îl înlocuiască.",
+   "rune.sidecar.retrying": "Se reîncearcă pornirea serviciului local în fundal (încercarea #{{attempt}}). Este posibil ca o altă instanță OpenCode să îl înlocuiască.",
+   "rune.settings.shortcuts.recordKeys": "Înregistrează taste",
+-  "rune.settings.shortcuts.stopRecording": "Oprește înregistrarea"
++  "rune.settings.shortcuts.stopRecording": "Oprește înregistrarea",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -4280,15 +4280,15 @@ index 55245735..073ac87c 100644
 +  "rune.web.stay.yes": "Rămâi conectat"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ru.json b/crates/opencode-i18n/locales/rune/ru.json
-index d170ea6e..c37a9bb3 100644
+index bdf7ddc9b9..ff69558219 100644
 --- a/crates/opencode-i18n/locales/rune/ru.json
 +++ b/crates/opencode-i18n/locales/rune/ru.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Процесс сервера неожиданно завершился",
-   "rune.sidecar.startTimedOut": "Превышено время ожидания запуска фоновой службы",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Возможно, другой экземпляр OpenCode конкурирует за локальную фоновую службу.",
--  "rune.sidecar.retrying": "Повторная попытка запуска локальной фоновой службы (попытка №{{attempt}}). Возможно, другой экземпляр OpenCode заменяет её."
-+  "rune.sidecar.retrying": "Повторная попытка запуска локальной фоновой службы (попытка №{{attempt}}). Возможно, другой экземпляр OpenCode заменяет её.",
+   "rune.sidecar.retrying": "Повторная попытка запуска локальной фоновой службы (попытка №{{attempt}}). Возможно, другой экземпляр OpenCode заменяет её.",
+   "rune.settings.shortcuts.recordKeys": "Записать клавиши",
+-  "rune.settings.shortcuts.stopRecording": "Остановить запись"
++  "rune.settings.shortcuts.stopRecording": "Остановить запись",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -4365,15 +4365,15 @@ index d170ea6e..c37a9bb3 100644
 +  "rune.web.stay.yes": "Оставаться в системе"
  }
 diff --git a/crates/opencode-i18n/locales/rune/si.json b/crates/opencode-i18n/locales/rune/si.json
-index aab88b5b..1911f5b2 100644
+index 0c078d5e7f..56c7bab86a 100644
 --- a/crates/opencode-i18n/locales/rune/si.json
 +++ b/crates/opencode-i18n/locales/rune/si.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "සේවාදායක ක්‍රියාවලිය අනපේක්ෂිත ලෙස අවසන් විය",
-   "rune.sidecar.startTimedOut": "පසුබිම් සේවාව ආරම්භ වන තෙක් රැඳී සිටීමේ කාලය ඉකුත් විය",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "වෙනත් OpenCode අවස්ථාවක් දේශීය පසුබිම් සේවාව සඳහා තරඟ කරමින් සිටිනවා විය හැකිය.",
--  "rune.sidecar.retrying": "දේශීය පසුබිම් සේවාව ආරම්භ කිරීමට නැවත උත්සාහ කරමින් සිටී (උත්සාහය #{{attempt}}). වෙනත් OpenCode අවස්ථාවක් එය ප්‍රතිස්ථාපනය කරමින් සිටිනවා විය හැකිය."
-+  "rune.sidecar.retrying": "දේශීය පසුබිම් සේවාව ආරම්භ කිරීමට නැවත උත්සාහ කරමින් සිටී (උත්සාහය #{{attempt}}). වෙනත් OpenCode අවස්ථාවක් එය ප්‍රතිස්ථාපනය කරමින් සිටිනවා විය හැකිය.",
+   "rune.sidecar.retrying": "දේශීය පසුබිම් සේවාව ආරම්භ කිරීමට නැවත උත්සාහ කරමින් සිටී (උත්සාහය #{{attempt}}). වෙනත් OpenCode අවස්ථාවක් එය ප්‍රතිස්ථාපනය කරමින් සිටිනවා විය හැකිය.",
+   "rune.settings.shortcuts.recordKeys": "යතුරු පටිගත කරන්න",
+-  "rune.settings.shortcuts.stopRecording": "පටිගත කිරීම නවත්වන්න"
++  "rune.settings.shortcuts.stopRecording": "පටිගත කිරීම නවත්වන්න",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -4450,15 +4450,15 @@ index aab88b5b..1911f5b2 100644
 +  "rune.web.stay.yes": "පුරනය වී සිටින්න"
  }
 diff --git a/crates/opencode-i18n/locales/rune/sk.json b/crates/opencode-i18n/locales/rune/sk.json
-index 544effc6..15af53ce 100644
+index 7d1b0b1db0..c51faa5b27 100644
 --- a/crates/opencode-i18n/locales/rune/sk.json
 +++ b/crates/opencode-i18n/locales/rune/sk.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Proces servera sa neočakávane ukončil",
-   "rune.sidecar.startTimedOut": "Vypršal časový limit čakania na spustenie služby na pozadí",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Iná inštancia OpenCode môže súperiť o lokálnu službu na pozadí.",
--  "rune.sidecar.retrying": "Opakuje sa spustenie lokálnej služby na pozadí (pokus č. {{attempt}}). Môže ju nahrádzať iná inštancia OpenCode."
-+  "rune.sidecar.retrying": "Opakuje sa spustenie lokálnej služby na pozadí (pokus č. {{attempt}}). Môže ju nahrádzať iná inštancia OpenCode.",
+   "rune.sidecar.retrying": "Opakuje sa spustenie lokálnej služby na pozadí (pokus č. {{attempt}}). Môže ju nahrádzať iná inštancia OpenCode.",
+   "rune.settings.shortcuts.recordKeys": "Zaznamenať klávesy",
+-  "rune.settings.shortcuts.stopRecording": "Zastaviť záznam"
++  "rune.settings.shortcuts.stopRecording": "Zastaviť záznam",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -4535,15 +4535,15 @@ index 544effc6..15af53ce 100644
 +  "rune.web.stay.yes": "Zostať prihlásený"
  }
 diff --git a/crates/opencode-i18n/locales/rune/sl.json b/crates/opencode-i18n/locales/rune/sl.json
-index 0cdf1fb0..c9a11e04 100644
+index 0ccca934d6..8a1e34beaa 100644
 --- a/crates/opencode-i18n/locales/rune/sl.json
 +++ b/crates/opencode-i18n/locales/rune/sl.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Strežniški proces se je nepričakovano končal",
-   "rune.sidecar.startTimedOut": "Čas čakanja na zagon storitve v ozadju je potekel",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Za lokalno storitev v ozadju se morda poteguje drug primerek aplikacije OpenCode.",
--  "rune.sidecar.retrying": "Ponovni poskus zagona lokalne storitve v ozadju (poskus št. {{attempt}}). Morda jo nadomešča drug primerek aplikacije OpenCode."
-+  "rune.sidecar.retrying": "Ponovni poskus zagona lokalne storitve v ozadju (poskus št. {{attempt}}). Morda jo nadomešča drug primerek aplikacije OpenCode.",
+   "rune.sidecar.retrying": "Ponovni poskus zagona lokalne storitve v ozadju (poskus št. {{attempt}}). Morda jo nadomešča drug primerek aplikacije OpenCode.",
+   "rune.settings.shortcuts.recordKeys": "Snemaj tipke",
+-  "rune.settings.shortcuts.stopRecording": "Ustavi snemanje"
++  "rune.settings.shortcuts.stopRecording": "Ustavi snemanje",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -4620,15 +4620,15 @@ index 0cdf1fb0..c9a11e04 100644
 +  "rune.web.stay.yes": "Ostani prijavljen"
  }
 diff --git a/crates/opencode-i18n/locales/rune/sq.json b/crates/opencode-i18n/locales/rune/sq.json
-index 7f2347cc..87e82151 100644
+index 2bcab349f2..d944569f4c 100644
 --- a/crates/opencode-i18n/locales/rune/sq.json
 +++ b/crates/opencode-i18n/locales/rune/sq.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Procesi i serverit u ndërpre papritur",
-   "rune.sidecar.startTimedOut": "Skadoi koha e pritjes për nisjen e shërbimit në sfond",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Një tjetër instancë e OpenCode mund të jetë duke konkurruar për shërbimin lokal në sfond.",
--  "rune.sidecar.retrying": "Po riprovohet nisja e shërbimit lokal në sfond (përpjekja #{{attempt}}). Një tjetër instancë e OpenCode mund të jetë duke e zëvendësuar."
-+  "rune.sidecar.retrying": "Po riprovohet nisja e shërbimit lokal në sfond (përpjekja #{{attempt}}). Një tjetër instancë e OpenCode mund të jetë duke e zëvendësuar.",
+   "rune.sidecar.retrying": "Po riprovohet nisja e shërbimit lokal në sfond (përpjekja #{{attempt}}). Një tjetër instancë e OpenCode mund të jetë duke e zëvendësuar.",
+   "rune.settings.shortcuts.recordKeys": "Regjistro tastet",
+-  "rune.settings.shortcuts.stopRecording": "Ndalo regjistrimin"
++  "rune.settings.shortcuts.stopRecording": "Ndalo regjistrimin",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -4705,15 +4705,15 @@ index 7f2347cc..87e82151 100644
 +  "rune.web.stay.yes": "Qëndro i identifikuar"
  }
 diff --git a/crates/opencode-i18n/locales/rune/sr.json b/crates/opencode-i18n/locales/rune/sr.json
-index 5eacdd6c..d96d87f1 100644
+index 32a928971d..68cd80b3ac 100644
 --- a/crates/opencode-i18n/locales/rune/sr.json
 +++ b/crates/opencode-i18n/locales/rune/sr.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Процес сервера је неочекивано прекинут",
-   "rune.sidecar.startTimedOut": "Истекло је време чекања на покретање позадинског сервиса",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Друга инстанца апликације OpenCode можда конкурише за локални позадински сервис.",
--  "rune.sidecar.retrying": "Поновни покушај покретања локалног позадинског сервиса (покушај бр. {{attempt}}). Можда га замењује друга инстанца апликације OpenCode."
-+  "rune.sidecar.retrying": "Поновни покушај покретања локалног позадинског сервиса (покушај бр. {{attempt}}). Можда га замењује друга инстанца апликације OpenCode.",
+   "rune.sidecar.retrying": "Поновни покушај покретања локалног позадинског сервиса (покушај бр. {{attempt}}). Можда га замењује друга инстанца апликације OpenCode.",
+   "rune.settings.shortcuts.recordKeys": "Сними тастере",
+-  "rune.settings.shortcuts.stopRecording": "Заустави снимање"
++  "rune.settings.shortcuts.stopRecording": "Заустави снимање",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -4790,15 +4790,15 @@ index 5eacdd6c..d96d87f1 100644
 +  "rune.web.stay.yes": "Остани пријављен"
  }
 diff --git a/crates/opencode-i18n/locales/rune/sv.json b/crates/opencode-i18n/locales/rune/sv.json
-index 2b7be418..8549f9b1 100644
+index feb6d9c705..73b27bcbd3 100644
 --- a/crates/opencode-i18n/locales/rune/sv.json
 +++ b/crates/opencode-i18n/locales/rune/sv.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Serverprocessen avslutades oväntat",
-   "rune.sidecar.startTimedOut": "Tidsgränsen överskreds i väntan på att bakgrundstjänsten skulle starta",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "En annan OpenCode-instans kan konkurrera om den lokala bakgrundstjänsten.",
--  "rune.sidecar.retrying": "Försöker starta den lokala bakgrundstjänsten igen (försök {{attempt}}). En annan OpenCode-instans håller kanske på att ersätta den."
-+  "rune.sidecar.retrying": "Försöker starta den lokala bakgrundstjänsten igen (försök {{attempt}}). En annan OpenCode-instans håller kanske på att ersätta den.",
+   "rune.sidecar.retrying": "Försöker starta den lokala bakgrundstjänsten igen (försök {{attempt}}). En annan OpenCode-instans håller kanske på att ersätta den.",
+   "rune.settings.shortcuts.recordKeys": "Spela in tangenter",
+-  "rune.settings.shortcuts.stopRecording": "Stoppa inspelning"
++  "rune.settings.shortcuts.stopRecording": "Stoppa inspelning",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -4875,15 +4875,15 @@ index 2b7be418..8549f9b1 100644
 +  "rune.web.stay.yes": "Förbli inloggad"
  }
 diff --git a/crates/opencode-i18n/locales/rune/tg.json b/crates/opencode-i18n/locales/rune/tg.json
-index 703f8d71..88a9cea0 100644
+index 76c1f75d75..0916975a55 100644
 --- a/crates/opencode-i18n/locales/rune/tg.json
 +++ b/crates/opencode-i18n/locales/rune/tg.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Раванди сервер ба таври ғайричашмдошт қатъ шуд",
-   "rune.sidecar.startTimedOut": "Вақти интизории оғози хидмати пасзамина ба охир расид",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Мумкин аст нусхаи дигари OpenCode барои хидмати маҳаллии пасзамина рақобат кунад.",
--  "rune.sidecar.retrying": "Кӯшиши дубораи оғози хидмати маҳаллии пасзамина (кӯшиши №{{attempt}}). Мумкин аст нусхаи дигари OpenCode онро иваз кунад."
-+  "rune.sidecar.retrying": "Кӯшиши дубораи оғози хидмати маҳаллии пасзамина (кӯшиши №{{attempt}}). Мумкин аст нусхаи дигари OpenCode онро иваз кунад.",
+   "rune.sidecar.retrying": "Кӯшиши дубораи оғози хидмати маҳаллии пасзамина (кӯшиши №{{attempt}}). Мумкин аст нусхаи дигари OpenCode онро иваз кунад.",
+   "rune.settings.shortcuts.recordKeys": "Сабти тугмаҳо",
+-  "rune.settings.shortcuts.stopRecording": "Қатъи сабт"
++  "rune.settings.shortcuts.stopRecording": "Қатъи сабт",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -4960,15 +4960,15 @@ index 703f8d71..88a9cea0 100644
 +  "rune.web.stay.yes": "Ворид монед"
  }
 diff --git a/crates/opencode-i18n/locales/rune/th.json b/crates/opencode-i18n/locales/rune/th.json
-index 2167c9f2..aebbd4b4 100644
+index e4d1032490..fc8a838830 100644
 --- a/crates/opencode-i18n/locales/rune/th.json
 +++ b/crates/opencode-i18n/locales/rune/th.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "โพรเซสของเซิร์ฟเวอร์ยุติการทำงานโดยไม่คาดคิด",
-   "rune.sidecar.startTimedOut": "หมดเวลารอให้บริการพื้นหลังเริ่มทำงาน",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "อินสแตนซ์ OpenCode อื่นอาจกำลังแย่งใช้บริการพื้นหลังในเครื่อง",
--  "rune.sidecar.retrying": "กำลังลองเริ่มบริการพื้นหลังในเครื่องใหม่อีกครั้ง (ครั้งที่ {{attempt}}) อินสแตนซ์ OpenCode อื่นอาจกำลังแทนที่บริการนี้อยู่"
-+  "rune.sidecar.retrying": "กำลังลองเริ่มบริการพื้นหลังในเครื่องใหม่อีกครั้ง (ครั้งที่ {{attempt}}) อินสแตนซ์ OpenCode อื่นอาจกำลังแทนที่บริการนี้อยู่",
+   "rune.sidecar.retrying": "กำลังลองเริ่มบริการพื้นหลังในเครื่องใหม่อีกครั้ง (ครั้งที่ {{attempt}}) อินสแตนซ์ OpenCode อื่นอาจกำลังแทนที่บริการนี้อยู่",
+   "rune.settings.shortcuts.recordKeys": "บันทึกปุ่ม",
+-  "rune.settings.shortcuts.stopRecording": "หยุดการบันทึก"
++  "rune.settings.shortcuts.stopRecording": "หยุดการบันทึก",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -5045,15 +5045,15 @@ index 2167c9f2..aebbd4b4 100644
 +  "rune.web.stay.yes": "ลงชื่อเข้าใช้ค้างไว้"
  }
 diff --git a/crates/opencode-i18n/locales/rune/tk.json b/crates/opencode-i18n/locales/rune/tk.json
-index 5df9e787..d46b9faf 100644
+index 859291daa2..2066e9c080 100644
 --- a/crates/opencode-i18n/locales/rune/tk.json
 +++ b/crates/opencode-i18n/locales/rune/tk.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Serwer prosesi garaşylmadyk ýagdaýda togtady",
-   "rune.sidecar.startTimedOut": "Fon hyzmatynyň başlamagyna garaşma wagty doldy",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Başga bir OpenCode nusgasy ýerli fon hyzmaty üçin bäsleşýän bolup biler.",
--  "rune.sidecar.retrying": "Ýerli fon hyzmatyny başlatmak üçin täzeden synanyşylýar (synanyşyk #{{attempt}}). Başga bir OpenCode nusgasy onuň ornuny tutýan bolup biler."
-+  "rune.sidecar.retrying": "Ýerli fon hyzmatyny başlatmak üçin täzeden synanyşylýar (synanyşyk #{{attempt}}). Başga bir OpenCode nusgasy onuň ornuny tutýan bolup biler.",
+   "rune.sidecar.retrying": "Ýerli fon hyzmatyny başlatmak üçin täzeden synanyşylýar (synanyşyk #{{attempt}}). Başga bir OpenCode nusgasy onuň ornuny tutýan bolup biler.",
+   "rune.settings.shortcuts.recordKeys": "Düwmeleri ýazga al",
+-  "rune.settings.shortcuts.stopRecording": "Ýazga almagy duruz"
++  "rune.settings.shortcuts.stopRecording": "Ýazga almagy duruz",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -5130,15 +5130,15 @@ index 5df9e787..d46b9faf 100644
 +  "rune.web.stay.yes": "Girilen ýagdaýda gal"
  }
 diff --git a/crates/opencode-i18n/locales/rune/tr.json b/crates/opencode-i18n/locales/rune/tr.json
-index 84cbbdca..e1f9f6ab 100644
+index f655a2b759..9aeee7a7ff 100644
 --- a/crates/opencode-i18n/locales/rune/tr.json
 +++ b/crates/opencode-i18n/locales/rune/tr.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Sunucu işlemi beklenmedik şekilde sonlandı",
-   "rune.sidecar.startTimedOut": "Arka plan hizmetinin başlaması beklenirken zaman aşımına uğradı",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Başka bir OpenCode örneği yerel arka plan hizmeti için yarışıyor olabilir.",
--  "rune.sidecar.retrying": "Yerel arka plan hizmetini başlatma yeniden deneniyor ({{attempt}}. deneme). Başka bir OpenCode örneği onun yerini alıyor olabilir."
-+  "rune.sidecar.retrying": "Yerel arka plan hizmetini başlatma yeniden deneniyor ({{attempt}}. deneme). Başka bir OpenCode örneği onun yerini alıyor olabilir.",
+   "rune.sidecar.retrying": "Yerel arka plan hizmetini başlatma yeniden deneniyor ({{attempt}}. deneme). Başka bir OpenCode örneği onun yerini alıyor olabilir.",
+   "rune.settings.shortcuts.recordKeys": "Tuşları kaydet",
+-  "rune.settings.shortcuts.stopRecording": "Kaydı durdur"
++  "rune.settings.shortcuts.stopRecording": "Kaydı durdur",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -5215,15 +5215,15 @@ index 84cbbdca..e1f9f6ab 100644
 +  "rune.web.stay.yes": "Oturum açık kalsın"
  }
 diff --git a/crates/opencode-i18n/locales/rune/uk.json b/crates/opencode-i18n/locales/rune/uk.json
-index 79db1dbf..11fd713a 100644
+index 722d86f205..da9cc25514 100644
 --- a/crates/opencode-i18n/locales/rune/uk.json
 +++ b/crates/opencode-i18n/locales/rune/uk.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Процес сервера несподівано завершився",
-   "rune.sidecar.startTimedOut": "Минув час очікування запуску фонової служби",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Інший екземпляр OpenCode може конкурувати за локальну фонову службу.",
--  "rune.sidecar.retrying": "Повторна спроба запуску локальної фонової служби (спроба №{{attempt}}). Можливо, її замінює інший екземпляр OpenCode."
-+  "rune.sidecar.retrying": "Повторна спроба запуску локальної фонової служби (спроба №{{attempt}}). Можливо, її замінює інший екземпляр OpenCode.",
+   "rune.sidecar.retrying": "Повторна спроба запуску локальної фонової служби (спроба №{{attempt}}). Можливо, її замінює інший екземпляр OpenCode.",
+   "rune.settings.shortcuts.recordKeys": "Записати клавіші",
+-  "rune.settings.shortcuts.stopRecording": "Зупинити запис"
++  "rune.settings.shortcuts.stopRecording": "Зупинити запис",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -5300,15 +5300,15 @@ index 79db1dbf..11fd713a 100644
 +  "rune.web.stay.yes": "Залишатися в системі"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ur.json b/crates/opencode-i18n/locales/rune/ur.json
-index bcbc19c4..207ac4ca 100644
+index 6bb459519a..ba48e29415 100644
 --- a/crates/opencode-i18n/locales/rune/ur.json
 +++ b/crates/opencode-i18n/locales/rune/ur.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "سرور پروسیس غیر متوقع طور پر ختم ہو گیا",
-   "rune.sidecar.startTimedOut": "بیک گراؤنڈ سروس کے شروع ہونے کا انتظار کرتے ہوئے وقت ختم ہو گیا",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "ممکن ہے OpenCode کا کوئی دوسرا انسٹینس مقامی بیک گراؤنڈ سروس کے لیے مقابلہ کر رہا ہو۔",
--  "rune.sidecar.retrying": "مقامی بیک گراؤنڈ سروس شروع کرنے کی دوبارہ کوشش کی جا رہی ہے (کوشش #{{attempt}})۔ ممکن ہے OpenCode کا کوئی دوسرا انسٹینس اس کی جگہ لے رہا ہو۔"
-+  "rune.sidecar.retrying": "مقامی بیک گراؤنڈ سروس شروع کرنے کی دوبارہ کوشش کی جا رہی ہے (کوشش #{{attempt}})۔ ممکن ہے OpenCode کا کوئی دوسرا انسٹینس اس کی جگہ لے رہا ہو۔",
+   "rune.sidecar.retrying": "مقامی بیک گراؤنڈ سروس شروع کرنے کی دوبارہ کوشش کی جا رہی ہے (کوشش #{{attempt}})۔ ممکن ہے OpenCode کا کوئی دوسرا انسٹینس اس کی جگہ لے رہا ہو۔",
+   "rune.settings.shortcuts.recordKeys": "کلیدیں ریکارڈ کریں",
+-  "rune.settings.shortcuts.stopRecording": "ریکارڈنگ بند کریں"
++  "rune.settings.shortcuts.stopRecording": "ریکارڈنگ بند کریں",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -5385,15 +5385,15 @@ index bcbc19c4..207ac4ca 100644
 +  "rune.web.stay.yes": "سائن ان رہیں"
  }
 diff --git a/crates/opencode-i18n/locales/rune/uz.json b/crates/opencode-i18n/locales/rune/uz.json
-index 56309628..e3ca4eb7 100644
+index 2e83deae3b..59838a9ed4 100644
 --- a/crates/opencode-i18n/locales/rune/uz.json
 +++ b/crates/opencode-i18n/locales/rune/uz.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Server jarayoni kutilmaganda to‘xtatildi",
-   "rune.sidecar.startTimedOut": "Fon xizmati ishga tushishini kutish vaqti tugadi",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Boshqa OpenCode nusxasi mahalliy fon xizmati uchun raqobatlashayotgan bo‘lishi mumkin.",
--  "rune.sidecar.retrying": "Mahalliy fon xizmatini ishga tushirishga qayta urinilmoqda ({{attempt}}-urinish). Boshqa OpenCode nusxasi uni almashtirayotgan bo‘lishi mumkin."
-+  "rune.sidecar.retrying": "Mahalliy fon xizmatini ishga tushirishga qayta urinilmoqda ({{attempt}}-urinish). Boshqa OpenCode nusxasi uni almashtirayotgan bo‘lishi mumkin.",
+   "rune.sidecar.retrying": "Mahalliy fon xizmatini ishga tushirishga qayta urinilmoqda ({{attempt}}-urinish). Boshqa OpenCode nusxasi uni almashtirayotgan bo‘lishi mumkin.",
+   "rune.settings.shortcuts.recordKeys": "Tugmalarni yozib olish",
+-  "rune.settings.shortcuts.stopRecording": "Yozib olishni to'xtatish"
++  "rune.settings.shortcuts.stopRecording": "Yozib olishni to'xtatish",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -5470,15 +5470,15 @@ index 56309628..e3ca4eb7 100644
 +  "rune.web.stay.yes": "Tizimda qolish"
  }
 diff --git a/crates/opencode-i18n/locales/rune/vi.json b/crates/opencode-i18n/locales/rune/vi.json
-index f74101f5..75e9c189 100644
+index 54efe48bd8..d0efd27fb5 100644
 --- a/crates/opencode-i18n/locales/rune/vi.json
 +++ b/crates/opencode-i18n/locales/rune/vi.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "Tiến trình máy chủ đã bị chấm dứt bất ngờ",
-   "rune.sidecar.startTimedOut": "Hết thời gian chờ khởi động dịch vụ nền",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "Một tiến trình OpenCode khác có thể đang tranh chấp dịch vụ nền cục bộ.",
--  "rune.sidecar.retrying": "Đang thử lại việc khởi động dịch vụ nền cục bộ (lần thử #{{attempt}}). Một tiến trình OpenCode khác có thể đang thay thế dịch vụ này."
-+  "rune.sidecar.retrying": "Đang thử lại việc khởi động dịch vụ nền cục bộ (lần thử #{{attempt}}). Một tiến trình OpenCode khác có thể đang thay thế dịch vụ này.",
+   "rune.sidecar.retrying": "Đang thử lại việc khởi động dịch vụ nền cục bộ (lần thử #{{attempt}}). Một tiến trình OpenCode khác có thể đang thay thế dịch vụ này.",
+   "rune.settings.shortcuts.recordKeys": "Ghi phím",
+-  "rune.settings.shortcuts.stopRecording": "Dừng ghi"
++  "rune.settings.shortcuts.stopRecording": "Dừng ghi",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -5555,15 +5555,15 @@ index f74101f5..75e9c189 100644
 +  "rune.web.stay.yes": "Duy trì đăng nhập"
  }
 diff --git a/crates/opencode-i18n/locales/rune/zh.json b/crates/opencode-i18n/locales/rune/zh.json
-index 00861659..4661fd26 100644
+index dcd9a75fba..2a9680cfc9 100644
 --- a/crates/opencode-i18n/locales/rune/zh.json
 +++ b/crates/opencode-i18n/locales/rune/zh.json
-@@ -526,5 +526,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "服务器进程意外终止",
-   "rune.sidecar.startTimedOut": "等待后台服务启动超时",
+@@ -528,5 +528,79 @@
    "rune.sidecar.competing": "另一个 OpenCode 实例可能正在争用本地后台服务。",
--  "rune.sidecar.retrying": "正在重试启动本地后台服务（第 {{attempt}} 次尝试）。另一个 OpenCode 实例可能正在替换该服务。"
-+  "rune.sidecar.retrying": "正在重试启动本地后台服务（第 {{attempt}} 次尝试）。另一个 OpenCode 实例可能正在替换该服务。",
+   "rune.sidecar.retrying": "正在重试启动本地后台服务（第 {{attempt}} 次尝试）。另一个 OpenCode 实例可能正在替换该服务。",
+   "rune.settings.shortcuts.recordKeys": "录制按键",
+-  "rune.settings.shortcuts.stopRecording": "停止录制"
++  "rune.settings.shortcuts.stopRecording": "停止录制",
 +  "rune.web.pair.title": "与电脑配对",
 +  "rune.web.pair.desktop": "桌面端",
 +  "rune.web.pair.cli": "命令行",
@@ -5640,15 +5640,15 @@ index 00861659..4661fd26 100644
 +  "rune.web.stay.yes": "保持登录"
  }
 diff --git a/crates/opencode-i18n/locales/rune/zht.json b/crates/opencode-i18n/locales/rune/zht.json
-index 97b89cd2..e2ece69e 100644
+index 04c2ece11a..84541286eb 100644
 --- a/crates/opencode-i18n/locales/rune/zht.json
 +++ b/crates/opencode-i18n/locales/rune/zht.json
-@@ -310,5 +310,79 @@
-   "rune.sidecar.terminatedUnexpectedly": "伺服器處理程序意外終止",
-   "rune.sidecar.startTimedOut": "等待背景服務啟動逾時",
+@@ -312,5 +312,79 @@
    "rune.sidecar.competing": "另一個 OpenCode 執行個體可能正在爭用本機背景服務。",
--  "rune.sidecar.retrying": "正在重試啟動本機背景服務（第 {{attempt}} 次嘗試）。另一個 OpenCode 執行個體可能正在取代它。"
-+  "rune.sidecar.retrying": "正在重試啟動本機背景服務（第 {{attempt}} 次嘗試）。另一個 OpenCode 執行個體可能正在取代它。",
+   "rune.sidecar.retrying": "正在重試啟動本機背景服務（第 {{attempt}} 次嘗試）。另一個 OpenCode 執行個體可能正在取代它。",
+   "rune.settings.shortcuts.recordKeys": "錄製按鍵",
+-  "rune.settings.shortcuts.stopRecording": "停止錄製"
++  "rune.settings.shortcuts.stopRecording": "停止錄製",
 +  "rune.web.pair.title": "與電腦配對",
 +  "rune.web.pair.desktop": "桌面版",
 +  "rune.web.pair.cli": "命令列",
@@ -5725,10 +5725,10 @@ index 97b89cd2..e2ece69e 100644
 +  "rune.web.stay.yes": "保持登入"
  }
 diff --git a/features/narrow/src/host.rs b/features/narrow/src/host.rs
-index 3ae94297..bbfb31a6 100644
+index fda775f813..a6f79684c7 100644
 --- a/features/narrow/src/host.rs
 +++ b/features/narrow/src/host.rs
-@@ -129,6 +129,28 @@ pub trait NarrowHost: opencode_kernel::AppEnv {
+@@ -146,6 +146,28 @@ pub trait NarrowHost: opencode_kernel::AppEnv {
      /// Synchronizes narrow diff line-wrapping preference with active review sessions during poll.
      fn sync_narrow_review_wrap(&mut self) {}
  
@@ -5758,7 +5758,7 @@ index 3ae94297..bbfb31a6 100644
      fn open_settings(&mut self) {}
      /// Starts a new session (from the tabs drawer).
 diff --git a/features/narrow/src/lib.rs b/features/narrow/src/lib.rs
-index a036fbc2..945d478f 100644
+index 6ad9cfcce5..e04927dc4d 100644
 --- a/features/narrow/src/lib.rs
 +++ b/features/narrow/src/lib.rs
 @@ -22,9 +22,9 @@ use rune::{Key, KeyEvent, Tx};
@@ -5774,7 +5774,7 @@ index a036fbc2..945d478f 100644
  };
  pub use session::{Kind, MORE_SHEET, NarrowView};
  pub use tabs::SHEET as TABS_SHEET;
-@@ -52,6 +52,8 @@ pub struct Narrow {
+@@ -54,6 +54,8 @@ pub struct Narrow {
      pub tabs_presence: Presence,
      pub more: MoreDrawer,
      pub more_presence: Presence,
@@ -5783,7 +5783,7 @@ index a036fbc2..945d478f 100644
      pub(crate) pull: sheet::Pull,
  }
  
-@@ -102,9 +104,10 @@ pub fn narrow(host: &dyn NarrowHost) -> bool {
+@@ -104,9 +106,10 @@ pub fn narrow(host: &dyn NarrowHost) -> bool {
      host.narrow_state().is_narrow() && !host.stage_active()
  }
  
@@ -5795,8 +5795,8 @@ index a036fbc2..945d478f 100644
 +    host.layout_has_sidebar()
  }
  
- /// The view the routed session shows in a narrow window: `"session"` or a panel's plugin.
-@@ -128,6 +131,58 @@ pub fn select_narrow_view(host: &mut dyn NarrowHost, session: &str, view: &str,
+ fn schedule_wake(tx: &mut Tx, at: f64, now: f64) {
+@@ -148,6 +151,58 @@ pub fn select_narrow_view(host: &mut dyn NarrowHost, session: &str, view: &str,
      }
  }
  
@@ -5855,7 +5855,7 @@ index a036fbc2..945d478f 100644
  /// An open of tab `key` in `session` while the window is narrow (`host-apis.tsx` `place`):
  /// picks its panel's narrow view instead of opening the side region or bottom pane.
  /// Returns `true` when the window is narrow (so the caller restores the side/bottom pane
-@@ -147,11 +202,12 @@ pub fn place_narrow(host: &mut dyn NarrowHost, session: &str, key: &str) -> bool
+@@ -182,11 +237,12 @@ pub fn place_narrow(host: &mut dyn NarrowHost, session: &str, key: &str) -> bool
  
  /// The tabs drawer hears `event`.
  pub fn tabs_drawer(host: &mut dyn NarrowHost, event: TabsEvent, tx: &mut Tx) {
@@ -5870,7 +5870,7 @@ index a036fbc2..945d478f 100644
      };
      let now = host.clock();
      match effect {
-@@ -161,6 +217,9 @@ pub fn tabs_drawer(host: &mut dyn NarrowHost, event: TabsEvent, tx: &mut Tx) {
+@@ -196,6 +252,9 @@ pub fn tabs_drawer(host: &mut dyn NarrowHost, event: TabsEvent, tx: &mut Tx) {
      }
      let narrow = host.narrow_state_mut();
      let open = narrow.tabs.is_open();
@@ -5880,7 +5880,7 @@ index a036fbc2..945d478f 100644
      if !open {
          narrow.pull.clear(tabs::SHEET);
      }
-@@ -174,8 +233,12 @@ pub fn more_drawer(host: &mut dyn NarrowHost, event: MoreEvent, tx: &mut Tx) {
+@@ -209,8 +268,12 @@ pub fn more_drawer(host: &mut dyn NarrowHost, event: MoreEvent, tx: &mut Tx) {
      }
      let now = host.clock();
      let narrow = host.narrow_state_mut();
@@ -5893,7 +5893,7 @@ index a036fbc2..945d478f 100644
      if !open {
          narrow.pull.clear(session::MORE_SHEET);
      }
-@@ -204,6 +267,8 @@ pub fn settle(host: &mut dyn NarrowHost, tx: &mut Tx) -> bool {
+@@ -239,6 +302,8 @@ pub fn settle(host: &mut dyn NarrowHost, tx: &mut Tx) -> bool {
          } else {
              more_drawer(host, MoreEvent::Close, tx);
          }
@@ -5902,7 +5902,7 @@ index a036fbc2..945d478f 100644
      }
      !crossed.is_empty()
  }
-@@ -229,6 +294,7 @@ pub fn follow_route(host: &mut dyn NarrowHost, tx: &mut Tx) -> bool {
+@@ -286,6 +351,7 @@ pub fn follow_route(host: &mut dyn NarrowHost, tx: &mut Tx) -> bool {
      if more {
          more_drawer(host, MoreEvent::Close, tx);
      }
@@ -5910,7 +5910,7 @@ index a036fbc2..945d478f 100644
      narrow(host) && (view || tabs || more)
  }
  
-@@ -280,6 +346,10 @@ pub fn key(host: &mut dyn NarrowHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
+@@ -339,6 +405,10 @@ pub fn key(host: &mut dyn NarrowHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
      if ev.key != Key::Escape || !narrow(host) {
          return false;
      }
@@ -5922,10 +5922,10 @@ index a036fbc2..945d478f 100644
          tabs_drawer(host, TabsEvent::Changed { open: false }, tx);
          return true;
 diff --git a/features/narrow/src/machine.rs b/features/narrow/src/machine.rs
-index 59e05761..c5b21a82 100644
+index 2dd5bf4cf5..cf7ae19efe 100644
 --- a/features/narrow/src/machine.rs
 +++ b/features/narrow/src/machine.rs
-@@ -285,6 +285,76 @@ impl MoreDrawer {
+@@ -314,6 +314,76 @@ impl MoreDrawer {
      }
  }
  
@@ -6003,10 +6003,10 @@ index 59e05761..c5b21a82 100644
  // Presence
  
 diff --git a/features/narrow/src/session.rs b/features/narrow/src/session.rs
-index e48ee46c..4a0441a4 100644
+index 8d30c0d335..ac35fc3687 100644
 --- a/features/narrow/src/session.rs
 +++ b/features/narrow/src/session.rs
-@@ -172,20 +172,23 @@ fn tabs<H: NarrowHost + 'static>(s: &H, p: &Pal, id: &str, shown: &str, chrome:
+@@ -173,20 +173,23 @@ fn tabs<H: NarrowHost + 'static>(s: &H, p: &Pal, id: &str, shown: &str, chrome:
                  .pin(Some(0.0), if chrome.bottom { Some(0.0) } else { None }, Some(0.0), if chrome.bottom { None } else { Some(0.0) })
                  .h(1.0)
                  .fill(p.border),
@@ -6034,7 +6034,7 @@ index e48ee46c..4a0441a4 100644
                  crate::more_drawer(s, MoreEvent::Open, tx)
              })
              .expanded(more_open),
-@@ -194,8 +197,8 @@ fn tabs<H: NarrowHost + 'static>(s: &H, p: &Pal, id: &str, shown: &str, chrome:
+@@ -195,8 +198,8 @@ fn tabs<H: NarrowHost + 'static>(s: &H, p: &Pal, id: &str, shown: &str, chrome:
      bar
  }
  
@@ -6045,7 +6045,7 @@ index e48ee46c..4a0441a4 100644
          .key(key.to_owned())
          .role("tab")
          .label(label.to_owned())
-@@ -205,13 +208,14 @@ fn tab<H: NarrowHost + 'static>(p: &Pal, key: &str, label: &str, selected: bool,
+@@ -206,13 +209,14 @@ fn tab<H: NarrowHost + 'static>(p: &Pal, key: &str, label: &str, selected: bool,
          .shrink()
          .min_w(0.0)
          .h_full()
@@ -6066,10 +6066,10 @@ index e48ee46c..4a0441a4 100644
  }
  
 diff --git a/features/settings/src/lib.rs b/features/settings/src/lib.rs
-index 188b8b3e..459b1a3a 100644
+index c2f152bf8c..eb03a9144f 100644
 --- a/features/settings/src/lib.rs
 +++ b/features/settings/src/lib.rs
-@@ -679,6 +679,9 @@ fn open_settings_inner(
+@@ -616,6 +616,9 @@ fn open_settings_inner(
          let now = host.clock();
          host.settings_pages_mut().wordmark.activate(true, now);
      }
@@ -6079,7 +6079,7 @@ index 188b8b3e..459b1a3a 100644
  }
  
  /// Closes Settings, clears search / capture / focus, and notifies `OverlayStack` (no-op in a Settings window).
-@@ -760,12 +763,24 @@ pub fn settings_key(host: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) ->
+@@ -693,12 +696,24 @@ pub fn settings_key(host: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) ->
              pages::open_page(host, pages::Page::Projects, tx);
              return true;
          }
@@ -6103,22 +6103,9 @@ index 188b8b3e..459b1a3a 100644
 +
  /// Escape or Back to app leaves Settings (no-op on root pages in a dedicated Settings window).
  pub fn back_to_app(host: &mut dyn SettingsHost, tx: &mut Tx) {
-     if host.is_settings_window() || host.try_navigate_back_from_settings(tx) { return; }
-diff --git a/features/settings/src/mode_card.rs b/features/settings/src/mode_card.rs
-index b7fa5cbf..b09b4d3e 100644
---- a/features/settings/src/mode_card.rs
-+++ b/features/settings/src/mode_card.rs
-@@ -152,7 +152,7 @@ pub(crate) fn group(key: &'static str, label: &'static str) -> El {
- pub(crate) fn interface_control<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
-     let current = s.tab_layout();
-     let g = group("interface-mode", t!("settings.general.row.interfaceMode.title"));
--    let g = if crate::rows_wrap() { g.max_w(3.0 * CARD_W + 2.0 * GAP) } else { g };
-+    let g = if crate::rows_wrap() { g.w_full().max_w(3.0 * 120.0 + 2.0 * GAP) } else { g };
-     TabLayout::ALL.into_iter().fold(g, |r, layout| {
-         let (key, sketch) = match layout {
-             TabLayout::Horizontal => ("interface-mode-top", Sketch::Top),
+     if host.is_settings_window() { return; }
 diff --git a/features/settings/src/pages/mod.rs b/features/settings/src/pages/mod.rs
-index f7f204d9..a2e9e906 100644
+index 27c3e808b0..008426e179 100644
 --- a/features/settings/src/pages/mod.rs
 +++ b/features/settings/src/pages/mod.rs
 @@ -40,10 +40,43 @@ use crate::host::SettingsHost;
@@ -6165,7 +6152,7 @@ index f7f204d9..a2e9e906 100644
      /// Models' search (`settings-filter-search`).
      pub search: TextEdit,
      /// Providers folded shut on Models.
-@@ -229,6 +262,7 @@ pub fn open_page(host: &mut dyn SettingsHost, page: Page, tx: &mut Tx) {
+@@ -224,6 +257,7 @@ pub fn open_page(host: &mut dyn SettingsHost, page: Page, tx: &mut Tx) {
      tx.scroll_to_instant("settings", 0.0, 0.0);
      crate::search::leave(host);
      let about = page == Page::About;
@@ -6173,7 +6160,7 @@ index f7f204d9..a2e9e906 100644
      show_page(host, page);
      if about {
          let now = host.clock();
-@@ -244,20 +278,27 @@ pub fn header(p: &Pal, title: &str, description: &str) -> El {
+@@ -239,20 +273,27 @@ pub fn header(p: &Pal, title: &str, description: &str) -> El {
  /// [`header`] with the page's actions at its end, on the title's line.
  #[inline(never)]
  pub fn header_with(p: &Pal, title: &str, description: &str, actions: Option<El>) -> El {
@@ -6211,7 +6198,7 @@ index f7f204d9..a2e9e906 100644
          .children(actions.map(|a| row().key("settings-tab-header-actions").h(20.0).gap(8.0).center_y().self_start().child(a)))
  }
  
-@@ -305,10 +346,11 @@ pub fn page(p: &Pal, key: &str, header: El, body: El) -> El {
+@@ -300,10 +341,11 @@ pub fn page(p: &Pal, key: &str, header: El, body: El) -> El {
  /// [`page`]; `sectioned` gives the body Desktop's `settings-tab-body--sectioned` 32 pt top.
  #[inline(never)]
  pub fn page_with(p: &Pal, key: &str, header: El, body: El, sectioned: bool) -> El {
@@ -6225,7 +6212,7 @@ index f7f204d9..a2e9e906 100644
          .gradient(p.bg_base, p.bg_base.alpha(0.0));
      col()
          .key(key.to_owned())
-@@ -319,8 +361,10 @@ pub fn page_with(p: &Pal, key: &str, header: El, body: El, sectioned: bool) -> E
+@@ -314,8 +356,10 @@ pub fn page_with(p: &Pal, key: &str, header: El, body: El, sectioned: bool) -> E
                  .key("settings-tab-header-band")
                  .w_full()
                  .pt(if crate::compact() { 12.0 } else { 48.0 })
@@ -6237,7 +6224,7 @@ index f7f204d9..a2e9e906 100644
                  .child(fade),
          )
 diff --git a/features/settings/src/pages/projects.rs b/features/settings/src/pages/projects.rs
-index eec6d640..396cf325 100644
+index eec6d64056..396cf32588 100644
 --- a/features/settings/src/pages/projects.rs
 +++ b/features/settings/src/pages/projects.rs
 @@ -81,7 +81,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
@@ -6250,7 +6237,7 @@ index eec6d640..396cf325 100644
      };
      let mut head = col().w_full().gap(24.0).child(header_with(p, t!("settings.projects.title"), t!("settings.projects.description"), actions));
 diff --git a/features/settings/src/shell.rs b/features/settings/src/shell.rs
-index a9ba3a36..1250c2ca 100644
+index a9ba3a366d..1250c2caed 100644
 --- a/features/settings/src/shell.rs
 +++ b/features/settings/src/shell.rs
 @@ -1,4 +1,4 @@
@@ -6497,7 +6484,7 @@ index a9ba3a36..1250c2ca 100644
 +    bar.child(if show_back { mobile_back_button::<H>(p, is_project, false) } else { el().size(36.0, 36.0) }).child(actions)
  }
 diff --git a/scripts/web-page.mjs b/scripts/web-page.mjs
-index 4ef95b51..0791236f 100644
+index bfe4027b1b..f2bbf6fe57 100644
 --- a/scripts/web-page.mjs
 +++ b/scripts/web-page.mjs
 @@ -1,10 +1,10 @@
@@ -6541,9 +6528,21 @@ index 4ef95b51..0791236f 100644
  if (playground && !hasPlaygroundExport) {
    throw new Error("built wasm does not include the `playground` feature; rebuild with -Playground (without -SkipCargo)")
  }
-@@ -52,39 +48,47 @@ const snippets = files(join(out, "snippets"))
- 
- const wasm = readFileSync(join(out, "app_bg.wasm"))
+@@ -53,8 +49,6 @@ const pluginPacks = files(join(out, "plugins"))
+   .map(rel)
+   .filter((f) => f.endsWith(".psbcpack"))
+   .sort()
+-
+-const wasm = readFileSync(join(out, "app_bg.wasm"))
+ const SPLIT_CHUNK_RE = /^[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)?\.[0-9a-f]{12}\.wasm$/
+ const splitManifestPath = join(out, "split-manifest.json")
+ const chunkLoaderPath = join(out, "chunk-loader.js")
+@@ -80,40 +74,50 @@ if (hasSplit) {
+   for (const chunk of splitManifest.chunks ?? []) addChunk(chunk)
+   splitChunks.sort()
+ }
++
++const wasm = readFileSync(join(out, "app_bg.wasm"))
  const htmlTemplate = readFileSync(join(root, "apps", "web", "index.html"), "utf8")
 -for (const [marker, label] of [
 -  [PAGE_MARKER, "page JSON placeholder"],
@@ -6607,15 +6606,20 @@ index 4ef95b51..0791236f 100644
    .update("\0warm.js\0")
    .update(warmJs)
    .update("\0sw.js\0")
-@@ -94,6 +98,7 @@ for (const snippet of snippets) {
+@@ -133,10 +137,11 @@ if (hasSplit) {
  }
  for (const asset of [
    "manifest.webmanifest",
 +  "check.js",
    "highlights.wasm",
++  "terminal.wasm",
    "mermaid.wasm",
    "spell.wasm",
-@@ -129,46 +134,31 @@ const page = {
+-  "terminal.wasm",
+   "math/ratex-math.wasm.deflate",
+   "math/katex-fonts.pack.deflate",
+   "icons/provider-icons.json",
+@@ -170,64 +175,32 @@ const page = {
  }
  // `</` can't end the script element early: JSON never needs it raw.
  const json = JSON.stringify(page).replaceAll("</", "<\\/")
@@ -6624,10 +6628,16 @@ index 4ef95b51..0791236f 100644
 -// Blink/WebKit's renderer MemoryCache or an upstream URL-keyed proxy cache.
 -const stampedAppJs = rawAppJs.replace(SNIPPET_IMPORT_RE, `$1?v=${build}$2`)
  const wasmPreload = `<link rel="preload" href="app_bg.wasm?v=${build}" as="fetch" type="application/wasm" crossorigin>`
- const preloads = snippets
--  .map((f) => `<link rel="modulepreload" href="${f.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}?v=${build}">`)
+-const preloadLinks = snippets.map(
+-  (f) => `<link rel="modulepreload" href="${f.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}?v=${build}">`,
+-)
+-if (hasSplit) {
+-  preloadLinks.push(`<link rel="modulepreload" href="chunk-loader.js?v=${build}">`)
+-}
++const preloadLinks = snippets
 +  .map((f) => `<link rel="modulepreload" href="${f.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}">`)
-   .join("\n")
++if (hasSplit) preloadLinks.push(`<link rel="modulepreload" href="chunk-loader.js?v=${build}">`)
+ const preloads = preloadLinks.join("\n")
  const html = (preloads ? htmlTemplate.replace(PRELOAD_MARKER, () => preloads) : htmlTemplate.replace(/\r?\n<!-- modulepreload -->/, ""))
 -  .replace(BOOT_PRELOAD_MARKER, () => `<link rel="modulepreload" href="boot.js?v=${build}">`)
 -  .replace(APP_PRELOAD_MARKER, () => `<link rel="modulepreload" href="app.js?v=${build}">`)
@@ -6654,8 +6664,22 @@ index 4ef95b51..0791236f 100644
 -  "app.js": sha256Hex(Buffer.from(stampedAppJs, "utf8")),
 -  "app_bg.wasm": sha256Hex(wasm),
 -}
+-const terminalWasm = join(out, "terminal.wasm")
+-if (existsSync(terminalWasm)) {
+-  digests["terminal.wasm"] = sha256Hex(readFileSync(terminalWasm))
+-}
 -for (const snippet of snippets) {
 -  digests[snippet] = sha256Hex(readFileSync(join(out, snippet)))
+-}
+-for (const pack of pluginPacks) {
+-  digests[pack] = sha256Hex(readFileSync(join(out, pack)))
+-}
+-if (hasSplit) {
+-  digests["chunk-loader.js"] = sha256Hex(readFileSync(chunkLoaderPath))
+-  digests["split-manifest.json"] = sha256Hex(readFileSync(splitManifestPath))
+-  for (const chunk of splitChunks) {
+-    digests[chunk] = sha256Hex(readFileSync(join(out, chunk)))
+-  }
 -}
 -
  // Keep SHELL minimal: `sw.js` caches `SHELL` and `app_bg.wasm?v=<build>` atomically during install
@@ -6673,7 +6697,7 @@ index 4ef95b51..0791236f 100644
    "warm.js",
    "app.js",
    "manifest.webmanifest",
-@@ -177,6 +167,5 @@ const shell = [
+@@ -237,6 +210,5 @@ const shell = [
  const worker = swTemplate
    .replace("'__BUILD__'", () => JSON.stringify(build))
    .replace("__SHELL__", () => JSON.stringify(shell))

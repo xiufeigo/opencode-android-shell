@@ -1,8 +1,8 @@
 diff --git a/apps/desktop/src/shell/view/composer.rs b/apps/desktop/src/shell/view/composer.rs
-index 501d6386..184c317d 100644
+index 4a67e5c530..e0c36ec55e 100644
 --- a/apps/desktop/src/shell/view/composer.rs
 +++ b/apps/desktop/src/shell/view/composer.rs
-@@ -477,13 +477,13 @@ impl App {
+@@ -573,13 +573,13 @@ impl App {
          if crate::keys::field_overlay_key(self, ev, tx) {
              return true;
          }

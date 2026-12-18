@@ -1,8 +1,8 @@
 diff --git a/crates/opencode-kit/src/client/mcp/mod.rs b/crates/opencode-kit/src/client/mcp/mod.rs
-index c24863ca..00783d01 100644
+index 9c7bd306a4..4a4153ead2 100644
 --- a/crates/opencode-kit/src/client/mcp/mod.rs
 +++ b/crates/opencode-kit/src/client/mcp/mod.rs
-@@ -406,7 +406,7 @@ impl Server {
+@@ -401,7 +401,7 @@ impl Server {
  
      /// True when both [`Server`] handles point at the same base URL with the same auth credentials.
      pub fn same_target(&self, other: &Server) -> bool {
@@ -11,7 +11,7 @@ index c24863ca..00783d01 100644
      }
  
      /// Opaque `(base, auth_hash)` key suitable for deduplicating connections without exposing credentials.
-@@ -414,6 +414,7 @@ impl Server {
+@@ -409,6 +409,7 @@ impl Server {
          use std::hash::{DefaultHasher, Hash, Hasher};
          let mut h = DefaultHasher::new();
          self.auth.hash(&mut h);
@@ -20,10 +20,10 @@ index c24863ca..00783d01 100644
      }
  
 diff --git a/crates/opencode-kit/src/client/mcp/native/dial.rs b/crates/opencode-kit/src/client/mcp/native/dial.rs
-index 6b6c168e..2f9937f7 100644
+index eca26928f5..c1d18199a9 100644
 --- a/crates/opencode-kit/src/client/mcp/native/dial.rs
 +++ b/crates/opencode-kit/src/client/mcp/native/dial.rs
-@@ -7,7 +7,7 @@ use std::time::Duration;
+@@ -8,7 +8,7 @@ use rune_core::time::Instant;
  use serde_json::Value;
  use tungstenite::WebSocket;
  use tungstenite::client::IntoClientRequest;
@@ -32,7 +32,7 @@ index 6b6c168e..2f9937f7 100644
  use tungstenite::protocol::CloseFrame;
  use tungstenite::protocol::frame::coding::CloseCode;
  use tungstenite::stream::MaybeTlsStream;
-@@ -31,6 +31,17 @@ pub(super) fn dial(server: &Server, url: &str) -> ConnectOutcome {
+@@ -32,6 +32,17 @@ pub(super) fn dial(server: &Server, url: &str) -> ConnectOutcome {
      {
          req.headers_mut().insert("Authorization", val);
      }
@@ -47,6 +47,6 @@ index 6b6c168e..2f9937f7 100644
 +            req.headers_mut().insert(key, value);
 +        }
 +    }
-     let Some(addr) = resolve_ws_addr(url) else { return ConnectOutcome::Failed };
-     let Ok(tcp) = TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT) else { return ConnectOutcome::Failed };
-     tcp.set_nodelay(true).ok();
+     let addrs = resolve_url_addrs(url);
+     if addrs.is_empty() {
+         return ConnectOutcome::Failed;

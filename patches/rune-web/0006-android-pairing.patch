@@ -1,6 +1,6 @@
 diff --git a/apps/web/boot-auth.js b/apps/web/boot-auth.js
 new file mode 100644
-index 00000000..92cf3ea4
+index 0000000000..92cf3ea443
 --- /dev/null
 +++ b/apps/web/boot-auth.js
 @@ -0,0 +1,1169 @@
@@ -1176,7 +1176,7 @@ index 00000000..92cf3ea4
 \ No newline at end of file
 diff --git a/apps/web/boot-pairing.js b/apps/web/boot-pairing.js
 new file mode 100644
-index 00000000..d5b657bf
+index 0000000000..d5b657bfd0
 --- /dev/null
 +++ b/apps/web/boot-pairing.js
 @@ -0,0 +1,432 @@
@@ -1615,7 +1615,7 @@ index 00000000..d5b657bf
 \ No newline at end of file
 diff --git a/apps/web/boot-sw.js b/apps/web/boot-sw.js
 new file mode 100644
-index 00000000..5bbb16c0
+index 0000000000..5bbb16c01c
 --- /dev/null
 +++ b/apps/web/boot-sw.js
 @@ -0,0 +1,511 @@
@@ -2133,7 +2133,7 @@ index 00000000..5bbb16c0
 \ No newline at end of file
 diff --git a/apps/web/boot-ui.js b/apps/web/boot-ui.js
 new file mode 100644
-index 00000000..c89bbb3d
+index 0000000000..c89bbb3d0b
 --- /dev/null
 +++ b/apps/web/boot-ui.js
 @@ -0,0 +1,417 @@
@@ -2556,10 +2556,10 @@ index 00000000..c89bbb3d
 +}
 \ No newline at end of file
 diff --git a/apps/web/boot.js b/apps/web/boot.js
-index 37adbf57..f8595734 100644
+index fa8de707c3..15e694c99d 100644
 --- a/apps/web/boot.js
 +++ b/apps/web/boot.js
-@@ -1,371 +1,72 @@
+@@ -1,372 +1,72 @@
 -// Single strict-CSP boot module for OpenCode Web (Rune):
 -// 1. Trailing-slash mount normalization & immediate URL credential stripping (before any storage/UI/locale work).
 -// 2. Guarded storage access (works in-memory when localStorage/sessionStorage are disabled).
@@ -2733,6 +2733,7 @@ index 37adbf57..f8595734 100644
 -const SIGNIN_KEY = 'opencode-rune.signin';
 -const SESSION_TOKEN_KEY = 'opencode-rune.session-token';
 -const WASM_MISMATCH_KEY = 'opencode-rune.wasm-mismatch-reload';
+-const WARM_CRASH_KEY = 'opencode-rune.warm-pending';
 -const LEGACY_SW_CACHE_RE = /^rune-v2-[0-9a-f]{12}$/;
 -const REDEEM_TIMEOUT_MS = 10000;
 -const REDEEM_MAX_BYTES = 65536;
@@ -2754,7 +2755,7 @@ index 37adbf57..f8595734 100644
 -  try { return safeStorage(kind)?.getItem(key) ?? null; } catch { return null; }
 -}
 -function safeSetItem(kind, key, value) {
--  try { safeStorage(kind)?.setItem(key, value); return true; } catch { return false; }
+-  try { const s = safeStorage(kind); if (!s) return false; s.setItem(key, value); return true; } catch { return false; }
 -}
 -function safeRemoveItem(kind, key) {
 -  try { safeStorage(kind)?.removeItem(key); } catch {}
@@ -2806,7 +2807,7 @@ index 37adbf57..f8595734 100644
 -  const mountBase = new URL('./', location.href).href.replace(/\/+$/, '');
 -  return { kind: 'ok', url: mountBase, explicit: false };
 -}
- 
+-
 -// ── Explicit Frame-0 & live `oc-2` theme state machine ───────────────────────────────────────
 -function normalizeScheme(v) {
 -  if (typeof v !== 'string') return null;
@@ -2868,8 +2869,7 @@ index 37adbf57..f8595734 100644
 -  let sidebarWidth = null;
 -  let mobileTitlebar = 'top';
 -  let storedScheme = null;
-+if (!needsSlash) applyInitialAppearance(params, isPlayground);
- 
+-
 -  if (isPlayground) {
 -    sidebarOpen = !forcedClosed && (queryLayout === 'vertical' || queryLayout === 'inbox');
 -  } else {
@@ -2893,7 +2893,7 @@ index 37adbf57..f8595734 100644
 -      mobileTitlebar = 'bottom';
 -    }
 -  }
--
+ 
 -  let themeState = { mode: 'system', effective: 'light', lastStored: null };
 -  const darkMedia = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
 -  const dispatchTheme = event => {
@@ -2943,7 +2943,8 @@ index 37adbf57..f8595734 100644
 -  root.dataset.mobileTitlebar = mobileTitlebar;
 -}
 -if (!needsSlash) applyInitialAppearance();
--
++if (!needsSlash) applyInitialAppearance(params, isPlayground);
+ 
 -// ── Explicit `#status` + `#shell-skeleton` state machine ─────────────────────────────────────
 -let statusState = { kind: 'idle' };
 -function setStatus(next) {
@@ -2981,7 +2982,7 @@ index 37adbf57..f8595734 100644
      const exact = tags.find(([, tag]) => tag.toLowerCase() === w);
      if (exact) return exact[0];
      if (w.startsWith('zh')) return /hant|-tw|-hk|-mo/.test(w) ? 'zht' : 'zh';
-@@ -374,306 +75,522 @@ function detectLocale() {
+@@ -375,274 +75,491 @@ function detectLocale() {
    }
    return 'en';
  }
@@ -3075,9 +3076,9 @@ index 37adbf57..f8595734 100644
 -    } else if (fx === 'refresh') {
 -      if (statusState.kind === 'loading' || (statusState.kind === 'error' && statusState.key)) setStatus(statusState);
 -    } else if (fx === 'fetch') {
--      fetch(`i18n/${state.id}.json`, { credentials: 'omit' })
+-      fetch(`i18n/${state.id}.json`, { credentials: 'same-origin', redirect: 'manual' })
 -        .then(async r => {
--          if (!r.ok) { dispatchLocale({ type: 'fail' }); return; }
+-          if (r.type === 'opaqueredirect' || !r.ok) { dispatchLocale({ type: 'fail' }); return; }
 -          const raw = await r.text();
 -          dispatchLocale({ type: 'ok', raw, parsed: JSON.parse(raw) });
 +    } else if (effect.type === 'installCatalog') {
@@ -3091,7 +3092,7 @@ index 37adbf57..f8595734 100644
 +    } else if (effect.type === 'resolveWaiter') {
 +      effect.resolve?.();
 +    } else if (effect.type === 'fetchCatalog') {
-+      fetch(`i18n/${effect.id}.json`, { credentials: 'omit' })
++      fetch(`i18n/${effect.id}.json`, { credentials: 'same-origin', redirect: 'manual' })
 +        .then(async response => {
 +          if (!response.ok) { dispatchLocale({ type: 'fetchFailed' }); return; }
 +          const raw = await response.text();
@@ -3112,7 +3113,7 @@ index 37adbf57..f8595734 100644
 -dispatchLocale({ type: 'start', promise: new Promise(r => { resolveLocale = r; }), resolve: resolveLocale });
 -if (!needsSlash) setStatus(hasJspi ? { kind: 'loading' } : { kind: 'error', key: 'rune.web.needsJspi' });
  
--// ── Zero-cookie explicit token storage & candidate/verified state machine ────────────────────
+-// ── Explicit token storage & candidate/verified state machine (same-origin credentials pass) ─
 -const folder = location.pathname.replace(/[^/]*$/, '') || '/';
 -function clearLegacyCookies() {
 -  const secure = location.protocol === 'https:' ? '; Secure' : '';
@@ -3298,7 +3299,8 @@ index 37adbf57..f8595734 100644
 +    case 'ensureBootLoad': {
 +      if (isLoadingWasm(state) || state.kind === 'ready' || state.kind === 'reloading' || state.kind === 'requestingPoisonedReload') {
 +        return { state, effects: [] };
-+      }
+       }
+-      return { state: { kind: 'candidate', server, token, authHeader }, effects: [] };
 +      if (isFailedWasm(state)) {
 +        if (state.cause === 'offlinePoisoned' && event.online && event.canReloadPoisoned) {
 +          return {
@@ -3333,8 +3335,7 @@ index 37adbf57..f8595734 100644
 +          return { state: next, effects: [{ type: 'startLoad', attemptId: event.attemptId, appModule: next.appModule }] };
 +        }
 +        return { state, effects: [{ type: 'showOffline', error: state.error }] };
-       }
--      return { state: { kind: 'candidate', server, token, authHeader }, effects: [] };
++      }
 +      const next = {
 +        kind: state.kind === 'retryingOffline' ? 'loadingRetry' : 'loading',
 +        attemptId: event.attemptId,
@@ -3355,11 +3356,7 @@ index 37adbf57..f8595734 100644
 +        state: { kind: 'ready', attemptId: state.attemptId, appModule: event.appModule, compiled: state.compiled, ready: state.ready },
 +        effects: [{ type: 'clearOfflineReloadGuard' }],
 +      };
-     }
--    case 'confirmed': {
--      const server = serverKey(event.server);
--      const authHeader = typeof event.authHeader === 'string' ? event.authHeader : '';
--      if (state.kind === 'candidate' && state.server === server && state.authHeader === authHeader) {
++    }
 +    case 'loadSettledErr': {
 +      if (!isLoadingWasm(state) || state.attemptId !== event.attemptId) return { state, effects: [] };
 +      const effectiveStage = state.moduleStatus === 'offlineFailed' ? 'module' : event.stage;
@@ -3369,7 +3366,11 @@ index 37adbf57..f8595734 100644
 +        state: { kind, attemptId: state.attemptId, appModule: state.appModule ?? null, error: event.error, cause },
 +        effects: [],
 +      };
-+    }
+     }
+-    case 'confirmed': {
+-      const server = serverKey(event.server);
+-      const authHeader = typeof event.authHeader === 'string' ? event.authHeader : '';
+-      if (state.kind === 'candidate' && state.server === server && state.authHeader === authHeader) {
 +    case 'moduleImportFailed': {
 +      if (isLoadingWasm(state) && state.attemptId === event.attemptId && !event.online) {
 +        return { state: { ...state, moduleStatus: 'offlineFailed' }, effects: [] };
@@ -3468,8 +3469,7 @@ index 37adbf57..f8595734 100644
 +      if (state.kind !== 'requestingPoisonedReload') return { state, effects: [] };
 +      if (event.written) {
 +        return { state: { kind: 'reloading' }, effects: [{ type: 'reloadForPoisonedModule' }] };
-       }
--      if (state.kind === 'verified' && state.authHeader === authHeader) {
++      }
 +      // Guard write failed (for example sessionStorage quota); never enter reloading.
 +      // Continue a bounded load retry or restore an actionable offline error state.
 +      if (state.origin === 'ensureBoot') {
@@ -3482,7 +3482,8 @@ index 37adbf57..f8595734 100644
 +          ready: null,
 +        };
 +        return { state: next, effects: [{ type: 'startLoad', attemptId: state.attemptId, appModule: next.appModule }] };
-+      }
+       }
+-      if (state.kind === 'verified' && state.authHeader === authHeader) {
 +      if (state.origin === 'bootFailed') {
 +        if (state.failedKind === 'failed') {
 +          return {
@@ -3524,11 +3525,13 @@ index 37adbf57..f8595734 100644
 -    const r = await fetch(url, {
 -      method: 'GET',
 -      headers: { Accept: 'application/json' },
--      credentials: 'omit',
+-      credentials: 'same-origin',
 -      cache: 'no-store',
 -      redirect: 'manual',
 -      signal: ctrl.signal,
 +function startWasmPromises(attemptId, cachedAppModule) {
++  const buildSuffix = PAGE.build ? `?v=${encodeURIComponent(PAGE.build)}` : '';
++  const compileWasmBytes = response => response.arrayBuffer().then(bytes => WebAssembly.compile(bytes));
 +  const fetched = download(wasmUrl);
 +  const appModule = cachedAppModule
 +    ? Promise.resolve(cachedAppModule)
@@ -3538,19 +3541,32 @@ index 37adbf57..f8595734 100644
 +  appModule.catch(() => {
 +    dispatchWasmLoad({ type: 'moduleImportFailed', attemptId, online: navigator.onLine });
 +  });
++  const splitLoader = PAGE.split === true
++    ? import(new URL(`chunk-loader.js${buildSuffix}`, import.meta.url).href).then(({ createSplitLoader }) => {
++        const loader = createSplitLoader({
++          baseUrl: new URL('.', import.meta.url).href,
++          manifestUrl: new URL(`split-manifest.json${buildSuffix}`, import.meta.url).href,
++          mainWasmUrl: wasmUrl.href,
++        });
++        loader.getManifest().catch(() => {});
++        return loader;
++      })
++    : Promise.resolve(null);
++  splitLoader.catch(() => {});
 +  const compiled = (typeof WebAssembly.compileStreaming === 'function'
 +    ? WebAssembly.compileStreaming(fetched).catch(error => {
 +        if (!navigator.onLine) throw { stage: 'wasm', online: false, error };
-+        return download(wasmUrl);
++        return download(wasmUrl).then(compileWasmBytes);
 +      })
-+    : fetched
++    : fetched.then(compileWasmBytes)
 +  ).catch(error => {
 +    if (error && typeof error === 'object' && 'stage' in error) throw error;
 +    throw { stage: 'wasm', online: navigator.onLine, error };
 +  });
-+  const ready = Promise.all([appModule, compiled])
-+    .then(async ([app, mod]) => {
++  const ready = Promise.all([appModule, compiled, splitLoader])
++    .then(async ([app, mod, loader]) => {
 +      const wasm = await app.default({ module_or_path: mod });
++      if (loader) loader.bindMain(wasm, { mainModule: mod });
 +      globalThis.__runeWasm = wasm;
 +      return { app, wasm };
 +    })
@@ -3620,7 +3636,7 @@ index 37adbf57..f8595734 100644
 -    const controller = new AbortController();
 -    firstReadControllers.push(controller);
 -    const entry = { auth, controller, promise: null, done: undefined };
--    entry.promise = fetch(url, { headers, credentials: 'omit', cache: 'no-store', redirect: 'manual', signal: controller.signal }).then(async r => {
+-    entry.promise = fetch(url, { headers, credentials: 'same-origin', cache: 'no-store', redirect: 'manual', signal: controller.signal }).then(async r => {
 -      const isRedirect = r.type === 'opaqueredirect' || (r.status >= 300 && r.status < 400);
 -      if ((isRedirect || r.status === 401 || r.status === 403) && window.opencodeStarted === map) {
 -        map.delete(url);
@@ -3664,9 +3680,34 @@ index 37adbf57..f8595734 100644
 -const buildSuffix = PAGE.build ? `?v=${encodeURIComponent(PAGE.build)}` : '';
 -const wasmUrl = `app_bg.wasm${buildSuffix}`;
 -const appUrl = new URL(`app.js${buildSuffix}`, import.meta.url).href;
++const WARM_CRASH_KEY = 'opencode-rune.warm-pending';
+ const warmPrefix = typeof PAGE.build === 'string' && PAGE.build ? `${WARM_CRASH_KEY}:${PAGE.build}:` : null;
 -let warmState = { kind: 'idle' };
+ let warmSentinelKey = null;
+ function hasWarmSentinel(prefix) {
+   try {
+-    const s = safeStorage('localStorage');
+-    if (!s) return false;
+-    for (let i = 0; i < s.length; i++) if (s.key(i)?.startsWith(prefix)) return true;
++    for (let i = 0; i < localStorage.length; i++) if (localStorage.key(i)?.startsWith(prefix)) return true;
+   } catch {}
+   return false;
+ }
+@@ -651,33 +568,35 @@ function clearWarmSentinel() {
+   const key = warmSentinelKey;
+   warmSentinelKey = null;
+   window.removeEventListener('pagehide', clearWarmSentinel);
+-  safeRemoveItem('localStorage', key);
++  try { localStorage.removeItem(key); } catch {}
+ }
 +const cores = navigator.hardwareConcurrency ?? 2;
-+const warming = !needsSlash && hasJspi && !!navigator.userAgentData && !(navigator.deviceMemory < 4) && cores >= 4;
++const userAgentData = navigator.userAgentData;
++const headless = !!navigator.webdriver
++  || /HeadlessChrome/i.test(navigator.userAgent ?? '')
++  || (Array.isArray(userAgentData?.brands) && userAgentData.brands.some(brand => /HeadlessChrome/i.test(brand?.brand ?? '')));
++const warming = !needsSlash && hasJspi && !!userAgentData && !headless && params.get('warm') !== '0'
++  && !(navigator.deviceMemory < 4) && cores >= 4
++  && (!warmPrefix || !hasWarmSentinel(warmPrefix));
 +const warmWorkerCount = warming ? Math.min(3, Math.max(1, (cores >> 1) - 1)) : 0;
 +const warmer = warming ? new URL('warm.js', import.meta.url) : null;
 +const spawnWarmer = () => { if (!warmer) return null; try { return new Worker(warmer, { name: 'warm' }); } catch { return null; } };
@@ -3674,11 +3715,15 @@ index 37adbf57..f8595734 100644
 +let warmState = initialLanes.length > 0 ? { kind: 'active', workers: new Set(initialLanes), timers: new Set() } : { kind: 'idle' };
 +
  function stopWarming() {
-   if (warmState.kind !== 'active') { warmState = { kind: 'stopped' }; return; }
--  for (const t of warmState.timers) clearInterval(t);
--  for (const w of warmState.workers) { w.onmessage = null; w.onerror = null; w.terminate(); }
+-  if (warmState.kind === 'active') {
+-    for (const t of warmState.timers) clearInterval(t);
+-    for (const w of warmState.workers) { w.onmessage = null; w.onerror = null; w.terminate(); }
+-  }
+-  warmState = { kind: 'stopped' };
+   clearWarmSentinel();
++  if (warmState.kind !== 'active') { warmState = { kind: 'stopped' }; return; }
 +  const { workers, timers } = warmState;
-   warmState = { kind: 'stopped' };
++  warmState = { kind: 'stopped' };
 +  for (const timer of timers) clearInterval(timer);
 +  timers.clear();
 +  for (const worker of workers) { worker.onmessage = null; worker.onerror = null; worker.terminate(); }
@@ -3686,7 +3731,13 @@ index 37adbf57..f8595734 100644
  }
 -function startWarming(compiledPromise) {
 -  const cores = navigator.hardwareConcurrency ?? 2;
--  const enabled = !needsSlash && hasJspi && !!navigator.userAgentData && !(navigator.deviceMemory < 4) && cores >= 4;
+-  const uad = navigator.userAgentData;
+-  const headless = !!navigator.webdriver
+-    || /HeadlessChrome/i.test(navigator.userAgent ?? '')
+-    || (Array.isArray(uad?.brands) && uad.brands.some(b => /HeadlessChrome/i.test(b?.brand ?? '')));
+-  const enabled = !needsSlash && hasJspi && !!uad && !headless && params.get('warm') !== '0'
+-    && !(navigator.deviceMemory < 4) && cores >= 4
+-    && (!warmPrefix || !hasWarmSentinel(warmPrefix));
 -  if (!enabled) return;
 -  const count = Math.min(3, Math.max(1, (cores >> 1) - 1));
 -  const warmerUrl = new URL(`warm.js${buildSuffix}`, import.meta.url);
@@ -3701,7 +3752,17 @@ index 37adbf57..f8595734 100644
      if (warmState.kind !== 'active') return;
      if (!(compiled instanceof WebAssembly.Module) || !WebAssembly.Module.customSections(compiled, 'rune.warm').length) {
        stopWarming();
-       return;
+@@ -686,28 +605,39 @@ function startWarming(compiledPromise) {
+     if (warmPrefix) {
+       if (hasWarmSentinel(warmPrefix)) { stopWarming(); return; }
+       const key = warmPrefix + (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+-      if (safeSetItem('localStorage', key, '1')) {
++      try {
++        localStorage.setItem(key, '1');
+         warmSentinelKey = key;
+         window.addEventListener('pagehide', clearWarmSentinel, { once: true });
+-      }
++      } catch {}
      }
 -    const state = warmState;
      const run = (worker, lane, after = -1) => {
@@ -3713,13 +3774,14 @@ index 37adbf57..f8595734 100644
        const finish = () => {
 -        clearInterval(watch); state.timers.delete(watch);
 -        worker.onmessage = null; worker.onerror = null; worker.terminate(); state.workers.delete(worker);
+-        if (warmState === state && state.workers.size === 0) { warmState = { kind: 'stopped' }; clearWarmSentinel(); }
 +        clearInterval(watch);
 +        state.timers.delete(watch);
 +        worker.onmessage = null;
 +        worker.onerror = null;
 +        worker.terminate();
 +        state.workers.delete(worker);
-         if (warmState === state && state.workers.size === 0) warmState = { kind: 'stopped' };
++        if (warmState === state && state.workers.size === 0) warmState = { kind: 'stopped' };
        };
        const watch = setInterval(() => {
          if (warmState !== state) { clearInterval(watch); return; }
@@ -3739,7 +3801,7 @@ index 37adbf57..f8595734 100644
        }, 250);
        state.timers.add(watch);
        worker.onmessage = ({ data }) => {
-@@ -683,732 +600,653 @@ function startWarming(compiledPromise) {
+@@ -717,753 +647,653 @@ function startWarming(compiledPromise) {
          finish();
        };
        worker.onerror = () => finish();
@@ -4606,7 +4668,7 @@ index 37adbf57..f8595734 100644
 -    } else if (fx.type === 'reconcile') {
 -      reconcileSwUpdate?.(fx.target ?? null);
 -    } else if (fx.type === 'skipWaiting') {
--      try { fx.worker.postMessage({ type: 'SKIP_WAITING' }); } catch { reconcileSwUpdate?.(fx.worker); return; }
+-      try { fx.worker.postMessage({ type: 'SKIP_WAITING' }); } catch { reconcileSwUpdate?.(fx.worker); return false; }
 -    } else if (fx.type === 'reload') {
 -      location.reload();
 -    }
@@ -4627,6 +4689,7 @@ index 37adbf57..f8595734 100644
 +  } else {
 +    auth.clearFirstReads();
    }
+-  return true;
 -}
 -function registerWebSw() {
 -  if (isPlayground || !navigator.serviceWorker) return;
@@ -4641,7 +4704,11 @@ index 37adbf57..f8595734 100644
 -  };
 -  reportBuild(activeController);
 -  window.opencodeWebUpdateState = 'idle';
--  window.opencodeApplyWebUpdate = () => dispatchSwUpdate({ type: 'apply', controller: sw.controller ?? null });
+-  window.opencodeApplyWebUpdate = () => {
+-    if (swUpdateState.kind !== 'ready') return false;
+-    const ok = dispatchSwUpdate({ type: 'apply', controller: sw.controller ?? null });
+-    return ok && (swUpdateState.kind === 'applying' || swUpdateState.kind === 'activating' || swUpdateState.kind === 'reloading');
+-  };
 -  const watchWorker = worker => {
 -    if (!worker || tracked.has(worker)) return;
 -    tracked.add(worker);
@@ -4878,6 +4945,18 @@ index 37adbf57..f8595734 100644
 -
 -    const appPromise = import(appUrl);
 -    appPromise.catch(() => {});
+-    const splitLoaderPromise = PAGE.split === true
+-      ? import(new URL(`chunk-loader.js${buildSuffix}`, import.meta.url).href).then(({ createSplitLoader }) => {
+-          const loader = createSplitLoader({
+-            baseUrl: new URL('.', import.meta.url).href,
+-            manifestUrl: new URL(`split-manifest.json${buildSuffix}`, import.meta.url).href,
+-            mainWasmUrl: new URL(`app_bg.wasm${buildSuffix}`, import.meta.url).href,
+-          });
+-          loader.getManifest().catch(() => {});
+-          return loader;
+-        })
+-      : Promise.resolve(null);
+-    splitLoaderPromise.catch(() => {});
 -    const checkWasmResponse = response => {
 -      if (response.headers.get('x-opencode-build-mismatch') === '1') {
 -        const err = new Error(`Build version mismatch while fetching ${wasmUrl} (${response.status})`);
@@ -4886,13 +4965,14 @@ index 37adbf57..f8595734 100644
 -      }
 -      return response;
 -    };
+-    const compileWasmBytes = r => r.arrayBuffer().then(b => WebAssembly.compile(b));
 -    const fetchedWasm = fetch(wasmUrl).then(checkWasmResponse);
 -    const compiledWasm = typeof WebAssembly.compileStreaming === 'function'
 -      ? WebAssembly.compileStreaming(fetchedWasm).catch(err => {
 -          if (err && typeof err === 'object' && err.name === 'BuildMismatchError') throw err;
--          return fetch(wasmUrl).then(checkWasmResponse);
+-          return fetch(wasmUrl).then(checkWasmResponse).then(compileWasmBytes);
 -        })
--      : fetchedWasm;
+-      : fetchedWasm.then(compileWasmBytes);
 -    compiledWasm.catch(() => {});
 -    startWarming(compiledWasm);
 -
@@ -4995,9 +5075,12 @@ index 37adbf57..f8595734 100644
 -    };
 -    let bootPhase = 'module';
 -    try {
--      const [app, mod] = await Promise.all([appPromise, compiledWasm, localeState.promise]);
+-      const [app, mod, splitLoader] = await Promise.all([appPromise, compiledWasm, splitLoaderPromise, localeState.promise]);
 -      bootPhase = 'wasm';
 -      const wasm = await app.default({ module_or_path: mod });
+-      if (splitLoader) {
+-        splitLoader.bindMain(wasm, { mainModule: mod });
+-      }
 -      globalThis.__runeWasm = wasm;
 -      stopWarming();
 -      document.addEventListener('runepresent', () => {
@@ -5073,7 +5156,7 @@ index 37adbf57..f8595734 100644
  }
 \ No newline at end of file
 diff --git a/apps/web/index.html b/apps/web/index.html
-index 08c575c2..ffbd1579 100644
+index b0930084ec..b7318f0a40 100644
 --- a/apps/web/index.html
 +++ b/apps/web/index.html
 @@ -3,6 +3,10 @@
@@ -5464,7 +5547,7 @@ index 08c575c2..ffbd1579 100644
 +</html>
 diff --git a/apps/web/pwa/check.js b/apps/web/pwa/check.js
 new file mode 100644
-index 00000000..ead2f830
+index 0000000000..ead2f830cf
 --- /dev/null
 +++ b/apps/web/pwa/check.js
 @@ -0,0 +1,325 @@
@@ -5794,10 +5877,10 @@ index 00000000..ead2f830
 +  return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 +}
 diff --git a/apps/web/sw.js b/apps/web/sw.js
-index 24720533..d0147065 100644
+index 9212477dd5..0f524f86b9 100644
 --- a/apps/web/sw.js
 +++ b/apps/web/sw.js
-@@ -2,241 +2,28 @@
+@@ -2,313 +2,28 @@
  // here instead of the network, and an open with no network still starts the app, which then says
  // it can't reach the server. Only this build's files under the page's folder are answered; the
  // server's API (on the same origin when the page is mounted beside it) always goes to the network.
@@ -5811,11 +5894,13 @@ index 24720533..d0147065 100644
 -// `"build":"<BUILD>"` marker and `?v=<BUILD>` shell references so reverse proxies/CDNs that
 -// inject beacons or minify HTML never break SW install.
 -const DIGESTS = __DIGESTS__;
+-// Content-addressed lazy split chunks emitted by `rune split` (`<name>[.<tag>].<hash12>.wasm`).
+-const SPLIT_CHUNK_RE = /^[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)?\.[0-9a-f]{12}\.wasm$/;
  // Kept the first time the page asks for one: fonts, icons, catalogs, dictionaries, sounds,
 -// lazy math/syntax/mermaid/themes/about assets, and Wasm.
--const LATER = /^(?:(?:fonts|i18n|spell|sounds|icons|snippets)\/|math\/.*\.deflate$|assets\/anomaly-brush\.svg\.body$|themes\.json$|THIRD_PARTY_NOTICES\.md$|highlights\.wasm$|mermaid\.wasm$|spell\.wasm$|app_bg\.wasm$)/;
+-const LATER = /^(?:(?:fonts|i18n|spell|sounds|icons|snippets)\/|plugins\/.*\.psbcpack$|math\/.*\.deflate$|assets\/anomaly-brush\.svg\.body$|themes\.json$|THIRD_PARTY_NOTICES\.md$|highlights\.wasm$|mermaid\.wasm$|spell\.wasm$|terminal\.wasm$|app_bg\.wasm$|[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)?\.[0-9a-f]{12}\.wasm$)/;
 +// lazy math/syntax/mermaid/themes/about assets, diagnostic check (`check.js`), and Wasm.
-+const LATER = /^(?:(?:fonts|i18n|spell|sounds|icons|snippets)\/|math\/.*\.deflate$|assets\/anomaly-brush\.svg\.body$|themes\.json$|THIRD_PARTY_NOTICES\.md$|check\.js$|highlights\.wasm$|mermaid\.wasm$|spell\.wasm$|app_bg\.wasm$)/;
++const LATER = /^(?:(?:fonts|i18n|spell|sounds|icons|snippets)\/|plugins\/.*\.psbcpack$|math\/.*\.deflate$|assets\/anomaly-brush\.svg\.body$|themes\.json$|THIRD_PARTY_NOTICES\.md$|check\.js$|highlights\.wasm$|mermaid\.wasm$|spell\.wasm$|terminal\.wasm$|app_bg\.wasm$|chunk-loader\.js$|split-manifest\.json$|[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)?\.[0-9a-f]{12}\.wasm$)/;
  const scope = new URL(self.registration.scope);
 -const INDEX_KEY = new URL('./', scope);
  const WASM_KEY = new URL('app_bg.wasm', scope);
@@ -5847,7 +5932,7 @@ index 24720533..d0147065 100644
 -let servingCachePromise = null;
  
 -const isVersionedAsset = path =>
--  path === 'boot.js' || path === 'warm.js' || path === 'app.js' || path === 'app_bg.wasm' || path.startsWith('snippets/');
+-  path === 'boot.js' || path === 'warm.js' || path === 'app.js' || path === 'app_bg.wasm' || path === 'terminal.wasm' || path === 'chunk-loader.js' || path === 'split-manifest.json' || path.startsWith('snippets/') || path.startsWith('plugins/');
 -
 -const assetFetchUrl = (path, bust) => {
 -  if (path === '') return new URL(bust ? `./?v=${BUILD}` : './', scope);
@@ -5865,10 +5950,79 @@ index 24720533..d0147065 100644
 -  return hex;
 -}
 -
+-const MAX_TERMINAL_WASM_BYTES = 8 * 1024 * 1024;
+-const MAX_PLUGIN_PACK_BYTES = 4 * 1024 * 1024;
+-const MAX_SPLIT_CHUNK_BYTES = 16 * 1024 * 1024;
+-const MAX_SPLIT_MANIFEST_BYTES = 256 * 1024;
+-const maxBytesFor = path => {
+-  if (path === 'terminal.wasm') return MAX_TERMINAL_WASM_BYTES;
+-  if (path.startsWith('plugins/') && path.endsWith('.psbcpack')) return MAX_PLUGIN_PACK_BYTES;
+-  if (path === 'split-manifest.json') return MAX_SPLIT_MANIFEST_BYTES;
+-  if (SPLIT_CHUNK_RE.test(path)) return MAX_SPLIT_CHUNK_BYTES;
+-  return null;
+-};
+-
+-async function readBoundedBuffer(response, maxBytes, label) {
+-  if (maxBytes === null) return response.arrayBuffer();
+-  const rawCl = response.headers.get('content-length');
+-  if (rawCl !== null && rawCl.split(',').some(part => {
+-    const n = Number(part.trim());
+-    return Number.isFinite(n) && n > maxBytes;
+-  })) {
+-    await response.body?.cancel().catch(() => {});
+-    throw new Error(`${label}: content-length exceeds ${maxBytes} bytes`);
+-  }
+-  if (!response.body) {
+-    const buffer = await response.arrayBuffer();
+-    if (buffer.byteLength > maxBytes) {
+-      throw new Error(`${label}: body exceeds ${maxBytes} bytes`);
+-    }
+-    return buffer;
+-  }
+-  const reader = response.body.getReader();
+-  const chunks = [];
+-  let total = 0;
+-  try {
+-    for (;;) {
+-      const { done, value } = await reader.read();
+-      if (done) break;
+-      if (!value || value.byteLength === 0) continue;
+-      total += value.byteLength;
+-      if (total > maxBytes) {
+-        await reader.cancel().catch(() => {});
+-        throw new Error(`${label}: body exceeds ${maxBytes} bytes`);
+-      }
+-      chunks.push(value);
+-    }
+-  } finally {
+-    reader.releaseLock();
+-  }
+-  const out = new Uint8Array(total);
+-  let at = 0;
+-  for (const chunk of chunks) {
+-    out.set(chunk, at);
+-    at += chunk.byteLength;
+-  }
+-  return out.buffer;
+-}
+-
+-// Never cache redirected, non-basic, or unexpected HTML responses (e.g. a forward-auth
+-// 200 OK login page) into non-digested asset slots.
+-function isCacheableNonHtmlAsset(response) {
+-  if (!response?.ok || response.type !== 'basic' || response.redirected) return false;
+-  const ct = (response.headers.get('content-type') || '').toLowerCase();
+-  return !ct.includes('text/html');
+-}
+-
 -async function verifyAndWrapResponse(digestPath, response) {
 -  const expected = DIGESTS[digestPath];
--  if (!expected) return response;
--  const buffer = await response.arrayBuffer();
+-  if (!expected) {
+-    if (!isCacheableNonHtmlAsset(response)) {
+-      throw new Error(`unexpected non-digested asset response for ${digestPath} (${response.type}, ${response.status})`);
+-    }
+-    return response;
+-  }
+-  const buffer = await readBoundedBuffer(response, maxBytesFor(digestPath), digestPath);
 -  const actual = await sha256Hex(buffer);
 -  if (actual !== expected) {
 -    throw new Error(`digest mismatch for ${digestPath}: expected ${expected.slice(0, 12)}, got ${actual.slice(0, 12)}`);
@@ -5892,6 +6046,7 @@ index 24720533..d0147065 100644
 -    'boot.js',
 -    'app.js',
 -    'app_bg.wasm',
+-    ...(SHELL.includes('chunk-loader.js') ? ['chunk-loader.js'] : []),
 -    ...SHELL.filter(path => path.startsWith('snippets/')),
 -  ]);
 -  const seenPreloads = new Set();
@@ -6028,8 +6183,8 @@ index 24720533..d0147065 100644
 -
 -async function fetchVerifiedIndex(isUpgrade) {
 -  const attempt = async (bust, cacheMode) => {
--    const response = await fetch(assetFetchUrl('', bust), { cache: cacheMode, credentials: 'omit' });
--    if (!response.ok) throw new Error(`install fetch failed (${response.status}): index`);
+-    const response = await fetch(assetFetchUrl('', bust), { cache: cacheMode, credentials: 'same-origin', redirect: 'manual' });
+-    if (response.type === 'opaqueredirect' || !response.ok) throw new Error(`install fetch failed (${response.status || 302}): index`);
 -    return verifyAndWrapIndexResponse(response);
 -  };
 -  try {
@@ -6045,7 +6200,7 @@ index 24720533..d0147065 100644
    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
    const liveIds = new Set(windows.map(w => w.id));
    for (const id of [...clientBuilds.keys()]) {
-@@ -246,92 +33,49 @@ async function pruneOldBuildCaches(fromActivate = false) {
+@@ -318,92 +33,49 @@ async function pruneOldBuildCaches(fromActivate = false) {
    for (const [id, build] of clientBuilds) {
      if (liveIds.has(id) && build && build !== BUILD) {
        activeOtherBuilds.add(`${PREFIX}${build}`);
@@ -6103,7 +6258,7 @@ index 24720533..d0147065 100644
 -    // Always start from a clean slate if a prior install attempt failed or was killed mid-write.
 -    await caches.delete(targetCacheName);
 -    const cache = await caches.open(targetCacheName);
--    const fetchOpts = { cache: isUpgrade ? 'reload' : 'no-cache', credentials: 'omit' };
+-    const fetchOpts = { cache: isUpgrade ? 'reload' : 'no-cache', credentials: 'same-origin', redirect: 'manual' };
 -    // Fetch and SHA-256 verify every build-coupled `SHELL` file AND `app_bg.wasm?v=${BUILD}`.
 -    // On first install, `fetch(WASM_URL)` reuses the byte-0 `<link rel="preload">` HTTP cache
 -    // with zero double download; on upgrades, `cache: 'reload'` guarantees fresh bytes. Wait
@@ -6125,23 +6280,25 @@ index 24720533..d0147065 100644
 -        }
 -        const key = new URL(path, scope);
 -        const response = await fetch(assetFetchUrl(path, isUpgrade), fetchOpts);
+-        if (response.type === 'opaqueredirect' || !response.ok) throw new Error(`install fetch failed (${response.status || 302}): ${path}`);
+-        const verified = await verifyAndWrapResponse(path, response);
+-        await cache.put(key, verified);
 +        const url = new URL(path, scope);
 +        if (await cache.match(url)) return;
 +        const response = await fetch(url, { cache: 'no-cache', credentials: 'omit' });
-         if (!response.ok) throw new Error(`install fetch failed (${response.status}): ${path}`);
--        const verified = await verifyAndWrapResponse(path, response);
--        await cache.put(key, verified);
++        if (!response.ok) throw new Error(`install fetch failed (${response.status}): ${path}`);
 +        await cache.put(url, response);
        }),
        (async () => {
 -        const response = isUpgrade
--          ? await fetch(WASM_URL, { cache: 'reload', credentials: 'omit' })
+-          ? await fetch(WASM_URL, { cache: 'reload', credentials: 'same-origin', redirect: 'manual' })
 -          : await fetch(WASM_URL);
-+        if (await cache.match(WASM_KEY)) return;
-+        const response = await fetch(WASM_URL);
-         if (!response.ok) throw new Error(`install fetch failed (${response.status}): app_bg.wasm`);
+-        if (response.type === 'opaqueredirect' || !response.ok) throw new Error(`install fetch failed (${response.status || 302}): app_bg.wasm`);
 -        const verified = await verifyAndWrapResponse('app_bg.wasm', response);
 -        await cache.put(WASM_KEY, verified);
++        if (await cache.match(WASM_KEY)) return;
++        const response = await fetch(WASM_URL);
++        if (!response.ok) throw new Error(`install fetch failed (${response.status}): app_bg.wasm`);
 +        await cache.put(WASM_KEY, response);
        })(),
 -    ];
@@ -6155,9 +6312,12 @@ index 24720533..d0147065 100644
      // Seed the eager WOFF2 faces for offline opens from the browser's HTTP cache
      // (`only-if-cached` never touches the network, so it avoids duplicate wire downloads after Frame 1).
      // Each entry catches independently so a single miss never blocks the others.
-@@ -345,12 +89,10 @@ self.addEventListener('install', event => {
+@@ -415,14 +87,12 @@ self.addEventListener('install', event => {
+       const url = new URL(path, scope);
+       if (await cache.match(url)) return;
        const cached = await fetch(url, { cache: 'only-if-cached', mode: 'same-origin' }).catch(() => null);
-       if (cached?.ok) await cache.put(url, cached).catch(() => {});
+-      if (isCacheableNonHtmlAsset(cached)) await cache.put(url, cached).catch(() => {});
++      if (cached?.ok) await cache.put(url, cached).catch(() => {});
      }));
 -    // Mark the cache complete only after every verified write has succeeded.
 -    await cache.put(COMPLETE_KEY, new Response(BUILD, { headers: { 'content-type': 'text/plain; charset=utf-8' } }));
@@ -6171,7 +6331,7 @@ index 24720533..d0147065 100644
        await self.skipWaiting();
      }
    })());
-@@ -361,21 +103,18 @@ self.addEventListener('message', event => {
+@@ -433,21 +103,18 @@ self.addEventListener('message', event => {
    if (type === 'SKIP_WAITING') {
      const wait = self.skipWaiting();
      if (typeof event.waitUntil === 'function') event.waitUntil(wait);
@@ -6195,7 +6355,7 @@ index 24720533..d0147065 100644
      await self.clients.claim();
    })());
  });
-@@ -387,113 +126,22 @@ self.addEventListener('fetch', event => {
+@@ -459,114 +126,19 @@ self.addEventListener('fetch', event => {
    if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
    const path = url.pathname.slice(scope.pathname.length);
    // The page itself, whatever its query (`?server=…&session=…`): the folder's index.
@@ -6286,8 +6446,10 @@ index 24720533..d0147065 100644
 -        : isVersionedAsset(path)
 -          ? assetFetchUrl(path, true)
 -          : request;
--    const response = await fetch(fetchTarget, { cache: 'no-cache', credentials: 'omit' });
--    if (!response.ok) return response;
+-    const credentials = request.credentials === 'omit' ? 'omit' : 'same-origin';
+-    const response = await fetch(fetchTarget, { cache: 'no-cache', credentials, redirect: 'manual' });
+-    if (response.type === 'opaqueredirect' || !response.ok) return response;
+-    if (SPLIT_CHUNK_RE.test(digestPath) && !DIGESTS[digestPath]) return response;
 -    if (isIndex || DIGESTS[digestPath]) {
 -      try {
 -        const verified = isIndex
@@ -6309,13 +6471,10 @@ index 24720533..d0147065 100644
 -          },
 -        });
 -      }
+-    }
+-    if (isCacheableNonHtmlAsset(response)) {
 +    const response = await fetch(path === 'app_bg.wasm' ? WASM_URL : page ? key : request);
 +    if (response.ok) {
-+      const copy = response.clone();
-+      writePromise = cache.put(key, copy).catch(() => {});
+       const copy = response.clone();
+       writePromise = cache.put(key, copy).catch(() => {});
      }
--    const copy = response.clone();
--    writePromise = cache.put(key, copy).catch(() => {});
-     return response;
-   })();
-   // Register both `respondWith` and `waitUntil` synchronously during dispatch (WebKit throws

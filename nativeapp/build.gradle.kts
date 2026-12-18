@@ -26,8 +26,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // Align with main's version line under the com.xiufeigo.opencodeshell.native package id.
-        versionCode = 83
-        versionName = "2.0.54"
+        versionCode = 84
+        versionName = "2.0.55"
 
         if (!splitsEnabled) {
             ndk {
