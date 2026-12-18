@@ -264,9 +264,23 @@ index 52919d4c9c..bb200bab55 100644
          || s.settings_open()
          || s.fixture_run.stage.is_some()
 diff --git a/apps/desktop/src/shell/view/draft.rs b/apps/desktop/src/shell/view/draft.rs
-index 25c6548361..4f740d6c01 100644
+index 25c6548361..3b76fdce7e 100644
 --- a/apps/desktop/src/shell/view/draft.rs
 +++ b/apps/desktop/src/shell/view/draft.rs
+@@ -3,11 +3,11 @@ use super::*;
+ /// Whether the new-session Easter egg is live and requires mounting the composer inline outside
+ /// `RetainedRegion`.
+ pub(super) fn egg_live(s: &App) -> bool {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         s.kernel.slots.untracked(&crate::egg::EGG).live.is_some()
+     }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     {
+         let _ = s;
+         false
 @@ -149,7 +149,7 @@ pub(crate) fn draft_page(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
                  .w_full()
                  .child(super::draft_location::location(s, p, show_folder))

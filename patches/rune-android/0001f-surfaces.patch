@@ -106,7 +106,7 @@ index 3d6848ce6b..4e9d186848 100644
              self.workspace_panes.browser.active_app_reviews.borrow_mut().clear();
              crate::plugin_host::bump_scope(crate::plugin_host::SurfaceScope::Panels);
 diff --git a/apps/desktop/src/surfaces/browser/mod.rs b/apps/desktop/src/surfaces/browser/mod.rs
-index a4e87e6f98..250ee6e019 100644
+index a4e87e6f98..762fd9a9a1 100644
 --- a/apps/desktop/src/surfaces/browser/mod.rs
 +++ b/apps/desktop/src/surfaces/browser/mod.rs
 @@ -8,55 +8,55 @@
@@ -190,7 +190,7 @@ index a4e87e6f98..250ee6e019 100644
  mod web {
      use rune::{Tx, Waker};
  
-@@ -104,10 +104,214 @@ mod web {
+@@ -104,10 +104,215 @@ mod web {
      }
  }
  
@@ -202,10 +202,11 @@ index a4e87e6f98..250ee6e019 100644
 +#[cfg(target_os = "android")]
 +mod android_app {
 +    impl crate::App {
-+        pub fn session_browser_heard(&self, _: &str) -> Option<u64> { None }
++        pub fn session_browser_heard(&self, _: &opencode_kit::servers::ServerKey, _: &str) -> Option<u64> { None }
 +        pub fn browser_heard_stamp(&self) -> u64 { 0 }
-+        pub fn session_browser_audio(&self, _: &str) -> Option<bool> { None }
-+        pub fn set_session_browser_muted(&mut self, _: &str, _: bool) {}
++        pub fn session_browser_audio(&self, _: &opencode_kit::servers::ServerKey, _: &str) -> Option<bool> { None }
++        pub fn set_session_browser_muted(&mut self, _: &opencode_kit::servers::ServerKey, _: &str, _: bool) {}
++        pub fn side_tab_on_active_server(&self, _: &str) -> bool { true }
 +        pub fn reveal_browser_tab(&mut self, _: u64, _: &mut Tx) {}
 +    }
 +    use rune::{Tx, Waker};
@@ -388,14 +389,14 @@ index a4e87e6f98..250ee6e019 100644
 +        pub fn sync_visible_browser_tabs(&mut self) {}
 +        pub(crate) fn note_closing_browser_tab_viewport(&self, _: SessionPane, _: u64) {}
 +        pub fn set_browser_window_minimized(&mut self, _: bool) {}
-+        pub fn close_browser_tabs_for_session(&mut self, sid: &str) {
++        pub fn close_browser_tabs_for_session(&mut self, _server: &opencode_kit::servers::ServerKey, sid: &str) {
 +            if let Some(ids) = self.workspace_panes.browser.session_tabs.remove(sid) {
 +                for id in ids {
 +                    self.workspace_panes.browser.host.close_tab(id);
 +                }
 +            }
 +        }
-+        pub fn hibernate_browser_tabs_for_session(&mut self, _: &str) {}
++        pub fn hibernate_browser_tabs_for_session(&mut self, _: &opencode_kit::servers::ServerKey, _: &str) {}
 +        pub fn hibernate_orphaned_browser_tabs(&mut self) {}
 +    }
 +}
@@ -407,7 +408,7 @@ index a4e87e6f98..250ee6e019 100644
  mod native {
      use std::collections::HashMap;
      use rune::time::Instant;
-@@ -751,7 +955,7 @@ mod native {
+@@ -751,7 +956,7 @@ mod native {
      }
  }
  
@@ -3913,7 +3914,7 @@ index 70bc542ab2..678815ed94 100644
          && other.adopted_script().is_some()
          && let Ok(id) = tab_id.parse::<u64>()
 diff --git a/apps/desktop/src/surfaces/updater.rs b/apps/desktop/src/surfaces/updater.rs
-index 1dd506abd8..9e3b116268 100644
+index 1dd506abd8..3f124c7240 100644
 --- a/apps/desktop/src/surfaces/updater.rs
 +++ b/apps/desktop/src/surfaces/updater.rs
 @@ -5,36 +5,234 @@
@@ -4159,7 +4160,35 @@ index 1dd506abd8..9e3b116268 100644
  #[path = "updater_progress.rs"]
  mod progress;
  
-@@ -88,9 +286,13 @@ pub(crate) fn msg(key: &str, fallback: &str) -> String {
+@@ -52,6 +250,27 @@ pub(crate) struct WebUpdatePill {
+     pub busy: bool,
+ }
+ 
++/// The browser / PWA titlebar pill while a newer service-worker build is ready or reloading.
++pub(crate) fn web_update_pill(app: &App) -> Option<WebUpdatePill> {
++    #[cfg(target_arch = "wasm32")]
++    {
++        web::pill(app)
++    }
++    #[cfg(not(target_arch = "wasm32"))]
++    {
++        let _ = app;
++        None
++    }
++}
++
++/// The browser / PWA update titlebar pill was pressed: apply the waiting service worker.
++pub(crate) fn web_update_pill_pressed(s: &mut App, tx: &mut Tx) {
++    #[cfg(target_arch = "wasm32")]
++    web::pill_pressed(s, tx);
++    #[cfg(not(target_arch = "wasm32"))]
++    let _ = (s, tx);
++}
++
+ /// A button of the toast a check someone asked for ends in (`updater_progress.rs`).
+ #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+@@ -88,9 +307,13 @@ pub(crate) fn msg(key: &str, fallback: &str) -> String {
      crate::plugin_host::sources::builtin_message("updater", lang, key).unwrap_or(fallback).to_owned()
  }
  
@@ -4174,7 +4203,7 @@ index 1dd506abd8..9e3b116268 100644
          phase: UpdaterPhase::parse(view.phase).unwrap_or(UpdaterPhase::Error),
          version: view.version,
          progress: view.progress,
-@@ -107,7 +309,20 @@ fn state_from_view(view: StateView) -> UpdaterState {
+@@ -107,7 +330,20 @@ fn state_from_view(view: StateView) -> UpdaterState {
  /// Where the updater stands, as a typed contract `UpdaterState` (`None` when unavailable).
  #[cfg(not(target_arch = "wasm32"))]
  pub fn state_record(s: &App) -> Option<UpdaterState> {
@@ -4196,7 +4225,7 @@ index 1dd506abd8..9e3b116268 100644
  }
  
  /// Where the updater stands, as the `UpdaterState` plugin record (`Data::Nil` when unavailable).
-@@ -119,31 +334,61 @@ pub fn state_data(s: &App) -> Data {
+@@ -119,31 +355,61 @@ pub fn state_data(s: &App) -> Data {
  /// `Updater:CheckAsync()`: checks now and completes `done` with the `UpdaterState` record.
  #[cfg(not(target_arch = "wasm32"))]
  pub fn check_async(s: &App, done: TypedCompleter<UpdaterState>) {
@@ -4261,7 +4290,7 @@ index 1dd506abd8..9e3b116268 100644
  impl Drop for DialogGuard {
      fn drop(&mut self) {
          CHECK_DIALOG_ACTIVE.store(false, std::sync::atomic::Ordering::Release);
-@@ -156,7 +401,7 @@ impl Drop for DialogGuard {
+@@ -156,7 +422,7 @@ impl Drop for DialogGuard {
  /// window showing (macOS keeps running after the last one closes), the outcome is a native OS
  /// dialog, as official reports it (`packages/gui-plugins/src/updater/main.ts:69-128`).
  pub fn check_with_dialog(s: &mut App) {
@@ -4270,7 +4299,7 @@ index 1dd506abd8..9e3b116268 100644
      {
          use std::sync::atomic::Ordering;
          use opencode_feature_updater::dialog;
-@@ -241,17 +486,17 @@ pub fn check_with_dialog(s: &mut App) {
+@@ -241,17 +507,17 @@ pub fn check_with_dialog(s: &mut App) {
              }
          });
      }
@@ -4292,7 +4321,7 @@ index 1dd506abd8..9e3b116268 100644
  thread_local! {
      static AUTO_CHECK_STORE_VER: std::cell::Cell<u64> = const { std::cell::Cell::new(u64::MAX) };
      static INSTALL_ON_QUIT_STORE_VER: std::cell::Cell<u64> = const { std::cell::Cell::new(u64::MAX) };
-@@ -280,7 +525,7 @@ fn parse_bool_pref(raw: &str) -> Option<bool> {
+@@ -280,7 +546,7 @@ fn parse_bool_pref(raw: &str) -> Option<bool> {
  /// Syncs `plugin.updater` / `autoCheck` (`{"enabled": bool}` or bool, default `true`) into
  /// `opencode_feature_updater::set_auto_check` whenever the store version changes
  /// (`packages/gui-plugins/src/updater/main.ts:33-40`, `opencode#68277`).
@@ -4301,7 +4330,7 @@ index 1dd506abd8..9e3b116268 100644
  pub(crate) fn sync_auto_check_pref() {
      let ver = crate::plugin_host::services::store::store_version("updater", "autoCheck");
      let changed = AUTO_CHECK_STORE_VER.with(|v| {
-@@ -303,7 +548,7 @@ pub(crate) fn sync_auto_check_pref() {
+@@ -303,7 +569,7 @@ pub(crate) fn sync_auto_check_pref() {
  /// Syncs `plugin.updater` / `installOnQuit` (`{"enabled": bool}` or bool, default `false`) into
  /// `opencode_feature_updater::set_install_on_quit` whenever the store version changes
  /// (`packages/gui-plugins/src/updater/main.ts:33-68`, `opencode#66501`).
@@ -4310,7 +4339,7 @@ index 1dd506abd8..9e3b116268 100644
  pub(crate) fn sync_install_on_quit_pref() {
      let ver = crate::plugin_host::services::store::store_version("updater", "installOnQuit");
      let changed = INSTALL_ON_QUIT_STORE_VER.with(|v| {
-@@ -326,20 +571,29 @@ pub(crate) fn sync_install_on_quit_pref() {
+@@ -326,20 +592,29 @@ pub(crate) fn sync_install_on_quit_pref() {
  /// Starts the update service after the first frame when this build updates itself.
  #[cfg(not(target_arch = "wasm32"))]
  pub fn start_if_packaged(s: &mut App) {
@@ -4345,7 +4374,7 @@ index 1dd506abd8..9e3b116268 100644
      {
          let _ = s;
          0
-@@ -348,11 +602,16 @@ pub(crate) fn revision(s: &App) -> u64 {
+@@ -348,11 +623,16 @@ pub(crate) fn revision(s: &App) -> u64 {
  
  /// Untracked revision of the updater service for stamp hashing (`0` on `wasm32`).
  pub(crate) fn revision_untracked(s: &App) -> u64 {
@@ -4364,7 +4393,7 @@ index 1dd506abd8..9e3b116268 100644
      {
          let _ = s;
          0
-@@ -362,11 +621,11 @@ pub(crate) fn revision_untracked(s: &App) -> u64 {
+@@ -362,11 +642,11 @@ pub(crate) fn revision_untracked(s: &App) -> u64 {
  /// Moves as a check someone waits on stages its release (`0` on `wasm32`): only Settings ›
  /// Updates redraws on it; the progress toast and pill follow the updater's poll themselves.
  pub(crate) fn progress_revision_untracked(s: &App) -> u64 {
@@ -4378,7 +4407,7 @@ index 1dd506abd8..9e3b116268 100644
      {
          let _ = s;
          0
-@@ -375,45 +634,24 @@ pub(crate) fn progress_revision_untracked(s: &App) -> u64 {
+@@ -375,45 +655,24 @@ pub(crate) fn progress_revision_untracked(s: &App) -> u64 {
  
  /// The titlebar pill's words while a check someone asked for runs on behind its closed toast.
  pub(crate) fn progress_pill(app: &App) -> Option<String> {
@@ -4388,19 +4417,6 @@ index 1dd506abd8..9e3b116268 100644
          progress::pill_label(app)
      }
 -    #[cfg(target_arch = "wasm32")]
--    {
--        let _ = app;
--        None
--    }
--}
--
--/// The browser / PWA titlebar pill while a newer service-worker build is ready or reloading.
--pub(crate) fn web_update_pill(app: &App) -> Option<WebUpdatePill> {
--    #[cfg(target_arch = "wasm32")]
--    {
--        web::pill(app)
--    }
--    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(not(desktop_host))]
      {
          let _ = app;
@@ -4408,6 +4424,19 @@ index 1dd506abd8..9e3b116268 100644
      }
  }
  
+-/// The browser / PWA titlebar pill while a newer service-worker build is ready or reloading.
+-pub(crate) fn web_update_pill(app: &App) -> Option<WebUpdatePill> {
+-    #[cfg(target_arch = "wasm32")]
+-    {
+-        web::pill(app)
+-    }
+-    #[cfg(not(target_arch = "wasm32"))]
+-    {
+-        let _ = app;
+-        None
+-    }
+-}
+-
 -/// The browser / PWA update titlebar pill was pressed: apply the waiting service worker.
 -pub(crate) fn web_update_pill_pressed(s: &mut App, tx: &mut Tx) {
 -    #[cfg(target_arch = "wasm32")]
@@ -4429,7 +4458,7 @@ index 1dd506abd8..9e3b116268 100644
      {
          let _ = app;
          None
-@@ -422,35 +660,35 @@ pub(crate) fn progress_summary(app: &App) -> Option<String> {
+@@ -422,35 +681,35 @@ pub(crate) fn progress_summary(app: &App) -> Option<String> {
  
  /// The progress pill was pressed: the check's toast shows again.
  pub(crate) fn progress_pill_pressed(s: &mut App, tx: &mut Tx) {
@@ -4475,7 +4504,7 @@ index 1dd506abd8..9e3b116268 100644
      {
          MenuItem::Check
      }
-@@ -476,7 +714,7 @@ fn sanitize_label(raw: &str) -> String {
+@@ -476,7 +735,7 @@ fn sanitize_label(raw: &str) -> String {
  /// Update opens the download, and the rest checks or brings the check's toast back.
  pub(crate) fn run_menu(s: &mut App) {
      match menu_item() {
@@ -4484,7 +4513,7 @@ index 1dd506abd8..9e3b116268 100644
          MenuItem::Restart(_) | MenuItem::Download(_) if !opencode_feature_updater::is_suppressed() => progress::install(s),
          _ => check_with_dialog(s),
      }
-@@ -484,7 +722,7 @@ pub(crate) fn run_menu(s: &mut App) {
+@@ -484,7 +743,7 @@ pub(crate) fn run_menu(s: &mut App) {
  
  /// Staged or required update version string while an update pill is shown (`None` otherwise or on `wasm32`).
  pub(crate) fn pending_version_untracked(s: &App) -> Option<String> {
@@ -4493,7 +4522,7 @@ index 1dd506abd8..9e3b116268 100644
      {
          s.kernel.slots.untracked(&UPDATER).service().and_then(|svc| match &svc.borrow().snapshot().state {
              opencode_feature_updater::machine::View::Ready(v)
-@@ -493,7 +731,14 @@ pub(crate) fn pending_version_untracked(s: &App) -> Option<String> {
+@@ -493,7 +752,14 @@ pub(crate) fn pending_version_untracked(s: &App) -> Option<String> {
              _ => None,
          })
      }
@@ -4509,7 +4538,7 @@ index 1dd506abd8..9e3b116268 100644
      {
          let _ = s;
          None
-@@ -520,7 +765,7 @@ pub(crate) fn needs_whats_new() -> bool {
+@@ -520,7 +786,7 @@ pub(crate) fn needs_whats_new() -> bool {
  
  /// Running version shown in Settings › About (bundle version once reported, else build version).
  pub(crate) fn display_version(s: &App) -> String {
@@ -4518,7 +4547,7 @@ index 1dd506abd8..9e3b116268 100644
      {
          let updater = s.kernel.slots.get(&UPDATER);
          if updater.version.is_empty() {
-@@ -529,7 +774,7 @@ pub(crate) fn display_version(s: &App) -> String {
+@@ -529,7 +795,7 @@ pub(crate) fn display_version(s: &App) -> String {
              updater.version.clone()
          }
      }
@@ -4527,7 +4556,7 @@ index 1dd506abd8..9e3b116268 100644
      {
          let _ = s;
          build_version().to_owned()
-@@ -591,7 +836,7 @@ fn request_update_quit(on_decision: Box<dyn FnOnce(bool) + Send>) -> bool {
+@@ -591,7 +857,7 @@ fn request_update_quit(on_decision: Box<dyn FnOnce(bool) + Send>) -> bool {
  
  /// Configures the extracted updater crate with desktop's provenance and updates path.
  pub fn init() {
@@ -4536,7 +4565,7 @@ index 1dd506abd8..9e3b116268 100644
      opencode_feature_updater::configure(UpdaterConfig {
          build: BuildInfo {
              channel: build_channel(),
-@@ -609,11 +854,7 @@ pub fn init() {
+@@ -609,11 +875,7 @@ pub fn init() {
      });
  }
  
@@ -4549,7 +4578,7 @@ index 1dd506abd8..9e3b116268 100644
  #[derive(Clone, Debug, Default, PartialEq, Eq)]
  enum InstalledNoticeState {
      #[default]
-@@ -621,19 +862,19 @@ enum InstalledNoticeState {
+@@ -621,19 +883,19 @@ enum InstalledNoticeState {
      Announced { version: String },
  }
  
@@ -4572,7 +4601,7 @@ index 1dd506abd8..9e3b116268 100644
  fn step_installed_notice(
      state: &mut InstalledNoticeState,
      event: InstalledNoticeEvent<'_>,
-@@ -668,13 +909,13 @@ fn step_installed_notice(
+@@ -668,13 +930,13 @@ fn step_installed_notice(
      }
  }
  
@@ -4589,7 +4618,7 @@ index 1dd506abd8..9e3b116268 100644
  impl UpdaterHost for App {
      fn updater(&self) -> &Updater {
          self.kernel.slots.get(&UPDATER)
-@@ -690,10 +931,10 @@ impl UpdaterHost for App {
+@@ -690,10 +952,10 @@ impl UpdaterHost for App {
  }
  
  /// Kernel feature registration for the self-updater.
@@ -4602,3 +4631,71 @@ index 1dd506abd8..9e3b116268 100644
  impl Feature<App> for UpdaterFeature {
      fn id(&self) -> &'static str {
          "feature.updater"
+diff --git a/apps/desktop/src/surfaces/mcp_apps/mod.rs b/apps/desktop/src/surfaces/mcp_apps/mod.rs
+index a525c426cb..66c095b8bf 100644
+--- a/apps/desktop/src/surfaces/mcp_apps/mod.rs
++++ b/apps/desktop/src/surfaces/mcp_apps/mod.rs
+@@ -6,29 +6,29 @@
+ //! JSON-RPC 2.0 bridge (`protocol`, `bridge`). Views can move to a native transient `"mcp-app"`
+ //! side-panel tab (`panel`) while staying live. On `wasm32`, `web` exposes zero-sized no-op stubs.
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ mod web;
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ pub use web::*;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod bridge;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod lifecycle;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod machine;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod panel;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod poll;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod protocol;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod server;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod view;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod native {
+     use std::cell::RefCell;
+     use std::collections::hash_map::DefaultHasher;
+@@ -544,19 +544,19 @@ mod native {
+ 
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub use native::{
+     MCP_APPS, McpApps, McpAppsFeature, PLUGIN, ViewKey, active_visible_tab_ids, close_all,
+     forget_session_on, has_pending_work, height, is_empty, is_mcp_app_tab, on_engine_tab_closed,
+     on_flag_disabled, on_ime, on_rest, panel_closed, panel_list, panel_registration, panel_render,
+     panel_tab_on_active_server, panel_version, render, stamp,
+ };
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use native::{
+     LoadReply, MAX_ENTRIES, MAX_LIVE_TABS, McpAppEntry, PendingEnsure, bump_panel_rev,
+     bump_session_rev, retry_view,
+ };
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use lifecycle::{
+     can_open_tab, current_host_context, evict_excess_entries, evict_hidden_tabs, is_drifted_url,
+     is_entry_wanted, open_tab, register_document, remove_keys, session_dir, spawn_resource_load,

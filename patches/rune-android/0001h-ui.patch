@@ -66,10 +66,18 @@ index 6fdef023d2..d53ce2cb4c 100644
                  crate::servers::sidecar::start();
                  if let Some(wake) = (*self.waker).clone() {
 diff --git a/apps/desktop/src/dialogs/settings/mod.rs b/apps/desktop/src/dialogs/settings/mod.rs
-index fab840eeeb..cc3e670fc6 100644
+index fab840eeeb..9052a4325f 100644
 --- a/apps/desktop/src/dialogs/settings/mod.rs
 +++ b/apps/desktop/src/dialogs/settings/mod.rs
-@@ -518,6 +518,10 @@ impl SettingsHost for App {
+@@ -209,6 +209,7 @@ impl SettingsHost for App {
+             if let Some(on) = enabled {
+                 crate::session::meta::flags::set_cached_server_flag(self, server, "mcp_apps", on);
+                 if !on {
++                    #[cfg(desktop_host)]
+                     crate::surfaces::mcp_apps::on_flag_disabled(self, server, tx);
+                 }
+             }
+@@ -518,6 +519,10 @@ impl SettingsHost for App {
      }
  
      fn open_server_dialog(&mut self, edit_url: Option<&str>, tx: &mut Tx) {
@@ -2914,3 +2922,128 @@ index e11ac92481..e57be94a02 100644
  pub use rename::{begin_rename, finish_rename, poll_rename, rename_session};
  pub use rename_dialog::{cancel as close_rename_dialog, open as open_rename_dialog};
  
+diff --git a/apps/desktop/src/shell/commands/type_to_compose.rs b/apps/desktop/src/shell/commands/type_to_compose.rs
+index f7f776d5aa..4cf2f71842 100644
+--- a/apps/desktop/src/shell/commands/type_to_compose.rs
++++ b/apps/desktop/src/shell/commands/type_to_compose.rs
+@@ -130,7 +130,7 @@ fn modal_or_narrow_blocks_composer(s: &App) -> bool {
+     {
+         return true;
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if s.kernel
+         .slots
+         .try_untracked(&crate::surfaces::browser::prompts::BROWSER_PROMPTS)
+diff --git a/apps/desktop/src/shell/panels/dispatch.rs b/apps/desktop/src/shell/panels/dispatch.rs
+index cbf78c83f9..fab140b503 100644
+--- a/apps/desktop/src/shell/panels/dispatch.rs
++++ b/apps/desktop/src/shell/panels/dispatch.rs
+@@ -13,13 +13,13 @@ use crate::App;
+ pub(super) fn providers(app: &App) -> Vec<PanelRegistration> {
+     #[allow(unused_mut)]
+     let mut out = crate::plugin_host::panels::providers(app);
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     out.push(crate::surfaces::mcp_apps::panel_registration());
+     out
+ }
+ 
+ pub(super) fn list(app: &App, ctx: &PanelSessionCtx<'_>) -> Vec<PanelTabDesc> {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if ctx.plugin == crate::surfaces::mcp_apps::PLUGIN {
+         return crate::surfaces::mcp_apps::panel_list(app, ctx);
+     }
+@@ -27,7 +27,7 @@ pub(super) fn list(app: &App, ctx: &PanelSessionCtx<'_>) -> Vec<PanelTabDesc> {
+ }
+ 
+ pub(super) fn render(app: &App, p: &Pal, ctx: &PanelViewCtx<'_>) -> El {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if ctx.plugin == crate::surfaces::mcp_apps::PLUGIN {
+         return crate::surfaces::mcp_apps::panel_render(app, p, ctx);
+     }
+@@ -35,7 +35,7 @@ pub(super) fn render(app: &App, p: &Pal, ctx: &PanelViewCtx<'_>) -> El {
+ }
+ 
+ pub(super) fn wide(app: &App, plugin: &str) -> bool {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if plugin == crate::surfaces::mcp_apps::PLUGIN {
+         return true;
+     }
+@@ -43,7 +43,7 @@ pub(super) fn wide(app: &App, plugin: &str) -> bool {
+ }
+ 
+ pub(super) fn launchers(app: &App, ctx: &PanelSessionCtx<'_>) -> Vec<PanelLauncherDesc> {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if ctx.plugin == crate::surfaces::mcp_apps::PLUGIN {
+         return Vec::new();
+     }
+@@ -51,7 +51,7 @@ pub(super) fn launchers(app: &App, ctx: &PanelSessionCtx<'_>) -> Vec<PanelLaunch
+ }
+ 
+ pub(super) fn closed(app: &mut App, plugin: &str, session: &str, tab: &str, tx: &mut Tx) {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if plugin == crate::surfaces::mcp_apps::PLUGIN {
+         crate::surfaces::mcp_apps::panel_closed(app, session, tab, tx);
+         return;
+@@ -60,7 +60,7 @@ pub(super) fn closed(app: &mut App, plugin: &str, session: &str, tab: &str, tx:
+ }
+ 
+ pub(super) fn closed_info(app: &App, plugin: &str, session: &str, tab: &PanelTabDesc) -> ClosedTabInfo {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if plugin == crate::surfaces::mcp_apps::PLUGIN {
+         return ClosedTabInfo::Deny;
+     }
+@@ -75,7 +75,7 @@ pub(super) fn restore(
+     data: Option<&str>,
+     tx: &mut Tx,
+ ) -> bool {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if plugin == crate::surfaces::mcp_apps::PLUGIN {
+         return false;
+     }
+@@ -83,7 +83,7 @@ pub(super) fn restore(
+ }
+ 
+ pub(super) fn home_pane(app: &App, plugin: &str) -> Option<SessionPane> {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if plugin == crate::surfaces::mcp_apps::PLUGIN {
+         return Some(SessionPane::Side);
+     }
+diff --git a/apps/desktop/src/shell/view/session/host.rs b/apps/desktop/src/shell/view/session/host.rs
+index b00742ef7a..78f9cf5658 100644
+--- a/apps/desktop/src/shell/view/session/host.rs
++++ b/apps/desktop/src/shell/view/session/host.rs
+@@ -148,20 +148,20 @@ impl session_view::TimelineHost for App {
+         let _paused = rune::tracked::Paused::new();
+         crate::session::meta::flags::full_codemode(self, session)
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     fn mcp_apps_enabled(&self, session: &str) -> bool {
+         let _paused = rune::tracked::Paused::new();
+         crate::session::meta::flags::mcp_apps(self, session)
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     fn mcp_apps_stamp(&self, session: &str) -> u64 {
+         crate::surfaces::mcp_apps::stamp(self, session)
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     fn render_mcp_apps(&self, p: &palette::Pal, session: &str, call: &session_view::tools::Call<'_>) -> Option<rune::El> {
+         crate::surfaces::mcp_apps::render(self, p, session, call)
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     fn mcp_apps_height(&self, session: &str, call: &session_view::tools::Call<'_>) -> f32 {
+         crate::surfaces::mcp_apps::height(self, session, call)
+     }

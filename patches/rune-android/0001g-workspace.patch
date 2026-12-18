@@ -941,7 +941,7 @@ index 6fd9d4b628..d379d8b153 100644
      while let Ok(job) = rx.recv() {
          match job {
 diff --git a/apps/desktop/src/workspace/servers/health.rs b/apps/desktop/src/workspace/servers/health.rs
-index 19e1b0b4eb..6f74a1c636 100644
+index 19e1b0b4eb..cb80448c57 100644
 --- a/apps/desktop/src/workspace/servers/health.rs
 +++ b/apps/desktop/src/workspace/servers/health.rs
 @@ -337,13 +337,13 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
@@ -969,16 +969,123 @@ index 19e1b0b4eb..6f74a1c636 100644
              super::sidecar::observe_running_service(pid, version, notice_gen);
              crate::plugin_host::servers::set_own_version(s, version);
          }
-@@ -705,6 +705,9 @@ fn probe(s: &App, key: &ServerKey, attempt: Attempt) -> Option<ProbeResult> {
+@@ -658,7 +658,7 @@ fn probe(s: &App, key: &ServerKey, attempt: Attempt) -> Option<ProbeResult> {
+     None
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn server_from_local(svc: opencode_kit::local_service::LocalService) -> opencode_kit::client::Server {
+     let srv = opencode_kit::client::Server::anonymous(&svc.base);
+     match svc.password.as_deref() {
+@@ -668,7 +668,12 @@ fn server_from_local(svc: opencode_kit::local_service::LocalService) -> opencode
+ }
+ 
+ /// Resolves the managed local sidecar target without adopting an outdated daemon or dead `:4096`.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(target_os = "android")]
++fn managed_sidecar_candidate(_sidecar_gen: u64, _skip_unreachable: bool) -> Option<opencode_kit::client::Server> {
++    None
++}
++
++#[cfg(desktop_host)]
+ fn managed_sidecar_candidate(sidecar_gen: u64, skip_unreachable: bool) -> Option<opencode_kit::client::Server> {
+     if sidecar_gen > 0 && let Some(published) = super::sidecar::current() {
+         return (!skip_unreachable || published.reachable()).then_some(published);
+@@ -705,10 +710,13 @@ fn probe(s: &App, key: &ServerKey, attempt: Attempt) -> Option<ProbeResult> {
      let (send, has_answers) = HEALTH.with_borrow(|h| (h.answers.0.clone(), h.has_answers.clone()));
      let key = key.clone();
      crate::plugin_host::tasks::run_health(move || {
 +        #[cfg(not(desktop_host))]
-+        let (sidecar_gen, notice_gen) = (0, 0);
++        let (mut sidecar_gen, mut notice_gen) = (0u64, 0u64);
 +        #[cfg(desktop_host)]
          let (mut sidecar_gen, mut notice_gen) =
              if key.is_sidecar() { super::sidecar::probe_tokens() } else { (0, 0) };
-         let managed = discover_sidecar && super::sidecar::managed();
+-        let managed = discover_sidecar && super::sidecar::managed();
+-        let unversioned_idle = managed && super::sidecar::bundled_probe_version().is_none() && !super::sidecar::is_starting();
++        let managed = discover_sidecar && sidecar_managed();
++        let unversioned_idle = managed && sidecar_bundled_probe_version().is_none() && !sidecar_is_starting();
+         let (mut server, mut accepted) = if managed {
+             managed_sidecar_candidate(sidecar_gen, unversioned_idle).map_or_else(|| (server, false), |c| (c, true))
+         } else if discover_sidecar {
+@@ -720,26 +728,26 @@ fn probe(s: &App, key: &ServerKey, attempt: Attempt) -> Option<ProbeResult> {
+         let mut from_fallback = false;
+         if unversioned_idle
+             && (!accepted || matches!(result, ProbeResult::Unreachable | ProbeResult::Unauthorized))
+-            && !super::sidecar::is_starting()
++            && !sidecar_is_starting()
+         {
+             let (fallback, up) = opencode_kit::local_service::discover_local_reach(&server, None);
+             if up != Some(false)
+                 && (!accepted || fallback.base != server.base || fallback.auth_header() != server.auth_header())
+-                && super::sidecar::published_version() == sidecar_gen
+-                && !super::sidecar::is_starting()
++                && sidecar_published_version() == sidecar_gen
++                && !sidecar_is_starting()
+             {
+                 let (fb_res, fb_pid) = probe_http(&fallback, &conn);
+-                if super::sidecar::published_version() == sidecar_gen && !super::sidecar::is_starting() {
++                if sidecar_published_version() == sidecar_gen && !sidecar_is_starting() {
+                     (result, pid, server, accepted, from_fallback) = (fb_res, fb_pid, fallback, true, true);
+                 }
+             }
+         }
+         let (server, result, pid, accepted) = if matches!(result, ProbeResult::Unreachable | ProbeResult::Unauthorized)
+             && managed
+-            && super::sidecar::published_version() == sidecar_gen
+-            && !super::sidecar::is_starting()
++            && sidecar_published_version() == sidecar_gen
++            && !sidecar_is_starting()
+         {
+-            match super::sidecar::reconnect_with_tokens() {
++            match sidecar_reconnect() {
+                 Ok((restarted, tokens)) => {
+                     (sidecar_gen, notice_gen, from_fallback) = (tokens.0, tokens.1, false);
+                     let (res, pid) = probe_http(&restarted, &conn);
+@@ -787,3 +795,43 @@ fn probe(s: &App, key: &ServerKey, attempt: Attempt) -> Option<ProbeResult> {
+     });
+     None
+ }
++
++#[cfg(not(target_arch = "wasm32"))]
++fn sidecar_managed() -> bool {
++    #[cfg(desktop_host)]
++    { super::sidecar::managed() }
++    #[cfg(not(desktop_host))]
++    { false }
++}
++
++#[cfg(not(target_arch = "wasm32"))]
++fn sidecar_is_starting() -> bool {
++    #[cfg(desktop_host)]
++    { super::sidecar::is_starting() }
++    #[cfg(not(desktop_host))]
++    { false }
++}
++
++#[cfg(not(target_arch = "wasm32"))]
++fn sidecar_bundled_probe_version() -> Option<String> {
++    #[cfg(desktop_host)]
++    { super::sidecar::bundled_probe_version() }
++    #[cfg(not(desktop_host))]
++    { None }
++}
++
++#[cfg(not(target_arch = "wasm32"))]
++fn sidecar_published_version() -> u64 {
++    #[cfg(desktop_host)]
++    { super::sidecar::published_version() }
++    #[cfg(not(desktop_host))]
++    { 0 }
++}
++
++#[cfg(not(target_arch = "wasm32"))]
++fn sidecar_reconnect() -> Result<(opencode_kit::client::Server, (u64, u64)), String> {
++    #[cfg(desktop_host)]
++    { super::sidecar::reconnect_with_tokens() }
++    #[cfg(not(desktop_host))]
++    { Err(String::new()) }
++}
 diff --git a/apps/desktop/src/workspace/servers/mod.rs b/apps/desktop/src/workspace/servers/mod.rs
 index b0d52e974d..e54c673563 100644
 --- a/apps/desktop/src/workspace/servers/mod.rs
@@ -1638,7 +1745,7 @@ index 2e9430e901..908c886aa1 100644
      native::poll(s);
  }
 diff --git a/apps/desktop/src/workspace/system/notifications.rs b/apps/desktop/src/workspace/system/notifications.rs
-index 246e86cac3..70f23838c2 100644
+index 246e86cac3..449403f6f4 100644
 --- a/apps/desktop/src/workspace/system/notifications.rs
 +++ b/apps/desktop/src/workspace/system/notifications.rs
 @@ -4,7 +4,7 @@
@@ -1692,7 +1799,7 @@ index 246e86cac3..70f23838c2 100644
  pub(crate) fn forget_server(_: &App, _: &opencode_kit::servers::ServerKey) {}
  
 -#[cfg(target_arch = "wasm32")]
-+#[cfg(not(desktop_host))]
++#[cfg(not(any(desktop_host, target_os = "android")))]
  pub fn answered(_: &mut App, _: &str) {}
  
 -#[cfg(target_arch = "wasm32")]
@@ -1700,7 +1807,22 @@ index 246e86cac3..70f23838c2 100644
  pub fn seen(_: &mut App, _: &str) {}
  
  #[cfg(target_arch = "wasm32")]
-@@ -326,6 +326,7 @@ impl NotificationsHost for App {
+@@ -314,18 +314,22 @@ impl NotificationsHost for App {
+     }
+ 
+     fn on_extension_notification_clicked(&mut self, ext_id: &str, notif_id: &str) {
++        #[cfg(desktop_host)]
+         self.workspace_panes.browser.host.send_extension_notification_event(
+             ext_id.to_owned(),
+             notif_id.to_owned(),
+             true,
+             true,
+         );
++        #[cfg(not(desktop_host))]
++        let _ = (ext_id, notif_id);
+     }
+ 
+     fn on_plugin_notification_clicked(&mut self, plugin_id: &str, callback_id: &str, tx: &mut Tx) {
          crate::plugin_host::services::notifications::on_clicked(self, plugin_id, callback_id, tx);
      }
  
@@ -1708,7 +1830,7 @@ index 246e86cac3..70f23838c2 100644
      fn takes_extension_clicks(&self) -> bool {
          let host = &self.workspace_panes.browser.host;
          host.engine_extensions() && matches!(host.status(), browser_pane::EngineStatus::Ready)
-@@ -334,32 +335,43 @@ impl NotificationsHost for App {
+@@ -334,32 +338,43 @@ impl NotificationsHost for App {
  
  /// Posts the notification event `e` calls for, if any (from `App::react`).
  pub fn event(app: &mut App, e: &crate::events::StreamEvent, sid: &str) {
@@ -1758,7 +1880,7 @@ index 246e86cac3..70f23838c2 100644
  pub fn take_activation(args: &[String]) {
      opencode_feature_notifications::take_activation(args, &crate::launch::product());
  }
-@@ -558,10 +570,10 @@ impl App {
+@@ -558,10 +573,10 @@ impl App {
  }
  
  /// Kernel feature registration for system notifications and actionable toasts.
@@ -1772,7 +1894,7 @@ index 246e86cac3..70f23838c2 100644
      fn id(&self) -> &'static str {
          "feature.notifications"
 diff --git a/apps/desktop/src/workspace/system/open_in.rs b/apps/desktop/src/workspace/system/open_in.rs
-index 5e05a24378..aaea4ef24c 100644
+index 5e05a24378..b3c38114e5 100644
 --- a/apps/desktop/src/workspace/system/open_in.rs
 +++ b/apps/desktop/src/workspace/system/open_in.rs
 @@ -4,60 +4,83 @@
@@ -2033,7 +2155,7 @@ index 5e05a24378..aaea4ef24c 100644
          {
              let _ = raw_dir;
              browser_policy::LocalWorkspaceRoot::Unsafe
-@@ -267,7 +290,7 @@ impl App {
+@@ -267,13 +290,13 @@ impl App {
  
      /// Why session `sid`'s folder is refused for browser previews as too broad (`$HOME` or a
      /// filesystem/system/broad-home root), if any.
@@ -2042,6 +2164,13 @@ index 5e05a24378..aaea4ef24c 100644
      #[allow(dead_code)]
      pub(crate) fn broad_workspace_refusal(&self, sid: Option<&str>) -> Option<browser_policy::Refusal> {
          self.broad_workspace_refusal_for(None, sid, None)
+     }
+ 
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     pub(crate) fn broad_workspace_refusal_for(
+         &self,
+         owner: Option<&opencode_kit::servers::ServerKey>,
 @@ -302,7 +325,7 @@ impl App {
  
      /// Returns the broad-workspace refusal when decoded local `target` lies inside session `sid`'s
@@ -2360,7 +2489,7 @@ index 923a35c034..400709bb75 100644
      let was_pending = was_opening || clear_opening(id)
          || PRE_REG.with(|p| p.borrow().iter().any(|(k, st)| k == id && *st == PreReg::PendingKept));
 diff --git a/apps/desktop/src/workspace/windows/open.rs b/apps/desktop/src/workspace/windows/open.rs
-index 473b9fa695..86f455fe08 100644
+index 473b9fa695..dd9a60d3d9 100644
 --- a/apps/desktop/src/workspace/windows/open.rs
 +++ b/apps/desktop/src/workspace/windows/open.rs
 @@ -1,33 +1,33 @@
@@ -2533,7 +2662,7 @@ index 473b9fa695..86f455fe08 100644
  fn display_scale(frame: Option<&Frame>) -> Option<f32> {
      let displays = DISPLAYS.lock().unwrap_or_else(|e| e.into_inner());
      let bounds = |d: &Display| [d.position.0, d.position.1, d.size.0 as i32, d.size.1 as i32];
-@@ -269,7 +269,7 @@ fn display_scale(frame: Option<&Frame>) -> Option<f32> {
+@@ -269,20 +269,28 @@ fn display_scale(frame: Option<&Frame>) -> Option<f32> {
  
  /// The windows saved at the last quit after the first, with where each opens: [`open_rest`]
  /// opens them once the first one takes input.
@@ -2542,7 +2671,30 @@ index 473b9fa695..86f455fe08 100644
  static REST: std::sync::Mutex<Vec<(String, Option<Frame>)>> = std::sync::Mutex::new(Vec::new());
  
  /// Deferred launch window ids still waiting in [`REST`], in launch order.
-@@ -291,7 +291,7 @@ pub(super) fn take_rest() -> Vec<String> {
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(super) fn rest_ids() -> Vec<String> {
+     REST.lock().unwrap_or_else(|e| e.into_inner()).iter().map(|(id, _)| id.clone()).collect()
+ }
++#[cfg(target_os = "android")]
++pub(super) fn rest_ids() -> Vec<String> {
++    Vec::new()
++}
+ 
+ /// Removes and returns all deferred launch window ids waiting in [`REST`], in launch order.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(super) fn take_rest() -> Vec<String> {
+     std::mem::take(&mut *REST.lock().unwrap_or_else(|e| e.into_inner())).into_iter().map(|(id, _)| id).collect()
+ }
++#[cfg(target_os = "android")]
++pub(super) fn take_rest() -> Vec<String> {
++    Vec::new()
++}
+ 
+ /// Opens the launch's next saved window after the first, once the loop has waited for input
+ /// (`input.ready`): one per turn. Rune builds every window it is given at launch, and draws each
+@@ -291,7 +299,7 @@ pub(super) fn take_rest() -> Vec<String> {
  /// it the first window alone. Answers when to look again while one is left to open: a moment
  /// later while the loop hasn't waited yet (a wake at once would keep it from waiting), else at
  /// the next turn.
@@ -2551,7 +2703,7 @@ index 473b9fa695..86f455fe08 100644
  pub fn open_rest(_s: &App) -> Option<std::time::Duration> {
      if rune::quitting() {
          return None;
-@@ -316,14 +316,14 @@ pub fn open_rest(_s: &App) -> Option<std::time::Duration> {
+@@ -316,14 +324,14 @@ pub fn open_rest(_s: &App) -> Option<std::time::Duration> {
  
  /// Pre-decoded window-0 launch bundle produced on `"desktop-boot-prewarm"` while the OS event
  /// loop initializes in parallel.
@@ -2568,7 +2720,7 @@ index 473b9fa695..86f455fe08 100644
  impl LaunchPrewarm {
      fn run() -> Self {
          let (ids, fresh) = store::launch_ids();
-@@ -333,7 +333,7 @@ impl LaunchPrewarm {
+@@ -333,7 +341,7 @@ impl LaunchPrewarm {
  }
  
  /// Explicit lifecycle state machine for window-0's background launch prewarm worker.
@@ -2577,7 +2729,7 @@ index 473b9fa695..86f455fe08 100644
  enum LaunchPrewarmState {
      /// Worker has not been spawned yet (or thread spawn failed, so `Take` runs synchronously).
      Cold,
-@@ -343,7 +343,7 @@ enum LaunchPrewarmState {
+@@ -343,7 +351,7 @@ enum LaunchPrewarmState {
      Taken,
  }
  
@@ -2586,7 +2738,7 @@ index 473b9fa695..86f455fe08 100644
  enum LaunchPrewarmEvent {
      Start,
      Spawned(std::thread::JoinHandle<LaunchPrewarm>),
-@@ -351,7 +351,7 @@ enum LaunchPrewarmEvent {
+@@ -351,7 +359,7 @@ enum LaunchPrewarmEvent {
      Drop,
  }
  
@@ -2595,7 +2747,7 @@ index 473b9fa695..86f455fe08 100644
  enum LaunchPrewarmEffect {
      Spawn,
      RunSync,
-@@ -362,7 +362,7 @@ enum LaunchPrewarmEffect {
+@@ -362,7 +370,7 @@ enum LaunchPrewarmEffect {
  
  /// Pure transition function for [`LaunchPrewarmState`]: callers execute the returned effect so
  /// `Taken` never re-runs launch initialization and drop always reaps any in-flight worker.
@@ -2604,7 +2756,7 @@ index 473b9fa695..86f455fe08 100644
  fn step_launch_prewarm(
      state: &mut LaunchPrewarmState,
      event: LaunchPrewarmEvent,
-@@ -404,10 +404,10 @@ fn step_launch_prewarm(
+@@ -404,10 +412,10 @@ fn step_launch_prewarm(
  
  /// RAII slot wrapping [`LaunchPrewarmState`] so an in-flight `"desktop-boot-prewarm"` worker is
  /// joined and reaped cleanly if launch aborts or unwinds before [`Self::take`].
@@ -2617,7 +2769,7 @@ index 473b9fa695..86f455fe08 100644
  impl LaunchPrewarmSlot {
      fn start(&mut self) {
          if let LaunchPrewarmEffect::Spawn =
-@@ -436,7 +436,7 @@ impl LaunchPrewarmSlot {
+@@ -436,7 +444,7 @@ impl LaunchPrewarmSlot {
      }
  }
  
@@ -2626,7 +2778,7 @@ index 473b9fa695..86f455fe08 100644
  impl Drop for LaunchPrewarmSlot {
      fn drop(&mut self) {
          if let LaunchPrewarmEffect::Reap(handle) =
-@@ -452,7 +452,7 @@ impl Drop for LaunchPrewarmSlot {
+@@ -452,7 +460,7 @@ impl Drop for LaunchPrewarmSlot {
  /// `"desktop-boot-prewarm"` in parallel with native `EventLoop::build()`; a list that didn't
  /// change isn't written again (`store::launch_ids`). Returns when the app quits, unless it ends
  /// at once (`rune::fast_exit`).
@@ -2635,7 +2787,7 @@ index 473b9fa695..86f455fe08 100644
  pub fn launch() {
      let mut prewarm = LaunchPrewarmSlot(LaunchPrewarmState::Cold);
      prewarm.start();
-@@ -480,12 +480,12 @@ pub fn launch() {
+@@ -480,12 +488,12 @@ pub fn launch() {
  /// New Window: another window of this app, on the same server, showing Home (Desktop's
  /// `window.new`, a fresh window id with nothing saved). Browsers run single-window.
  pub fn new_window(s: &App) -> Option<WindowHandle> {
@@ -2650,7 +2802,7 @@ index 473b9fa695..86f455fe08 100644
      {
          open(s, Window::new(store::new_id(), false), None, false)
      }
-@@ -493,14 +493,14 @@ pub fn new_window(s: &App) -> Option<WindowHandle> {
+@@ -493,14 +501,14 @@ pub fn new_window(s: &App) -> Option<WindowHandle> {
  
  /// Opens (or focuses and navigates) the singleton popped-out Settings window
  /// (`packages/desktop/src/main/windows/index.ts` `openSettings`, `opencode#67759`).
@@ -2667,7 +2819,7 @@ index 473b9fa695..86f455fe08 100644
  pub fn open_settings_window(s: &App, page: crate::settings::pages::Page, server: opencode_kit::servers::ServerKey) -> bool {
      if !s.persists() || s.window.id.is_empty() {
          return false;
-@@ -528,7 +528,7 @@ pub fn open_settings_window(s: &App, page: crate::settings::pages::Page, server:
+@@ -528,7 +536,7 @@ pub fn open_settings_window(s: &App, page: crate::settings::pages::Page, server:
  
  /// Opens `w` beside the open ones: at `frame` (else where the system puts a new window), and
  /// `inactive`, without taking focus from the window the user works in.
@@ -2676,7 +2828,7 @@ index 473b9fa695..86f455fe08 100644
  pub(super) fn open(s: &App, w: Window, frame: Option<Frame>, inactive: bool) -> Option<WindowHandle> {
      if !s.persists() || s.window.id.is_empty() {
          return None;
-@@ -548,13 +548,13 @@ pub(super) fn open(s: &App, w: Window, frame: Option<Frame>, inactive: bool) ->
+@@ -548,13 +556,13 @@ pub(super) fn open(s: &App, w: Window, frame: Option<Frame>, inactive: bool) ->
  }
  
  /// Window `w`'s spec: the app, at `frame` when it has one.
@@ -2692,7 +2844,7 @@ index 473b9fa695..86f455fe08 100644
  fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> WindowSpec<App> {
      w.placement.set(super::placement::Placement::opening(frame.as_ref()));
      w.scale = display_scale(frame.as_ref()).unwrap_or(0.0);
-@@ -568,7 +568,7 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
+@@ -568,7 +576,7 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
      let perf_obs = perf_handle.clone();
      let preview_popup = crate::view::tab_preview::PopupBridge::new();
      let preview_init = preview_popup.clone();
@@ -2701,7 +2853,7 @@ index 473b9fa695..86f455fe08 100644
      let (preview_win, preview_rel) = (preview_popup.clone(), preview_popup);
      let mut app_spec = AppSpec { families: crate::appearance::launch_families(), ..crate::spec(App::new) };
      if is_settings {
-@@ -591,7 +591,7 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
+@@ -591,7 +599,7 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
              app
          },
      );
@@ -2710,7 +2862,7 @@ index 473b9fa695..86f455fe08 100644
      let app = app
          .on_window(move |win| preview_win.on_window(win))
          .on_window_released(move |_| preview_rel.on_window_released());
-@@ -615,7 +615,7 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
+@@ -615,7 +623,7 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
              // Stream batches wake the window for a quiet poll, which draws only what they change.
              let wake = crate::launch::inbox_waker(ready.clone());
              // The web has no browser engine: nothing for its messages to wake.
@@ -2719,7 +2871,7 @@ index 473b9fa695..86f455fe08 100644
              let browser = crate::launch::browser_waker(ready.clone());
              ready.update_if(move |s, tx| {
                  // Hydrate deferred launch stores and stash background boot previews while the
-@@ -623,7 +623,7 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
+@@ -623,7 +631,7 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
                  s.hydrate_deferred_launch();
                  crate::storage::presented();
                  s.launch.inbox_wake = Some(wake);
@@ -2728,7 +2880,7 @@ index 473b9fa695..86f455fe08 100644
                  s.workspace_panes.browser.host.set_message_waker(browser);
                  if s.window.is_settings() {
                      tx.set_title(crate::view::settings_window_title());
-@@ -682,7 +682,7 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
+@@ -682,7 +690,7 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
              crate::incoming::on_focus(s, focused, tx);
          })
          .on_close_request(|s, tx| {
@@ -2737,7 +2889,7 @@ index 473b9fa695..86f455fe08 100644
              if !s.window.is_settings() && !cfg!(target_os = "macos") && !s.other_windows() && s.defer_last_close(tx) {
                  return rune::CloseResponse::Defer;
              }
-@@ -707,7 +707,7 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
+@@ -707,7 +715,7 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
                  // `RECONNECT_GRACE` so the replacement app reuses it; macOS always shuts down so
                  // the updated bundle spawns a fresh sidecar in its own Mach bootstrap namespace)
                  // or shut down any live browser sidecar on normal quit / install-on-quit.
@@ -2746,7 +2898,7 @@ index 473b9fa695..86f455fe08 100644
                  {
                      browser_pane::installer::quit();
                      if !cfg!(target_os = "macos")
-@@ -736,10 +736,10 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
+@@ -736,10 +744,10 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
              if is_quit {
                  crate::plugin_host::on_app_before_quit(Some(s));
                  crate::background_notice::on_quit(s);
