@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/workspace/lifecycle/background_notice.rs b/apps/desktop/src/workspace/lifecycle/background_notice.rs
-index c9c94b9f80..cff96d0fbd 100644
+index c9c94b9..cff96d0 100644
 --- a/apps/desktop/src/workspace/lifecycle/background_notice.rs
 +++ b/apps/desktop/src/workspace/lifecycle/background_notice.rs
 @@ -92,7 +92,7 @@ pub fn step(state: &mut State, event: Event) -> Transition {
@@ -73,10 +73,10 @@ index c9c94b9f80..cff96d0fbd 100644
      if crate::headless()
          || crate::flag("--launch-trace")
 diff --git a/apps/desktop/src/workspace/lifecycle/keep_awake.rs b/apps/desktop/src/workspace/lifecycle/keep_awake.rs
-index fdbed4f3fb..dd9bad448d 100644
+index 12429cf..4fb27e2 100644
 --- a/apps/desktop/src/workspace/lifecycle/keep_awake.rs
 +++ b/apps/desktop/src/workspace/lifecycle/keep_awake.rs
-@@ -21,7 +21,7 @@ use opencode_kernel::Slot;
+@@ -30,7 +30,7 @@ use opencode_kernel::Slot;
  
  pub static KEEP_AWAKE: Slot<ActivityKeepAwake> = Slot::new();
  
@@ -85,7 +85,7 @@ index fdbed4f3fb..dd9bad448d 100644
  mod imp {
      use std::cell::{Cell, RefCell};
  
-@@ -186,7 +186,7 @@ mod imp {
+@@ -330,7 +330,7 @@ mod imp {
      }
  }
  
@@ -95,10 +95,10 @@ index fdbed4f3fb..dd9bad448d 100644
      use crate::App;
  
 diff --git a/apps/desktop/src/workspace/lifecycle/launch/boot.rs b/apps/desktop/src/workspace/lifecycle/launch/boot.rs
-index 02b20e04bb..0884a969f7 100644
+index 7dd3883..c19e676 100644
 --- a/apps/desktop/src/workspace/lifecycle/launch/boot.rs
 +++ b/apps/desktop/src/workspace/lifecycle/launch/boot.rs
-@@ -18,7 +18,7 @@ static DEFERRED: AtomicBool = AtomicBool::new(false);
+@@ -19,7 +19,7 @@ static DEFERRED: AtomicBool = AtomicBool::new(false);
  /// In a build that records the profile-guided optimisation profile (`apps/desktop/scripts/pgo.ps1`), the counts:
  /// LLVM's runtime writes them when the process ends normally, and the fast exit ends it with
  /// `TerminateProcess`, which runs no exit handler.
@@ -107,7 +107,7 @@ index 02b20e04bb..0884a969f7 100644
  pub fn write_profile() {
      #[cfg(pgo_generate)]
      #[allow(unsafe_code)]
-@@ -52,7 +52,7 @@ pub fn warm_gpu_if_asked() {
+@@ -53,7 +53,7 @@ pub fn warm_gpu_if_asked() {
  /// On Linux, when `RUNE_STAGE_WARM=1` or `OPENCODE_STAGE_WARM=1` is also set by background
  /// update staging, `rune::handoff::stage_warm_linux_on_version_if_asked` prints and flushes the
  /// banner and warms fontconfig and headless GPU caches under a hard 3 s `_exit(0)` watchdog.
@@ -116,7 +116,7 @@ index 02b20e04bb..0884a969f7 100644
  pub fn print_version_if_asked() {
      if std::env::args().nth(1).as_deref() == Some("--version") {
          let banner = format!("opencode-rune {} ({})", crate::updater::build_version(), crate::updater::build_channel());
-@@ -72,7 +72,7 @@ pub fn print_version_if_asked() {
+@@ -73,7 +73,7 @@ pub fn print_version_if_asked() {
  /// every destructor ran; exit 0 when they did. The packaged macOS build changes how its
  /// functions' unwind entries are stored (`scripts/rustc-compact-unwind.sh`), and the app relies
  /// on a panic staying where it is caught; `smoke-app.sh` runs this on every packaged build.
@@ -125,7 +125,7 @@ index 02b20e04bb..0884a969f7 100644
  pub fn unwind_check_if_asked() {
      use std::sync::atomic::{AtomicUsize, Ordering};
      if std::env::args().nth(1).as_deref() != Some("--unwind-check") { return; }
-@@ -104,9 +104,9 @@ pub fn unwind_check_if_asked() {
+@@ -105,9 +105,9 @@ pub fn unwind_check_if_asked() {
  
  /// Window title (`"OpenCode"` on stable, `"OpenCode Dev"` on dev/local, or `OPENCODE_RUNE_WINDOW_TITLE`).
  pub fn window_title() -> &'static str {
@@ -137,7 +137,7 @@ index 02b20e04bb..0884a969f7 100644
      let fallback = match option_env!("OPENCODE_RUNE_BUILD_CHANNEL") { Some("stable") => "OpenCode", Some("beta") => "OpenCode (Rune) Beta", _ => "OpenCode Dev" };
      option_env!("OPENCODE_RUNE_WINDOW_TITLE").unwrap_or(fallback)
  }
-@@ -114,7 +114,7 @@ pub fn window_title() -> &'static str {
+@@ -115,7 +115,7 @@ pub fn window_title() -> &'static str {
  /// The build's identity: its name, its app id (the Windows AppUserModelID, the uninstall
  /// entry's key and the single-instance pipe's name) and its own URL scheme, from the same
  /// environment the release workflows give every artifact of a build (the setup too).
@@ -146,7 +146,7 @@ index 02b20e04bb..0884a969f7 100644
  pub fn product() -> win_install::Product {
      let product = win_install::Product::from_build(
          option_env!("OPENCODE_RUNE_WINDOW_TITLE"),
-@@ -139,7 +139,7 @@ pub fn product() -> win_install::Product {
+@@ -140,7 +140,7 @@ pub fn product() -> win_install::Product {
  /// release build from a checkout) shares that folder and its database, which the running process
  /// holds locked, so a second one hands its links over rather than start without its state.
  /// Debug builds have a folder of their own, and runs with their own `RUNE_DIRS_ROOT` their root.
@@ -155,7 +155,7 @@ index 02b20e04bb..0884a969f7 100644
  pub fn instance_id() -> String {
      use sha2::{Digest, Sha256};
      let data = crate::dirs::data().unwrap_or_default();
-@@ -163,7 +163,7 @@ pub fn apply_app_icon() { rune::set_app_icon_resource(1); }
+@@ -164,7 +164,7 @@ pub fn apply_app_icon() { rune::set_app_icon_resource(1); }
  ///
  /// Linux: the desktop finds the app's icon by the window's application id (Wayland `app_id`, X11
  /// `WM_CLASS`), matched to `<id>.desktop`, as Desktop's `StartupWMClass: appId` does.
@@ -164,7 +164,7 @@ index 02b20e04bb..0884a969f7 100644
  pub fn apply_app_icon() {
      #[cfg(target_os = "linux")]
      rune::set_app_id(product().linux_id());
-@@ -344,7 +344,7 @@ fn ask_page(server: &Server, page: Option<String>) -> Option<session_pages::Earl
+@@ -349,7 +349,7 @@ fn ask_page(server: &Server, page: Option<String>) -> Option<session_pages::Earl
  }
  
  /// What the head start finds, as it finds it.
@@ -173,7 +173,7 @@ index 02b20e04bb..0884a969f7 100644
  struct Head {
      /// The registered service (endpoint + credentials) once it took a connection: none when no
      /// service is registered, it failed the bundled-version check, or nothing accepts there.
-@@ -353,7 +353,7 @@ struct Head {
+@@ -358,7 +358,7 @@ struct Head {
      first: Receiver<Result<First, String>>,
  }
  
@@ -182,7 +182,7 @@ index 02b20e04bb..0884a969f7 100644
  static HEAD: std::sync::Mutex<Option<Head>> = std::sync::Mutex::new(None);
  
  /// From the top of `main`, for a window that will find its server through `service.json`: the
-@@ -362,7 +362,7 @@ static HEAD: std::sync::Mutex<Option<Head>> = std::sync::Mutex::new(None);
+@@ -367,7 +367,7 @@ static HEAD: std::sync::Mutex<Option<Head>> = std::sync::Mutex::new(None);
  /// first probe takes the answers up (`spawn_probe_waking`); nothing here needs the app's state.
  /// The service's answers to them are the proof that it is OpenCode's: `/api/info` isn't asked
  /// first, which was a round trip of its own.
@@ -191,7 +191,7 @@ index 02b20e04bb..0884a969f7 100644
  pub fn head_start() {
      // As `App::load` decides a live window, and `spawn_probe_waking` that it discovers its server.
      if crate::servers::has_explicit_server()
-@@ -439,7 +439,7 @@ fn probe(server: &Server, discover: bool, grace: Duration, mut registered_up: Op
+@@ -445,7 +445,7 @@ fn probe(server: &Server, discover: bool, grace: Duration, mut registered_up: Op
  
  /// Discards a stale `Ready` payload when the managed sidecar published a newer endpoint or
  /// credentials, rebinding `s.source`, `servers::runtime`, and the outbox to re-probe it.
@@ -200,61 +200,47 @@ index 02b20e04bb..0884a969f7 100644
  pub(super) fn supersede_stale_sidecar(s: &mut App, ready: &Ready, grace: Duration, tx: &mut Tx) -> Option<(Receiver<Ready>, Accepted)> {
      if !crate::servers::runtime::active(s).is_sidecar() || crate::servers::local_server_disabled() || !crate::servers::sidecar::managed() {
          return None;
-@@ -496,18 +496,18 @@ pub(super) fn spawn_probe_waking(s: &App, beta_tabs: bool, fallback_fixture: boo
-         _ => None,
-     };
-     // The launch's first probe takes up what `head_start` asked for from the top of `main`.
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     let head = if discover_local { HEAD.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take() } else { None };
-     let work = move || {
-         let notify = || { if let Some(w) = &wake { w(); } };
-         // What the head start found at the registered service's address, for the probe below.
--        #[cfg(not(target_arch = "wasm32"))]
-+        #[cfg(desktop_host)]
-         let mut registered_up = None;
--        #[cfg(target_arch = "wasm32")]
-+        #[cfg(not(desktop_host))]
-         let registered_up = None;
-         // The registered service's answers to the first reads say it is OpenCode's. One that
-         // fails them, or isn't there, is found the long way below, as every later probe is.
--        #[cfg(not(target_arch = "wasm32"))]
-+        #[cfg(desktop_host)]
-         if let Some(head) = head && let Ok(reach) = head.reach.recv() {
-             let managed = crate::servers::sidecar::managed();
-             if !managed {
-@@ -537,18 +537,18 @@ pub(super) fn spawn_probe_waking(s: &App, beta_tabs: bool, fallback_fixture: boo
-         // When managing the local background service (windowed run with no explicit --server /
-         // OPENCODE_SERVER_URL), ensure `opencode serve --service` is running just like official
-         // Desktop (`packages/desktop/src/main/service/background-service.ts`).
--        #[cfg(not(target_arch = "wasm32"))]
-+        #[cfg(desktop_host)]
-         let sidecar_result = if discover_local && crate::servers::sidecar::managed() {
-             Some(if retry { crate::servers::sidecar::reconnect() } else { crate::servers::sidecar::connection() })
-         } else {
-             None
+@@ -519,10 +519,12 @@ pub(super) fn spawn_probe_waking(s: &App, beta_tabs: bool, fallback_fixture: boo
+             _ => None,
          };
--        #[cfg(target_arch = "wasm32")]
-+        #[cfg(not(desktop_host))]
-         let sidecar_result: Option<Result<Server, String>> = { let _ = retry; None };
- 
-         let (actual, reached, start_err) = match sidecar_result {
-             Some(Ok(actual)) => (actual, true, None),
--            #[cfg(not(target_arch = "wasm32"))]
+         // The launch's first probe takes up what `head_start` asked for from the top of `main`.
++        #[cfg(desktop_host)]
+         let head = if discover_local { HEAD.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take() } else { None };
+         let work = move || {
+             let notify = || { if let Some(w) = &wake { w(); } };
+             let mut registered_up = None;
 +            #[cfg(desktop_host)]
-             Some(Err(err)) => {
-                 // Never fall back to unversioned `service.json` discovery when the managed sidecar
-                 // fails (which could adopt a dying pre-update daemon). Only probe plain `:4096`
-@@ -567,7 +567,7 @@ pub(super) fn spawn_probe_waking(s: &App, beta_tabs: bool, fallback_fixture: boo
-                     (server.clone(), false, Some(err))
+             if let Some(head) = head && let Ok(reach) = head.reach.recv() {
+                 let managed = crate::servers::sidecar::managed();
+                 if !managed { registered_up = Some(reach.is_some()); }
+@@ -545,13 +547,17 @@ pub(super) fn spawn_probe_waking(s: &App, beta_tabs: bool, fallback_fixture: boo
+                     }
                  }
              }
--            #[cfg(target_arch = "wasm32")]
-+            #[cfg(not(desktop_host))]
-             Some(Err(err)) => (server.clone(), false, Some(err)),
-             None if !discover_local => (server.clone(), true, None),
-             None => {
-@@ -628,7 +628,7 @@ impl App {
++            #[cfg(desktop_host)]
+             let sidecar_result = if discover_local && crate::servers::sidecar::managed() {
+                 Some(if retry { crate::servers::sidecar::reconnect() } else { crate::servers::sidecar::connection() })
+             } else {
+                 None
+             };
++            #[cfg(target_os = "android")]
++            let sidecar_result: Option<Result<Server, String>> = { let _ = retry; None };
+             let (actual, reached, start_err) = match sidecar_result {
+                 Some(Ok(actual)) => (actual, true, None),
++                #[cfg(desktop_host)]
+                 Some(Err(err)) => {
+                     if crate::servers::sidecar::bundled_probe_version().is_none() {
+                         let mut plain = Server::anonymous(opencode_kit::client::DEFAULT_SERVER);
+@@ -567,6 +573,8 @@ pub(super) fn spawn_probe_waking(s: &App, beta_tabs: bool, fallback_fixture: boo
+                         (server.clone(), false, Some(err))
+                     }
+                 }
++                #[cfg(target_os = "android")]
++                Some(Err(err)) => (server.clone(), false, Some(err)),
+                 None if !discover_local => (server.clone(), true, None),
+                 None => {
+                     let (actual, reached) = probe(&server, discover_local, grace, registered_up);
+@@ -626,12 +634,12 @@ impl App {
          // Markdown images read through the server as Desktop's `readLocalImage` does; web
          // images and link favicons come from the web, as the browser fetches them for Desktop.
          let files = server.clone();
@@ -263,20 +249,26 @@ index 02b20e04bb..0884a969f7 100644
          let home = (!self.home.is_empty()).then(|| (*self.home).clone());
          self.composer_ext.attach.store.markdown.set_fetch(
              std::sync::Arc::new(move |directory: &str, path: &str| {
-@@ -639,7 +639,7 @@ impl App {
-                 if opencode_kit::machine_path::is_machine_path(path) {
-                     return files.machine_file(path).map_err(|e| e.kind.to_string());
-                 }
+                 let (files, directory, path) = (files.clone(), directory.to_owned(), path.to_owned());
 -                #[cfg(not(target_arch = "wasm32"))]
 +                #[cfg(desktop_host)]
-                 if files.is_local() {
-                     let root = opencode_feature_open_in::pinned_local_root(directory, home.as_deref()).unwrap_or_else(|| directory.to_owned());
-                     let abs = opencode_kit::path::absolute(&root, path);
+                 let home = home.clone();
+                 Box::pin(async move {
+                     if let Some(item) = browser_policy::preview::artifact_address(&path) {
+@@ -640,7 +648,7 @@ impl App {
+                     if opencode_kit::machine_path::is_machine_path(&path) {
+                         return files.machine_file(&path).await.map_err(|e| e.kind.to_string());
+                     }
+-                    #[cfg(not(target_arch = "wasm32"))]
++                    #[cfg(desktop_host)]
+                     if files.is_local() {
+                         let root = opencode_feature_open_in::pinned_local_root(&directory, home.as_deref()).unwrap_or_else(|| directory.clone());
+                         let abs = opencode_kit::path::absolute(&root, &path);
 diff --git a/apps/desktop/src/workspace/lifecycle/launch/boot/evict.rs b/apps/desktop/src/workspace/lifecycle/launch/boot/evict.rs
-index 34884e63d9..76022ca1b2 100644
+index 190ac2f..0fd0b59 100644
 --- a/apps/desktop/src/workspace/lifecycle/launch/boot/evict.rs
 +++ b/apps/desktop/src/workspace/lifecycle/launch/boot/evict.rs
-@@ -37,7 +37,7 @@ pub(super) fn on_live_connected(
+@@ -42,7 +42,7 @@ pub(super) fn on_live_connected(
          s.sync_catalogs(None);
      }
      super::super::onboarding::first_launch(s, tx);
@@ -286,7 +278,7 @@ index 34884e63d9..76022ca1b2 100644
      // The session open at last quit (see `restore`) subscribes first so its inbox, children,
      // pending requests, and worktree land ahead of background tab metadata lookups.
 diff --git a/apps/desktop/src/workspace/lifecycle/launch/last_exit/mod.rs b/apps/desktop/src/workspace/lifecycle/launch/last_exit/mod.rs
-index 2f5060ff1f..ba8b3e8969 100644
+index 2f5060f..ba8b3e8 100644
 --- a/apps/desktop/src/workspace/lifecycle/launch/last_exit/mod.rs
 +++ b/apps/desktop/src/workspace/lifecycle/launch/last_exit/mod.rs
 @@ -24,16 +24,14 @@
@@ -393,7 +385,7 @@ index 2f5060ff1f..ba8b3e8969 100644
      OomGuard, alloc_failed, init_hooks, mark_clean, mark_restore_settled, note_restoring_session,
      peek_previous, poll_previous, presented, set_active_session, take_skip_restore,
 diff --git a/apps/desktop/src/workspace/lifecycle/launch/mod.rs b/apps/desktop/src/workspace/lifecycle/launch/mod.rs
-index 99f5623396..78d46a3104 100644
+index 99f5623..78d46a3 100644
 --- a/apps/desktop/src/workspace/lifecycle/launch/mod.rs
 +++ b/apps/desktop/src/workspace/lifecycle/launch/mod.rs
 @@ -5,7 +5,7 @@
@@ -631,7 +623,7 @@ index 99f5623396..78d46a3104 100644
      // Clear an armed GPU startup probe marker before teardown so quitting cleanly while background
      // GPU init is still pending is not misclassified as a crash on the next launch.
 diff --git a/apps/desktop/src/workspace/lifecycle/launch/onboarding.rs b/apps/desktop/src/workspace/lifecycle/launch/onboarding.rs
-index 329d7c799f..b815c9c160 100644
+index 329d7c7..b815c9c 100644
 --- a/apps/desktop/src/workspace/lifecycle/launch/onboarding.rs
 +++ b/apps/desktop/src/workspace/lifecycle/launch/onboarding.rs
 @@ -160,11 +160,11 @@ fn ensure_initialized(had_saved_windows: bool) {
@@ -649,7 +641,7 @@ index 329d7c799f..b815c9c160 100644
          false
      }
 diff --git a/apps/desktop/src/workspace/lifecycle/launch/trace.rs b/apps/desktop/src/workspace/lifecycle/launch/trace.rs
-index 9e5204f3c7..594f064229 100644
+index 9e5204f..594f064 100644
 --- a/apps/desktop/src/workspace/lifecycle/launch/trace.rs
 +++ b/apps/desktop/src/workspace/lifecycle/launch/trace.rs
 @@ -35,7 +35,7 @@ use rune::time::Instant;
@@ -830,7 +822,7 @@ index 9e5204f3c7..594f064229 100644
      Vec::new()
  }
 diff --git a/apps/desktop/src/workspace/lifecycle/page_sign_in.rs b/apps/desktop/src/workspace/lifecycle/page_sign_in.rs
-index 01f6d25d42..e80de1450c 100644
+index 01f6d25..e80de14 100644
 --- a/apps/desktop/src/workspace/lifecycle/page_sign_in.rs
 +++ b/apps/desktop/src/workspace/lifecycle/page_sign_in.rs
 @@ -32,6 +32,26 @@ fn sign_out_fn() -> Option<js_sys::Function> {
@@ -876,10 +868,10 @@ index 01f6d25d42..e80de1450c 100644
  
  #[cfg(not(target_arch = "wasm32"))]
 diff --git a/apps/desktop/src/workspace/lifecycle/restore.rs b/apps/desktop/src/workspace/lifecycle/restore.rs
-index 720bdeef89..9aea2b404d 100644
+index d36a6bd..0f24f80 100644
 --- a/apps/desktop/src/workspace/lifecycle/restore.rs
 +++ b/apps/desktop/src/workspace/lifecycle/restore.rs
-@@ -506,7 +506,7 @@ impl RestoreHost for App {
+@@ -517,7 +517,7 @@ impl RestoreHost for App {
      fn commit_pending_undos(&mut self) { crate::undo::commit_all(self); }
  
      fn before_close(&mut self) {
@@ -889,10 +881,10 @@ index 720bdeef89..9aea2b404d 100644
          self.tear_back();
          self.close_rune_mcp();
 diff --git a/apps/desktop/src/workspace/lifecycle/rune_mcp.rs b/apps/desktop/src/workspace/lifecycle/rune_mcp.rs
-index 9ad3403ca5..fecb956f2c 100644
+index 7bb4a60..1f6f527 100644
 --- a/apps/desktop/src/workspace/lifecycle/rune_mcp.rs
 +++ b/apps/desktop/src/workspace/lifecycle/rune_mcp.rs
-@@ -324,11 +324,11 @@ impl RuneMcpHost for App {
+@@ -449,11 +449,11 @@ impl RuneMcpHost for App {
          if !is_same_machine(self, server_key) {
              return Some(REMOTE_BROWSER_MCP_ERROR);
          }
@@ -907,7 +899,7 @@ index 9ad3403ca5..fecb956f2c 100644
          None
      }
 diff --git a/apps/desktop/src/workspace/lifecycle/storage.rs b/apps/desktop/src/workspace/lifecycle/storage.rs
-index b2ada55540..489ad9cc18 100644
+index b2ada55..489ad9c 100644
 --- a/apps/desktop/src/workspace/lifecycle/storage.rs
 +++ b/apps/desktop/src/workspace/lifecycle/storage.rs
 @@ -235,6 +235,7 @@ impl Drop for JoinGuard {
@@ -929,7 +921,7 @@ index b2ada55540..489ad9cc18 100644
          FlushReason::UpdateRestart
      } else {
 diff --git a/apps/desktop/src/workspace/lifecycle/storage/json_writer.rs b/apps/desktop/src/workspace/lifecycle/storage/json_writer.rs
-index 6fd9d4b628..d379d8b153 100644
+index 6fd9d4b..d379d8b 100644
 --- a/apps/desktop/src/workspace/lifecycle/storage/json_writer.rs
 +++ b/apps/desktop/src/workspace/lifecycle/storage/json_writer.rs
 @@ -66,6 +66,7 @@ fn worker() -> Option<&'static Sender<Job>> {
@@ -941,7 +933,7 @@ index 6fd9d4b628..d379d8b153 100644
      while let Ok(job) = rx.recv() {
          match job {
 diff --git a/apps/desktop/src/workspace/servers/health.rs b/apps/desktop/src/workspace/servers/health.rs
-index 19e1b0b4eb..cb80448c57 100644
+index 476764e..b39605f 100644
 --- a/apps/desktop/src/workspace/servers/health.rs
 +++ b/apps/desktop/src/workspace/servers/health.rs
 @@ -337,13 +337,13 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
@@ -969,7 +961,7 @@ index 19e1b0b4eb..cb80448c57 100644
              super::sidecar::observe_running_service(pid, version, notice_gen);
              crate::plugin_host::servers::set_own_version(s, version);
          }
-@@ -658,7 +658,7 @@ fn probe(s: &App, key: &ServerKey, attempt: Attempt) -> Option<ProbeResult> {
+@@ -660,7 +660,7 @@ fn probe(s: &App, key: &ServerKey, attempt: Attempt) -> Option<ProbeResult> {
      None
  }
  
@@ -978,7 +970,7 @@ index 19e1b0b4eb..cb80448c57 100644
  fn server_from_local(svc: opencode_kit::local_service::LocalService) -> opencode_kit::client::Server {
      let srv = opencode_kit::client::Server::anonymous(&svc.base);
      match svc.password.as_deref() {
-@@ -668,7 +668,12 @@ fn server_from_local(svc: opencode_kit::local_service::LocalService) -> opencode
+@@ -670,7 +670,12 @@ fn server_from_local(svc: opencode_kit::local_service::LocalService) -> opencode
  }
  
  /// Resolves the managed local sidecar target without adopting an outdated daemon or dead `:4096`.
@@ -992,7 +984,7 @@ index 19e1b0b4eb..cb80448c57 100644
  fn managed_sidecar_candidate(sidecar_gen: u64, skip_unreachable: bool) -> Option<opencode_kit::client::Server> {
      if sidecar_gen > 0 && let Some(published) = super::sidecar::current() {
          return (!skip_unreachable || published.reachable()).then_some(published);
-@@ -705,10 +710,13 @@ fn probe(s: &App, key: &ServerKey, attempt: Attempt) -> Option<ProbeResult> {
+@@ -707,10 +712,13 @@ fn probe(s: &App, key: &ServerKey, attempt: Attempt) -> Option<ProbeResult> {
      let (send, has_answers) = HEALTH.with_borrow(|h| (h.answers.0.clone(), h.has_answers.clone()));
      let key = key.clone();
      crate::plugin_host::tasks::run_health(move || {
@@ -1008,7 +1000,7 @@ index 19e1b0b4eb..cb80448c57 100644
          let (mut server, mut accepted) = if managed {
              managed_sidecar_candidate(sidecar_gen, unversioned_idle).map_or_else(|| (server, false), |c| (c, true))
          } else if discover_sidecar {
-@@ -720,26 +728,26 @@ fn probe(s: &App, key: &ServerKey, attempt: Attempt) -> Option<ProbeResult> {
+@@ -722,26 +730,26 @@ fn probe(s: &App, key: &ServerKey, attempt: Attempt) -> Option<ProbeResult> {
          let mut from_fallback = false;
          if unversioned_idle
              && (!accepted || matches!(result, ProbeResult::Unreachable | ProbeResult::Unauthorized))
@@ -1042,7 +1034,7 @@ index 19e1b0b4eb..cb80448c57 100644
                  Ok((restarted, tokens)) => {
                      (sidecar_gen, notice_gen, from_fallback) = (tokens.0, tokens.1, false);
                      let (res, pid) = probe_http(&restarted, &conn);
-@@ -787,3 +795,43 @@ fn probe(s: &App, key: &ServerKey, attempt: Attempt) -> Option<ProbeResult> {
+@@ -789,3 +797,43 @@ fn probe(s: &App, key: &ServerKey, attempt: Attempt) -> Option<ProbeResult> {
      });
      None
  }
@@ -1087,7 +1079,7 @@ index 19e1b0b4eb..cb80448c57 100644
 +    { Err(String::new()) }
 +}
 diff --git a/apps/desktop/src/workspace/servers/mod.rs b/apps/desktop/src/workspace/servers/mod.rs
-index b0d52e974d..e54c673563 100644
+index e7cde1e..4cb372d 100644
 --- a/apps/desktop/src/workspace/servers/mod.rs
 +++ b/apps/desktop/src/workspace/servers/mod.rs
 @@ -15,7 +15,7 @@ pub mod pairing;
@@ -1099,7 +1091,7 @@ index b0d52e974d..e54c673563 100644
  pub mod sidecar;
  mod snap;
  
-@@ -368,3 +368,63 @@ pub fn remove_offering(s: &mut App, url: &str) {
+@@ -377,3 +377,63 @@ pub fn remove_offering(s: &mut App, url: &str) {
          crate::undo::offer(s, opencode_i18n::t!("rune.undo.serverRemoved"), crate::undo::Undoable::Server { server, index });
      }
  }
@@ -1164,7 +1156,7 @@ index b0d52e974d..e54c673563 100644
 +    pub select: bool,
 +}
 diff --git a/apps/desktop/src/workspace/servers/registry.rs b/apps/desktop/src/workspace/servers/registry.rs
-index 5397c8cf11..7f8a7d6935 100644
+index e0ac8bf..b7ff091 100644
 --- a/apps/desktop/src/workspace/servers/registry.rs
 +++ b/apps/desktop/src/workspace/servers/registry.rs
 @@ -54,6 +54,16 @@ pub(super) fn same_server_endpoint(a: &opencode_kit::client::Server, b: &opencod
@@ -1212,10 +1204,10 @@ index 5397c8cf11..7f8a7d6935 100644
      for x in crate::servers::list() {
          let name = x.label();
 diff --git a/apps/desktop/src/workspace/servers/runtime.rs b/apps/desktop/src/workspace/servers/runtime.rs
-index 7d4d12a843..61a536bae8 100644
+index fa38fa6..a7479a2 100644
 --- a/apps/desktop/src/workspace/servers/runtime.rs
 +++ b/apps/desktop/src/workspace/servers/runtime.rs
-@@ -186,12 +186,12 @@ pub(super) fn with_runtime_listed<R>(f: impl FnOnce(&[Listed], Option<&Server>)
+@@ -186,12 +186,12 @@ pub(crate) fn with_runtime_listed<R>(f: impl FnOnce(&[Listed], Option<&Server>)
  /// True when a managed local sidecar published a newer endpoint version that
  /// `servers::runtime::poll` has not yet consumed (lock-free atomic + TLS read).
  pub(crate) fn has_unconsumed_sidecar_publication() -> bool {
@@ -1230,7 +1222,7 @@ index 7d4d12a843..61a536bae8 100644
      {
          false
      }
-@@ -447,7 +447,7 @@ pub(crate) fn unique_session_server_key(s: &App, sid: &str) -> Option<ServerKey>
+@@ -446,7 +446,7 @@ pub(crate) fn unique_session_server_key(s: &App, sid: &str) -> Option<ServerKey>
  }
  
  /// Returns the live [`Server`] handle for `key` if checked out or parked and not signed out.
@@ -1239,7 +1231,7 @@ index 7d4d12a843..61a536bae8 100644
  pub(crate) fn live_server_for_key(s: &App, key: &ServerKey) -> Option<Server> {
      if signed_out(key) {
          return None;
-@@ -529,7 +529,7 @@ pub fn enter(s: &mut App) {
+@@ -526,7 +526,7 @@ pub fn enter(s: &mut App) {
      }
      set_current(&s.checkout.slot.active);
      peer::enter(s);
@@ -1248,7 +1240,7 @@ index 7d4d12a843..61a536bae8 100644
      if switched && is_local_sidecar(&want) { crate::plugin_host::retry_sidecar_plugins_if_failed(s, &want); }
  }
  
-@@ -549,7 +549,7 @@ pub fn switch(s: &mut App, key: &ServerKey) {
+@@ -546,7 +546,7 @@ pub fn switch(s: &mut App, key: &ServerKey) {
      if matches!(&*s.source, Source::Live { requests: Some(_), .. }) {
          crate::subagents::jobs::list_all(s);
      }
@@ -1257,7 +1249,7 @@ index 7d4d12a843..61a536bae8 100644
      if is_local_sidecar(key) { crate::plugin_host::retry_sidecar_plugins_if_failed(s, key); }
  }
  
-@@ -690,7 +690,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
+@@ -687,7 +687,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
      if !s.live() {
          return false;
      }
@@ -1267,7 +1259,7 @@ index 7d4d12a843..61a536bae8 100644
          if super::sidecar::managed() {
              let pv = super::sidecar::published_version();
 diff --git a/apps/desktop/src/workspace/system/deep_links/mod.rs b/apps/desktop/src/workspace/system/deep_links/mod.rs
-index a84013ccaf..4ae9d8516c 100644
+index e4b21d3..cfb363d 100644
 --- a/apps/desktop/src/workspace/system/deep_links/mod.rs
 +++ b/apps/desktop/src/workspace/system/deep_links/mod.rs
 @@ -24,7 +24,7 @@ use rune::Tx;
@@ -1290,25 +1282,32 @@ index a84013ccaf..4ae9d8516c 100644
  
  use crate::reconnect::ServerId;
  use crate::{App, Source};
-@@ -256,26 +256,48 @@ pub(crate) fn open_message_session(s: &mut App, id: &str, tx: &mut Tx) {
+@@ -274,15 +274,20 @@ fn notification_click_from_url(url: &str, scheme: &str) -> Option<rune_notify::C
  }
  
  /// `App::on_open_url`.
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(any(desktop_host, target_os = "android"))]
  pub fn open(s: &mut App, url: &str, tx: &mut Tx) {
-     if let Some(click) = rune_notify::click_from_url(url) {
-         crate::notifications::clicked(s, &click);
-         return;
-     }
--    if let Some(id) = console_return(url, crate::launch::product().scheme()) {
 +    #[cfg(desktop_host)]
-+    let product = crate::launch::product();
+     let product = crate::launch::product();
 +    #[cfg(desktop_host)]
-+    let scheme = product.scheme();
+     let scheme = product.scheme();
 +    #[cfg(target_os = "android")]
 +    let scheme = "opencode-rune";
-+    if let Some(id) = console_return(url, scheme) {
+     if let Some(click) = notification_click_from_url(url, scheme) {
+         crate::notifications::clicked(s, &click);
+         // Poll immediately instead of waiting for `tick::poll`: `notifications.poll` carries
+         // `SKIP_QUIET`, so an idle/background window could otherwise stall handling the click.
+         let _ = crate::notifications::poll(s, tx);
++        #[cfg(desktop_host)]
+         if let Some(win_id) = click.get("window")
+             && win_id != s.window.id
+             && let Some(app) = crate::windows::app_handle_of(win_id)
+@@ -292,17 +297,35 @@ pub fn open(s: &mut App, url: &str, tx: &mut Tx) {
+         return;
+     }
+     if let Some(id) = console_return(url, scheme) {
 +        #[cfg(desktop_host)]
          match crate::windows::handle(&id) {
              Some(w) => w.focus(),
@@ -1318,7 +1317,7 @@ index a84013ccaf..4ae9d8516c 100644
 +        let _ = id;
          return;
      }
--    if let Some(jump) = jump(url, crate::launch::product().scheme()) {
+-    if let Some(jump) = jump(url, scheme) {
 -        run_jump(s, jump, tx);
 -        return;
 +    match jump(url, scheme) {
@@ -1340,14 +1339,12 @@ index a84013ccaf..4ae9d8516c 100644
 +        }
 +        None => {}
      }
--    let product = crate::launch::product();
--    let scheme = product.scheme();
 -    if let Some(session_id) = session::link_id(url, &[scheme]).map(str::to_owned) {
 +    if let Some(session_id) = session_link(url, scheme) {
          let ready = ready_servers(s);
          let effects = s
              .services
-@@ -299,13 +321,13 @@ pub fn open(s: &mut App, url: &str, tx: &mut Tx) {
+@@ -326,13 +349,13 @@ pub fn open(s: &mut App, url: &str, tx: &mut Tx) {
  
  /// Strips any query string (`?…`) and fragment (`#…`) before logging an unhandled deep link so
  /// prompts, tokens, or callback parameters never leak into stderr or exported logs.
@@ -1363,7 +1360,7 @@ index a84013ccaf..4ae9d8516c 100644
  pub(super) fn run_new_session_here(s: &mut App, tx: &mut Tx) {
      rune_notify::bring_to_front();
      if let Some(handle) = crate::windows::handle(&s.window.id) {
-@@ -316,7 +338,7 @@ pub(super) fn run_new_session_here(s: &mut App, tx: &mut Tx) {
+@@ -343,7 +366,7 @@ pub(super) fn run_new_session_here(s: &mut App, tx: &mut Tx) {
  }
  
  /// What a jump list entry does: a new window, a new session in the window in front, or a session.
@@ -1372,7 +1369,7 @@ index a84013ccaf..4ae9d8516c 100644
  fn run_jump(s: &mut App, jump: Jump, tx: &mut Tx) {
      match jump {
          Jump::NewWindow => {
-@@ -340,7 +362,7 @@ fn run_jump(s: &mut App, jump: Jump, tx: &mut Tx) {
+@@ -367,7 +390,7 @@ fn run_jump(s: &mut App, jump: Jump, tx: &mut Tx) {
  }
  
  /// `App::on_open_url`: browsers deliver query parameters via `apps/web`, never OS URL schemes.
@@ -1381,7 +1378,7 @@ index a84013ccaf..4ae9d8516c 100644
  pub fn open(_: &mut App, _: &str, _: &mut Tx) {}
  
  /// Opens accepted links waiting for a server once it connects (from `poll`), and completes
-@@ -368,7 +390,7 @@ fn run(s: &mut App, effects: Effects<DeepLinkEffect>, tx: &mut Tx) -> bool {
+@@ -395,7 +418,7 @@ fn run(s: &mut App, effects: Effects<DeepLinkEffect>, tx: &mut Tx) -> bool {
      let mut changed = false;
      for effect in effects {
          match effect {
@@ -1390,7 +1387,7 @@ index a84013ccaf..4ae9d8516c 100644
              DeepLinkEffect::Focus if s.live() => rune_notify::bring_to_front(),
              DeepLinkEffect::Focus => {}
              DeepLinkEffect::Open { server, dir, prompt } => {
-@@ -393,7 +415,7 @@ fn run(s: &mut App, effects: Effects<DeepLinkEffect>, tx: &mut Tx) -> bool {
+@@ -420,7 +443,7 @@ fn run(s: &mut App, effects: Effects<DeepLinkEffect>, tx: &mut Tx) -> bool {
  }
  
  /// The server a link opens on: the app's own (a folder on this machine).
@@ -1399,7 +1396,7 @@ index a84013ccaf..4ae9d8516c 100644
  fn server_of(_: &App) -> Option<ServerId> {
      Some(opencode_kit::servers::ServerKey::SIDECAR.to_owned())
  }
-@@ -431,7 +453,7 @@ fn type_prompt(s: &mut App) -> bool {
+@@ -458,7 +481,7 @@ fn type_prompt(s: &mut App) -> bool {
      true
  }
  
@@ -1409,7 +1406,7 @@ index a84013ccaf..4ae9d8516c 100644
      use super::{DeepLink, DeepLinkEvent, Queued};
      use crate::App;
 diff --git a/apps/desktop/src/workspace/system/deep_links/parse.rs b/apps/desktop/src/workspace/system/deep_links/parse.rs
-index 0124d7b249..161ded90dd 100644
+index 5018762..358a36b 100644
 --- a/apps/desktop/src/workspace/system/deep_links/parse.rs
 +++ b/apps/desktop/src/workspace/system/deep_links/parse.rs
 @@ -39,11 +39,39 @@ pub(crate) fn is_local_directory(directory: &str) -> bool {
@@ -1472,7 +1469,7 @@ index 0124d7b249..161ded90dd 100644
      }
      let rest = rest.split_once('#').map_or(rest, |(before, _)| before);
 diff --git a/apps/desktop/src/workspace/system/deep_links/session.rs b/apps/desktop/src/workspace/system/deep_links/session.rs
-index 8cdcc97c35..74a6bdfb5a 100644
+index 5ecd745..7a6b5d2 100644
 --- a/apps/desktop/src/workspace/system/deep_links/session.rs
 +++ b/apps/desktop/src/workspace/system/deep_links/session.rs
 @@ -2,21 +2,21 @@
@@ -1632,7 +1629,7 @@ index 8cdcc97c35..74a6bdfb5a 100644
      false
  }
 diff --git a/apps/desktop/src/workspace/system/export_logs/mod.rs b/apps/desktop/src/workspace/system/export_logs/mod.rs
-index 124a1fa45f..9db1433efd 100644
+index 124a1fa..9db1433 100644
 --- a/apps/desktop/src/workspace/system/export_logs/mod.rs
 +++ b/apps/desktop/src/workspace/system/export_logs/mod.rs
 @@ -7,15 +7,13 @@
@@ -1711,7 +1708,7 @@ index 124a1fa45f..9db1433efd 100644
 +#[cfg(desktop_host)]
  pub(crate) use native::{EXPORT_LOGS, poll};
 diff --git a/apps/desktop/src/workspace/system/jump_list.rs b/apps/desktop/src/workspace/system/jump_list.rs
-index 2e9430e901..908c886aa1 100644
+index 2e9430e..908c886 100644
 --- a/apps/desktop/src/workspace/system/jump_list.rs
 +++ b/apps/desktop/src/workspace/system/jump_list.rs
 @@ -7,17 +7,17 @@
@@ -1745,72 +1742,14 @@ index 2e9430e901..908c886aa1 100644
      native::poll(s);
  }
 diff --git a/apps/desktop/src/workspace/system/notifications.rs b/apps/desktop/src/workspace/system/notifications.rs
-index 246e86cac3..449403f6f4 100644
+index 4299e25..9018057 100644
 --- a/apps/desktop/src/workspace/system/notifications.rs
 +++ b/apps/desktop/src/workspace/system/notifications.rs
-@@ -4,7 +4,7 @@
- //! macOS, Windows toasts on Windows, and D-Bus notifications on Linux, not the browser
- //! Notifications API), so the feature crate and `rune-notify` are omitted on `wasm32`.
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- #[allow(unused_imports)]
- pub use opencode_feature_notifications::{
-     Ask, CAP, Choice, Coordinator, Kind, Kinds, Note, NotificationReply, NotificationsHost,
-@@ -14,13 +14,13 @@ pub use opencode_feature_notifications::{
-     seen, seen_if_shown, take_extension_evicted,
- };
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- use opencode_kernel::{Feature, KernelBuilder, Slot};
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- use opencode_kit::client::Server;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- use opencode_kit::servers::ServerKey;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- use rune::Tx;
- 
- #[cfg(not(target_arch = "wasm32"))]
-@@ -28,7 +28,7 @@ use crate::servers::runtime::{with_parked_browser_rpc_data, with_parked_session_
- use crate::servers::runtime::same_peer_key;
- use crate::App;
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- pub(crate) static NOTIFIER: Slot<Notifier> = Slot::new();
- 
- /// Whether this window posts to system notifications.
-@@ -38,18 +38,18 @@ pub(crate) fn shows(s: &App) -> bool {
- }
- 
- /// Drops queued actionable clicks (and their wait state) targeting `server`.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub(crate) fn forget_server(s: &App, server: &ServerKey) {
-     opencode_feature_notifications::forget_server(s, server);
- }
- 
--#[cfg(target_arch = "wasm32")]
-+#[cfg(not(desktop_host))]
- pub(crate) fn forget_server(_: &App, _: &opencode_kit::servers::ServerKey) {}
- 
--#[cfg(target_arch = "wasm32")]
-+#[cfg(not(any(desktop_host, target_os = "android")))]
- pub fn answered(_: &mut App, _: &str) {}
- 
--#[cfg(target_arch = "wasm32")]
-+#[cfg(not(any(desktop_host, target_os = "android")))]
- pub fn seen(_: &mut App, _: &str) {}
- 
- #[cfg(target_arch = "wasm32")]
-@@ -314,18 +314,22 @@ impl NotificationsHost for App {
+@@ -294,14 +294,14 @@ impl NotificationsHost for App {
      }
  
      fn on_extension_notification_clicked(&mut self, ext_id: &str, notif_id: &str) {
+-        #[cfg(not(target_arch = "wasm32"))]
 +        #[cfg(desktop_host)]
          self.workspace_panes.browser.host.send_extension_notification_event(
              ext_id.to_owned(),
@@ -1818,28 +1757,20 @@ index 246e86cac3..449403f6f4 100644
              true,
              true,
          );
+-        #[cfg(target_arch = "wasm32")]
 +        #[cfg(not(desktop_host))]
-+        let _ = (ext_id, notif_id);
+         let _ = (ext_id, notif_id);
      }
  
-     fn on_plugin_notification_clicked(&mut self, plugin_id: &str, callback_id: &str, tx: &mut Tx) {
-         crate::plugin_host::services::notifications::on_clicked(self, plugin_id, callback_id, tx);
+@@ -312,6 +312,7 @@ impl NotificationsHost for App {
+         let _ = (plugin_id, callback_id, tx);
      }
  
 +    #[cfg(desktop_host)]
      fn takes_extension_clicks(&self) -> bool {
-         let host = &self.workspace_panes.browser.host;
-         host.engine_extensions() && matches!(host.status(), browser_pane::EngineStatus::Ready)
-@@ -334,32 +338,43 @@ impl NotificationsHost for App {
- 
- /// Posts the notification event `e` calls for, if any (from `App::react`).
- pub fn event(app: &mut App, e: &crate::events::StreamEvent, sid: &str) {
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(any(desktop_host, target_os = "android"))]
-     notify_event(app, &e.ty, &e.data, sid, e.done.running_child, &mut |want| crate::events::StreamEvent::take(&e.notice, want));
--    #[cfg(target_arch = "wasm32")]
-+    #[cfg(not(any(desktop_host, target_os = "android")))]
-     let _ = (app, e, sid);
+         #[cfg(not(target_arch = "wasm32"))]
+         {
+@@ -338,25 +339,36 @@ pub fn event(app: &mut App, e: &crate::events::StreamEvent, sid: &str) {
  }
  
  /// A notification's link, opened with the app (`deep_links`).
@@ -1880,21 +1811,8 @@ index 246e86cac3..449403f6f4 100644
  pub fn take_activation(args: &[String]) {
      opencode_feature_notifications::take_activation(args, &crate::launch::product());
  }
-@@ -558,10 +573,10 @@ impl App {
- }
- 
- /// Kernel feature registration for system notifications and actionable toasts.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- pub struct NotificationsFeature;
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- impl Feature<App> for NotificationsFeature {
-     fn id(&self) -> &'static str {
-         "feature.notifications"
 diff --git a/apps/desktop/src/workspace/system/open_in.rs b/apps/desktop/src/workspace/system/open_in.rs
-index 5e05a24378..b3c38114e5 100644
+index 5e05a24..b3c3811 100644
 --- a/apps/desktop/src/workspace/system/open_in.rs
 +++ b/apps/desktop/src/workspace/system/open_in.rs
 @@ -4,60 +4,83 @@
@@ -2311,7 +2229,7 @@ index 5e05a24378..b3c38114e5 100644
      fn id(&self) -> &'static str {
          "feature.open_in"
 diff --git a/apps/desktop/src/workspace/system/sounds.rs b/apps/desktop/src/workspace/system/sounds.rs
-index 2e3d38918b..5f6bf72e2c 100644
+index 2e3d389..5f6bf72 100644
 --- a/apps/desktop/src/workspace/system/sounds.rs
 +++ b/apps/desktop/src/workspace/system/sounds.rs
 @@ -10,14 +10,14 @@
@@ -2361,10 +2279,10 @@ index 2e3d38918b..5f6bf72e2c 100644
      use std::path::Path;
      use std::process::{Child, Command, Stdio};
 diff --git a/apps/desktop/src/workspace/windows/close.rs b/apps/desktop/src/workspace/windows/close.rs
-index 44cefa0db7..7e7b961cef 100644
+index 807afd0..dd8f11b 100644
 --- a/apps/desktop/src/workspace/windows/close.rs
 +++ b/apps/desktop/src/workspace/windows/close.rs
-@@ -170,7 +170,10 @@ impl App {
+@@ -181,7 +181,10 @@ impl App {
              }
              return true;
          }
@@ -2376,7 +2294,7 @@ index 44cefa0db7..7e7b961cef 100644
      }
  
      fn hide_window(&mut self, app: rune::AppHandle<App>, tx: &mut Tx) {
-@@ -193,8 +196,8 @@ impl App {
+@@ -204,8 +207,8 @@ impl App {
      fn finish_main_close(&mut self, others: bool, tx: &mut Tx) {
          match close_window(others, cfg!(target_os = "macos")) {
              CloseWindow::Close => {
@@ -2388,7 +2306,7 @@ index 44cefa0db7..7e7b961cef 100644
                  }
                  tx.close_window();
 diff --git a/apps/desktop/src/workspace/windows/mod.rs b/apps/desktop/src/workspace/windows/mod.rs
-index 923a35c034..400709bb75 100644
+index ee2d4d5..2a7a71f 100644
 --- a/apps/desktop/src/workspace/windows/mod.rs
 +++ b/apps/desktop/src/workspace/windows/mod.rs
 @@ -34,9 +34,7 @@ mod shown;
@@ -2401,8 +2319,8 @@ index 923a35c034..400709bb75 100644
 +#[cfg(desktop_host)]
  pub(crate) mod tear_stories;
  
- pub use open::{new_window, open_settings_window};
-@@ -63,7 +61,7 @@ pub enum Kind {
+ #[cfg(not(target_arch = "wasm32"))]
+@@ -65,7 +63,7 @@ pub enum Kind {
      Main,
      Settings,
  }
@@ -2411,7 +2329,7 @@ index 923a35c034..400709bb75 100644
  pub use open::{launch, open_rest, opened};
  #[cfg(not(target_arch = "wasm32"))]
  pub use reopen::reopen;
-@@ -99,10 +97,10 @@ pub struct Window {
+@@ -101,10 +99,10 @@ pub struct Window {
      #[cfg(not(target_arch = "wasm32"))]
      pub strip: Option<[f32; 4]>,
      /// A tab being dragged out of this window's strip into a window of its own.
@@ -2424,7 +2342,7 @@ index 923a35c034..400709bb75 100644
      pub seed: Option<open::Seed>,
      /// How it starts its life: open, or a torn-out tab's window following the pointer.
      #[cfg(not(target_arch = "wasm32"))]
-@@ -127,7 +125,7 @@ impl Window {
+@@ -129,7 +127,7 @@ impl Window {
      }
  
      /// The dedicated popped-out Settings window (`opencode#67759`).
@@ -2433,11 +2351,10 @@ index 923a35c034..400709bb75 100644
      pub fn settings(page: crate::settings::pages::Page, server: opencode_kit::servers::ServerKey) -> Window {
          Window {
              id: SETTINGS_WINDOW_ID.to_owned(),
-@@ -507,13 +505,25 @@ pub fn any_focused() -> bool {
- /// On macOS and Windows, `rune_notify::app_focused()` asks the OS directly. On Linux,
- /// `rune_notify::app_focused()` always returns `false` because Wayland has no process-wide
- /// foreground query, so we read the focus state tracked from each window's `on_focus` events.
--#[cfg(not(target_arch = "wasm32"))]
+@@ -510,12 +508,25 @@ pub fn any_focused() -> bool {
+ /// visibility and `document.hasFocus()` on web). On Linux, `rune_notify::app_focused()` always
+ /// returns `false` because Wayland has no process-wide foreground query, so we read the focus
+ /// state tracked from each window's `on_focus` events.
 +#[cfg(target_os = "android")]
 +static ANDROID_FOCUSED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 +
@@ -2457,11 +2374,11 @@ index 923a35c034..400709bb75 100644
 +        let _ = s;
 +        ANDROID_FOCUSED.load(std::sync::atomic::Ordering::Acquire)
 +    }
-+    #[cfg(all(not(target_os = "linux"), desktop_host))]
++    #[cfg(not(any(target_os = "linux", target_os = "android")))]
      {
          let _ = s;
          rune_notify::app_focused()
-@@ -523,7 +533,7 @@ pub(crate) fn app_focused(s: &App) -> bool {
+@@ -525,7 +536,7 @@ pub(crate) fn app_focused(s: &App) -> bool {
  /// Whether window `id` is still an unpromoted torn-tab preview window (`Life::Torn`),
  /// checking `OPEN` first and falling back to `local_life` (`self.window.life`) when closing or
  /// quitting before `on_created` has registered it.
@@ -2470,7 +2387,7 @@ index 923a35c034..400709bb75 100644
  fn is_torn(id: &str, local_life: life::Life) -> bool {
      let open_life = OPEN.with(|o| o.borrow().iter().find(|w| w.id == id).map(|w| w.life));
      match open_life {
-@@ -540,7 +550,7 @@ fn is_torn(id: &str, local_life: life::Life) -> bool {
+@@ -542,7 +553,7 @@ fn is_torn(id: &str, local_life: life::Life) -> bool {
  /// (or records `PreReg::PendingKept` until `on_created` calls `register`). Returns `false`
  /// without modifying `PRE_REG` to `PendingKept` if the preview is already closed or failed before
  /// registration, so the source window keeps its tab intact.
@@ -2479,7 +2396,7 @@ index 923a35c034..400709bb75 100644
  pub(super) fn keep_torn(id: &str, handle: &WindowHandle) -> bool {
      if handle.is_closed() {
          step_pre_reg_id(id, PreRegEvent::Promote { handle_closed: true });
-@@ -586,7 +596,7 @@ pub(super) fn keep_torn(id: &str, handle: &WindowHandle) -> bool {
+@@ -588,7 +599,7 @@ pub(super) fn keep_torn(id: &str, handle: &WindowHandle) -> bool {
  
  /// Finalizes a closing unpromoted torn-tab preview window `id`, recording `PreReg::Closed` so a
  /// late `keep_torn` rejects it and unconditionally forgetting its storage rows.
@@ -2489,7 +2406,7 @@ index 923a35c034..400709bb75 100644
      let was_pending = was_opening || clear_opening(id)
          || PRE_REG.with(|p| p.borrow().iter().any(|(k, st)| k == id && *st == PreReg::PendingKept));
 diff --git a/apps/desktop/src/workspace/windows/open.rs b/apps/desktop/src/workspace/windows/open.rs
-index 473b9fa695..dd9a60d3d9 100644
+index 473b9fa..dd9a60d 100644
 --- a/apps/desktop/src/workspace/windows/open.rs
 +++ b/apps/desktop/src/workspace/windows/open.rs
 @@ -1,33 +1,33 @@
@@ -2912,7 +2829,7 @@ index 473b9fa695..dd9a60d3d9 100644
                  if !cfg!(target_os = "macos")
                      && is_quit
 diff --git a/apps/desktop/src/workspace/windows/persist_poll.rs b/apps/desktop/src/workspace/windows/persist_poll.rs
-index b9415a4857..12f9d634dd 100644
+index b9415a4..12f9d63 100644
 --- a/apps/desktop/src/workspace/windows/persist_poll.rs
 +++ b/apps/desktop/src/workspace/windows/persist_poll.rs
 @@ -109,7 +109,7 @@ pub(crate) fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
@@ -2943,7 +2860,7 @@ index b9415a4857..12f9d634dd 100644
              crate::windows::reopen::poll(s);
              crate::windows::reopen::poll_asked(s);
 diff --git a/apps/desktop/src/workspace/windows/persistence.rs b/apps/desktop/src/workspace/windows/persistence.rs
-index 3b77ba25bc..67af8f359f 100644
+index 3b77ba2..67af8f3 100644
 --- a/apps/desktop/src/workspace/windows/persistence.rs
 +++ b/apps/desktop/src/workspace/windows/persistence.rs
 @@ -2,12 +2,12 @@
@@ -2978,7 +2895,7 @@ index 3b77ba25bc..67af8f359f 100644
 +#[cfg(desktop_host)]
  pub use native::quit_saved;
 diff --git a/apps/desktop/src/workspace/windows/reopen.rs b/apps/desktop/src/workspace/windows/reopen.rs
-index c7dfdf38f6..698e791e66 100644
+index c7dfdf3..698e791 100644
 --- a/apps/desktop/src/workspace/windows/reopen.rs
 +++ b/apps/desktop/src/workspace/windows/reopen.rs
 @@ -278,6 +278,7 @@ mod native {
@@ -2990,7 +2907,7 @@ index c7dfdf38f6..698e791e66 100644
          }
      }
 diff --git a/apps/desktop/src/workspace/windows/tear.rs b/apps/desktop/src/workspace/windows/tear.rs
-index 133fba658b..81243bc3fd 100644
+index 133fba6..81243bc 100644
 --- a/apps/desktop/src/workspace/windows/tear.rs
 +++ b/apps/desktop/src/workspace/windows/tear.rs
 @@ -12,7 +12,7 @@
@@ -3019,14 +2936,15 @@ index 133fba658b..81243bc3fd 100644
 +#[cfg(desktop_host)]
  pub use native::Tear;
 diff --git a/features/notifications/Cargo.toml b/features/notifications/Cargo.toml
-index bcf6903840..b209f5e1b8 100644
+index 837c9aa..9cdefe4 100644
 --- a/features/notifications/Cargo.toml
 +++ b/features/notifications/Cargo.toml
-@@ -14,6 +14,7 @@ opencode-runtime = { path = "../../crates/opencode-runtime" }
- rune.workspace = true
+@@ -15,7 +15,7 @@ rune.workspace = true
  rune-notify.workspace = true
  serde_json.workspace = true
-+[target.'cfg(not(target_os = "android"))'.dependencies]
+ 
+-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
++[target.'cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))'.dependencies]
  win-install = { path = "../../crates/win-install" }
  
  [lints]

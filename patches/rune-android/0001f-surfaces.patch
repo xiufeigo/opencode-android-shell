@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/surfaces/browser/activity.rs b/apps/desktop/src/surfaces/browser/activity.rs
-index 7f9af8ceac..0c84334205 100644
+index 7f9af8c..0c84334 100644
 --- a/apps/desktop/src/surfaces/browser/activity.rs
 +++ b/apps/desktop/src/surfaces/browser/activity.rs
 @@ -2,13 +2,13 @@
@@ -20,7 +20,7 @@ index 7f9af8ceac..0c84334205 100644
      /// True when tab `id` is waiting on user input while not visible in the side panel
      /// (`prompt.tab` amber strip dot, `model.ts:900-904`).
 diff --git a/apps/desktop/src/surfaces/browser/links.rs b/apps/desktop/src/surfaces/browser/links.rs
-index 3d6848ce6b..4e9d186848 100644
+index 3ea0960..afb5dd3 100644
 --- a/apps/desktop/src/surfaces/browser/links.rs
 +++ b/apps/desktop/src/surfaces/browser/links.rs
 @@ -4,7 +4,7 @@
@@ -50,7 +50,7 @@ index 3d6848ce6b..4e9d186848 100644
              if let Some((_, srv)) = self.preview_server_for(sid)
                  && browser_policy::preview::artifact_link(trimmed, &srv.base).is_some()
              {
-@@ -122,13 +122,13 @@ impl App {
+@@ -123,13 +123,13 @@ impl App {
              let open_in_pane = pane && !external && !middle && self.links_open_in_pane(sid);
              if open_in_pane {
                  self.show_pane_tab(tx, |s| {
@@ -66,7 +66,7 @@ index 3d6848ce6b..4e9d186848 100644
                      {
                          let _ = agent;
                          s.open_new_browser_tab_for_session(sid, trimmed, None, true);
-@@ -167,6 +167,10 @@ impl App {
+@@ -168,6 +168,10 @@ impl App {
                  {
                      return;
                  }
@@ -77,7 +77,7 @@ index 3d6848ce6b..4e9d186848 100644
                  copy_link_with_toast(self, tx, href.to_owned());
              }
              Some(AppSchemeAction::Copy) => copy_link_with_toast(self, tx, href.to_owned()),
-@@ -180,20 +184,22 @@ impl App {
+@@ -181,20 +185,22 @@ impl App {
          sid.is_some() && !self.narrow() && !self.browser_unsupported_for_links()
      }
  
@@ -106,7 +106,7 @@ index 3d6848ce6b..4e9d186848 100644
              self.workspace_panes.browser.active_app_reviews.borrow_mut().clear();
              crate::plugin_host::bump_scope(crate::plugin_host::SurfaceScope::Panels);
 diff --git a/apps/desktop/src/surfaces/browser/mod.rs b/apps/desktop/src/surfaces/browser/mod.rs
-index a4e87e6f98..762fd9a9a1 100644
+index 0d2a433..00ababf 100644
 --- a/apps/desktop/src/surfaces/browser/mod.rs
 +++ b/apps/desktop/src/surfaces/browser/mod.rs
 @@ -8,55 +8,55 @@
@@ -190,7 +190,7 @@ index a4e87e6f98..762fd9a9a1 100644
  mod web {
      use rune::{Tx, Waker};
  
-@@ -104,10 +104,215 @@ mod web {
+@@ -105,10 +105,219 @@ mod web {
      }
  }
  
@@ -382,6 +382,10 @@ index a4e87e6f98..762fd9a9a1 100644
 +                .unwrap_or(true)
 +        }
 +
++        pub fn browser_links_in_opencode(&self) -> bool {
++            self.browser_links_enabled()
++        }
++
 +        pub fn browser_agent_pages_enabled(&self) -> bool {
 +            true
 +        }
@@ -408,7 +412,7 @@ index a4e87e6f98..762fd9a9a1 100644
  mod native {
      use std::collections::HashMap;
      use rune::time::Instant;
-@@ -751,7 +956,7 @@ mod native {
+@@ -758,7 +967,7 @@ mod native {
      }
  }
  
@@ -419,7 +423,7 @@ index a4e87e6f98..762fd9a9a1 100644
 +#[cfg(desktop_host)]
  pub(crate) use native::permission_store;
 diff --git a/apps/desktop/src/surfaces/browser/persist.rs b/apps/desktop/src/surfaces/browser/persist.rs
-index 8f1758b20f..728e4f8850 100644
+index dfbfdf8..cb43ab1 100644
 --- a/apps/desktop/src/surfaces/browser/persist.rs
 +++ b/apps/desktop/src/surfaces/browser/persist.rs
 @@ -6,7 +6,7 @@
@@ -442,10 +446,10 @@ index 8f1758b20f..728e4f8850 100644
      use std::hash::{DefaultHasher, Hash, Hasher};
 diff --git a/apps/desktop/src/surfaces/browser/remote.rs b/apps/desktop/src/surfaces/browser/remote.rs
 new file mode 100644
-index 0000000000..daadcda3ef
+index 0000000..c77484a
 --- /dev/null
 +++ b/apps/desktop/src/surfaces/browser/remote.rs
-@@ -0,0 +1,1959 @@
+@@ -0,0 +1,1961 @@
 +//! Remote server browser host for Android (`cfg(target_os = "android")`), talking to
 +//! OpenCode v2's `xiufeigo.server-browser` plugin over `/api/rpc/xiufeigo.server-browser/*`
 +//! and rendering live JPEG viewport frames via `rune::NativeSurface`.
@@ -1044,6 +1048,8 @@ index 0000000000..daadcda3ef
 +}
 +
 +impl RemoteBrowserHost {
++    pub fn popup_focused(&self) -> bool { false }
++
 +    pub fn set_color_scheme(&self, _: bool) {}
 +    pub fn set_display_hz(&self, _: f64) {}
 +
@@ -2406,7 +2412,7 @@ index 0000000000..daadcda3ef
 +    )
 +}
 diff --git a/apps/desktop/src/surfaces/egg.rs b/apps/desktop/src/surfaces/egg.rs
-index 9f6289a49d..09a824bc61 100644
+index 9f6289a..09a824b 100644
 --- a/apps/desktop/src/surfaces/egg.rs
 +++ b/apps/desktop/src/surfaces/egg.rs
 @@ -8,7 +8,7 @@ use opencode_kernel::Slot;
@@ -2439,7 +2445,7 @@ index 9f6289a49d..09a824bc61 100644
 +#[cfg(not(desktop_host))]
  pub use web::*;
 diff --git a/apps/desktop/src/surfaces/files/mod.rs b/apps/desktop/src/surfaces/files/mod.rs
-index 15813a10c7..a2f3014eb2 100644
+index 15813a1..5ff9d75 100644
 --- a/apps/desktop/src/surfaces/files/mod.rs
 +++ b/apps/desktop/src/surfaces/files/mod.rs
 @@ -11,11 +11,11 @@ pub(crate) use self::pose::{
@@ -2661,7 +2667,7 @@ index 15813a10c7..a2f3014eb2 100644
 +}
 +
 +#[cfg(target_os = "android")]
-+fn fetch_remote_binary_bytes(server: &Server, directory: &str, path: &str) -> Result<Vec<u8>, WireError> {
++async fn fetch_remote_binary_bytes(server: &Server, directory: &str, path: &str) -> Result<Vec<u8>, WireError> {
 +    let (dir, rel) = if opencode_kit::path::is_absolute(path) {
 +        let folder = opencode_kit::path::parent(path);
 +        (if folder.is_empty() { "/" } else { folder }, opencode_kit::path::basename(path))
@@ -2677,7 +2683,7 @@ index 15813a10c7..a2f3014eb2 100644
 +        "/api/fs/read/{encoded_path}?location%5Bdirectory%5D={}",
 +        encode_query_component(dir)
 +    );
-+    server.get_bytes(&url)
++    server.get_bytes(&url).await
 +}
 +
 +#[cfg(target_os = "android")]
@@ -2829,8 +2835,8 @@ index 15813a10c7..a2f3014eb2 100644
 +    let key = doc_preview_key(&sid, &directory, &path);
 +    cache_doc_preview(key.clone(), DocPreviewState::Loading);
 +    s.touch_files();
-+    s.job(move |srv| {
-+        let fetched = fetch_remote_binary_bytes(srv, &directory, &path);
++    s.job_async(move |srv| async move {
++        let fetched = fetch_remote_binary_bytes(&srv, &directory, &path).await;
 +        let prepared: Result<DecodedDocPayload, String> = match fetched {
 +            Err(err) => Err(format!("Failed to load file ({})", err.kind)),
 +            Ok(bytes) => {
@@ -2982,8 +2988,8 @@ index 15813a10c7..a2f3014eb2 100644
 +                let dir = dir_save.clone();
 +                let file_path = path_save.clone();
 +                let file_name = name_save.clone();
-+                s.job(move |srv| {
-+                    let res = fetch_remote_binary_bytes(srv, &dir, &file_path);
++                s.job_async(move |srv| async move {
++                    let res = fetch_remote_binary_bytes(&srv, &dir, &file_path).await;
 +                    Box::new(move |app: &mut App, tx: &mut Tx| {
 +                        tx.instant();
 +                        let ok = match res {
@@ -3025,8 +3031,8 @@ index 15813a10c7..a2f3014eb2 100644
 +                let file_path = path_ext.clone();
 +                let file_name = name_ext.clone();
 +                let file_mime = mime_ext.clone();
-+                s.job(move |srv| {
-+                    let res = fetch_remote_binary_bytes(srv, &dir, &file_path);
++                s.job_async(move |srv| async move {
++                    let res = fetch_remote_binary_bytes(&srv, &dir, &file_path).await;
 +                    Box::new(move |app: &mut App, tx: &mut Tx| {
 +                        tx.instant();
 +                        let ok = match res {
@@ -3258,8 +3264,8 @@ index 15813a10c7..a2f3014eb2 100644
 +                                let dir = dir_save.clone();
 +                                let file_path = path_save.clone();
 +                                let file_name = name_save.clone();
-+                                s.job(move |srv| {
-+                                    let res = fetch_remote_binary_bytes(srv, &dir, &file_path);
++                                s.job_async(move |srv| async move {
++                                    let res = fetch_remote_binary_bytes(&srv, &dir, &file_path).await;
 +                                    Box::new(move |app: &mut App, tx: &mut Tx| {
 +                                        tx.instant();
 +                                        let ok = match res {
@@ -3299,8 +3305,8 @@ index 15813a10c7..a2f3014eb2 100644
 +                                let file_path = path_owned.clone();
 +                                let file_name = name.clone();
 +                                let file_mime = mime.clone();
-+                                s.job(move |srv| {
-+                                    let res = fetch_remote_binary_bytes(srv, &dir, &file_path);
++                                s.job_async(move |srv| async move {
++                                    let res = fetch_remote_binary_bytes(&srv, &dir, &file_path).await;
 +                                    Box::new(move |app: &mut App, tx: &mut Tx| {
 +                                        tx.instant();
 +                                        let ok = match res {
@@ -3332,7 +3338,7 @@ index 15813a10c7..a2f3014eb2 100644
 +    )
 +}
 diff --git a/apps/desktop/src/surfaces/files/pdf/mod.rs b/apps/desktop/src/surfaces/files/pdf/mod.rs
-index 0850341e73..ba7c5a9a09 100644
+index 0850341..ba7c5a9 100644
 --- a/apps/desktop/src/surfaces/files/pdf/mod.rs
 +++ b/apps/desktop/src/surfaces/files/pdf/mod.rs
 @@ -2,7 +2,7 @@
@@ -3698,7 +3704,7 @@ index 0850341e73..ba7c5a9a09 100644
      let t = current.trim();
      if t.is_empty() || t.eq_ignore_ascii_case("about:blank") || t.starts_with(own_url) {
 diff --git a/apps/desktop/src/surfaces/files/pdf/view.rs b/apps/desktop/src/surfaces/files/pdf/view.rs
-index 027ad48578..ccf0fb74cd 100644
+index 027ad48..ccf0fb7 100644
 --- a/apps/desktop/src/surfaces/files/pdf/view.rs
 +++ b/apps/desktop/src/surfaces/files/pdf/view.rs
 @@ -10,20 +10,20 @@ use rune::{Align, El, Tx, col, el, icon, row, text};
@@ -3757,7 +3763,7 @@ index 027ad48578..ccf0fb74cd 100644
      s.composer.focused = false;
      s.kernel.slots.get_mut(&crate::panels::SIDE).focus.focus();
 diff --git a/apps/desktop/src/surfaces/files/reply.rs b/apps/desktop/src/surfaces/files/reply.rs
-index e2eec531da..48d9c60241 100644
+index 00dc90c..0959e5f 100644
 --- a/apps/desktop/src/surfaces/files/reply.rs
 +++ b/apps/desktop/src/surfaces/files/reply.rs
 @@ -161,13 +161,10 @@ fn web_url(href: &str) -> bool {
@@ -3874,7 +3880,7 @@ index e2eec531da..48d9c60241 100644
          spawn_auth_media_load(
              app,
 diff --git a/apps/desktop/src/surfaces/files/reply/visibility.rs b/apps/desktop/src/surfaces/files/reply/visibility.rs
-index 70bc542ab2..678815ed94 100644
+index 70bc542..678815e 100644
 --- a/apps/desktop/src/surfaces/files/reply/visibility.rs
 +++ b/apps/desktop/src/surfaces/files/reply/visibility.rs
 @@ -9,7 +9,7 @@ enum VisibilitySurfaces {
@@ -3913,8 +3919,93 @@ index 70bc542ab2..678815ed94 100644
      if other.half.is_builtin(crate::surfaces::browser::PLUGIN) && plugins.mcp_calls.borrow().is_empty()
          && other.adopted_script().is_some()
          && let Ok(id) = tab_id.parse::<u64>()
+diff --git a/apps/desktop/src/surfaces/mcp_apps/mod.rs b/apps/desktop/src/surfaces/mcp_apps/mod.rs
+index a2a757f..9bb300c 100644
+--- a/apps/desktop/src/surfaces/mcp_apps/mod.rs
++++ b/apps/desktop/src/surfaces/mcp_apps/mod.rs
+@@ -6,29 +6,29 @@
+ //! JSON-RPC 2.0 bridge (`protocol`, `bridge`). Views can move to a native transient `"mcp-app"`
+ //! side-panel tab (`panel`) while staying live. On `wasm32`, `web` exposes zero-sized no-op stubs.
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ mod web;
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ pub use web::*;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod bridge;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod lifecycle;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod machine;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod panel;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod poll;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod protocol;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod server;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod view;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod native {
+     use std::cell::RefCell;
+     use std::collections::VecDeque;
+@@ -686,19 +686,19 @@ mod native {
+ 
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub use native::{
+     MCP_APPS, McpApps, McpAppsFeature, PLUGIN, ViewKey, active_visible_tab_ids, close_all,
+     forget_session_on, has_pending_work, height, is_empty, is_mcp_app_tab, on_engine_tab_closed,
+     on_flag_disabled, on_ime, on_rest, panel_closed, panel_list, panel_registration, panel_render,
+     panel_tab_on_active_server, panel_version, render, stamp,
+ };
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use native::{
+     LoadReply, MAX_ENTRIES, MAX_LIVE_TABS, McpAppEntry, PendingEnsure, PendingWork,
+     bump_panel_rev, bump_session_rev, pending_work, retry_view,
+ };
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use lifecycle::{
+     can_open_tab, current_host_context, evict_excess_entries, evict_hidden_tabs, is_drifted_url,
+     is_entry_wanted, open_tab, register_document, remove_keys, session_dir, spawn_resource_load,
+diff --git a/apps/desktop/src/surfaces/mcp_apps/web.rs b/apps/desktop/src/surfaces/mcp_apps/web.rs
+index ee764f8..cdfec6c 100644
+--- a/apps/desktop/src/surfaces/mcp_apps/web.rs
++++ b/apps/desktop/src/surfaces/mcp_apps/web.rs
+@@ -18,6 +18,12 @@ impl Feature<App> for McpAppsFeature {
+ 
+     fn register(&self, builder: &mut KernelBuilder<App>) {
+         builder.register_slot(&MCP_APPS);
++        // Desktop registers `mcp_apps.poll` from the native module. Android still
++        // schedules `browser.poll` after that name, so the system has to exist.
++        #[cfg(target_os = "android")]
++        builder
++            .schedule(crate::tick::stage::REACT_PANELS, "mcp_apps.poll", |_s, _, _tx| false)
++            .after("files.poll");
+     }
+ }
+ 
 diff --git a/apps/desktop/src/surfaces/updater.rs b/apps/desktop/src/surfaces/updater.rs
-index 1dd506abd8..3f124c7240 100644
+index 1dd506a..3f124c7 100644
 --- a/apps/desktop/src/surfaces/updater.rs
 +++ b/apps/desktop/src/surfaces/updater.rs
 @@ -5,36 +5,234 @@
@@ -4631,89 +4722,3 @@ index 1dd506abd8..3f124c7240 100644
  impl Feature<App> for UpdaterFeature {
      fn id(&self) -> &'static str {
          "feature.updater"
-diff --git a/apps/desktop/src/surfaces/mcp_apps/mod.rs b/apps/desktop/src/surfaces/mcp_apps/mod.rs
-index a525c426cb..66c095b8bf 100644
---- a/apps/desktop/src/surfaces/mcp_apps/mod.rs
-+++ b/apps/desktop/src/surfaces/mcp_apps/mod.rs
-@@ -6,29 +6,29 @@
- //! JSON-RPC 2.0 bridge (`protocol`, `bridge`). Views can move to a native transient `"mcp-app"`
- //! side-panel tab (`panel`) while staying live. On `wasm32`, `web` exposes zero-sized no-op stubs.
- 
--#[cfg(target_arch = "wasm32")]
-+#[cfg(not(desktop_host))]
- mod web;
--#[cfg(target_arch = "wasm32")]
-+#[cfg(not(desktop_host))]
- pub use web::*;
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- mod bridge;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- mod lifecycle;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- mod machine;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- mod panel;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- mod poll;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- mod protocol;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- mod server;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- mod view;
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- mod native {
-     use std::cell::RefCell;
-     use std::collections::hash_map::DefaultHasher;
-@@ -544,19 +544,19 @@ mod native {
- 
- }
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub use native::{
-     MCP_APPS, McpApps, McpAppsFeature, PLUGIN, ViewKey, active_visible_tab_ids, close_all,
-     forget_session_on, has_pending_work, height, is_empty, is_mcp_app_tab, on_engine_tab_closed,
-     on_flag_disabled, on_ime, on_rest, panel_closed, panel_list, panel_registration, panel_render,
-     panel_tab_on_active_server, panel_version, render, stamp,
- };
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- use native::{
-     LoadReply, MAX_ENTRIES, MAX_LIVE_TABS, McpAppEntry, PendingEnsure, bump_panel_rev,
-     bump_session_rev, retry_view,
- };
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- use lifecycle::{
-     can_open_tab, current_host_context, evict_excess_entries, evict_hidden_tabs, is_drifted_url,
-     is_entry_wanted, open_tab, register_document, remove_keys, session_dir, spawn_resource_load,
-
-diff --git a/apps/desktop/src/surfaces/mcp_apps/web.rs b/apps/desktop/src/surfaces/mcp_apps/web.rs
-index ee764f8c40..cdfec6cc9f 100644
---- a/apps/desktop/src/surfaces/mcp_apps/web.rs
-+++ b/apps/desktop/src/surfaces/mcp_apps/web.rs
-@@ -18,6 +18,12 @@ impl Feature<App> for McpAppsFeature {
- 
-     fn register(&self, builder: &mut KernelBuilder<App>) {
-         builder.register_slot(&MCP_APPS);
-+        // Desktop registers `mcp_apps.poll` from the native module. Android still
-+        // schedules `browser.poll` after that name, so the system has to exist.
-+        #[cfg(target_os = "android")]
-+        builder
-+            .schedule(crate::tick::stage::REACT_PANELS, "mcp_apps.poll", |_s, _, _tx| false)
-+            .after("files.poll");
-     }
- }
- 
