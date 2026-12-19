@@ -3329,7 +3329,7 @@ index 3a02f33..6a90c41 100644
                  a.updater_rev.set(updater_rev);
                  if let Some(sig) = a.half.signal(vm, "Updater.StateChanged") {
 diff --git a/apps/desktop/src/plugin_host/runtime/boot.rs b/apps/desktop/src/plugin_host/runtime/boot.rs
-index fb63669..c1cb3d6 100644
+index fb63669..0fa3054 100644
 --- a/apps/desktop/src/plugin_host/runtime/boot.rs
 +++ b/apps/desktop/src/plugin_host/runtime/boot.rs
 @@ -78,7 +78,7 @@ pub fn setup(app: &mut App, waker: Waker) {
@@ -3355,7 +3355,7 @@ index fb63669..c1cb3d6 100644
          #[cfg(target_arch = "wasm32")]
          schedule_page_later(app, page_later::PAGE_LATER_AFTER);
 -        #[cfg(not(target_arch = "wasm32"))]
-+        #[cfg(desktop_host)]
++        #[cfg(any(desktop_host, target_os = "android"))]
          start_one_later(app, tx);
      });
  }
@@ -3364,7 +3364,7 @@ index fb63669..c1cb3d6 100644
  
  /// Starts the next built-in the first screen didn't show, and queues the one after for the next turn.
 -#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
++#[cfg(any(desktop_host, target_os = "android"))]
  fn start_one_later(app: &mut App, tx: &mut Tx) {
      if app.plugins.boot.later().is_empty() {
          return;
@@ -3373,7 +3373,7 @@ index fb63669..c1cb3d6 100644
  /// Explicit per-slot compilation state for [`adopt_pipelined`], avoiding nested `Option`s and
  /// ensuring every slot terminates in either `Ready` or `Failed` so the UI thread can never hang.
 -#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
++#[cfg(any(desktop_host, target_os = "android"))]
  enum CompileSlot {
      Pending,
      Failed,
@@ -3382,11 +3382,11 @@ index fb63669..c1cb3d6 100644
  /// Stack size for scoped plugin-compiler workers, matching the main thread's 8 MiB stack
  /// (`apps/desktop/build.rs`) so deeply nested ASTs never overflow the Windows 1 MiB thread default.
 -#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
++#[cfg(any(desktop_host, target_os = "android"))]
  const COMPILE_WORKER_STACK_BYTES: usize = 8 * 1024 * 1024;
  
 -#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
++#[cfg(any(desktop_host, target_os = "android"))]
  fn fail_slot(slot: &(std::sync::Mutex<CompileSlot>, std::sync::Condvar)) {
      let mut guard = slot.0.lock().unwrap_or_else(|e| e.into_inner());
      if matches!(*guard, CompileSlot::Pending) {
@@ -3395,7 +3395,7 @@ index fb63669..c1cb3d6 100644
  }
  
 -#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
++#[cfg(any(desktop_host, target_os = "android"))]
  fn fail_remaining_slots(ready: &[(std::sync::Mutex<CompileSlot>, std::sync::Condvar)]) {
      for slot in ready.iter().skip(1) {
          fail_slot(slot);
@@ -3404,16 +3404,24 @@ index fb63669..c1cb3d6 100644
  ///   slot's `Compiled` bundle becomes ready — overlapping compilation with VM startup and
  ///   sharing each plugin's `Compiled` bundle across both app and window halves.
 -#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
++#[cfg(any(desktop_host, target_os = "android"))]
  fn adopt_pipelined(app: &mut App, found: Vec<sources::Found>) {
      use std::collections::HashSet;
      use std::panic::{AssertUnwindSafe, catch_unwind};
-@@ -672,7 +672,7 @@ fn adopt_pipelined(app: &mut App, found: Vec<sources::Found>) {
+@@ -617,6 +617,7 @@ fn adopt_pipelined(app: &mut App, found: Vec<sources::Found>) {
+                 .name("plugin-compile".to_owned())
+                 .stack_size(COMPILE_WORKER_STACK_BYTES)
+                 .spawn_scoped(scope, move || {
++                    #[cfg(desktop_host)]
+                     procwatch::alloc::tag_thread("desktop.plugins");
+                     let _worker_guard = WorkerGuard { live: live_ref, ready: ready_ref };
+                     loop {
+@@ -672,7 +673,7 @@ fn adopt_pipelined(app: &mut App, found: Vec<sources::Found>) {
  /// may run. One from `--plugin-dir` or an override with a built-in's id replaces the built-in;
  /// an installed one can't, and shows refused beside it.
  fn adopt(app: &mut App, found: Vec<sources::Found>) {
 -    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
++    #[cfg(any(desktop_host, target_os = "android"))]
      if found.len() >= 2 {
          return adopt_pipelined(app, found);
      }
