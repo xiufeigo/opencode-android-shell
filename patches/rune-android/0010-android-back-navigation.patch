@@ -1,0 +1,19 @@
+diff --git a/features/narrow/src/lib.rs b/features/narrow/src/lib.rs
+index 0064d04..f8cc7c3 100644
+--- a/features/narrow/src/lib.rs
++++ b/features/narrow/src/lib.rs
+@@ -446,6 +446,14 @@ pub fn key(host: &mut dyn NarrowHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
+         more_drawer(host, MoreEvent::Close, tx);
+         return true;
+     }
++    // Android routes the system Back gesture through Escape. More rows of kind `menu`
++    // replace the conversation as the active narrow view instead of leaving a drawer open,
++    // so drawer-only Escape handling would otherwise background the app from Terminal/Files.
++    #[cfg(target_os = "android")]
++    if narrow_view(host) != CONVERSATION {
++        close_edge_panel(host, tx);
++        return true;
++    }
+     false
+ }
+ 
