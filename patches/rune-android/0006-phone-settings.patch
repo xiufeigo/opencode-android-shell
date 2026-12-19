@@ -1,8 +1,8 @@
 diff --git a/features/settings/src/lib.rs b/features/settings/src/lib.rs
-index c2f152bf8c..17e608e6c0 100644
+index 2dd46dc..255e97b 100644
 --- a/features/settings/src/lib.rs
 +++ b/features/settings/src/lib.rs
-@@ -600,6 +600,7 @@ fn open_settings_inner(
+@@ -588,6 +588,7 @@ fn open_settings_inner(
      // Settings' per-server pages start on `server` when explicitly requested, else on the server
      // of the page it opens over (`SettingsSurface.server`'s `sourceServer`).
      let was_open = host.settings_open();
@@ -10,7 +10,7 @@ index c2f152bf8c..17e608e6c0 100644
      if let Some(target) = server {
          host.settings_pages_mut().server.key = target;
      } else if !was_open {
-@@ -611,7 +612,15 @@ fn open_settings_inner(
+@@ -599,7 +600,15 @@ fn open_settings_inner(
          host.on_overlay_opened(OVERLAY_ID, return_focus);
      }
      let about = page == pages::Page::About;
@@ -26,7 +26,7 @@ index c2f152bf8c..17e608e6c0 100644
      if about {
          let now = host.clock();
          host.settings_pages_mut().wordmark.activate(true, now);
-@@ -684,12 +693,13 @@ pub fn settings_key(host: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) ->
+@@ -672,12 +681,13 @@ pub fn settings_key(host: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) ->
      if !host.settings_open() {
          return false;
      }
@@ -42,7 +42,7 @@ index c2f152bf8c..17e608e6c0 100644
              pages::open_page(host, pages::Page::Projects, tx);
              return true;
          }
-@@ -699,8 +709,28 @@ pub fn settings_key(host: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) ->
+@@ -687,8 +697,28 @@ pub fn settings_key(host: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) ->
      false
  }
  
@@ -72,7 +72,7 @@ index c2f152bf8c..17e608e6c0 100644
      close_settings(host);
      host.restore_focus_after_settings_close(tx);
 diff --git a/features/settings/src/pages/mod.rs b/features/settings/src/pages/mod.rs
-index 27c3e808b0..b64a7960f6 100644
+index aaadafd..cb704c8 100644
 --- a/features/settings/src/pages/mod.rs
 +++ b/features/settings/src/pages/mod.rs
 @@ -40,10 +40,43 @@ use crate::host::SettingsHost;
@@ -137,7 +137,7 @@ index 27c3e808b0..b64a7960f6 100644
 +        .shrink()
 +        .min_w(0.0)
 +        .gap(4.0)
-+        .child(text(title.to_owned()).font(TITLE).color(p.text))
++        .child(text(title.to_owned()).role("heading").level(1).font(TITLE).color(p.text))
 +        // `SettingsLayout` draws no description line for a page without one (a plugin's).
 +        .children((!description.is_empty()).then(|| text(description.to_owned()).font(DESCRIPTION).color(p.muted).w_full().wrap()));
 +    if crate::rows_wrap() {
@@ -158,7 +158,7 @@ index 27c3e808b0..b64a7960f6 100644
 -                .shrink()
 -                .min_w(0.0)
 -                .gap(4.0)
--                .child(text(title.to_owned()).font(TITLE).color(p.text))
+-                .child(text(title.to_owned()).role("heading").level(1).font(TITLE).color(p.text))
 -                // `SettingsLayout` draws no description line for a page without one (a plugin's).
 -                .children((!description.is_empty()).then(|| text(description.to_owned()).font(DESCRIPTION).color(p.muted).w_full().wrap())),
 -        )
@@ -192,7 +192,7 @@ index 27c3e808b0..b64a7960f6 100644
                  .child(fade),
          )
 diff --git a/features/settings/src/pages/projects.rs b/features/settings/src/pages/projects.rs
-index eec6d64056..396cf32588 100644
+index eec6d64..396cf32 100644
 --- a/features/settings/src/pages/projects.rs
 +++ b/features/settings/src/pages/projects.rs
 @@ -81,7 +81,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
@@ -205,10 +205,10 @@ index eec6d64056..396cf32588 100644
      };
      let mut head = col().w_full().gap(24.0).child(header_with(p, t!("settings.projects.title"), t!("settings.projects.description"), actions));
 diff --git a/features/settings/src/search/mod.rs b/features/settings/src/search/mod.rs
-index 7292079e64..c8a5543435 100644
+index 41b0f67..fadbb46 100644
 --- a/features/settings/src/search/mod.rs
 +++ b/features/settings/src/search/mod.rs
-@@ -575,6 +575,9 @@ pub fn reveal(s: &mut dyn SettingsHost, e: &Entry, tx: &mut Tx) {
+@@ -572,6 +572,9 @@ pub fn reveal(s: &mut dyn SettingsHost, e: &Entry, tx: &mut Tx) {
  
  fn reveal_entry(s: &mut dyn SettingsHost, e: &Entry, tx: &mut Tx) {
      tx.instant();
@@ -218,7 +218,7 @@ index 7292079e64..c8a5543435 100644
      let moved = e.server.as_ref().is_some_and(|server| *server != s.settings_pages().server.key);
      if let Some(server) = &e.server {
          s.settings_pages_mut().server.key = server.clone();
-@@ -633,7 +636,8 @@ pub fn key(s: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
+@@ -630,7 +633,8 @@ pub fn key(s: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
      if focused && s.settings_pages().find.query.is_composing() {
          return false;
      }
@@ -229,7 +229,7 @@ index 7292079e64..c8a5543435 100644
          clear(s);
          s.settings_pages_mut().find.query.focused = focused;
 diff --git a/features/settings/src/shell.rs b/features/settings/src/shell.rs
-index a9ba3a366d..cdbf5b875f 100644
+index 170fb53..5d3248d 100644
 --- a/features/settings/src/shell.rs
 +++ b/features/settings/src/shell.rs
 @@ -66,9 +66,8 @@ fn glyph(s: &dyn SettingsHost, page: &Page) -> rune::IconSource {
@@ -243,7 +243,7 @@ index a9ba3a366d..cdbf5b875f 100644
      // The whole screen scrolls with no bar, as Desktop hides it.
      let screen = |inner: El| {
          opencode_ui::scroller::scroller("settings").hidden(
-@@ -89,11 +88,12 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
+@@ -90,11 +89,12 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
      if narrow {
          // `--settings-mobile-inner-inset`: 8 in a narrow window, else 16 (`settings.css:33`).
          let inset = if s.narrow() { 8.0 } else { 16.0 };
@@ -260,7 +260,7 @@ index a9ba3a366d..cdbf5b875f 100644
          };
          return col()
              .key("settings-page")
-@@ -102,11 +102,33 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
+@@ -103,11 +103,33 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
              .shrink()
              .min_h(0.0)
              .on_key_preview(|s: &mut H, ev, tx| pages::shortcuts::preview_key(s, ev, tx))
@@ -297,15 +297,15 @@ index a9ba3a366d..cdbf5b875f 100644
      }
      // `settings.css` (opencode#65998): at 1008+ Settings lines up with Home's 1056 box centred
      // with 24 of padding each side (256 rail, content 28 past it and -4 into the end gutter so
-@@ -128,6 +150,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
-         .pr(pad_end)
-         .sticky_top(0.0)
-         .child(rune::region_with("settings-nav", nav_inputs, || nav(s, p, nav_w, height)));
+@@ -131,6 +153,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
+         .child(rune::region_with("settings-nav", nav_inputs, || {
+             nav(s, p, nav_w, height)
+         }));
 +    let content = content_region(s, p);
-     let page = col().key("settings-content").grow(1.0).shrink().min_w(0.0).max_w(728.0).ml(margin.0).mr(margin.1).child(content);
-     col()
-         .key("settings-page")
-@@ -408,6 +431,70 @@ fn back_button<H: SettingsHost + 'static>(p: &Pal, project: bool) -> El {
+     let mut page = col()
+         .key("settings-content")
+         .grow(1.0)
+@@ -441,6 +464,70 @@ fn back_button<H: SettingsHost + 'static>(p: &Pal, project: bool) -> El {
          .child(text(words).font(BACK).color(p.muted).group_color(p.text))
  }
  
@@ -376,7 +376,7 @@ index a9ba3a366d..cdbf5b875f 100644
  fn build_narrow_menu(s: &dyn SettingsHost) -> Menu {
      let groups = groups(s);
      let selected = s.settings_pages().page.id().to_owned();
-@@ -428,46 +515,95 @@ fn pick_narrow_page(host: &mut dyn SettingsHost, picked: Option<&str>, tx: &mut
+@@ -461,46 +548,95 @@ fn pick_narrow_page(host: &mut dyn SettingsHost, picked: Option<&str>, tx: &mut
      }
  }
  

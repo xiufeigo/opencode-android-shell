@@ -3,8 +3,8 @@ import {
   createOfflineController,
   createStatusController,
   installPanicRecovery,
-} from './boot-ui.js';
-import { createSwController, isWasmMismatchError } from './boot-sw.js';
+} from './boot-ui.js?v=faa24a0e6199';
+import { createSwController, isWasmMismatchError } from './boot-sw.js?v=faa24a0e6199';
 import {
   authOf,
   decodeAuthToken,
@@ -15,7 +15,7 @@ import {
   isSameOrigin,
   normalizeServerBase,
   serverKey,
-} from './boot-pairing.js';
+} from './boot-pairing.js?v=faa24a0e6199';
 import {
   DECLINED_KEY,
   NOTICE_KEY,
@@ -32,13 +32,30 @@ import {
   revokeRejectedCredential,
   signInKind,
   writeJson,
-} from './boot-auth.js';
+} from './boot-auth.js?v=faa24a0e6199';
 
 // Every URL in the page is relative to the page, so it runs wherever it's mounted (`/rune/` behind
-// a proxy that strips it). Redirect bare mount paths synchronously at top-of-module before kicking
-// off any Wasm, module, locale, or API fetches on the doomed pre-redirect document.
+// a proxy that strips it). Normalize bare mount paths (`/rune` -> `/rune/`) and legacy slashless
+// SPA routes (`/settings` -> `/?settings=`, `/server/local/session/ses_...` -> `/?session=ses_...`)
+// synchronously at top-of-module before kicking off any fetches on the doomed pre-redirect document.
+const mountPath = new URL('.', import.meta.url).pathname;
 const needsSlash = !/\/$|\.html$/.test(location.pathname);
-if (needsSlash) location.replace(`${location.pathname}/${location.search}${location.hash}`);
+if (needsSlash) {
+  if (location.pathname !== mountPath && location.pathname.startsWith(mountPath)) {
+    const relPath = location.pathname.slice(mountPath.length).replace(/^\/+|\/+$/g, '');
+    const nextParams = new URLSearchParams(location.search);
+    const sessionMatch = relPath.match(/(?:^|\/)session\/(ses_[A-Za-z0-9_-]+)(?:\/|$)/);
+    if (sessionMatch && !nextParams.has('session')) {
+      nextParams.set('session', sessionMatch[1]);
+    } else if ((relPath === 'settings' || relPath.startsWith('settings/')) && !nextParams.has('settings')) {
+      nextParams.set('settings', '');
+    }
+    const qs = nextParams.toString();
+    location.replace(`${mountPath}${qs ? `?${qs}` : ''}${location.hash}`);
+  } else {
+    location.replace(`${location.pathname}/${location.search}${location.hash}`);
+  }
+}
 
 const PAGE = JSON.parse(document.querySelector('#page')?.textContent ?? '{}');
 const isPlayground = PAGE.playground === true;
@@ -50,9 +67,12 @@ const params = new URLSearchParams(location.search);
 
 if (!needsSlash) applyInitialAppearance(params, isPlayground);
 
-// Check JSPI before fetching `app_bg.wasm` so unsupported browsers never waste bandwidth on a
-// module they cannot run.
-const hasJspi = typeof WebAssembly === 'object' && typeof WebAssembly.Suspending === 'function';
+// Validate WebAssembly + reference-types (`externref`) + fixed-width SIMD (`v128.const`)
+// + extended-const (`i32.add` in global init) before fetching `app_bg.wasm`: Chrome/Edge 114+,
+// Firefox 112+, Safari/iOS 17.4+.
+const hasWasm = typeof WebAssembly === 'object'
+  && typeof WebAssembly.validate === 'function'
+  && WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,1,111,0,3,2,1,0,6,9,1,127,0,65,1,65,2,106,11,10,23,1,21,0,253,12,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,26,11]));
 
 function localeId() {
   const tags = PAGE.locales ?? [];
@@ -180,7 +200,7 @@ dispatchLocale({
 const messagesReady = localeState.promise;
 
 if (!needsSlash) {
-  setStatus(hasJspi ? { kind: 'loading' } : { kind: 'error', key: 'rune.web.needsJspi', text: say('rune.web.needsJspi') });
+  setStatus(hasWasm ? { kind: 'loading' } : { kind: 'error', key: 'rune.web.needsWasm', text: say('rune.web.needsWasm') });
 }
 
 function retryLocaleIfNeeded() {
@@ -220,7 +240,9 @@ if (!needsSlash && (rawPassword !== null || rawAuthToken !== null || hashAuth.st
   history.replaceState(null, '', location.pathname + (q ? `?${q}` : '') + hashAuth.cleanHash);
 }
 
-const wasmUrl = new URL(PAGE.build ? `app_bg.wasm?v=${PAGE.build}` : 'app_bg.wasm', import.meta.url);
+const buildSuffix = PAGE.build ? `?v=${encodeURIComponent(PAGE.build)}` : '';
+const wasmUrl = new URL(`app_bg.wasm${buildSuffix}`, import.meta.url);
+const appUrl = new URL(`app.js${buildSuffix}`, import.meta.url).href;
 // Keep browser default credentials mode ('same-origin') to match `<link rel="preload" crossorigin>`
 // so the byte-0 Wasm preload is reused without a duplicate download.
 const download = url => fetch(url);
@@ -462,12 +484,11 @@ function stepWasmLoad(state, event) {
 }
 
 function startWasmPromises(attemptId, cachedAppModule) {
-  const buildSuffix = PAGE.build ? `?v=${encodeURIComponent(PAGE.build)}` : '';
   const compileWasmBytes = response => response.arrayBuffer().then(bytes => WebAssembly.compile(bytes));
   const fetched = download(wasmUrl);
   const appModule = cachedAppModule
     ? Promise.resolve(cachedAppModule)
-    : import('./app.js').catch(error => {
+    : import(appUrl).catch(error => {
         throw { stage: 'module', online: navigator.onLine, error };
       });
   appModule.catch(() => {
@@ -550,7 +571,7 @@ function dispatchWasmLoad(event) {
   }
   return out;
 }
-if (!needsSlash && hasJspi) {
+if (!needsSlash && hasWasm) {
   dispatchWasmLoad({ type: 'startEager', attemptId: ++wasmLoadSeq });
 }
 
@@ -575,11 +596,11 @@ const userAgentData = navigator.userAgentData;
 const headless = !!navigator.webdriver
   || /HeadlessChrome/i.test(navigator.userAgent ?? '')
   || (Array.isArray(userAgentData?.brands) && userAgentData.brands.some(brand => /HeadlessChrome/i.test(brand?.brand ?? '')));
-const warming = !needsSlash && hasJspi && !!userAgentData && !headless && params.get('warm') !== '0'
+const warming = !needsSlash && hasWasm && !!userAgentData && !headless && params.get('warm') !== '0'
   && !(navigator.deviceMemory < 4) && cores >= 4
   && (!warmPrefix || !hasWarmSentinel(warmPrefix));
 const warmWorkerCount = warming ? Math.min(3, Math.max(1, (cores >> 1) - 1)) : 0;
-const warmer = warming ? new URL('warm.js', import.meta.url) : null;
+const warmer = warming ? new URL(`warm.js${buildSuffix}`, import.meta.url) : null;
 const spawnWarmer = () => { if (!warmer) return null; try { return new Worker(warmer, { name: 'warm' }); } catch { return null; } };
 const initialLanes = warmWorkerCount > 0 ? Array.from({ length: warmWorkerCount }, spawnWarmer).filter(Boolean) : [];
 let warmState = initialLanes.length > 0 ? { kind: 'active', workers: new Set(initialLanes), timers: new Set() } : { kind: 'idle' };
@@ -955,10 +976,10 @@ async function boot() {
     }
     return false;
   };
-  if (!hasJspi) {
+  if (!hasWasm) {
     await messagesReady;
     if (seq !== bootSeq || bootPhase.kind === 'rejected' || bootPhase.kind === 'signedOut') { abortPendingBoot(); return; }
-    failBootWithError(new Error(say('rune.web.needsJspi')));
+    failBootWithError(new Error(say('rune.web.needsWasm')));
     return;
   }
   const loadEffects = dispatchWasmLoad({
@@ -1261,10 +1282,10 @@ const resolveExplicitTarget = () => (
 
 if (!needsSlash) {
   const optimisticRejection = !isPlayground ? takeOptimisticRejection() : null;
-  if (!hasJspi) {
+  if (!hasWasm) {
     messagesReady.then(() => {
-      const text = say('rune.web.needsJspi');
-      setStatus({ kind: 'error', key: 'rune.web.needsJspi', text });
+      const text = say('rune.web.needsWasm');
+      setStatus({ kind: 'error', key: 'rune.web.needsWasm', text });
       if (!isPlayground) unstarted('start-error', text);
       stage('error', text);
     });

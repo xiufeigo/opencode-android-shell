@@ -155,8 +155,8 @@
         var COPY = {
           version: {
             title: "这个 WebView 太旧，打不开 OpenCode",
-            what: "OpenCode 界面运行在 WebAssembly 上，需要 <b>JSPI</b>（JavaScript Promise Integration，" +
-                  "<code>WebAssembly.Suspending</code>），也就是 <b>WebView " + min + " 及以上</b>。" +
+            what: "OpenCode 界面运行在 WebAssembly 上，需要 reference-types、SIMD 和 extended-const " +
+                  "这些现代 WebAssembly 能力，也就是 <b>WebView " + min + " 及以上</b>。" +
                   "系统里的 WebView 版本低于这个要求，界面起不来，" +
                   "所以本壳在加载前就拦下来，直接显示这一页。",
             fix: "① 把 <b>Android System WebView</b> 或 <b>Chrome</b> 更新到 <b>" + min + "</b> 及以上（应用商店里搜 " +

@@ -1,6 +1,6 @@
 diff --git a/apps/web/boot-auth.js b/apps/web/boot-auth.js
 new file mode 100644
-index 0000000000..92cf3ea443
+index 0000000000000000000000000000000000000000..92cf3ea443c42c3fa6b8685ec7b0fe006e967923
 --- /dev/null
 +++ b/apps/web/boot-auth.js
 @@ -0,0 +1,1169 @@
@@ -1176,7 +1176,7 @@ index 0000000000..92cf3ea443
 \ No newline at end of file
 diff --git a/apps/web/boot-pairing.js b/apps/web/boot-pairing.js
 new file mode 100644
-index 0000000000..d5b657bfd0
+index 0000000000000000000000000000000000000000..1e749ecf83e01d85b012d4ae019e392e89a98324
 --- /dev/null
 +++ b/apps/web/boot-pairing.js
 @@ -0,0 +1,432 @@
@@ -1236,7 +1236,7 @@ index 0000000000..d5b657bfd0
 +export const isRetryableReason = reason => reason === 'unreachable' || reason === 'retryable';
 +
 +// `URL.parse` landed in Safari 18 / Chrome 126 / Firefox 126; guard with `new URL` so
-+// pre-17.4 iOS Safari reaches the localized `needsJspi` error instead of throwing `TypeError`.
++// pre-17.4 iOS Safari reaches the localized `needsWasm` error instead of throwing `TypeError`.
 +export const parseUrl = (input, base) => {
 +  try { return base === undefined ? new URL(input) : new URL(input, base); } catch { return null; }
 +};
@@ -1615,7 +1615,7 @@ index 0000000000..d5b657bfd0
 \ No newline at end of file
 diff --git a/apps/web/boot-sw.js b/apps/web/boot-sw.js
 new file mode 100644
-index 0000000000..5bbb16c01c
+index 0000000000000000000000000000000000000000..5bbb16c01c6a785038f1325dbae93b568ada8dde
 --- /dev/null
 +++ b/apps/web/boot-sw.js
 @@ -0,0 +1,511 @@
@@ -2133,7 +2133,7 @@ index 0000000000..5bbb16c01c
 \ No newline at end of file
 diff --git a/apps/web/boot-ui.js b/apps/web/boot-ui.js
 new file mode 100644
-index 0000000000..c89bbb3d0b
+index 0000000000000000000000000000000000000000..c89bbb3d0b83df8ab34b88c1abc6d42ed2d737ec
 --- /dev/null
 +++ b/apps/web/boot-ui.js
 @@ -0,0 +1,417 @@
@@ -2556,10 +2556,10 @@ index 0000000000..c89bbb3d0b
 +}
 \ No newline at end of file
 diff --git a/apps/web/boot.js b/apps/web/boot.js
-index fa8de707c3..15e694c99d 100644
+index 92ff9101a4347808b757346310a7d5d7a9b78233..2471d72b332ab3702567ce001bfac7a41c01c5ec 100644
 --- a/apps/web/boot.js
 +++ b/apps/web/boot.js
-@@ -1,372 +1,72 @@
+@@ -1,56 +1,43 @@
 -// Single strict-CSP boot module for OpenCode Web (Rune):
 -// 1. Trailing-slash mount normalization & immediate URL credential stripping (before any storage/UI/locale work).
 -// 2. Guarded storage access (works in-memory when localStorage/sessionStorage are disabled).
@@ -2648,29 +2648,14 @@ index fa8de707c3..15e694c99d 100644
 -// Normalize bare mount paths (`/rune` -> `/rune/`) and legacy slashless SPA routes
 -// (`/settings` -> `/?settings=`, `/server/local/session/ses_...` -> `/?session=ses_...`)
 -// before kicking off any fetches.
--const mountPath = new URL('.', import.meta.url).pathname;
 +// Every URL in the page is relative to the page, so it runs wherever it's mounted (`/rune/` behind
-+// a proxy that strips it). Redirect bare mount paths synchronously at top-of-module before kicking
-+// off any Wasm, module, locale, or API fetches on the doomed pre-redirect document.
++// a proxy that strips it). Normalize bare mount paths (`/rune` -> `/rune/`) and legacy slashless
++// SPA routes (`/settings` -> `/?settings=`, `/server/local/session/ses_...` -> `/?session=ses_...`)
++// synchronously at top-of-module before kicking off any fetches on the doomed pre-redirect document.
+ const mountPath = new URL('.', import.meta.url).pathname;
  const needsSlash = !/\/$|\.html$/.test(location.pathname);
--if (needsSlash) {
--  if (location.pathname !== mountPath && location.pathname.startsWith(mountPath)) {
--    const relPath = location.pathname.slice(mountPath.length).replace(/^\/+|\/+$/g, '');
--    const nextParams = new URLSearchParams(location.search);
--    const sessionMatch = relPath.match(/(?:^|\/)session\/(ses_[A-Za-z0-9_-]+)(?:\/|$)/);
--    if (sessionMatch && !nextParams.has('session')) {
--      nextParams.set('session', sessionMatch[1]);
--    } else if ((relPath === 'settings' || relPath.startsWith('settings/')) && !nextParams.has('settings')) {
--      nextParams.set('settings', '');
--    }
--    const qs = nextParams.toString();
--    location.replace(`${mountPath}${qs ? `?${qs}` : ''}${location.hash}`);
--  } else {
--    location.replace(`${location.pathname}/${location.search}${location.hash}`);
--  }
--}
-+if (needsSlash) location.replace(`${location.pathname}/${location.search}${location.hash}`);
- 
+ if (needsSlash) {
+@@ -73,310 +60,33 @@ if (needsSlash) {
  const PAGE = JSON.parse(document.querySelector('#page')?.textContent ?? '{}');
  const isPlayground = PAGE.playground === true;
  let messages = PAGE.en ?? {};
@@ -2679,7 +2664,17 @@ index fa8de707c3..15e694c99d 100644
  const statusEl = document.querySelector('#status');
  const skeletonEl = document.querySelector('#shell-skeleton');
  const params = new URLSearchParams(location.search);
--const hasJspi = typeof WebAssembly === 'object' && typeof WebAssembly.Suspending === 'function';
+-// Validates WebAssembly + reference-types (`externref`) + fixed-width SIMD (`v128.const`)
+-// + extended-const (`i32.add` in global init): Chrome/Edge 114+, Firefox 112+, Safari/iOS 17.4+.
++
++if (!needsSlash) applyInitialAppearance(params, isPlayground);
++
++// Validate WebAssembly + reference-types (`externref`) + fixed-width SIMD (`v128.const`)
++// + extended-const (`i32.add` in global init) before fetching `app_bg.wasm`: Chrome/Edge 114+,
++// Firefox 112+, Safari/iOS 17.4+.
+ const hasWasm = typeof WebAssembly === 'object'
+   && typeof WebAssembly.validate === 'function'
+   && WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,1,111,0,3,2,1,0,6,9,1,127,0,65,1,65,2,106,11,10,23,1,21,0,253,12,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,26,11]));
 -// Capture the controller at boot start so mismatch recovery can detect a replacement worker
 -// that another tab began activating while this page was loading.
 -const bootController = !needsSlash && navigator.serviceWorker ? (navigator.serviceWorker.controller ?? null) : null;
@@ -2733,6 +2728,12 @@ index fa8de707c3..15e694c99d 100644
 -const SIGNIN_KEY = 'opencode-rune.signin';
 -const SESSION_TOKEN_KEY = 'opencode-rune.session-token';
 -const WASM_MISMATCH_KEY = 'opencode-rune.wasm-mismatch-reload';
+-const PROXY_REAUTH_KEY = 'opencode-rune.proxy-reauth-at';
+-const PROXY_REAUTH_COOLDOWN_MS = 15000;
+-const PROXY_REAUTH_WINDOW_MS = 60000;
+-const PROXY_REAUTH_MAX_ATTEMPTS = 2;
+-const PROXY_REAUTH_STARTUP_MS = 30000;
+-const PROXY_REAUTH_SW_ACK_MS = 100;
 -const WARM_CRASH_KEY = 'opencode-rune.warm-pending';
 -const LEGACY_SW_CACHE_RE = /^rune-v2-[0-9a-f]{12}$/;
 -const REDEEM_TIMEOUT_MS = 10000;
@@ -2893,7 +2894,7 @@ index fa8de707c3..15e694c99d 100644
 -      mobileTitlebar = 'bottom';
 -    }
 -  }
- 
+-
 -  let themeState = { mode: 'system', effective: 'light', lastStored: null };
 -  const darkMedia = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
 -  const dispatchTheme = event => {
@@ -2943,8 +2944,7 @@ index fa8de707c3..15e694c99d 100644
 -  root.dataset.mobileTitlebar = mobileTitlebar;
 -}
 -if (!needsSlash) applyInitialAppearance();
-+if (!needsSlash) applyInitialAppearance(params, isPlayground);
- 
+-
 -// ── Explicit `#status` + `#shell-skeleton` state machine ─────────────────────────────────────
 -let statusState = { kind: 'idle' };
 -function setStatus(next) {
@@ -2957,9 +2957,6 @@ index fa8de707c3..15e694c99d 100644
 -  if (next.kind === 'loading') { statusEl.textContent = localeState.kind === 'loading' ? '' : say('rune.web.loading'); return; }
 -  statusEl.textContent = next.key ? (localeState.kind === 'loading' ? '' : say(next.key)) : (next.text ?? '');
 -}
-+// Check JSPI before fetching `app_bg.wasm` so unsupported browsers never waste bandwidth on a
-+// module they cannot run.
-+const hasJspi = typeof WebAssembly === 'object' && typeof WebAssembly.Suspending === 'function';
  
 -// ── Explicit locale catalog state machine (`idle | loading | fallback | loaded`) ─────────────
 -function detectLocale() {
@@ -2982,7 +2979,7 @@ index fa8de707c3..15e694c99d 100644
      const exact = tags.find(([, tag]) => tag.toLowerCase() === w);
      if (exact) return exact[0];
      if (w.startsWith('zh')) return /hant|-tw|-hk|-mo/.test(w) ? 'zht' : 'zh';
-@@ -375,274 +75,491 @@ function detectLocale() {
+@@ -385,412 +95,492 @@ function detectLocale() {
    }
    return 'en';
  }
@@ -3111,7 +3108,7 @@ index fa8de707c3..15e694c99d 100644
  }
 -let resolveLocale = null;
 -dispatchLocale({ type: 'start', promise: new Promise(r => { resolveLocale = r; }), resolve: resolveLocale });
--if (!needsSlash) setStatus(hasJspi ? { kind: 'loading' } : { kind: 'error', key: 'rune.web.needsJspi' });
+-if (!needsSlash) setStatus(hasWasm ? { kind: 'loading' } : { kind: 'error', key: 'rune.web.needsWasm' });
  
 -// ── Explicit token storage & candidate/verified state machine (same-origin credentials pass) ─
 -const folder = location.pathname.replace(/[^/]*$/, '') || '/';
@@ -3134,7 +3131,7 @@ index fa8de707c3..15e694c99d 100644
 +const messagesReady = localeState.promise;
 +
 +if (!needsSlash) {
-+  setStatus(hasJspi ? { kind: 'loading' } : { kind: 'error', key: 'rune.web.needsJspi', text: say('rune.web.needsJspi') });
++  setStatus(hasWasm ? { kind: 'loading' } : { kind: 'error', key: 'rune.web.needsWasm', text: say('rune.web.needsWasm') });
  }
 -function localKeys(at) {
 -  const key = serverKey(at);
@@ -3203,7 +3200,9 @@ index fa8de707c3..15e694c99d 100644
 -  page[key] = val;
 -  writeJson('localStorage', SIGNIN_KEY, page);
 +
-+const wasmUrl = new URL(PAGE.build ? `app_bg.wasm?v=${PAGE.build}` : 'app_bg.wasm', import.meta.url);
++const buildSuffix = PAGE.build ? `?v=${encodeURIComponent(PAGE.build)}` : '';
++const wasmUrl = new URL(`app_bg.wasm${buildSuffix}`, import.meta.url);
++const appUrl = new URL(`app.js${buildSuffix}`, import.meta.url).href;
 +// Keep browser default credentials mode ('same-origin') to match `<link rel="preload" crossorigin>`
 +// so the byte-0 Wasm preload is reused without a duplicate download.
 +const download = url => fetch(url);
@@ -3299,8 +3298,7 @@ index fa8de707c3..15e694c99d 100644
 +    case 'ensureBootLoad': {
 +      if (isLoadingWasm(state) || state.kind === 'ready' || state.kind === 'reloading' || state.kind === 'requestingPoisonedReload') {
 +        return { state, effects: [] };
-       }
--      return { state: { kind: 'candidate', server, token, authHeader }, effects: [] };
++      }
 +      if (isFailedWasm(state)) {
 +        if (state.cause === 'offlinePoisoned' && event.online && event.canReloadPoisoned) {
 +          return {
@@ -3366,20 +3364,21 @@ index fa8de707c3..15e694c99d 100644
 +        state: { kind, attemptId: state.attemptId, appModule: state.appModule ?? null, error: event.error, cause },
 +        effects: [],
 +      };
++    }
++    case 'moduleImportFailed': {
++      if (isLoadingWasm(state) && state.attemptId === event.attemptId && !event.online) {
++        return { state: { ...state, moduleStatus: 'offlineFailed' }, effects: [] };
+       }
+-      return { state: { kind: 'candidate', server, token, authHeader }, effects: [] };
++      if (isFailedWasm(state) && state.attemptId === event.attemptId && state.cause === 'offline' && !event.online) {
++        return { state: { ...state, cause: 'offlinePoisoned' }, effects: [] };
++      }
++      return { state, effects: [] };
      }
 -    case 'confirmed': {
 -      const server = serverKey(event.server);
 -      const authHeader = typeof event.authHeader === 'string' ? event.authHeader : '';
 -      if (state.kind === 'candidate' && state.server === server && state.authHeader === authHeader) {
-+    case 'moduleImportFailed': {
-+      if (isLoadingWasm(state) && state.attemptId === event.attemptId && !event.online) {
-+        return { state: { ...state, moduleStatus: 'offlineFailed' }, effects: [] };
-+      }
-+      if (isFailedWasm(state) && state.attemptId === event.attemptId && state.cause === 'offline' && !event.online) {
-+        return { state: { ...state, cause: 'offlinePoisoned' }, effects: [] };
-+      }
-+      return { state, effects: [] };
-+    }
 +    case 'bootLoadFailed': {
 +      if (state.kind === 'reloading' || state.kind === 'requestingPoisonedReload') return { state, effects: [] };
 +      if ('attemptId' in state && state.attemptId !== event.attemptId) {
@@ -3469,7 +3468,8 @@ index fa8de707c3..15e694c99d 100644
 +      if (state.kind !== 'requestingPoisonedReload') return { state, effects: [] };
 +      if (event.written) {
 +        return { state: { kind: 'reloading' }, effects: [{ type: 'reloadForPoisonedModule' }] };
-+      }
+       }
+-      if (state.kind === 'verified' && state.authHeader === authHeader) {
 +      // Guard write failed (for example sessionStorage quota); never enter reloading.
 +      // Continue a bounded load retry or restore an actionable offline error state.
 +      if (state.origin === 'ensureBoot') {
@@ -3482,8 +3482,7 @@ index fa8de707c3..15e694c99d 100644
 +          ready: null,
 +        };
 +        return { state: next, effects: [{ type: 'startLoad', attemptId: state.attemptId, appModule: next.appModule }] };
-       }
--      if (state.kind === 'verified' && state.authHeader === authHeader) {
++      }
 +      if (state.origin === 'bootFailed') {
 +        if (state.failedKind === 'failed') {
 +          return {
@@ -3530,12 +3529,11 @@ index fa8de707c3..15e694c99d 100644
 -      redirect: 'manual',
 -      signal: ctrl.signal,
 +function startWasmPromises(attemptId, cachedAppModule) {
-+  const buildSuffix = PAGE.build ? `?v=${encodeURIComponent(PAGE.build)}` : '';
 +  const compileWasmBytes = response => response.arrayBuffer().then(bytes => WebAssembly.compile(bytes));
 +  const fetched = download(wasmUrl);
 +  const appModule = cachedAppModule
 +    ? Promise.resolve(cachedAppModule)
-+    : import('./app.js').catch(error => {
++    : import(appUrl).catch(error => {
 +        throw { stage: 'module', online: navigator.onLine, error };
 +      });
 +  appModule.catch(() => {
@@ -3612,6 +3610,153 @@ index fa8de707c3..15e694c99d 100644
 +  return { attemptId, compiled, ready };
  }
  
+-// ── Same-origin reverse-proxy re-auth reload (bounded time-only cooldown + sliding window) ───
+-let reauthTriggered = false;
+-let startupReauthDisarmed = false;
+-let pageServerKey = '';
+-const OPENCODE_WWW_AUTHENTICATE = 'basic realm="secure area"';
+-const MAX_AUTH_BODY_BYTES = 16384;
+-function isSameOriginPageServer(base) {
+-  const key = serverKey(base);
+-  if (!key || !pageServerKey || key !== pageServerKey) return false;
+-  const parsed = parseUrl(key);
+-  return !!parsed && parsed.origin === location.origin;
+-}
+-function isJsonContentType(ct) {
+-  const media = ct.split(';')[0].trim();
+-  return media === 'application/json' || media.endsWith('+json');
+-}
+-async function readSmallAuthText(r) {
+-  const cl = Number(r.headers.get('content-length'));
+-  if (Number.isFinite(cl) && cl > MAX_AUTH_BODY_BYTES) {
+-    r.body?.cancel?.().catch(() => {});
+-    return null;
+-  }
+-  if (!r.body || typeof r.body.getReader !== 'function') {
+-    try {
+-      const text = await r.text();
+-      return text.length <= MAX_AUTH_BODY_BYTES ? text : null;
+-    } catch {
+-      return null;
+-    }
+-  }
+-  const reader = r.body.getReader();
+-  const chunks = [];
+-  let total = 0;
+-  try {
+-    while (true) {
+-      const { done, value } = await reader.read();
+-      if (done) break;
+-      const len = value ? value.byteLength : 0;
+-      if (total + len > MAX_AUTH_BODY_BYTES) {
+-        reader.cancel().catch(() => {});
+-        return null;
+-      }
+-      if (len > 0) {
+-        chunks.push(value);
+-        total += len;
+-      }
++function dispatchWasmLoad(event) {
++  const { state, effects } = stepWasmLoad(wasmState, event);
++  wasmState = state;
++  const out = [];
++  for (const effect of effects) {
++    if (effect.type === 'startLoad') {
++      const { compiled, ready } = startWasmPromises(effect.attemptId, effect.appModule);
++      dispatchWasmLoad({ type: 'attachPromises', attemptId: effect.attemptId, compiled, ready });
++      out.push(effect);
++    } else if (effect.type === 'writePoisonedReloadGuard') {
++      const written = writePoisonedReloadGuard();
++      out.push(...dispatchWasmLoad({ type: 'poisonedReloadGuardResult', written }));
++    } else if (effect.type === 'clearOfflineReloadGuard') {
++      clearOfflineReloadGuard();
++      out.push(effect);
++    } else if (effect.type === 'reloadForPoisonedModule') {
++      performPoisonedModuleReload();
++      out.push(effect);
++    } else {
++      out.push(effect);
+     }
+-  } catch {
+-    reader.cancel().catch(() => {});
+-    return null;
+-  } finally {
+-    try { reader.releaseLock(); } catch {}
+-  }
+-  const out = new Uint8Array(total);
+-  let offset = 0;
+-  for (const chunk of chunks) {
+-    out.set(chunk, offset);
+-    offset += chunk.byteLength;
+-  }
+-  return new TextDecoder().decode(out);
+-}
+-async function isProxyAuthChallenge(r, isJson) {
+-  const wwwAuth = (r.headers.get('www-authenticate') ?? '').trim().toLowerCase();
+-  if (!isJson || (wwwAuth && wwwAuth !== OPENCODE_WWW_AUTHENTICATE)) {
+-    r.body?.cancel?.().catch(() => {});
+-    return true;
+-  }
+-  const text = await readSmallAuthText(r);
+-  if (text === null) return true;
+-  try {
+-    const parsed = JSON.parse(text);
+-    const expected = r.status === 401 ? 'UnauthorizedError' : 'ForbiddenError';
+-    return parsed?._tag !== expected;
+-  } catch {
+-    return true;
+-  }
+-}
+-function reloadBypassingSwNav() {
+-  const controller = navigator.serviceWorker?.controller;
+-  if (!controller) {
+-    location.reload();
+-    return;
+-  }
+-  let reloaded = false;
+-  const go = () => {
+-    if (reloaded) return;
+-    reloaded = true;
+-    location.reload();
+-  };
+-  try {
+-    const channel = new MessageChannel();
+-    channel.port1.onmessage = go;
+-    controller.postMessage({ type: 'BYPASS_NEXT_NAV' }, [channel.port2]);
+-    setTimeout(go, PROXY_REAUTH_SW_ACK_MS);
+-  } catch {
+-    try { controller.postMessage({ type: 'BYPASS_NEXT_NAV' }); } catch {}
+-    go();
+   }
++  return out;
+ }
+-function triggerSameOriginReauth(base) {
+-  if (isPlayground || reauthTriggered || startupReauthDisarmed || !navigator.onLine || !isSameOriginPageServer(base)) return false;
+-  const elapsed = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : 0;
+-  if (elapsed > PROXY_REAUTH_STARTUP_MS) return false;
+-  const now = Date.now();
+-  const raw = readJson('sessionStorage', PROXY_REAUTH_KEY, null);
+-  const stored = Array.isArray(raw) ? raw : (typeof raw === 'number' ? [raw] : []);
+-  // Pure wall-clock expiration (never cleared by partial-route 200 OK or auth confirmation):
+-  // retain timestamps within the sliding window (and briefly keep small backward clock jumps).
+-  const recent = stored.filter(
+-    t => typeof t === 'number' && Number.isFinite(t) && t > 0 && now - t < PROXY_REAUTH_WINDOW_MS && t - now <= PROXY_REAUTH_WINDOW_MS,
+-  );
+-  const last = recent.length > 0 ? Math.max(...recent) : 0;
+-  if (last > 0 && now - last < PROXY_REAUTH_COOLDOWN_MS) return false;
+-  if (recent.length >= PROXY_REAUTH_MAX_ATTEMPTS) return false;
+-  recent.push(now);
+-  // Fail closed when sessionStorage cannot persist the cooldown window so we never reload-loop.
+-  if (!safeSetItem('sessionStorage', PROXY_REAUTH_KEY, JSON.stringify(recent))) return false;
+-  reauthTriggered = true;
+-  clearFirstReads();
+-  stopWarming();
+-  reloadBypassingSwNav();
+-  return true;
++if (!needsSlash && hasWasm) {
++  dispatchWasmLoad({ type: 'startEager', attemptId: ++wasmLoadSeq });
+ }
+ 
 -// ── Tier-0 prefetches (`window.opencodeStarted`) ─────────────────────────────────────────────
 -let firstReadControllers = [];
 -function clearFirstReads() {
@@ -3637,45 +3782,34 @@ index fa8de707c3..15e694c99d 100644
 -    firstReadControllers.push(controller);
 -    const entry = { auth, controller, promise: null, done: undefined };
 -    entry.promise = fetch(url, { headers, credentials: 'same-origin', cache: 'no-store', redirect: 'manual', signal: controller.signal }).then(async r => {
--      const isRedirect = r.type === 'opaqueredirect' || (r.status >= 300 && r.status < 400);
--      if ((isRedirect || r.status === 401 || r.status === 403) && window.opencodeStarted === map) {
+-      const isRedirect = r.type === 'opaqueredirect' || r.redirected || (r.status >= 300 && r.status < 400);
+-      const ct = (r.headers.get('content-type') ?? '').toLowerCase();
+-      const media = ct.split(';')[0].trim();
+-      const isHtml = media === 'text/html' || media === 'application/xhtml+xml';
+-      const isHtmlWall = isHtml && (r.ok || r.status === 401 || r.status === 403);
+-      const isJson = isJsonContentType(ct);
+-      if ((isRedirect || isHtmlWall || r.status === 401 || r.status === 403) && window.opencodeStarted === map) {
 -        map.delete(url);
--        throw new Error(isRedirect ? `redirected: ${r.status || 302}` : `http status: ${r.status}`);
+-        let shouldReauth = isRedirect || isHtmlWall;
+-        if (shouldReauth) {
+-          r.body?.cancel?.().catch(() => {});
+-        } else {
+-          shouldReauth = await isProxyAuthChallenge(r, isJson);
+-        }
+-        if (shouldReauth) {
+-          triggerSameOriginReauth(key);
+-        }
+-        throw new Error(isRedirect ? `redirected: ${r.status || 302}` : isHtmlWall ? `html login wall: ${r.status}` : `http status: ${r.status}`);
 -      }
 -      entry.done = await readBoundedBody(r, url);
 -      return entry.done;
 -    });
 -    entry.promise.catch(() => { if (window.opencodeStarted === map) map.delete(url); });
 -    map.set(url, entry);
-+function dispatchWasmLoad(event) {
-+  const { state, effects } = stepWasmLoad(wasmState, event);
-+  wasmState = state;
-+  const out = [];
-+  for (const effect of effects) {
-+    if (effect.type === 'startLoad') {
-+      const { compiled, ready } = startWasmPromises(effect.attemptId, effect.appModule);
-+      dispatchWasmLoad({ type: 'attachPromises', attemptId: effect.attemptId, compiled, ready });
-+      out.push(effect);
-+    } else if (effect.type === 'writePoisonedReloadGuard') {
-+      const written = writePoisonedReloadGuard();
-+      out.push(...dispatchWasmLoad({ type: 'poisonedReloadGuardResult', written }));
-+    } else if (effect.type === 'clearOfflineReloadGuard') {
-+      clearOfflineReloadGuard();
-+      out.push(effect);
-+    } else if (effect.type === 'reloadForPoisonedModule') {
-+      performPoisonedModuleReload();
-+      out.push(effect);
-+    } else {
-+      out.push(effect);
-+    }
-   }
+-  }
 -  window.opencodeStarted = map;
-+  return out;
-+}
-+if (!needsSlash && hasJspi) {
-+  dispatchWasmLoad({ type: 'startEager', attemptId: ++wasmLoadSeq });
- }
- 
+-}
+-
 -// ── Streaming Wasm + desktop worker warming ──────────────────────────────────────────────────
 -const buildSuffix = PAGE.build ? `?v=${encodeURIComponent(PAGE.build)}` : '';
 -const wasmUrl = `app_bg.wasm${buildSuffix}`;
@@ -3693,7 +3827,7 @@ index fa8de707c3..15e694c99d 100644
    } catch {}
    return false;
  }
-@@ -651,33 +568,35 @@ function clearWarmSentinel() {
+@@ -799,33 +589,35 @@ function clearWarmSentinel() {
    const key = warmSentinelKey;
    warmSentinelKey = null;
    window.removeEventListener('pagehide', clearWarmSentinel);
@@ -3705,11 +3839,11 @@ index fa8de707c3..15e694c99d 100644
 +const headless = !!navigator.webdriver
 +  || /HeadlessChrome/i.test(navigator.userAgent ?? '')
 +  || (Array.isArray(userAgentData?.brands) && userAgentData.brands.some(brand => /HeadlessChrome/i.test(brand?.brand ?? '')));
-+const warming = !needsSlash && hasJspi && !!userAgentData && !headless && params.get('warm') !== '0'
++const warming = !needsSlash && hasWasm && !!userAgentData && !headless && params.get('warm') !== '0'
 +  && !(navigator.deviceMemory < 4) && cores >= 4
 +  && (!warmPrefix || !hasWarmSentinel(warmPrefix));
 +const warmWorkerCount = warming ? Math.min(3, Math.max(1, (cores >> 1) - 1)) : 0;
-+const warmer = warming ? new URL('warm.js', import.meta.url) : null;
++const warmer = warming ? new URL(`warm.js${buildSuffix}`, import.meta.url) : null;
 +const spawnWarmer = () => { if (!warmer) return null; try { return new Worker(warmer, { name: 'warm' }); } catch { return null; } };
 +const initialLanes = warmWorkerCount > 0 ? Array.from({ length: warmWorkerCount }, spawnWarmer).filter(Boolean) : [];
 +let warmState = initialLanes.length > 0 ? { kind: 'active', workers: new Set(initialLanes), timers: new Set() } : { kind: 'idle' };
@@ -3735,7 +3869,7 @@ index fa8de707c3..15e694c99d 100644
 -  const headless = !!navigator.webdriver
 -    || /HeadlessChrome/i.test(navigator.userAgent ?? '')
 -    || (Array.isArray(uad?.brands) && uad.brands.some(b => /HeadlessChrome/i.test(b?.brand ?? '')));
--  const enabled = !needsSlash && hasJspi && !!uad && !headless && params.get('warm') !== '0'
+-  const enabled = !needsSlash && hasWasm && !!uad && !headless && params.get('warm') !== '0'
 -    && !(navigator.deviceMemory < 4) && cores >= 4
 -    && (!warmPrefix || !hasWarmSentinel(warmPrefix));
 -  if (!enabled) return;
@@ -3752,7 +3886,7 @@ index fa8de707c3..15e694c99d 100644
      if (warmState.kind !== 'active') return;
      if (!(compiled instanceof WebAssembly.Module) || !WebAssembly.Module.customSections(compiled, 'rune.warm').length) {
        stopWarming();
-@@ -686,28 +605,39 @@ function startWarming(compiledPromise) {
+@@ -834,28 +626,39 @@ function startWarming(compiledPromise) {
      if (warmPrefix) {
        if (hasWarmSentinel(warmPrefix)) { stopWarming(); return; }
        const key = warmPrefix + (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -3801,7 +3935,7 @@ index fa8de707c3..15e694c99d 100644
        }, 250);
        state.timers.add(watch);
        worker.onmessage = ({ data }) => {
-@@ -717,753 +647,653 @@ function startWarming(compiledPromise) {
+@@ -865,768 +668,653 @@ function startWarming(compiledPromise) {
          finish();
        };
        worker.onerror = () => finish();
@@ -3949,7 +4083,7 @@ index fa8de707c3..15e694c99d 100644
 -  });
 +function clearOptimisticSkip() {
 +  try { sessionStorage.removeItem(OPTIMISTIC_SKIP_KEY); sessionStorage.removeItem(OPTIMISTIC_REJECT_KEY); } catch {}
-+}
+ }
 +function takeOptimisticRejection() {
 +  try {
 +    const raw = sessionStorage.getItem(OPTIMISTIC_REJECT_KEY);
@@ -3958,7 +4092,7 @@ index fa8de707c3..15e694c99d 100644
 +    const parsed = JSON.parse(raw);
 +    return parsed && typeof parsed === 'object' && typeof parsed.at === 'string' && typeof parsed.kind === 'string' ? parsed : null;
 +  } catch { return null; }
- }
++}
 +const hasCachedProfileState = () => {
 +  try {
 +    return localStorage.getItem('opencode.global.dat:rune.settings') !== null
@@ -4101,13 +4235,13 @@ index fa8de707c3..15e694c99d 100644
 +    case 'probeFinished':
 +      if (state.kind === 'probing' && state.verifyId === event.verifyId) {
 +        return { state: { kind: 'idle' }, effects: [], action: 'none' };
-       }
++      }
 +      return { state, effects: [], action: 'none' };
 +    case 'probeRejected':
 +      if (state.kind === 'rejected') return { state, effects: [], action: 'ignore' };
 +      if ((state.kind === 'probing' || state.kind === 'optimisticPending' || state.kind === 'optimisticRunning') && state.verifyId !== event.verifyId) {
 +        return { state, effects: [], action: 'ignore' };
-+      }
+       }
 +      return state.kind === 'optimisticRunning'
 +        ? { state: { kind: 'rejected', server: state.server, authHeader: state.authHeader, source: 'probe' }, effects: [], action: 'reloadForAuth' }
 +        : { state: { kind: 'rejected', server: state.server ?? '', authHeader: state.authHeader ?? '', source: 'probe' }, effects: [], action: 'abortBoot' };
@@ -4413,10 +4547,10 @@ index fa8de707c3..15e694c99d 100644
 -    safeRemoveItem('sessionStorage', WASM_MISMATCH_KEY);
      return false;
 +  };
-+  if (!hasJspi) {
++  if (!hasWasm) {
 +    await messagesReady;
 +    if (seq !== bootSeq || bootPhase.kind === 'rejected' || bootPhase.kind === 'signedOut') { abortPendingBoot(); return; }
-+    failBootWithError(new Error(say('rune.web.needsJspi')));
++    failBootWithError(new Error(say('rune.web.needsWasm')));
 +    return;
    }
 -}
@@ -4852,7 +4986,8 @@ index fa8de707c3..15e694c99d 100644
 -if (!needsSlash) {
 -  const target = resolvePageServer();
 -  const pageServer = target.kind === 'ok' ? target.url : null;
--  let authState = { kind: 'none', server: pageServer ? serverKey(pageServer) : '' };
+-  pageServerKey = pageServer ? serverKey(pageServer) : '';
+-  let authState = { kind: 'none', server: pageServerKey };
 -  const dispatchAuth = event => {
 -    const { state, effects } = stepAuth(authState, event);
 -    authState = state;
@@ -4879,8 +5014,22 @@ index fa8de707c3..15e694c99d 100644
  
 -  if (!isPlayground && target.kind === 'ok') {
 -    window.opencodeSetPageToken = (base, token) => dispatchAuth({ type: 'setVerified', server: base, token });
--    window.opencodeAuthConfirmed = (base, confirmedAuth) => dispatchAuth({ type: 'confirmed', server: base, authHeader: confirmedAuth });
+-    const disarmStartupReauth = () => { startupReauthDisarmed = true; };
+-    window.addEventListener('pointerdown', disarmStartupReauth, { once: true, capture: true, passive: true });
+-    window.addEventListener('keydown', disarmStartupReauth, { once: true, capture: true, passive: true });
+-    window.opencodeAuthConfirmed = (base, confirmedAuth) => {
+-      if (isSameOriginPageServer(base)) startupReauthDisarmed = true;
+-      dispatchAuth({ type: 'confirmed', server: base, authHeader: confirmedAuth });
+-    };
 -    window.opencodeAuthRejected = (rejectedBase, rejectedAuth) => dispatchAuth({ type: 'rejected', server: rejectedBase, authHeader: rejectedAuth });
+-    window.opencodeAuthIntercepted = interceptedBase => triggerSameOriginReauth(interceptedBase);
+-    window.opencodeReauthPage = () => {
+-      safeRemoveItem('sessionStorage', PROXY_REAUTH_KEY);
+-      reauthTriggered = true;
+-      clearFirstReads();
+-      stopWarming();
+-      reloadBypassingSwNav();
+-    };
 -    window.opencodeSignOut = () => {
 -      dispatchAuth({ type: 'signOut' });
 -      const nextUrl = new URL(folder, location.origin);
@@ -4910,9 +5059,9 @@ index fa8de707c3..15e694c99d 100644
    }
 -
 -  (async () => {
--    if (!hasJspi) {
+-    if (!hasWasm) {
 -      await localeState.promise;
--      setStatus({ kind: 'error', key: 'rune.web.needsJspi' });
+-      setStatus({ kind: 'error', key: 'rune.web.needsWasm' });
 -      return;
 +  const { result, given, kept, fromSilent, nextPassword } = await auth.knockWithStoredAuth(canonical, { recoverOnUnreachable: true, signal: verifyController.signal });
 +  if (!isActiveVerification(bootPhase, verifyId) || result.answer === 'aborted') return;
@@ -5117,10 +5266,10 @@ index fa8de707c3..15e694c99d 100644
 +
 +if (!needsSlash) {
 +  const optimisticRejection = !isPlayground ? takeOptimisticRejection() : null;
-+  if (!hasJspi) {
++  if (!hasWasm) {
 +    messagesReady.then(() => {
-+      const text = say('rune.web.needsJspi');
-+      setStatus({ kind: 'error', key: 'rune.web.needsJspi', text });
++      const text = say('rune.web.needsWasm');
++      setStatus({ kind: 'error', key: 'rune.web.needsWasm', text });
 +      if (!isPlayground) unstarted('start-error', text);
 +      stage('error', text);
 +    });
@@ -5156,7 +5305,7 @@ index fa8de707c3..15e694c99d 100644
  }
 \ No newline at end of file
 diff --git a/apps/web/index.html b/apps/web/index.html
-index b0930084ec..b7318f0a40 100644
+index b0930084ec49a9823cd4ffd11a4e5de09caf2f1d..b7318f0a409f8b24d2b1134fc0436adc10337d65 100644
 --- a/apps/web/index.html
 +++ b/apps/web/index.html
 @@ -3,6 +3,10 @@
@@ -5547,7 +5696,7 @@ index b0930084ec..b7318f0a40 100644
 +</html>
 diff --git a/apps/web/pwa/check.js b/apps/web/pwa/check.js
 new file mode 100644
-index 0000000000..ead2f830cf
+index 0000000000000000000000000000000000000000..ead2f830cf3a20cc2c3aa0e243d82b455f9a1aa9
 --- /dev/null
 +++ b/apps/web/pwa/check.js
 @@ -0,0 +1,325 @@
@@ -5877,604 +6026,190 @@ index 0000000000..ead2f830cf
 +  return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 +}
 diff --git a/apps/web/sw.js b/apps/web/sw.js
-index 9212477dd5..0f524f86b9 100644
+index 01c51fb199fa73112e72de6be823d8873c88af7b..f2cf659a0b60699d63dc46852c9f6c3efaff1e2b 100644
 --- a/apps/web/sw.js
 +++ b/apps/web/sw.js
-@@ -2,313 +2,28 @@
- // here instead of the network, and an open with no network still starts the app, which then says
- // it can't reach the server. Only this build's files under the page's folder are answered; the
- // server's API (on the same origin when the page is mounted beside it) always goes to the network.
--// `scripts/web-page.mjs` writes the build's id, shell list, and SHA-256 digests below.
-+// `scripts/web-page.mjs` writes the build's id and its file list in place of the two names below.
- const BUILD = '__BUILD__';
- // Fetched when the worker installs: what the first frame needs.
- const SHELL = __SHELL__;
--// Exact SHA-256 hex digests for every build-coupled JS and Wasm file (`boot.js`, `warm.js`,
--// `app.js`, `snippets/*.js`, and `app_bg.wasm`). `index.html` is verified via its embedded
--// `"build":"<BUILD>"` marker and `?v=<BUILD>` shell references so reverse proxies/CDNs that
--// inject beacons or minify HTML never break SW install.
--const DIGESTS = __DIGESTS__;
--// Content-addressed lazy split chunks emitted by `rune split` (`<name>[.<tag>].<hash12>.wasm`).
--const SPLIT_CHUNK_RE = /^[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)?\.[0-9a-f]{12}\.wasm$/;
+@@ -15,7 +15,7 @@ const DIGESTS = __DIGESTS__;
+ const SPLIT_CHUNK_RE = /^[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)?\.[0-9a-f]{12}\.wasm$/;
  // Kept the first time the page asks for one: fonts, icons, catalogs, dictionaries, sounds,
--// lazy math/syntax/mermaid/themes/about assets, and Wasm.
+ // lazy math/syntax/mermaid/themes/about assets, and Wasm.
 -const LATER = /^(?:(?:fonts|i18n|spell|sounds|icons|snippets)\/|plugins\/.*\.psbcpack$|math\/.*\.deflate$|assets\/anomaly-brush\.svg\.body$|themes\.json$|THIRD_PARTY_NOTICES\.md$|highlights\.wasm$|mermaid\.wasm$|spell\.wasm$|terminal\.wasm$|app_bg\.wasm$|[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)?\.[0-9a-f]{12}\.wasm$)/;
-+// lazy math/syntax/mermaid/themes/about assets, diagnostic check (`check.js`), and Wasm.
-+const LATER = /^(?:(?:fonts|i18n|spell|sounds|icons|snippets)\/|plugins\/.*\.psbcpack$|math\/.*\.deflate$|assets\/anomaly-brush\.svg\.body$|themes\.json$|THIRD_PARTY_NOTICES\.md$|check\.js$|highlights\.wasm$|mermaid\.wasm$|spell\.wasm$|terminal\.wasm$|app_bg\.wasm$|chunk-loader\.js$|split-manifest\.json$|[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)?\.[0-9a-f]{12}\.wasm$)/;
++const LATER = /^(?:(?:fonts|i18n|spell|sounds|icons|snippets)\/|plugins\/.*\.psbcpack$|math\/.*\.deflate$|assets\/anomaly-brush\.svg\.body$|themes\.json$|THIRD_PARTY_NOTICES\.md$|check\.js$|highlights\.wasm$|mermaid\.wasm$|spell\.wasm$|terminal\.wasm$|app_bg\.wasm$|[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)?\.[0-9a-f]{12}\.wasm$)/;
  const scope = new URL(self.registration.scope);
--const INDEX_KEY = new URL('./', scope);
+ const INDEX_KEY = new URL('./', scope);
  const WASM_KEY = new URL('app_bg.wasm', scope);
- const WASM_URL = new URL(`app_bg.wasm?v=${BUILD}`, scope);
--const COMPLETE_KEY = new URL('./.rune-complete', scope);
- // Percent-encode the scope pathname so `:` can never appear inside it and `/` can never collide
- // with sibling mounts like `/:preview/`.
- const PREFIX = `rune-v2:${encodeURIComponent(scope.pathname)}:`;
- const CACHE = `${PREFIX}${BUILD}`;
--// Upgrades stage directly into `STAGE_CACHE` (`rune-v2-stage:...`) so active older workers never
--// prune an installing or waiting build on `CLIENT_BUILD` messages. Once activated, this worker
--// serves directly from `STAGE_CACHE` with zero copy overhead (keeping peak storage at 2x rather
--// than 3x so offline reload cannot fail under tight storage quotas).
--const STAGE_PREFIX = `rune-v2-stage:${encodeURIComponent(scope.pathname)}:`;
--const STAGE_CACHE = `${STAGE_PREFIX}${BUILD}`;
--// Pre-scoped legacy caches (`rune-v2-<12-hex-build>`) and prior Workbox precache caches cleaned
--// up on upgrade so installed PWAs don't retain stale ~40 MiB caches indefinitely.
-+// Pre-scoped legacy caches (`rune-v2-<12-hex-build>`) cleaned up on upgrade so iOS PWAs don't
-+// retain stale ~40 MiB caches indefinitely.
- const LEGACY_CACHE = /^rune-v2-[0-9a-f]{12}$/;
--const WORKBOX_LEGACY_CACHE = `workbox-precache-v2-${scope.href}`;
- // Active window client IDs -> reported build ID (`CLIENT_BUILD` message), used to prune old
- // build caches once no live window clients remain on an older build.
- const clientBuilds = new Map();
--// Prior-build `STAGE_PREFIX` caches that already existed when this worker activated and were
--// deferred because older tabs were still open; only these may be pruned on later `CLIENT_BUILD`
--// messages so a newly installing future upgrade can never be deleted.
--const deferredPriorStageCaches = new Set();
--let servingCachePromise = null;
+@@ -50,7 +50,7 @@ const deferredPriorStageCaches = new Set();
+ let servingCachePromise = null;
  
--const isVersionedAsset = path =>
+ const isVersionedAsset = path =>
 -  path === 'boot.js' || path === 'warm.js' || path === 'app.js' || path === 'app_bg.wasm' || path === 'terminal.wasm' || path === 'chunk-loader.js' || path === 'split-manifest.json' || path.startsWith('snippets/') || path.startsWith('plugins/');
--
--const assetFetchUrl = (path, bust) => {
--  if (path === '') return new URL(bust ? `./?v=${BUILD}` : './', scope);
--  return new URL(bust || isVersionedAsset(path) ? `${path}?v=${BUILD}` : path, scope);
--};
--
--const isLegacyCacheName = name =>
--  LEGACY_CACHE.test(name) || name === WORKBOX_LEGACY_CACHE || name.startsWith(`${WORKBOX_LEGACY_CACHE}-`);
--
--async function sha256Hex(buffer) {
--  const hash = await crypto.subtle.digest('SHA-256', buffer);
--  const bytes = new Uint8Array(hash);
--  let hex = '';
--  for (let i = 0; i < bytes.length; i++) hex += bytes[i].toString(16).padStart(2, '0');
--  return hex;
--}
--
--const MAX_TERMINAL_WASM_BYTES = 8 * 1024 * 1024;
--const MAX_PLUGIN_PACK_BYTES = 4 * 1024 * 1024;
--const MAX_SPLIT_CHUNK_BYTES = 16 * 1024 * 1024;
--const MAX_SPLIT_MANIFEST_BYTES = 256 * 1024;
--const maxBytesFor = path => {
--  if (path === 'terminal.wasm') return MAX_TERMINAL_WASM_BYTES;
--  if (path.startsWith('plugins/') && path.endsWith('.psbcpack')) return MAX_PLUGIN_PACK_BYTES;
--  if (path === 'split-manifest.json') return MAX_SPLIT_MANIFEST_BYTES;
--  if (SPLIT_CHUNK_RE.test(path)) return MAX_SPLIT_CHUNK_BYTES;
--  return null;
--};
--
--async function readBoundedBuffer(response, maxBytes, label) {
--  if (maxBytes === null) return response.arrayBuffer();
--  const rawCl = response.headers.get('content-length');
--  if (rawCl !== null && rawCl.split(',').some(part => {
--    const n = Number(part.trim());
--    return Number.isFinite(n) && n > maxBytes;
--  })) {
--    await response.body?.cancel().catch(() => {});
--    throw new Error(`${label}: content-length exceeds ${maxBytes} bytes`);
--  }
--  if (!response.body) {
--    const buffer = await response.arrayBuffer();
--    if (buffer.byteLength > maxBytes) {
--      throw new Error(`${label}: body exceeds ${maxBytes} bytes`);
--    }
--    return buffer;
--  }
--  const reader = response.body.getReader();
--  const chunks = [];
--  let total = 0;
--  try {
--    for (;;) {
--      const { done, value } = await reader.read();
--      if (done) break;
--      if (!value || value.byteLength === 0) continue;
--      total += value.byteLength;
--      if (total > maxBytes) {
--        await reader.cancel().catch(() => {});
--        throw new Error(`${label}: body exceeds ${maxBytes} bytes`);
--      }
--      chunks.push(value);
--    }
--  } finally {
--    reader.releaseLock();
--  }
--  const out = new Uint8Array(total);
--  let at = 0;
--  for (const chunk of chunks) {
--    out.set(chunk, at);
--    at += chunk.byteLength;
--  }
--  return out.buffer;
--}
--
--// Never cache redirected, non-basic, or unexpected HTML responses (e.g. a forward-auth
--// 200 OK login page) into non-digested asset slots.
--function isCacheableNonHtmlAsset(response) {
--  if (!response?.ok || response.type !== 'basic' || response.redirected) return false;
--  const ct = (response.headers.get('content-type') || '').toLowerCase();
--  return !ct.includes('text/html');
--}
--
--async function verifyAndWrapResponse(digestPath, response) {
--  const expected = DIGESTS[digestPath];
--  if (!expected) {
--    if (!isCacheableNonHtmlAsset(response)) {
--      throw new Error(`unexpected non-digested asset response for ${digestPath} (${response.type}, ${response.status})`);
--    }
--    return response;
--  }
--  const buffer = await readBoundedBuffer(response, maxBytesFor(digestPath), digestPath);
--  const actual = await sha256Hex(buffer);
--  if (actual !== expected) {
--    throw new Error(`digest mismatch for ${digestPath}: expected ${expected.slice(0, 12)}, got ${actual.slice(0, 12)}`);
--  }
--  const headers = new Headers(response.headers);
--  headers.delete('content-encoding');
--  headers.set('content-length', String(buffer.byteLength));
--  return new Response(buffer, { status: response.status, statusText: response.statusText, headers });
--}
--
--async function verifyAndWrapIndexResponse(response) {
--  const ct = (response.headers.get('content-type') ?? '').toLowerCase();
--  if (ct && !ct.includes('text/html')) {
--    throw new Error(`unexpected index.html content-type: ${ct}`);
--  }
--  const html = await response.text();
--  // Verify the embedded `"build":"<BUILD>"` page marker and matching `?v=<BUILD>` shell asset
--  // references rather than an exact byte-for-byte SHA-256 hash so reverse proxies/CDNs that
--  // inject analytics beacons or minify HTML do not break SW installation.
--  const pinnedPaths = new Set([
--    'boot.js',
--    'app.js',
--    'app_bg.wasm',
--    ...(SHELL.includes('chunk-loader.js') ? ['chunk-loader.js'] : []),
--    ...SHELL.filter(path => path.startsWith('snippets/')),
--  ]);
--  const seenPreloads = new Set();
--  let seenBootScript = false;
--  let pageJsonText = null;
--  const parseAttrs = (attrSrc) => {
--    const attrs = new Map();
--    for (const m of attrSrc.matchAll(/([^\s"'\/>=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\`]+)))?/g)) {
--      const name = m[1].toLowerCase();
--      if (!attrs.has(name)) attrs.set(name, m[2] ?? m[3] ?? m[4] ?? '');
--    }
--    return attrs;
--  };
--  const checkTag = (tagName, attrs) => {
--    const rawUrl = tagName === 'script' ? attrs.get('src') : attrs.get('href');
--    if (!rawUrl) return;
--    let resolved;
--    try {
--      resolved = new URL(rawUrl.replaceAll('&amp;', '&'), scope);
--    } catch {
--      return;
--    }
--    if (resolved.origin !== scope.origin || !resolved.pathname.startsWith(scope.pathname)) return;
--    const relPath = resolved.pathname.slice(scope.pathname.length);
--    if (!pinnedPaths.has(relPath)) return;
--    const ver = resolved.searchParams.get('v');
--    if (ver !== BUILD) {
--      throw new Error(`index.html ${relPath} reference mismatch: expected ${BUILD}, got ${ver ?? 'missing'}`);
--    }
--    if (tagName === 'script') {
--      if (relPath === 'boot.js' && (attrs.get('type') ?? '').trim().toLowerCase() === 'module') {
--        seenBootScript = true;
--      }
--    } else {
--      const relTokens = (attrs.get('rel') ?? '').toLowerCase().split(/\s+/).filter(Boolean);
--      const asVal = (attrs.get('as') ?? '').trim().toLowerCase();
--      if (relPath === 'app_bg.wasm') {
--        if (relTokens.includes('preload') && asVal === 'fetch') seenPreloads.add(relPath);
--      } else if (relTokens.includes('modulepreload')) {
--        seenPreloads.add(relPath);
--      }
--    }
--  };
--  // Single pass over comment-stripped HTML: skip raw <script> bodies (supporting optional HTML
--  // whitespace before `>` in `</script >`), capture the first live `<script id="page">` body,
--  // and validate real `<script>` / `<link>` start tags only.
--  const withoutComments = html.replace(/<!--[\s\S]*?-->/g, '');
--  const tagRe = /<(script|link)(?=[\s\/>])((?:[^>"']|"[^"]*"|'[^']*')*)>/gi;
--  const endScriptRe = /<\/script\s*>/gi;
--  let cursor = 0;
--  while (cursor < withoutComments.length) {
--    tagRe.lastIndex = cursor;
--    const m = tagRe.exec(withoutComments);
--    if (!m) break;
--    const tagName = m[1].toLowerCase();
--    const attrs = parseAttrs(m[2]);
--    cursor = tagRe.lastIndex;
--    if (tagName === 'script') {
--      endScriptRe.lastIndex = cursor;
--      const end = endScriptRe.exec(withoutComments);
--      const bodyEnd = end ? end.index : withoutComments.length;
--      if (pageJsonText === null && attrs.get('id') === 'page') {
--        pageJsonText = withoutComments.slice(cursor, bodyEnd);
--      }
--      cursor = end ? endScriptRe.lastIndex : withoutComments.length;
--    }
--    checkTag(tagName, attrs);
--  }
--  if (pageJsonText === null) {
--    throw new Error('index.html is missing the embedded page metadata script');
--  }
--  let pageBuild = null;
--  try {
--    pageBuild = JSON.parse(pageJsonText)?.build ?? null;
--  } catch {
--    throw new Error('index.html has invalid embedded page JSON');
--  }
--  if (pageBuild !== BUILD) {
--    throw new Error(`index.html build mismatch: expected ${BUILD}, got ${pageBuild ?? 'missing'}`);
--  }
--  if (!seenBootScript) {
--    throw new Error(`index.html missing build-pinned boot.js script: boot.js?v=${BUILD}`);
--  }
--  for (const path of pinnedPaths) {
--    if (!seenPreloads.has(path)) {
--      throw new Error(`index.html missing build-pinned preload: ${path}?v=${BUILD}`);
--    }
--  }
--  const bytes = new TextEncoder().encode(html);
--  const headers = new Headers(response.headers);
--  headers.delete('content-encoding');
--  headers.set('content-length', String(bytes.byteLength));
--  if (!headers.has('content-type')) {
--    headers.set('content-type', 'text/html; charset=utf-8');
--  }
--  return new Response(bytes, { status: response.status, statusText: response.statusText, headers });
--}
--
--async function hasCompleteMarker(cacheName, expectedBuild = BUILD) {
--  if (!(await caches.has(cacheName))) return false;
--  const cache = await caches.open(cacheName);
--  const marker = await cache.match(COMPLETE_KEY);
--  if (!marker) return false;
--  return (await marker.text()).trim() === expectedBuild;
--}
--
--function openServingCache() {
--  if (!servingCachePromise) {
--    servingCachePromise = (async () => {
--      if (await hasCompleteMarker(CACHE, BUILD)) return caches.open(CACHE);
--      if (await hasCompleteMarker(STAGE_CACHE, BUILD)) return caches.open(STAGE_CACHE);
--      if (await caches.has(STAGE_CACHE)) return caches.open(STAGE_CACHE);
--      return caches.open(CACHE);
--    })();
--  }
--  return servingCachePromise;
--}
--
--function spaTargetUrl(url, path) {
--  const target = new URL('./', scope);
--  const nextParams = new URLSearchParams(url.search);
--  const trimmed = path.replace(/^\/+|\/+$/g, '');
--  const sessionMatch = trimmed.match(/(?:^|\/)session\/(ses_[A-Za-z0-9_-]+)(?:\/|$)/);
--  if (sessionMatch && !nextParams.has('session')) {
--    nextParams.set('session', sessionMatch[1]);
--  } else if ((trimmed === 'settings' || trimmed.startsWith('settings/')) && !nextParams.has('settings')) {
--    nextParams.set('settings', '');
--  }
--  const qs = nextParams.toString();
--  target.search = qs ? `?${qs}` : '';
--  target.hash = url.hash;
--  return target;
--}
--
--async function fetchVerifiedIndex(isUpgrade) {
--  const attempt = async (bust, cacheMode) => {
--    const response = await fetch(assetFetchUrl('', bust), { cache: cacheMode, credentials: 'same-origin', redirect: 'manual' });
--    if (response.type === 'opaqueredirect' || !response.ok) throw new Error(`install fetch failed (${response.status || 302}): index`);
--    return verifyAndWrapIndexResponse(response);
--  };
--  try {
--    return await attempt(isUpgrade, isUpgrade ? 'reload' : 'no-cache');
--  } catch (err) {
--    if (isUpgrade) throw err;
--    return attempt(true, 'reload');
--  }
--}
--
--async function pruneOldBuildCaches(fromActivate = false) {
-+async function pruneOldBuildCaches() {
-   const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-   const liveIds = new Set(windows.map(w => w.id));
-   for (const id of [...clientBuilds.keys()]) {
-@@ -318,92 +33,49 @@ async function pruneOldBuildCaches(fromActivate = false) {
-   for (const [id, build] of clientBuilds) {
-     if (liveIds.has(id) && build && build !== BUILD) {
-       activeOtherBuilds.add(`${PREFIX}${build}`);
--      activeOtherBuilds.add(`${STAGE_PREFIX}${build}`);
-     }
-   }
-   // If multiple window clients exist and none have reported yet (during initial activate), wait
-   // to prune the single most recent prior cache until tabs report their active build.
-   const keepRecentPrior = windows.length > 1 && clientBuilds.size < windows.length;
--  // Protect ALL other-build stage caches (both deferred prior stages and unknown stages) whenever
--  // a replacement worker is installing or waiting so a multi-tab `B -> C -> B` rollback cannot
--  // prune B's waiting stage cache when the last tab reports C.
--  const hasPendingWorker = !!(self.registration.installing || self.registration.waiting);
--  const canPruneUnknownStages = fromActivate && !hasPendingWorker;
-   const priorBuilds = [];
-   for (const name of await caches.keys()) {
--    if (isLegacyCacheName(name)) {
-+    if (LEGACY_CACHE.test(name)) {
-       await caches.delete(name);
-     } else if (name.startsWith(PREFIX) && name !== CACHE) {
-       priorBuilds.push(name);
--    } else if (name.startsWith(STAGE_PREFIX) && name !== STAGE_CACHE) {
--      if (canPruneUnknownStages || (!hasPendingWorker && deferredPriorStageCaches.has(name))) {
--        priorBuilds.push(name);
--      }
-     }
-   }
-   const latestPrior = keepRecentPrior ? priorBuilds[priorBuilds.length - 1] : null;
-   for (const name of priorBuilds) {
--    const isStage = name.startsWith(STAGE_PREFIX);
--    if (activeOtherBuilds.has(name) || name === latestPrior) {
--      if (fromActivate && isStage) deferredPriorStageCaches.add(name);
--      continue;
--    }
--    if (isStage && (self.registration.installing || self.registration.waiting)) {
--      continue;
--    }
-+    if (activeOtherBuilds.has(name) || name === latestPrior) continue;
-     await caches.delete(name);
--    deferredPriorStageCaches.delete(name);
-   }
++  path === 'boot.js' || path === 'boot-ui.js' || path === 'boot-sw.js' || path === 'boot-pairing.js' || path === 'boot-auth.js' || path === 'warm.js' || path === 'app.js' || path === 'app_bg.wasm' || path === 'terminal.wasm' || path === 'chunk-loader.js' || path === 'split-manifest.json' || path.startsWith('snippets/') || path.startsWith('plugins/');
+ 
+ const assetFetchUrl = (path, bust) => {
+   if (path === '') return new URL(bust ? `./?v=${BUILD}` : './', scope);
+diff --git a/scripts/web-page.mjs b/scripts/web-page.mjs
+index f2bbf6fe576ed056c5790ab5d574b60b3aeae902..8e11c74a3dd4707e25d184ae7cdcc3f67ac2ee6a 100644
+--- a/scripts/web-page.mjs
++++ b/scripts/web-page.mjs
+@@ -22,11 +22,18 @@ const PAGE_MARKER = '<script id="page" type="application/json">{}</script>'
+ const PRELOAD_MARKER = "<!-- modulepreload -->"
+ const WASM_PRELOAD_MARKER = "<!-- wasm-preload -->"
+ const BODY_MARKER = "/* bounded-response-reader */"
++const BOOT_MODULE_NAMES = ["boot-ui.js", "boot-sw.js", "boot-pairing.js", "boot-auth.js"]
++const BOOT_MODULE_RE = /((?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"]\.\/(?:boot-ui|boot-sw|boot-pairing|boot-auth)\.js)(?:\?v=[0-9a-f]{12})?(['"])/g
++const SNIPPET_IMPORT_RE = /((?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"]\.\/snippets\/[^'"?]+\.js)(?:\?v=[0-9a-f]{12})?(['"])/g
++const BOOT_PRELOAD_MARKER = '<link rel="modulepreload" href="boot.js">'
++const BOOT_MODULE_PRELOAD_MARKERS = BOOT_MODULE_NAMES.map((name) => `<link rel="modulepreload" href="${name}">`)
++const APP_PRELOAD_MARKER = '<link rel="modulepreload" href="app.js">'
++const BOOT_SCRIPT_MARKER = '<script type="module" blocking="render" src="boot.js"></script>'
+ 
+-// Verify the packaged wasm bindings match the requested mode so -SkipCargo cannot mix
+-// a production opencode_web.wasm with a playground HTML shell or vice versa.
+-const appJs = readFileSync(join(out, "app.js"), "utf8")
+-const hasPlaygroundExport = /\bexport\s+function\s+playground_mode\s*\(/.test(appJs)
++// Strip prior `?v=<build>` stamps from generated snippet imports before mode checks and hashing
++// so `-SkipCargo` re-runs stay idempotent and produce the exact same build hash.
++const rawAppJs = readFileSync(join(out, "app.js"), "utf8").replace(SNIPPET_IMPORT_RE, "$1$2")
++const hasPlaygroundExport = /\bexport\s+function\s+playground_mode\s*\(/.test(rawAppJs)
+ if (playground && !hasPlaygroundExport) {
+   throw new Error("built wasm does not include the `playground` feature; rebuild with -Playground (without -SkipCargo)")
  }
+@@ -86,18 +93,27 @@ if (!htmlTemplate.includes(PRELOAD_MARKER)) {
+ if (!htmlTemplate.includes(WASM_PRELOAD_MARKER)) {
+   throw new Error("apps/web/index.html is missing the wasm-preload placeholder")
+ }
++for (const [marker, label] of [
++  [BOOT_PRELOAD_MARKER, "boot.js modulepreload tag"],
++  ...BOOT_MODULE_PRELOAD_MARKERS.map((marker, index) => [marker, `${BOOT_MODULE_NAMES[index]} modulepreload tag`]),
++  [APP_PRELOAD_MARKER, "app.js modulepreload tag"],
++  [BOOT_SCRIPT_MARKER, "boot.js script tag"],
++]) {
++  if (!htmlTemplate.includes(marker)) throw new Error(`apps/web/index.html is missing the ${label}`)
++}
+ const warmJs = readFileSync(join(root, "apps", "web", "warm.js"), "utf8")
+ const swTemplate = readFileSync(join(root, "apps", "web", "sw.js"), "utf8")
+-const bootJs = readFileSync(join(root, "apps", "web", "boot.js"), "utf8")
+-const bootUiJs = readFileSync(join(root, "apps", "web", "boot-ui.js"), "utf8")
+-const bootSwJs = readFileSync(join(root, "apps", "web", "boot-sw.js"), "utf8")
+-const bootAuthJs = readFileSync(join(root, "apps", "web", "boot-auth.js"), "utf8")
+-const bootPairingTemplate = readFileSync(join(root, "apps", "web", "boot-pairing.js"), "utf8")
++const stripBootModuleStamps = (source) => source.replace(BOOT_MODULE_RE, "$1$2")
++const rawBootJs = stripBootModuleStamps(readFileSync(join(root, "apps", "web", "boot.js"), "utf8"))
++const rawBootUiJs = stripBootModuleStamps(readFileSync(join(root, "apps", "web", "boot-ui.js"), "utf8"))
++const rawBootSwJs = stripBootModuleStamps(readFileSync(join(root, "apps", "web", "boot-sw.js"), "utf8"))
++const rawBootAuthJs = stripBootModuleStamps(readFileSync(join(root, "apps", "web", "boot-auth.js"), "utf8"))
++const bootPairingTemplate = stripBootModuleStamps(readFileSync(join(root, "apps", "web", "boot-pairing.js"), "utf8"))
+ if (!bootPairingTemplate.includes(BODY_MARKER)) {
+   throw new Error("apps/web/boot-pairing.js is missing the bounded-response-reader placeholder")
+ }
+ const bodyJs = readFileSync(join(root, "crates", "ureq-web", "src", "body.js"), "utf8")
+-const bootPairingJs = bootPairingTemplate.replace(BODY_MARKER, () => bodyJs)
++const rawBootPairingJs = bootPairingTemplate.replace(BODY_MARKER, () => bodyJs)
  
- self.addEventListener('install', event => {
-   event.waitUntil((async () => {
--    const isUpgrade = !!self.registration.active;
--    // Stage upgrades directly in `STAGE_CACHE` so an active older worker can never prune them
--    // when new tabs open, and serve directly from `STAGE_CACHE` after activate (zero copy);
--    // write first installs directly into `CACHE`.
--    const targetCacheName = isUpgrade ? STAGE_CACHE : CACHE;
--    if (await hasCompleteMarker(targetCacheName, BUILD)) {
--      if (!isUpgrade) await self.skipWaiting();
--      return;
--    }
--    // Always start from a clean slate if a prior install attempt failed or was killed mid-write.
--    await caches.delete(targetCacheName);
--    const cache = await caches.open(targetCacheName);
--    const fetchOpts = { cache: isUpgrade ? 'reload' : 'no-cache', credentials: 'same-origin', redirect: 'manual' };
--    // Fetch and SHA-256 verify every build-coupled `SHELL` file AND `app_bg.wasm?v=${BUILD}`.
--    // On first install, `fetch(WASM_URL)` reuses the byte-0 `<link rel="preload">` HTTP cache
--    // with zero double download; on upgrades, `cache: 'reload'` guarantees fresh bytes. Wait
--    // for all tasks to settle and delete `targetCacheName` if any single file fails or mismatches
--    // so partial or mixed-version caches can never persist across retries.
--    const tasks = [
-+    const cache = await caches.open(CACHE);
-+    // Cache the lightweight `SHELL` (revalidating with `no-cache`) AND `app_bg.wasm?v=${BUILD}`
-+    // atomically in this `BUILD`-scoped cache. Fetch `app_bg.wasm?v=${BUILD}` through the normal
-+    // HTTP cache (NOT `no-cache`) so first install reuses the byte-0 `<link rel="preload">` entry
-+    // with zero double download, while throwing on failure so `activate` never deletes the last
-+    // working build before its replacement is complete.
-+    await Promise.all([
-       ...[...new Set(SHELL)].map(async path => {
--        if (path === '') {
--          const verified = await fetchVerifiedIndex(isUpgrade);
--          await cache.put(INDEX_KEY, verified);
--          return;
--        }
--        const key = new URL(path, scope);
--        const response = await fetch(assetFetchUrl(path, isUpgrade), fetchOpts);
--        if (response.type === 'opaqueredirect' || !response.ok) throw new Error(`install fetch failed (${response.status || 302}): ${path}`);
--        const verified = await verifyAndWrapResponse(path, response);
--        await cache.put(key, verified);
-+        const url = new URL(path, scope);
-+        if (await cache.match(url)) return;
-+        const response = await fetch(url, { cache: 'no-cache', credentials: 'omit' });
-+        if (!response.ok) throw new Error(`install fetch failed (${response.status}): ${path}`);
-+        await cache.put(url, response);
-       }),
-       (async () => {
--        const response = isUpgrade
--          ? await fetch(WASM_URL, { cache: 'reload', credentials: 'same-origin', redirect: 'manual' })
--          : await fetch(WASM_URL);
--        if (response.type === 'opaqueredirect' || !response.ok) throw new Error(`install fetch failed (${response.status || 302}): app_bg.wasm`);
--        const verified = await verifyAndWrapResponse('app_bg.wasm', response);
--        await cache.put(WASM_KEY, verified);
-+        if (await cache.match(WASM_KEY)) return;
-+        const response = await fetch(WASM_URL);
-+        if (!response.ok) throw new Error(`install fetch failed (${response.status}): app_bg.wasm`);
-+        await cache.put(WASM_KEY, response);
-       })(),
--    ];
--    const settled = await Promise.allSettled(tasks);
--    const failed = settled.find(r => r.status === 'rejected');
--    if (failed) {
--      await caches.delete(targetCacheName).catch(() => {});
--      throw failed.reason;
--    }
-+    ]);
-     // Seed the eager WOFF2 faces for offline opens from the browser's HTTP cache
-     // (`only-if-cached` never touches the network, so it avoids duplicate wire downloads after Frame 1).
-     // Each entry catches independently so a single miss never blocks the others.
-@@ -415,14 +87,12 @@ self.addEventListener('install', event => {
-       const url = new URL(path, scope);
-       if (await cache.match(url)) return;
-       const cached = await fetch(url, { cache: 'only-if-cached', mode: 'same-origin' }).catch(() => null);
--      if (isCacheableNonHtmlAsset(cached)) await cache.put(url, cached).catch(() => {});
-+      if (cached?.ok) await cache.put(url, cached).catch(() => {});
-     }));
--    // Mark the cache complete only after every verified write has succeeded.
--    await cache.put(COMPLETE_KEY, new Response(BUILD, { headers: { 'content-type': 'text/plain; charset=utf-8' } }));
-     // Activate immediately only on first install (no active worker controlling open tabs);
--    // upgrades stay waiting until the user approves reload via `SKIP_WAITING` from the in-app
--    // Update ready toast or titlebar pill so open tabs never mix old Wasm with new lazy assets.
--    if (!isUpgrade) {
-+    // upgrades stay waiting until the user approves reload via `SKIP_WAITING` so an active
-+    // session never mixes an older Wasm module with newer lazy assets.
-+    if (!self.registration.active) {
-       await self.skipWaiting();
-     }
-   })());
-@@ -433,21 +103,18 @@ self.addEventListener('message', event => {
-   if (type === 'SKIP_WAITING') {
-     const wait = self.skipWaiting();
-     if (typeof event.waitUntil === 'function') event.waitUntil(wait);
--  } else if (type === 'GET_BUILD') {
--    event.ports?.[0]?.postMessage({ build: BUILD });
-   } else if (type === 'CLIENT_BUILD' && event.source?.id) {
-     if (typeof event.data.build === 'string' && event.data.build) {
-       clientBuilds.set(event.source.id, event.data.build);
-     }
--    const wait = pruneOldBuildCaches(false);
-+    const wait = pruneOldBuildCaches();
-     if (typeof event.waitUntil === 'function') event.waitUntil(wait);
-   }
- });
+ // Hash the Wasm binary together with generated JS bindings (`app.js`, `snippets/**/*.js`),
+ // the boot modules, the shell templates, WOFF2 fonts, and lazy Rune Wasm/math assets so
+@@ -105,19 +121,19 @@ const bootPairingJs = bootPairingTemplate.replace(BODY_MARKER, () => bodyJs)
+ const hasher = createHash("sha256")
+   .update(wasm)
+   .update("\0app.js\0")
+-  .update(appJs)
++  .update(rawAppJs)
+   .update("\0index.html\0")
+   .update(htmlTemplate)
+   .update("\0boot.js\0")
+-  .update(bootJs)
++  .update(rawBootJs)
+   .update("\0boot-ui.js\0")
+-  .update(bootUiJs)
++  .update(rawBootUiJs)
+   .update("\0boot-sw.js\0")
+-  .update(bootSwJs)
++  .update(rawBootSwJs)
+   .update("\0boot-pairing.js\0")
+-  .update(bootPairingJs)
++  .update(rawBootPairingJs)
+   .update("\0boot-auth.js\0")
+-  .update(bootAuthJs)
++  .update(rawBootAuthJs)
+   .update("\0warm.js\0")
+   .update(warmJs)
+   .update("\0sw.js\0")
+@@ -175,22 +191,63 @@ const page = {
+ }
+ // `</` can't end the script element early: JSON never needs it raw.
+ const json = JSON.stringify(page).replaceAll("</", "<\\/")
++// Stamp `?v=${build}` on every build-coupled script, modulepreload, boot-module import, and
++// wasm-bindgen snippet import so an in-process PWA reload never pairs a new Wasm binary with a
++// stale JS module from Blink/WebKit's renderer MemoryCache or an upstream URL-keyed proxy cache.
++const stampedAppJs = rawAppJs.replace(SNIPPET_IMPORT_RE, `$1?v=${build}$2`)
++const stampBootModules = (source) => source.replace(BOOT_MODULE_RE, `$1?v=${build}$2`)
++const stampedBootJs = stampBootModules(rawBootJs)
++const stampedBootUiJs = stampBootModules(rawBootUiJs)
++const stampedBootSwJs = stampBootModules(rawBootSwJs)
++const stampedBootPairingJs = stampBootModules(rawBootPairingJs)
++const stampedBootAuthJs = stampBootModules(rawBootAuthJs)
+ const wasmPreload = `<link rel="preload" href="app_bg.wasm?v=${build}" as="fetch" type="application/wasm" crossorigin>`
+-const preloadLinks = snippets
+-  .map((f) => `<link rel="modulepreload" href="${f.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}">`)
++const preloadLinks = snippets.map(
++  (f) => `<link rel="modulepreload" href="${f.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}?v=${build}">`,
++)
+ if (hasSplit) preloadLinks.push(`<link rel="modulepreload" href="chunk-loader.js?v=${build}">`)
+ const preloads = preloadLinks.join("\n")
+-const html = (preloads ? htmlTemplate.replace(PRELOAD_MARKER, () => preloads) : htmlTemplate.replace(/\r?\n<!-- modulepreload -->/, ""))
++let html = (preloads ? htmlTemplate.replace(PRELOAD_MARKER, () => preloads) : htmlTemplate.replace(/\r?\n<!-- modulepreload -->/, ""))
++  .replace(BOOT_PRELOAD_MARKER, () => `<link rel="modulepreload" href="boot.js?v=${build}">`)
++  .replace(APP_PRELOAD_MARKER, () => `<link rel="modulepreload" href="app.js?v=${build}">`)
++  .replace(BOOT_SCRIPT_MARKER, () => `<script type="module" blocking="render" src="boot.js?v=${build}"></script>`)
+   .replace(WASM_PRELOAD_MARKER, () => wasmPreload)
+   .replace(PAGE_MARKER, () => `<script id="page" type="application/json">${json}</script>`)
++for (const [marker, name] of BOOT_MODULE_PRELOAD_MARKERS.map((marker, index) => [marker, BOOT_MODULE_NAMES[index]])) {
++  html = html.replace(marker, () => `<link rel="modulepreload" href="${name}?v=${build}">`)
++}
++writeFileSync(join(out, "app.js"), stampedAppJs)
+ writeFileSync(join(out, "index.html"), html)
+-writeFileSync(join(out, "boot.js"), bootJs)
+-writeFileSync(join(out, "boot-ui.js"), bootUiJs)
+-writeFileSync(join(out, "boot-sw.js"), bootSwJs)
+-writeFileSync(join(out, "boot-pairing.js"), bootPairingJs)
+-writeFileSync(join(out, "boot-auth.js"), bootAuthJs)
++writeFileSync(join(out, "boot.js"), stampedBootJs)
++writeFileSync(join(out, "boot-ui.js"), stampedBootUiJs)
++writeFileSync(join(out, "boot-sw.js"), stampedBootSwJs)
++writeFileSync(join(out, "boot-pairing.js"), stampedBootPairingJs)
++writeFileSync(join(out, "boot-auth.js"), stampedBootAuthJs)
+ writeFileSync(join(out, "warm.js"), warmJs)
  
- self.addEventListener('activate', event => {
-   event.waitUntil((async () => {
--    servingCachePromise = null;
--    await pruneOldBuildCaches(true);
-+    await pruneOldBuildCaches();
-     await self.clients.claim();
-   })());
- });
-@@ -459,114 +126,19 @@ self.addEventListener('fetch', event => {
-   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
-   const path = url.pathname.slice(scope.pathname.length);
-   // The page itself, whatever its query (`?server=…&session=…`): the folder's index.
--  const isIndex = (request.mode === 'navigate' && path === '') || path === 'index.html';
--  const isAsset = !isIndex && (SHELL.includes(path) || LATER.test(path));
--  const isSpaNavigate =
--    request.mode === 'navigate' &&
--    !isIndex &&
--    !isAsset &&
--    path !== 'api' &&
--    !path.startsWith('api/') &&
--    !path.startsWith('auth/') &&
--    path !== 'openapi.json' &&
--    path !== 'sw.js' &&
--    path !== 'LICENSE' &&
--    !path.startsWith('_assets/');
--
--  if (isSpaNavigate) {
--    const target = spaTargetUrl(url, path);
--    event.respondWith((async () => {
--      try {
--        const response = await fetch(request);
--        const ct = (response.headers.get('content-type') ?? '').toLowerCase();
--        if (ct.includes('text/html')) {
--          const html = await response.clone().text();
--          if (html.includes('<script id="page"')) {
--            return Response.redirect(target.href, 302);
--          }
--        }
--        if (response.status === 404 && !/\.[a-z0-9]{1,12}$/i.test(path)) {
--          return Response.redirect(target.href, 302);
--        }
--        return response;
--      } catch {
--        return Response.redirect(target.href, 302);
--      }
--    })());
--    return;
--  }
--
--  if (!isIndex && !isAsset) return;
--  // Pin every asset strictly to its verified build cache: for another build's `?v=` request,
--  // serve only from that build's verified cache and never fall back to an unverified pathname
--  // network fetch (which would serve the server's newer build under the older `?v=` URL).
--  const key = isIndex ? INDEX_KEY : path === 'app_bg.wasm' ? WASM_KEY : new URL(path, scope);
--  const requestedBuild = url.searchParams.get('v');
--  if (isAsset && requestedBuild && requestedBuild !== BUILD) {
--    event.respondWith((async () => {
--      for (const otherName of [`${PREFIX}${requestedBuild}`, `${STAGE_PREFIX}${requestedBuild}`]) {
--        if (otherName.startsWith(STAGE_PREFIX)) {
--          if (!(await hasCompleteMarker(otherName, requestedBuild))) continue;
--        } else if (!(await caches.has(otherName))) {
--          continue;
--        }
--        const otherCache = await caches.open(otherName);
--        const kept = await otherCache.match(key);
--        if (kept) return kept;
--      }
--      return new Response('Requested build asset is no longer cached', {
--        status: 404,
--        headers: {
--          'content-type': 'text/plain; charset=utf-8',
--          'cache-control': 'no-store',
--          'x-opencode-build-mismatch': '1',
--        },
--      });
--    })());
--    return;
--  }
--
--  const cachePromise = openServingCache();
-+  const page = request.mode === 'navigate' && (path === '' || path === 'index.html');
-+  if (!page && !SHELL.includes(path) && !LATER.test(path)) return;
-+  // Pin every asset strictly to this active worker's `BUILD`-scoped cache: never fall back to a
-+  // different build's Wasm or generated modules so JS/Wasm stay atomically paired.
-+  const key = page ? new URL('./', scope) : path === 'app_bg.wasm' ? WASM_KEY : new URL(path, scope);
-+  const cachePromise = caches.open(CACHE);
-   let writePromise = Promise.resolve();
-   const responsePromise = (async () => {
-     const cache = await cachePromise;
-     const kept = await cache.match(key);
-     if (kept) return kept;
--    const digestPath = isIndex ? '' : path;
--    const fetchTarget = isIndex
--      ? assetFetchUrl('', true)
--      : path === 'app_bg.wasm'
--        ? WASM_URL
--        : isVersionedAsset(path)
--          ? assetFetchUrl(path, true)
--          : request;
--    const credentials = request.credentials === 'omit' ? 'omit' : 'same-origin';
--    const response = await fetch(fetchTarget, { cache: 'no-cache', credentials, redirect: 'manual' });
--    if (response.type === 'opaqueredirect' || !response.ok) return response;
--    if (SPLIT_CHUNK_RE.test(digestPath) && !DIGESTS[digestPath]) return response;
--    if (isIndex || DIGESTS[digestPath]) {
--      try {
--        const verified = isIndex
--          ? await verifyAndWrapIndexResponse(response)
--          : await verifyAndWrapResponse(digestPath, response);
--        const copy = verified.clone();
--        writePromise = cache.put(key, copy).catch(() => {});
--        return verified;
--      } catch {
--        // Server has rolled past `BUILD` while this cache entry was missing: trigger SW update
--        // and return an explicit build-mismatch signal so `boot.js` routes into one-shot recovery.
--        self.registration.update().catch(() => {});
--        return new Response('Build version mismatch; updating service worker', {
--          status: 503,
--          headers: {
--            'content-type': 'text/plain; charset=utf-8',
--            'cache-control': 'no-store',
--            'x-opencode-build-mismatch': '1',
--          },
--        });
--      }
--    }
--    if (isCacheableNonHtmlAsset(response)) {
-+    const response = await fetch(path === 'app_bg.wasm' ? WASM_URL : page ? key : request);
-+    if (response.ok) {
-       const copy = response.clone();
-       writePromise = cache.put(key, copy).catch(() => {});
-     }
++// Compute exact SHA-256 digests strictly for build-coupled JS and Wasm artifacts so `sw.js`
++// verifies every script/Wasm response before writing it into Cache Storage.
++const sha256Hex = (data) => createHash("sha256").update(data).digest("hex")
++const digests = {
++  "boot.js": sha256Hex(Buffer.from(stampedBootJs, "utf8")),
++  "boot-ui.js": sha256Hex(Buffer.from(stampedBootUiJs, "utf8")),
++  "boot-sw.js": sha256Hex(Buffer.from(stampedBootSwJs, "utf8")),
++  "boot-pairing.js": sha256Hex(Buffer.from(stampedBootPairingJs, "utf8")),
++  "boot-auth.js": sha256Hex(Buffer.from(stampedBootAuthJs, "utf8")),
++  "warm.js": sha256Hex(Buffer.from(warmJs, "utf8")),
++  "app.js": sha256Hex(Buffer.from(stampedAppJs, "utf8")),
++  "app_bg.wasm": sha256Hex(wasm),
++}
++const terminalWasm = join(out, "terminal.wasm")
++if (existsSync(terminalWasm)) digests["terminal.wasm"] = sha256Hex(readFileSync(terminalWasm))
++for (const snippet of snippets) digests[snippet] = sha256Hex(readFileSync(join(out, snippet)))
++for (const pack of pluginPacks) digests[pack] = sha256Hex(readFileSync(join(out, pack)))
++if (hasSplit) {
++  digests["chunk-loader.js"] = sha256Hex(readFileSync(chunkLoaderPath))
++  digests["split-manifest.json"] = sha256Hex(readFileSync(splitManifestPath))
++  for (const chunk of splitChunks) digests[chunk] = sha256Hex(readFileSync(join(out, chunk)))
++}
++
+ // Keep SHELL minimal: `sw.js` caches `SHELL` and `app_bg.wasm?v=<build>` atomically during install
+ // (reusing the browser's byte-0 preload HTTP cache for Wasm), while heavy lazy assets (`check.js`,
+ // `icons/*`, `fonts/*`, `i18n/*`, `spell/*`, `sounds/*`) stay cached on demand.
+@@ -210,5 +267,6 @@ const shell = [
+ const worker = swTemplate
+   .replace("'__BUILD__'", () => JSON.stringify(build))
+   .replace("__SHELL__", () => JSON.stringify(shell))
++  .replace("__DIGESTS__", () => JSON.stringify(digests))
+ writeFileSync(join(out, "sw.js"), worker)
+ console.log(`web page: build ${build}, ${Object.keys(english).length} messages, ${snippets.length} preloaded snippets, ${shell.length} files in the shell`)

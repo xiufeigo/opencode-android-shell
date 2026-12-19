@@ -60,14 +60,14 @@ class WebViewPreflightTest {
         assertEquals("G1 ①: 主版本应解析成 83", 83, blocked.major)
         assertTrue("G1 ①: ShowDiagnostic 必须让调用方不加载官方 UI", v.showsDiagnosticPage)
 
-        // 阈值边界：136 拦，137 放（JSPI 从 137 起默认开启）。
+        // 阈值边界：113 拦，114 放（上游 v2.6.4 的 Wasm 能力要求从 Chromium 114 起可用）。
         assertTrue(
-            "G1 ①: 136 没有 JSPI，低于阈值 ${WebViewPreflight.MIN_MAJOR}，应拦",
-            WebViewPreflight.preflight("136.0.7103.125").showsDiagnosticPage,
+            "G1 ①: 113 缺少上游要求的 WebAssembly 能力，低于阈值 ${WebViewPreflight.MIN_MAJOR}，应拦",
+            WebViewPreflight.preflight("113.0.5672.77").showsDiagnosticPage,
         )
         assertFalse(
-            "G1 ①: 137 等于阈值，应放行（JSPI 从 137 起默认开启）",
-            WebViewPreflight.preflight("137.0.7151.61").showsDiagnosticPage,
+            "G1 ①: 114 等于阈值，应放行（上游 v2.6.4 的 WebAssembly 能力要求从 114 起可用）",
+            WebViewPreflight.preflight("114.0.5735.90").showsDiagnosticPage,
         )
 
         // 宿主侧真的把判定接到了 loadUrl 之前（接线不能只存在于纯逻辑里）。
@@ -135,8 +135,8 @@ class WebViewPreflightTest {
         assertTrue("G1 ②: 诊断页没有把阈值渲染出来", html.contains("""q["min"]"""))
         val versionCopy = html.substring(html.indexOf("version: {"), html.indexOf("loaderror: {"))
         assertTrue(
-            "G1 ②: 过旧文案必须写明 JSPI 和参数里的所需版本",
-            versionCopy.contains("JSPI") && versionCopy.contains("+ min +"),
+            "G1 ②: 过旧文案必须写明 WebAssembly 能力要求和参数里的所需版本",
+            versionCopy.contains("WebAssembly") && versionCopy.contains("+ min +"),
         )
     }
 
@@ -189,17 +189,17 @@ class WebViewPreflightTest {
 
     @Test
     fun aSupportedWebviewIsNeverSentToTheDiagnosticPage() {
-        for (good in listOf("137.0.0.0", "149.0.7827.5")) {
+        for (good in listOf("114.0.0.0", "124.0.6367.219", "137.0.0.0", "149.0.7827.5")) {
             val v = WebViewPreflight.preflight(good)
             assertFalse(
-                "G1 ④: WebView $good 已有 JSPI，" +
+                "G1 ④: WebView $good 已满足上游 v2.6.4 的 WebAssembly 能力要求，" +
                     "却被判成 ${v::class.simpleName} ⇒ 把能跑的设备挡在门外。",
                 v.showsDiagnosticPage,
             )
         }
         assertTrue(
-            "G1 ④: 124 没有 JSPI，rune 界面起不来，必须进诊断页",
-            WebViewPreflight.preflight("124.0.6367.219").showsDiagnosticPage,
+            "G1 ④: 113 缺少上游 v2.6.4 要求的 WebAssembly 能力，必须进诊断页",
+            WebViewPreflight.preflight("113.0.5672.77").showsDiagnosticPage,
         )
         // 读不到版本时**必须放行**：getCurrentWebViewPackage() 理论上可能返回 null，
         // 此刻没有任何证据说它不能跑 ⇒ 宁可多挂一层看门狗，也不许拦。
