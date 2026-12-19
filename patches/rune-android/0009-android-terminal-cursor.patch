@@ -1,0 +1,48 @@
+diff --git a/crates/terminal/src/ghostty/mod.rs b/crates/terminal/src/ghostty/mod.rs
+index 8e9bdd5..b0a09b8 100644
+--- a/crates/terminal/src/ghostty/mod.rs
++++ b/crates/terminal/src/ghostty/mod.rs
+@@ -217,7 +217,10 @@ impl OwnedTerminal {
+                 GHOSTTY_TERMINAL_OPT_DEFAULT_CURSOR_STYLE,
+                 (&raw const bar_style).cast(),
+             );
+-            let blink = true;
++            // Android's mobile/emulator lanes often render through software Vulkan; a steady
++            // cursor avoids a standing 2 Hz full-terminal repaint there. Programs can still
++            // request a blinking cursor explicitly through DECSCUSR/mode 12.
++            let blink = !cfg!(target_os = "android");
+             let _ = ffi::ghostty_terminal_set(
+                 term,
+                 GHOSTTY_TERMINAL_OPT_DEFAULT_CURSOR_BLINK,
+@@ -228,8 +231,11 @@ impl OwnedTerminal {
+             ffi::ghostty_terminal_vt_write(term, decscusr.as_ptr(), decscusr.len());
+ 
+             // Enable cursor blinking (mode 12) and Unicode grapheme clustering (mode 2027) by default.
+-            for mode in [GHOSTTY_MODE_CURSOR_BLINKING, GHOSTTY_MODE_GRAPHEME_CLUSTER] {
+-                let m = GhosttyTerminalModeQuery { mode, value: true };
++            for (mode, value) in [
++                (GHOSTTY_MODE_CURSOR_BLINKING, blink),
++                (GHOSTTY_MODE_GRAPHEME_CLUSTER, true),
++            ] {
++                let m = GhosttyTerminalModeQuery { mode, value };
+                 let _ = ffi::ghostty_terminal_set(
+                     term,
+                     GHOSTTY_TERMINAL_OPT_MODE_DEFAULT,
+diff --git a/crates/terminal/src/persistent_pty.rs b/crates/terminal/src/persistent_pty.rs
+index 18b0494..1c98b4e 100644
+--- a/crates/terminal/src/persistent_pty.rs
++++ b/crates/terminal/src/persistent_pty.rs
+@@ -56,7 +56,12 @@ pub(crate) type Socket = WebSocket<MaybeTlsStream<TcpStream>>;
+ pub(crate) mod web;
+ 
+ /// Desktop opens its terminals with a blinking bar (`cursorStyle: "bar"`); a program's own
+-/// DECSCUSR in the checkpoint or stream still wins.
++/// DECSCUSR in the checkpoint or stream still wins. Android keeps the same bar steady: on
++/// software-rendered emulator lanes a 2 Hz blink can keep the UI thread and host GPU pipe busy
++/// enough to starve touch and key input.
++#[cfg(target_os = "android")]
++const DEFAULT_CURSOR: &[u8] = b"\x1b[6 q";
++#[cfg(not(target_os = "android"))]
+ const DEFAULT_CURSOR: &[u8] = b"\x1b[5 q";
+ 
+ /// Minimum spacing between outbound mouse motion reports (~60 Hz) so high-rate pointer streams

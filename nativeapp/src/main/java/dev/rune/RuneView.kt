@@ -118,6 +118,13 @@ open class RuneView @JvmOverloads constructor(
         context.getSystemService(AutofillManager::class.java)
     private val wakeRunnable = Runnable { if (!detached) nativeWake() }
     private val timerWakeRunnable = Runnable { if (!detached) nativeWake() }
+    private val firstPaintRetryRunnable = Runnable {
+        if (!detached && surfaceAttached && !firstFramePresented) {
+            nativeWake()
+            scheduleFirstPaintRetryWake()
+        }
+    }
+    private var firstPaintRetryDelayMs = 500L
     private val showSoftInputRunnable = Runnable {
         if (!detached && imeEnabled && windowToken != null) {
             val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
@@ -1882,6 +1889,25 @@ open class RuneView @JvmOverloads constructor(
         return best
     }
 
+    private fun scheduleFirstPaintRetryWake() {
+        if (detached || firstFramePresented) return
+        val delay = firstPaintRetryDelayMs
+        firstPaintRetryDelayMs = (firstPaintRetryDelayMs * 2).coerceAtMost(5_000L)
+        mainHandler.postDelayed(firstPaintRetryRunnable, delay)
+    }
+
+    /**
+     * Rune's native first-paint retry budget is intentionally short so a permanently broken
+     * surface does not spin. Software-Vulkan emulator lanes can legitimately need longer than
+     * that during first boot; these sparse wakes keep recovery possible without continuous
+     * rendering, and stop permanently once [onFirstFramePresented] fires.
+     */
+    private fun armFirstPaintRetryWakes() {
+        mainHandler.removeCallbacks(firstPaintRetryRunnable)
+        firstPaintRetryDelayMs = 500L
+        scheduleFirstPaintRetryWake()
+    }
+
     private fun applySurfaceFrameRate(surface: Surface?, hz: Float) {
         if (Build.VERSION.SDK_INT < 30) return
         if (surface == null || !surface.isValid) {
@@ -1926,6 +1952,9 @@ open class RuneView @JvmOverloads constructor(
         voteHighRefreshRate(holder.surface)
         val attached = nativeSurfaceCreated(holder.surface, widthPx, heightPx, density(), isDarkMode())
         surfaceAttached = attached
+        if (attached) {
+            armFirstPaintRetryWakes()
+        }
         return attached
     }
 
@@ -1991,6 +2020,7 @@ open class RuneView @JvmOverloads constructor(
         }
         mainHandler.removeCallbacks(wakeRunnable)
         mainHandler.removeCallbacks(timerWakeRunnable)
+        mainHandler.removeCallbacks(firstPaintRetryRunnable)
         cancelA11yWake()
     }
 
@@ -2609,6 +2639,9 @@ open class RuneView @JvmOverloads constructor(
             surfaceCreated(holder)
         }
         nativeResume()
+        if (!firstFramePresented) {
+            armFirstPaintRetryWakes()
+        }
     }
 
     fun onPause() {
@@ -2749,6 +2782,7 @@ open class RuneView @JvmOverloads constructor(
         }
         if (detached || firstFramePresented) return
         firstFramePresented = true
+        mainHandler.removeCallbacks(firstPaintRetryRunnable)
         val internalCb = onFirstFrameInternal
         onFirstFrameInternal = null
         val userCb = onFirstFrame
