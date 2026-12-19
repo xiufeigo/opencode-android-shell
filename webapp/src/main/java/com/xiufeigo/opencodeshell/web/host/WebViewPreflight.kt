@@ -18,11 +18,11 @@ package com.xiufeigo.opencodeshell.web.host
  *
  * 对照实测：**124.0.6367.219**（E6/E7/P5）与 **149.0.7827.5**（E3/E4）都正常渲染旧版官方 UI。
  *
- * ## 为什么阈值是 [MIN_MAJOR] = 137
- * 自带的官方 rune web 包把应用跑在 wasm 里，等网络时靠 **JSPI**（JavaScript Promise
- * Integration，`WebAssembly.Suspending`）挂起；没有 JSPI 页面只会停在
- * `rune.web.needsJspi` 报错（上游 `apps/web/index.html`）。Chromium 从 **137** 起默认开启
- * JSPI，所以低于 137 的 WebView 直接进诊断页，提示用户把 Android System WebView 升到 137+。
+ * ## 为什么阈值是 [MIN_MAJOR] = 114
+ * 自带的官方 rune web 包把应用跑在 WebAssembly 里。上游 v2.6.4 起不再依赖 JSPI，
+ * 启动前改为验证 reference-types、固定宽度 SIMD 和 extended-const；这组能力在 Chromium
+ * **114** 起可用，缺失时页面会停在 `rune.web.needsWasm` 报错。低于 114 的 WebView 直接进
+ * 诊断页，提示用户把 Android System WebView 升到 114+。
  *
  * ## 为什么**读不出**版本时不拦（防误伤的关键设计）
  * `WebView.getCurrentWebViewPackage()` 理论上可能返回 null（部分定制 ROM / 极少数设备）。
@@ -32,8 +32,8 @@ package com.xiufeigo.opencodeshell.web.host
  */
 object WebViewPreflight {
 
-    /** 低于这个主版本号就判"过旧"：JSPI 从 Chromium 137 起默认开启，依据见类注释。 */
-    const val MIN_MAJOR = 137
+    /** 低于这个主版本号就判"过旧"：上游 v2.6.4 要求的 WebAssembly 能力从 Chromium 114 起可用。 */
+    const val MIN_MAJOR = 114
 
     /**
      * 首屏"有内容"的看门狗时限：**12 000 ms**。
