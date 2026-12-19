@@ -17,3 +17,25 @@ index 0064d04..f8cc7c3 100644
      false
  }
  
+diff --git a/apps/desktop/src/surfaces/terminal/mod.rs b/apps/desktop/src/surfaces/terminal/mod.rs
+index 9bc7edb..a67d7ba 100644
+--- a/apps/desktop/src/surfaces/terminal/mod.rs
++++ b/apps/desktop/src/surfaces/terminal/mod.rs
+@@ -223,6 +223,17 @@ impl TerminalSurfaceHost for App {
+     }
+ 
+     fn intercept_terminal_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> TerminalKeyIntercept {
++        // Android has no distinct system-Back key: it arrives as plain Escape while the terminal
++        // viewport owns keyboard focus. Let that Escape bubble to the narrow shell so Back leaves
++        // the Terminal view instead of becoming a literal ESC byte in the PTY. The touch Esc key
++        // still writes Escape directly to the terminal input path.
++        #[cfg(target_os = "android")]
++        if ev.key == rune::Key::Escape
++            && ev.mods == rune::Mods::default()
++            && self.narrow_terminal_active()
++        {
++            return TerminalKeyIntercept::SkipTerminal;
++        }
+         crate::key_sequence::terminal_key(self, ev, tx)
+     }
+ 
