@@ -38,6 +38,7 @@ open class RuneActivity : Activity() {
         val hostToken: Long,
         val pendingPickRequestId: Long?,
         val pendingCredentialId: Long?,
+        val colorScheme: Int,
     )
 
     private var lastDark: Boolean = false
@@ -60,6 +61,22 @@ open class RuneActivity : Activity() {
         @Suppress("DEPRECATION")
         val info = packageManager.getActivityInfo(componentName, PackageManager.GET_META_DATA)
         return info.metaData?.getString(META_LIB_NAME) ?: DEFAULT_LIB_NAME
+    }
+
+    /**
+     * Optional splash overlay displayed above [runeView] until [RuneView.onFirstFrame] fires.
+     *
+     * Returns `null` by default unless activity manifest meta-data `dev.rune.splash` is set to
+     * `"banner"` or a `@drawable/...` resource ID. Override to supply a custom [View].
+     */
+    protected open fun createSplashView(): View? {
+        return try {
+            @Suppress("DEPRECATION")
+            val info = packageManager.getActivityInfo(componentName, PackageManager.GET_META_DATA)
+            RuneSplash.createFromMetaData(this, info.metaData)
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        }
     }
 
     private fun isDark(config: Configuration): Boolean {
@@ -113,7 +130,20 @@ open class RuneActivity : Activity() {
         runeView.onUserPresence = { requestId, reason, cancelLabel, allowDeviceCredential ->
             launchUserPresence(requestId, reason, cancelLabel, allowDeviceCredential)
         }
-        setContentView(runeView)
+        val splashView = createSplashView()
+        if (splashView == null) {
+            setContentView(runeView)
+        } else {
+            setContentView(RuneSplash.wrapWithSplash(this, runeView, splashView))
+        }
+        // Apply system bar appearance after setContentView so PhoneWindow.mDecor is installed on
+        // API 30+, keeping any explicit scheme already synced during RuneView initialization.
+        val initialColorScheme = if (runeView.colorScheme != RuneView.COLOR_SCHEME_SYSTEM) {
+            runeView.colorScheme
+        } else {
+            retained?.colorScheme ?: RuneView.COLOR_SCHEME_SYSTEM
+        }
+        RuneView.applySystemBarAppearance(window, initialColorScheme, lastDark)
         runeView.requestFocus()
         actionBar?.hide()
         if (savedInstanceState == null) {
@@ -262,9 +292,8 @@ open class RuneActivity : Activity() {
         }
     }
 
-    override fun onNewIntent(intent: Intent?) {
+    override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent == null) return
         setIntent(intent)
         dispatchViewIntent(intent)
         dispatchShareIntent(intent)
@@ -399,6 +428,11 @@ open class RuneActivity : Activity() {
     @Suppress("DEPRECATION")
     @Deprecated("Deprecated in Android framework; used to keep dev.rune free of AndroidX dependencies.")
     override fun onRetainNonConfigurationInstance(): Any? {
+        val retainedScheme = if (::runeView.isInitialized) {
+            runeView.colorScheme
+        } else {
+            RuneView.COLOR_SCHEME_SYSTEM
+        }
         val hostToken = if (::runeView.isInitialized) {
             runeView.detachForConfigChange()
         } else {
@@ -419,6 +453,7 @@ open class RuneActivity : Activity() {
             hostToken = hostToken,
             pendingPickRequestId = pickId,
             pendingCredentialId = credId,
+            colorScheme = retainedScheme,
         )
     }
 
@@ -436,6 +471,8 @@ open class RuneActivity : Activity() {
                 runeView.onDocumentPick = null
                 runeView.onUserPresence = null
                 runeView.onBackGestureInterceptChanged = null
+                runeView.onFirstFrameInternal = null
+                runeView.onFirstFrame = null
                 runeView.detachForConfigChange()
             }
         } else {
@@ -451,6 +488,8 @@ open class RuneActivity : Activity() {
                 runeView.onDocumentPick = null
                 runeView.onUserPresence = null
                 runeView.onBackGestureInterceptChanged = null
+                runeView.onFirstFrameInternal = null
+                runeView.onFirstFrame = null
                 runeView.onDestroy()
             }
         }
@@ -489,6 +528,7 @@ open class RuneActivity : Activity() {
 
     companion object {
         const val META_LIB_NAME: String = "dev.rune.lib_name"
+        const val META_SPLASH: String = "dev.rune.splash"
         const val DEFAULT_LIB_NAME: String = "rune_app"
         const val KEY_SAVED_STATE: String = "dev.rune.saved_state"
         const val EXTRA_INSPECT_SOCKET: String = "dev.rune.INSPECT_SOCKET"
