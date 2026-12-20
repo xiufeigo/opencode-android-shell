@@ -3,8 +3,8 @@ import {
   createOfflineController,
   createStatusController,
   installPanicRecovery,
-} from './boot-ui.js?v=8cad1a95377c';
-import { createSwController, isWasmMismatchError } from './boot-sw.js?v=8cad1a95377c';
+} from './boot-ui.js?v=383c37a1345d';
+import { createSwController, isWasmMismatchError } from './boot-sw.js?v=383c37a1345d';
 import {
   authOf,
   decodeAuthToken,
@@ -15,7 +15,7 @@ import {
   isSameOrigin,
   normalizeServerBase,
   serverKey,
-} from './boot-pairing.js?v=8cad1a95377c';
+} from './boot-pairing.js?v=383c37a1345d';
 import {
   DECLINED_KEY,
   NOTICE_KEY,
@@ -32,7 +32,7 @@ import {
   revokeRejectedCredential,
   signInKind,
   writeJson,
-} from './boot-auth.js?v=8cad1a95377c';
+} from './boot-auth.js?v=383c37a1345d';
 
 // Every URL in the page is relative to the page, so it runs wherever it's mounted (`/rune/` behind
 // a proxy that strips it). Normalize bare mount paths (`/rune` -> `/rune/`) and legacy slashless

@@ -19,7 +19,7 @@ import {
   serverKey,
   stepConnect,
   tidy,
-} from './boot-pairing.js?v=8cad1a95377c';
+} from './boot-pairing.js?v=383c37a1345d';
 
 export const SERVER_KEY = 'opencode-rune.server';
 export const NOTICE_KEY = 'opencode-rune.notice-seen';
