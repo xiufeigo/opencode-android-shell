@@ -1,24 +1,5 @@
-diff --git a/features/narrow/src/lib.rs b/features/narrow/src/lib.rs
-index 0064d04..f8cc7c3 100644
---- a/features/narrow/src/lib.rs
-+++ b/features/narrow/src/lib.rs
-@@ -446,6 +446,14 @@ pub fn key(host: &mut dyn NarrowHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
-         more_drawer(host, MoreEvent::Close, tx);
-         return true;
-     }
-+    // Android routes the system Back gesture through Escape. More rows of kind `menu`
-+    // replace the conversation as the active narrow view instead of leaving a drawer open,
-+    // so drawer-only Escape handling would otherwise background the app from Terminal/Files.
-+    #[cfg(target_os = "android")]
-+    if narrow_view(host) != CONVERSATION {
-+        close_edge_panel(host, tx);
-+        return true;
-+    }
-     false
- }
- 
 diff --git a/apps/desktop/src/surfaces/terminal/mod.rs b/apps/desktop/src/surfaces/terminal/mod.rs
-index 9bc7edb..a67d7ba 100644
+index 9eb1f6bb100e297d8d3b315cdd6a049474f0e108..b25f38791b202e9b4b4702b3179a32b366e42098 100644
 --- a/apps/desktop/src/surfaces/terminal/mod.rs
 +++ b/apps/desktop/src/surfaces/terminal/mod.rs
 @@ -223,6 +223,17 @@ impl TerminalSurfaceHost for App {
@@ -38,4 +19,23 @@ index 9bc7edb..a67d7ba 100644
 +        }
          crate::key_sequence::terminal_key(self, ev, tx)
      }
+ 
+diff --git a/features/narrow/src/lib.rs b/features/narrow/src/lib.rs
+index 0064d047ffdb89587c30a2856337377fff2d5107..f8cc7c3e3cd5bde81a05af63446309ef35e21868 100644
+--- a/features/narrow/src/lib.rs
++++ b/features/narrow/src/lib.rs
+@@ -446,6 +446,14 @@ pub fn key(host: &mut dyn NarrowHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
+         more_drawer(host, MoreEvent::Close, tx);
+         return true;
+     }
++    // Android routes the system Back gesture through Escape. More rows of kind `menu`
++    // replace the conversation as the active narrow view instead of leaving a drawer open,
++    // so drawer-only Escape handling would otherwise background the app from Terminal/Files.
++    #[cfg(target_os = "android")]
++    if narrow_view(host) != CONVERSATION {
++        close_edge_panel(host, tx);
++        return true;
++    }
+     false
+ }
  

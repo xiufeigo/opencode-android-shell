@@ -1,204 +1,49 @@
-diff --git a/apps/desktop/src/surfaces/browser/activity.rs b/apps/desktop/src/surfaces/browser/activity.rs
-index 7f9af8c..0c84334 100644
---- a/apps/desktop/src/surfaces/browser/activity.rs
-+++ b/apps/desktop/src/surfaces/browser/activity.rs
-@@ -2,13 +2,13 @@
- //! amber `prompt.tab` when waiting on the user while hidden, and blue `tab.activity` when an
- //! agent opened or drove the tab while hidden.
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- use crate::{App, panels::panel_key};
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- use super::PLUGIN;
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- impl App {
-     /// True when tab `id` is waiting on user input while not visible in the side panel
-     /// (`prompt.tab` amber strip dot, `model.ts:900-904`).
-diff --git a/apps/desktop/src/surfaces/browser/links.rs b/apps/desktop/src/surfaces/browser/links.rs
-index 3ea0960..afb5dd3 100644
---- a/apps/desktop/src/surfaces/browser/links.rs
-+++ b/apps/desktop/src/surfaces/browser/links.rs
-@@ -4,7 +4,7 @@
- //! plus the host-owned 500 ms guarded app-link review state machine (60 s expiring 128-bit CSPRNG
- //! token + live `fits()` full-visibility check).
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- mod review;
- 
- use browser_policy::{
-@@ -36,7 +36,7 @@ pub enum LinkOpen {
-     Pane,
- }
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub use self::review::AppLinkReview;
- 
- fn copy_link_with_toast(app: &mut App, tx: &mut Tx, text: String) {
-@@ -80,7 +80,7 @@ impl App {
-             if browser_policy::preview::is_artifact_scheme(trimmed) {
-                 return;
-             }
--            #[cfg(not(target_arch = "wasm32"))]
-+            #[cfg(desktop_host)]
-             if let Some((_, srv)) = self.preview_server_for(sid)
-                 && browser_policy::preview::artifact_link(trimmed, &srv.base).is_some()
-             {
-@@ -123,13 +123,13 @@ impl App {
-             let open_in_pane = pane && !external && !middle && self.links_open_in_pane(sid);
-             if open_in_pane {
-                 self.show_pane_tab(tx, |s| {
--                    #[cfg(not(target_arch = "wasm32"))]
-+                    #[cfg(desktop_host)]
-                     if agent {
-                         s.open_new_agent_browser_tab_for_session(sid, trimmed, None, true);
-                     } else {
-                         s.open_new_browser_tab_for_session(sid, trimmed, None, true);
-                     }
--                    #[cfg(target_arch = "wasm32")]
-+                    #[cfg(not(desktop_host))]
-                     {
-                         let _ = agent;
-                         s.open_new_browser_tab_for_session(sid, trimmed, None, true);
-@@ -168,6 +168,10 @@ impl App {
-                 {
-                     return;
-                 }
-+                #[cfg(target_os = "android")]
-+                if !crate::headless() && crate::open_in::open_android_url(href) {
-+                    return;
-+                }
-                 copy_link_with_toast(self, tx, href.to_owned());
-             }
-             Some(AppSchemeAction::Copy) => copy_link_with_toast(self, tx, href.to_owned()),
-@@ -181,20 +185,22 @@ impl App {
-         sid.is_some() && !self.narrow() && !self.browser_unsupported_for_links()
-     }
- 
--    #[cfg(target_arch = "wasm32")]
-+    #[cfg(target_os = "android")]
-+    fn browser_unsupported_for_links(&self) -> bool { false }
-+    #[cfg(all(not(desktop_host), not(target_os = "android")))]
-     fn browser_unsupported_for_links(&self) -> bool { true }
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     fn browser_unsupported_for_links(&self) -> bool { self.browser_unsupported() }
- 
--    #[cfg(target_arch = "wasm32")]
-+    #[cfg(not(desktop_host))]
-     pub(crate) fn queue_browser_app_link_review(&mut self, _: &str, _: &str, _: AppSchemeSource) -> bool { false }
- 
--    #[cfg(target_arch = "wasm32")]
-+    #[cfg(not(desktop_host))]
-     pub(crate) fn observe_app_link_window_rect(&mut self, _: [f32; 4], _: &mut Tx) -> bool { false }
- 
-     /// Clears all active app-link reviews immediately (called on window blur).
-     pub(crate) fn clear_app_link_reviews(&mut self) {
--        #[cfg(not(target_arch = "wasm32"))]
-+        #[cfg(desktop_host)]
-         if !self.workspace_panes.browser.active_app_reviews.borrow().is_empty() {
-             self.workspace_panes.browser.active_app_reviews.borrow_mut().clear();
-             crate::plugin_host::bump_scope(crate::plugin_host::SurfaceScope::Panels);
 diff --git a/apps/desktop/src/surfaces/browser/mod.rs b/apps/desktop/src/surfaces/browser/mod.rs
-index 0d2a433..00ababf 100644
+index cf177835a3f7a6627f546495e0f4270d1c618403..6947e9d91ecd99b5da565568f13f4aadf4aa71e7 100644
 --- a/apps/desktop/src/surfaces/browser/mod.rs
 +++ b/apps/desktop/src/surfaces/browser/mod.rs
-@@ -8,55 +8,55 @@
+@@ -7,29 +7,244 @@
+ //! omitted and this module exposes zero-sized no-op stubs.
  
- pub mod links;
- pub mod persist;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(target_os = "android")]
-+pub mod remote;
-+#[cfg(desktop_host)]
- mod activity;
--#[cfg(not(target_arch = "wasm32"))]
--mod audio;
+ pub use opencode_feature_browser::{PLUGIN, host, links};
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
- pub mod app_icons;
+ pub use opencode_feature_browser::{
+-    BrowserPane, PendingDevtools, activity, audio, comment, context_menu, cookie_import,
+-    extensions, keys, openers, persist, poll, poll_fast, preview, prompts, residency, view,
++    PendingDevtools, activity, audio, comment, context_menu, cookie_import, extensions, keys,
++    openers, persist, poll, poll_fast, preview, prompts, residency, view,
+ };
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
- pub mod comment;
++pub use opencode_feature_browser::BrowserPane;
++#[cfg(desktop_host)]
+ pub mod rpc {
+     pub use opencode_feature_browser::rpc::*;
+     pub use super::rpc_host::BROWSER_RPC;
+ }
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
- mod comment_describe;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub mod context_menu;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub mod cookie_import;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- mod cookie_migration;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- mod keys;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub mod extensions;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- mod openers;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub mod preview;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub mod poll;
--#[cfg(not(target_arch = "wasm32"))] pub(crate) mod poll_fast;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)] pub(crate) mod poll_fast;
-+#[cfg(desktop_host)]
- mod preview_pool;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub mod prompts;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub mod residency;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub mod rpc;
+ mod rpc_host;
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
  mod scene;
++#[cfg(desktop_host)]
+ mod host_impl;
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
- pub mod view;
+ pub(crate) use host_impl::from_session_pane as pane_target;
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
- pub use prompts::BrowserFeature;
+ pub use host_impl::{BrowserFeature, claims_app_shortcut_for};
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
- pub use rpc::BrowserRpcFeature;
- 
- /// The browser plugin's id: its tabs key as `browser:<page id>`.
--#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-+#[cfg_attr(not(desktop_host), allow(dead_code))]
- pub const PLUGIN: &str = "browser";
+ pub use rpc_host::BrowserRpcFeature;
  
 -#[cfg(target_arch = "wasm32")]
-+#[cfg(all(not(desktop_host), not(target_os = "android")))]
- mod web {
-     use rune::{Tx, Waker};
- 
-@@ -105,10 +105,219 @@ mod web {
-     }
- }
- 
--#[cfg(target_arch = "wasm32")]
-+#[cfg(all(not(desktop_host), not(target_os = "android")))]
- pub use web::BrowserPane;
- 
--#[cfg(not(target_arch = "wasm32"))]
++#[cfg(target_os = "android")]
++pub mod remote;
++
 +#[cfg(target_os = "android")]
 +mod android_app {
 +    impl crate::App {
@@ -408,45 +253,26 @@ index 0d2a433..00ababf 100644
 +#[cfg(target_os = "android")]
 +pub use android_app::BrowserPane;
 +
-+#[cfg(desktop_host)]
- mod native {
-     use std::collections::HashMap;
-     use rune::time::Instant;
-@@ -758,7 +967,7 @@ mod native {
++#[cfg(all(not(desktop_host), not(target_os = "android")))]
+ mod web {
+     use rune::{Tx, Waker};
+ 
+@@ -78,10 +293,10 @@ mod web {
      }
  }
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub use native::{BrowserPane, PendingDevtools, claims_app_shortcut};
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub(crate) use native::permission_store;
-diff --git a/apps/desktop/src/surfaces/browser/persist.rs b/apps/desktop/src/surfaces/browser/persist.rs
-index dfbfdf8..cb43ab1 100644
---- a/apps/desktop/src/surfaces/browser/persist.rs
-+++ b/apps/desktop/src/surfaces/browser/persist.rs
-@@ -6,7 +6,7 @@
- //! `oc-preview://`, `workspace://`, `artifact://`, `file://`, `about:blank`, and
- //! `ContextKind::Private` tabs are never written to disk.
  
 -#[cfg(target_arch = "wasm32")]
-+#[cfg(not(desktop_host))]
- mod web {
-     use serde_json::Value;
-     use crate::App;
-@@ -22,7 +22,7 @@ mod web {
-     }
- }
++#[cfg(all(not(desktop_host), not(target_os = "android")))]
+ pub use web::BrowserPane;
  
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
  mod native {
-     use std::collections::{BTreeMap, HashMap, HashSet};
-     use std::hash::{DefaultHasher, Hash, Hasher};
+     use browser_pane::{EngineStatus, bare_url};
+     use opencode_kit::servers::ServerKey;
 diff --git a/apps/desktop/src/surfaces/browser/remote.rs b/apps/desktop/src/surfaces/browser/remote.rs
 new file mode 100644
-index 0000000..c77484a
+index 0000000000000000000000000000000000000000..c77484a7ef39d3099485e546675c23aba0e0c67d
 --- /dev/null
 +++ b/apps/desktop/src/surfaces/browser/remote.rs
 @@ -0,0 +1,1961 @@
@@ -2412,7 +2238,7 @@ index 0000000..c77484a
 +    )
 +}
 diff --git a/apps/desktop/src/surfaces/egg.rs b/apps/desktop/src/surfaces/egg.rs
-index 9f6289a..09a824b 100644
+index 9f6289a49d73765caaaf1dc24abf40fccc4a2424..09a824bc61d2cd780e29bb960831ffa47c420011 100644
 --- a/apps/desktop/src/surfaces/egg.rs
 +++ b/apps/desktop/src/surfaces/egg.rs
 @@ -8,7 +8,7 @@ use opencode_kernel::Slot;
@@ -2445,7 +2271,7 @@ index 9f6289a..09a824b 100644
 +#[cfg(not(desktop_host))]
  pub use web::*;
 diff --git a/apps/desktop/src/surfaces/files/mod.rs b/apps/desktop/src/surfaces/files/mod.rs
-index 15813a1..5ff9d75 100644
+index d6df8d8a11378da918b9e756121b32aee348bde6..046e5fd4ac4346034fbcddf95588136e1aae521b 100644
 --- a/apps/desktop/src/surfaces/files/mod.rs
 +++ b/apps/desktop/src/surfaces/files/mod.rs
 @@ -11,11 +11,11 @@ pub(crate) use self::pose::{
@@ -2555,7 +2381,7 @@ index 15813a1..5ff9d75 100644
      fn review_file_status(&self, sid: &str, path: &str) -> Option<FileStatus> {
          let live_base = self.live_server_ref().map(|s| s.base.as_str());
          self.kernel
-@@ -589,6 +614,61 @@ impl FilesHost for App {
+@@ -595,6 +620,61 @@ impl FilesHost for App {
              crate::quote::quote_selected_from(self, selected, crate::quote::file_source(path), false, None, tx);
          }
      }
@@ -2617,7 +2443,7 @@ index 15813a1..5ff9d75 100644
  }
  
  /// Kernel feature registration for the Files panel engine.
-@@ -640,3 +720,719 @@ impl Feature<App> for FilesFeature {
+@@ -646,3 +726,719 @@ impl Feature<App> for FilesFeature {
              .after("review.poll");
      }
  }
@@ -3338,7 +3164,7 @@ index 15813a1..5ff9d75 100644
 +    )
 +}
 diff --git a/apps/desktop/src/surfaces/files/pdf/mod.rs b/apps/desktop/src/surfaces/files/pdf/mod.rs
-index 0850341..ba7c5a9 100644
+index 1d83c1a25c8bffd75cc224fe27f269c308be0cb4..4c094c9cae91593328c3e47f6becbecd495f94e8 100644
 --- a/apps/desktop/src/surfaces/files/pdf/mod.rs
 +++ b/apps/desktop/src/surfaces/files/pdf/mod.rs
 @@ -2,7 +2,7 @@
@@ -3350,19 +3176,22 @@ index 0850341..ba7c5a9 100644
  mod server;
  mod view;
  
-@@ -11,26 +11,26 @@ use std::sync::Arc;
+@@ -11,28 +11,28 @@ use std::sync::Arc;
  use opencode_kernel::Slot;
  use rune::Tx;
  
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
- use std::collections::HashMap;
+ use std::cell::Cell;
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
  use std::hash::{Hash, Hasher};
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
  use browser_pane::{ContextKind, EngineStatus};
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use rustc_hash::FxHashMap;
  
  use crate::App;
 -#[cfg(not(target_arch = "wasm32"))]
@@ -3384,7 +3213,7 @@ index 0850341..ba7c5a9 100644
  pub(super) enum PdfPreviewPhase {
      Spawning,
      Attached {
-@@ -41,7 +41,7 @@ pub(super) enum PdfPreviewPhase {
+@@ -43,7 +43,7 @@ pub(super) enum PdfPreviewPhase {
      Failed(String),
  }
  
@@ -3393,7 +3222,7 @@ index 0850341..ba7c5a9 100644
  enum PdfPhaseEvent {
      BytesRefreshed,
      TabAttached(u64),
-@@ -49,7 +49,7 @@ enum PdfPhaseEvent {
+@@ -51,7 +51,7 @@ enum PdfPhaseEvent {
      SnapshotSynced { loading: bool, load_error: Option<String> },
  }
  
@@ -3402,8 +3231,14 @@ index 0850341..ba7c5a9 100644
  pub(super) struct PdfPreviewEntry {
      pub(super) token: String,
      pub(super) url: String,
-@@ -57,7 +57,7 @@ pub(super) struct PdfPreviewEntry {
+@@ -60,12 +60,12 @@ pub(super) struct PdfPreviewEntry {
      pub(super) phase: PdfPreviewPhase,
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn surface_key(sid: &str, path: &str) -> String {
+     ["files-pdf-", sid, "-", path].concat()
  }
  
 -#[cfg(not(target_arch = "wasm32"))]
@@ -3411,17 +3246,35 @@ index 0850341..ba7c5a9 100644
  impl PdfPreviewEntry {
      pub(super) fn tab_id(&self) -> Option<u64> {
          match &self.phase {
-@@ -105,7 +105,7 @@ impl PdfPreviewEntry {
+@@ -113,7 +113,7 @@ impl PdfPreviewEntry {
      }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ #[derive(Clone, Copy, PartialEq, Eq)]
+ struct PdfPollStamp {
+     rev: u64,
+@@ -123,7 +123,7 @@ struct PdfPollStamp {
+     can_open: bool,
  }
  
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
  #[derive(Default)]
  pub struct PdfPreviews {
-     pub(super) entries: HashMap<(String, String), PdfPreviewEntry>,
-@@ -115,7 +115,7 @@ pub struct PdfPreviews {
-     pub(super) last_status_seq: u64,
+     /// Indexed as `sid -> path -> entry` so lookups borrow `(&str, &str)` without allocating;
+@@ -137,7 +137,7 @@ pub struct PdfPreviews {
+     last_poll_stamp: Cell<Option<PdfPollStamp>>,
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ impl PdfPreviews {
+     pub(super) fn get(&self, sid: &str, path: &str) -> Option<&PdfPreviewEntry> {
+         self.entries.get(sid).and_then(|by_path| by_path.get(path))
+@@ -167,7 +167,7 @@ impl PdfPreviews {
+     }
  }
  
 -#[cfg(target_arch = "wasm32")]
@@ -3429,7 +3282,7 @@ index 0850341..ba7c5a9 100644
  #[derive(Default)]
  pub struct PdfPreviews;
  
-@@ -124,11 +124,11 @@ impl PdfPreviews {
+@@ -176,11 +176,11 @@ impl PdfPreviews {
      /// server (excluding PDF payloads already accounted under `app.files.docs`).
      #[cfg(feature = "perf-monitor")]
      pub(crate) fn estimated_bytes(&self) -> usize {
@@ -3443,29 +3296,16 @@ index 0850341..ba7c5a9 100644
          {
              use std::mem::size_of;
              let mut total = self
-@@ -172,22 +172,30 @@ impl PdfPreviews {
- /// Returns `true` when no inline PDF preview entries are active (fast-path guard).
- #[cfg(not(target_arch = "wasm32"))]
- pub fn is_empty(app: &App) -> bool {
--    app.kernel
--        .slots
--        .try_untracked(&PDF_PREVIEWS)
--        .is_none_or(|p| p.entries.is_empty())
-+    #[cfg(not(desktop_host))]
-+    {
-+        let _ = app;
-+        true
-+    }
-+    #[cfg(desktop_host)]
-+    {
-+        app.kernel
-+            .slots
-+            .try_untracked(&PDF_PREVIEWS)
-+            .is_none_or(|p| p.entries.is_empty())
-+    }
+@@ -229,7 +229,7 @@ impl PdfPreviews {
  }
  
- /// Returns `true` when `poll` has pending work (engine status transition, spawning/reopening a
+ /// Returns `true` when no inline PDF preview entries are active (fast-path guard).
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn is_empty(app: &App) -> bool {
+     app.kernel
+         .slots
+@@ -241,12 +241,12 @@ pub fn is_empty(app: &App) -> bool {
  /// tab, active load/error transition, or a drifted URL), and `false` once attached PDF tabs are
  /// idle so `PollMode::Quiet` ticks can defer `files.poll`.
  pub(crate) fn has_pending_work(app: &App) -> bool {
@@ -3480,26 +3320,16 @@ index 0850341..ba7c5a9 100644
      {
          let Some(pdfs) = app.kernel.slots.try_untracked(&PDF_PREVIEWS) else {
              return false;
-@@ -224,14 +232,22 @@ pub(crate) fn has_pending_work(app: &App) -> bool {
+@@ -281,7 +281,7 @@ pub(crate) fn has_pending_work(app: &App) -> bool {
+ }
+ 
  /// Whether `tab_id` belongs to an inline Files-pane PDF preview (hidden from user browser tabs).
- #[cfg(not(target_arch = "wasm32"))]
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
  pub fn is_pdf_tab(app: &App, tab_id: u64) -> bool {
--    app.kernel
--        .slots
--        .try_untracked(&PDF_PREVIEWS)
--        .is_some_and(|p| p.tab_to_file.contains_key(&tab_id))
-+    #[cfg(not(desktop_host))]
-+    {
-+        let _ = (app, tab_id);
-+        false
-+    }
-+    #[cfg(desktop_host)]
-+    {
-+        app.kernel
-+            .slots
-+            .try_untracked(&PDF_PREVIEWS)
-+            .is_some_and(|p| p.tab_to_file.contains_key(&tab_id))
-+    }
+     app.kernel
+         .slots
+@@ -290,7 +290,7 @@ pub fn is_pdf_tab(app: &App, tab_id: u64) -> bool {
  }
  
  /// Browser tab IDs for inline PDF previews currently visible in any open pane (or actively loading).
@@ -3508,70 +3338,25 @@ index 0850341..ba7c5a9 100644
  pub fn active_visible_tab_ids(app: &App) -> Vec<u64> {
      let Some(pdfs) = app.kernel.slots.try_untracked(&PDF_PREVIEWS) else {
          return Vec::new();
-@@ -270,36 +286,47 @@ pub fn active_visible_tab_ids(app: &App) -> Vec<u64> {
+@@ -327,7 +327,7 @@ pub fn active_visible_tab_ids(app: &App) -> Vec<u64> {
+ }
+ 
  /// Handles an engine-initiated tab close for an inline PDF preview tab.
- #[cfg(not(target_arch = "wasm32"))]
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
  pub fn on_engine_tab_closed(app: &mut App, tab_id: u64) -> bool {
--    let Some(key) = app.kernel.slots.get_mut(&PDF_PREVIEWS).tab_to_file.remove(&tab_id) else {
--        return false;
--    };
--    let pdfs = app.kernel.slots.get_mut(&PDF_PREVIEWS);
--    if pdfs.focused_tab == Some(tab_id) {
--        pdfs.focused_tab = None;
-+    #[cfg(not(desktop_host))]
-+    {
-+        let _ = (app, tab_id);
-+        false
-     }
--    if let Some(entry) = pdfs.entries.get_mut(&key) {
--        entry.step(PdfPhaseEvent::TabDetached(tab_id));
-+    #[cfg(desktop_host)]
-+    {
-+        let Some(key) = app.kernel.slots.get_mut(&PDF_PREVIEWS).tab_to_file.remove(&tab_id) else {
-+            return false;
-+        };
-+        let pdfs = app.kernel.slots.get_mut(&PDF_PREVIEWS);
-+        if pdfs.focused_tab == Some(tab_id) {
-+            pdfs.focused_tab = None;
-+        }
-+        if let Some(entry) = pdfs.entries.get_mut(&key) {
-+            entry.step(PdfPhaseEvent::TabDetached(tab_id));
-+        }
-+        pdfs.rev = pdfs.rev.wrapping_add(1);
-+        crate::plugin_host::bump_scope(crate::plugin_host::SurfaceScope::Panels);
-+        true
-     }
--    pdfs.rev = pdfs.rev.wrapping_add(1);
--    crate::plugin_host::bump_scope(crate::plugin_host::SurfaceScope::Panels);
--    true
+     if !is_pdf_tab(app, tab_id) {
+         return false;
+@@ -348,7 +348,7 @@ pub fn on_engine_tab_closed(app: &mut App, tab_id: u64) -> bool {
  }
  
  /// Closes every inline PDF preview tab and revokes all loopback tokens (window close / quit).
- #[cfg(not(target_arch = "wasm32"))]
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
  pub fn close_all(app: &mut App) {
--    if is_empty(app) {
--        return;
-+    #[cfg(not(desktop_host))]
-+    {
-+        let _ = app;
-     }
--    let entries = std::mem::take(&mut app.kernel.slots.get_mut(&PDF_PREVIEWS).entries);
-+    #[cfg(desktop_host)]
-     {
-         let pdfs = app.kernel.slots.get_mut(&PDF_PREVIEWS);
-         pdfs.tab_to_file.clear();
-         pdfs.focused_tab = None;
-         pdfs.rev = pdfs.rev.wrapping_add(1);
-     }
-+    #[cfg(desktop_host)]
-     let srv = PdfHttpServer::global().ok();
--    for entry in entries.into_values() {
-+    #[cfg(desktop_host)]
-+    for entry in std::mem::take(&mut app.kernel.slots.get_mut(&PDF_PREVIEWS).entries).into_values() {
-         if let Some(ref s) = srv {
-             s.revoke(&entry.token);
-         }
-@@ -313,12 +340,12 @@ pub fn close_all(app: &mut App) {
+     if is_empty(app) {
+         return;
+@@ -373,12 +373,12 @@ pub fn close_all(app: &mut App) {
  
  /// Forwards IME input to the currently focused inline PDF preview surface.
  pub fn on_ime(app: &mut App, ime: &rune::Ime) -> bool {
@@ -3586,7 +3371,7 @@ index 0850341..ba7c5a9 100644
      {
          if app.composer.focused || crate::plugin_host::field_focused(app) {
              return false;
-@@ -344,11 +371,11 @@ pub fn on_ime(app: &mut App, ime: &rune::Ime) -> bool {
+@@ -404,11 +404,11 @@ pub fn on_ime(app: &mut App, ime: &rune::Ime) -> bool {
  /// Registers or refreshes bounded PDF bytes for `(sid, path)`, updating the loopback token and
  /// opening or reloading the isolated `ContextKind::Private` PDF viewer tab.
  pub fn sync_preview(app: &mut App, sid: &str, path: &str, bytes: Arc<[u8]>) {
@@ -3598,9 +3383,9 @@ index 0850341..ba7c5a9 100644
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
      {
-         let key = (sid.to_owned(), path.to_owned());
          let registered = PdfHttpServer::global().and_then(|srv| {
-@@ -414,11 +441,11 @@ pub fn sync_preview(app: &mut App, sid: &str, path: &str, bytes: Arc<[u8]>) {
+             let pair = srv.register(bytes, path)?;
+@@ -491,11 +491,11 @@ pub fn sync_preview(app: &mut App, sid: &str, path: &str, bytes: Arc<[u8]>) {
  
  /// Closes the inline PDF preview for `(sid, path)` and revokes its loopback token immediately.
  pub fn close_preview(app: &mut App, sid: &str, path: &str) {
@@ -3612,9 +3397,9 @@ index 0850341..ba7c5a9 100644
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
      {
-         if is_empty(app) {
+         if app.kernel.slots.try_untracked(&PDF_PREVIEWS).is_none_or(|p| p.get(sid, path).is_none()) {
              return;
-@@ -437,11 +464,11 @@ pub fn close_preview(app: &mut App, sid: &str, path: &str) {
+@@ -516,11 +516,11 @@ pub fn close_preview(app: &mut App, sid: &str, path: &str) {
  
  /// Closes all inline PDF previews owned by session `sid` and revokes their loopback tokens.
  pub fn forget_session(app: &mut App, sid: &str) {
@@ -3626,9 +3411,9 @@ index 0850341..ba7c5a9 100644
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
      {
-         if is_empty(app) {
+         if app.kernel.slots.try_untracked(&PDF_PREVIEWS).is_none_or(|p| !p.entries.contains_key(sid)) {
              return;
-@@ -480,12 +507,12 @@ pub fn forget_session(app: &mut App, sid: &str) {
+@@ -543,12 +543,12 @@ pub fn forget_session(app: &mut App, sid: &str) {
  /// recovery, and confining PDF tabs to their own loopback document URL (routing clicked web links
  /// safely out of the Files pane).
  pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
@@ -3643,7 +3428,7 @@ index 0850341..ba7c5a9 100644
      {
          if is_empty(app) {
              return false;
-@@ -577,12 +604,12 @@ pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
+@@ -662,12 +662,12 @@ pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
  /// Version stamp mixed into `Dep::FilesDoc` so plugin-rendered `ui.codeView` rebuilds whenever
  /// the PDF preview's engine status, load state, or IME caret changes.
  pub fn doc_version_stamp(app: &App, sid: &str, path: &str) -> u64 {
@@ -3658,7 +3443,7 @@ index 0850341..ba7c5a9 100644
      {
          if !opencode_feature_files::pdf::is_pdf(path) {
              return 0;
-@@ -606,7 +633,7 @@ pub fn doc_version_stamp(app: &App, sid: &str, path: &str) -> u64 {
+@@ -690,7 +690,7 @@ pub fn doc_version_stamp(app: &App, sid: &str, path: &str) -> u64 {
      }
  }
  
@@ -3667,7 +3452,7 @@ index 0850341..ba7c5a9 100644
  fn can_open_pdf_tab(app: &App) -> bool {
      if app.use_mock_browser() {
          return true;
-@@ -617,7 +644,7 @@ fn can_open_pdf_tab(app: &App) -> bool {
+@@ -701,7 +701,7 @@ fn can_open_pdf_tab(app: &App) -> bool {
      )
  }
  
@@ -3676,7 +3461,7 @@ index 0850341..ba7c5a9 100644
  fn open_pdf_tab(app: &mut App, url: &str, path: &str) -> u64 {
      let prev_focused = app
          .workspace_panes
-@@ -649,7 +676,7 @@ fn open_pdf_tab(app: &mut App, url: &str, path: &str) -> u64 {
+@@ -733,7 +733,7 @@ fn open_pdf_tab(app: &mut App, url: &str, path: &str) -> u64 {
      tab_id
  }
  
@@ -3685,16 +3470,24 @@ index 0850341..ba7c5a9 100644
  fn navigate_pdf_tab(app: &mut App, tid: u64, url: &str, title: &str) {
      if app.use_mock_browser() {
          app.workspace_panes.browser.host.set_mock_page(tid, url, title);
-@@ -658,7 +685,7 @@ fn navigate_pdf_tab(app: &mut App, tid: u64, url: &str, title: &str) {
+@@ -742,7 +742,7 @@ fn navigate_pdf_tab(app: &mut App, tid: u64, url: &str, title: &str) {
      }
  }
  
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
- fn cleanup_removed_entry(app: &mut App, entry: PdfPreviewEntry) {
+ fn detach_removed_entry(pdfs: &mut PdfPreviews, entry: &PdfPreviewEntry) -> Option<u64> {
      if let Ok(srv) = PdfHttpServer::global() {
          srv.revoke(&entry.token);
-@@ -675,7 +702,7 @@ fn cleanup_removed_entry(app: &mut App, entry: PdfPreviewEntry) {
+@@ -755,14 +755,14 @@ fn detach_removed_entry(pdfs: &mut PdfPreviews, entry: &PdfPreviewEntry) -> Opti
+     Some(tid)
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn close_detached_tab(app: &mut App, tid: u64) {
+     if app.workspace_panes.browser.host.tab(tid).is_some() {
+         app.workspace_panes.browser.host.close_tab(tid);
      }
  }
  
@@ -3704,7 +3497,7 @@ index 0850341..ba7c5a9 100644
      let t = current.trim();
      if t.is_empty() || t.eq_ignore_ascii_case("about:blank") || t.starts_with(own_url) {
 diff --git a/apps/desktop/src/surfaces/files/pdf/view.rs b/apps/desktop/src/surfaces/files/pdf/view.rs
-index 027ad48..ccf0fb7 100644
+index ac578c52a33baa0a9f58a7632d5a79ba51cb1a16..4bc7f23b2aaa640aaf8c2d6232d1fe3d8630a1fc 100644
 --- a/apps/desktop/src/surfaces/files/pdf/view.rs
 +++ b/apps/desktop/src/surfaces/files/pdf/view.rs
 @@ -10,20 +10,20 @@ use rune::{Align, El, Tx, col, el, icon, row, text};
@@ -3752,7 +3545,7 @@ index 027ad48..ccf0fb7 100644
  fn view_inner(
      app: &App,
      p: &Pal,
-@@ -259,8 +259,7 @@ fn fallback_card(
+@@ -255,8 +255,7 @@ fn fallback_card(
          .child(card)
  }
  
@@ -3763,7 +3556,7 @@ index 027ad48..ccf0fb7 100644
      s.composer.focused = false;
      s.kernel.slots.get_mut(&crate::panels::SIDE).focus.focus();
 diff --git a/apps/desktop/src/surfaces/files/reply.rs b/apps/desktop/src/surfaces/files/reply.rs
-index 00dc90c..0959e5f 100644
+index 00dc90cb107ae61cb79509d7aa0707bfc482cc74..0959e5ffe3a904e877a20e7d7fdb143a727e2704 100644
 --- a/apps/desktop/src/surfaces/files/reply.rs
 +++ b/apps/desktop/src/surfaces/files/reply.rs
 @@ -161,13 +161,10 @@ fn web_url(href: &str) -> bool {
@@ -3880,7 +3673,7 @@ index 00dc90c..0959e5f 100644
          spawn_auth_media_load(
              app,
 diff --git a/apps/desktop/src/surfaces/files/reply/visibility.rs b/apps/desktop/src/surfaces/files/reply/visibility.rs
-index 70bc542..678815e 100644
+index 70bc542ab2c968ff65b6a447151efebe05dcb9ea..678815ed9412c54eca9c081df887f8f0e820777e 100644
 --- a/apps/desktop/src/surfaces/files/reply/visibility.rs
 +++ b/apps/desktop/src/surfaces/files/reply/visibility.rs
 @@ -9,7 +9,7 @@ enum VisibilitySurfaces {
@@ -3919,93 +3712,8 @@ index 70bc542..678815e 100644
      if other.half.is_builtin(crate::surfaces::browser::PLUGIN) && plugins.mcp_calls.borrow().is_empty()
          && other.adopted_script().is_some()
          && let Ok(id) = tab_id.parse::<u64>()
-diff --git a/apps/desktop/src/surfaces/mcp_apps/mod.rs b/apps/desktop/src/surfaces/mcp_apps/mod.rs
-index a2a757f..9bb300c 100644
---- a/apps/desktop/src/surfaces/mcp_apps/mod.rs
-+++ b/apps/desktop/src/surfaces/mcp_apps/mod.rs
-@@ -6,29 +6,29 @@
- //! JSON-RPC 2.0 bridge (`protocol`, `bridge`). Views can move to a native transient `"mcp-app"`
- //! side-panel tab (`panel`) while staying live. On `wasm32`, `web` exposes zero-sized no-op stubs.
- 
--#[cfg(target_arch = "wasm32")]
-+#[cfg(not(desktop_host))]
- mod web;
--#[cfg(target_arch = "wasm32")]
-+#[cfg(not(desktop_host))]
- pub use web::*;
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- mod bridge;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- mod lifecycle;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- mod machine;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- mod panel;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- mod poll;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- mod protocol;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- mod server;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- mod view;
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- mod native {
-     use std::cell::RefCell;
-     use std::collections::VecDeque;
-@@ -686,19 +686,19 @@ mod native {
- 
- }
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub use native::{
-     MCP_APPS, McpApps, McpAppsFeature, PLUGIN, ViewKey, active_visible_tab_ids, close_all,
-     forget_session_on, has_pending_work, height, is_empty, is_mcp_app_tab, on_engine_tab_closed,
-     on_flag_disabled, on_ime, on_rest, panel_closed, panel_list, panel_registration, panel_render,
-     panel_tab_on_active_server, panel_version, render, stamp,
- };
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- use native::{
-     LoadReply, MAX_ENTRIES, MAX_LIVE_TABS, McpAppEntry, PendingEnsure, PendingWork,
-     bump_panel_rev, bump_session_rev, pending_work, retry_view,
- };
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- use lifecycle::{
-     can_open_tab, current_host_context, evict_excess_entries, evict_hidden_tabs, is_drifted_url,
-     is_entry_wanted, open_tab, register_document, remove_keys, session_dir, spawn_resource_load,
-diff --git a/apps/desktop/src/surfaces/mcp_apps/web.rs b/apps/desktop/src/surfaces/mcp_apps/web.rs
-index ee764f8..cdfec6c 100644
---- a/apps/desktop/src/surfaces/mcp_apps/web.rs
-+++ b/apps/desktop/src/surfaces/mcp_apps/web.rs
-@@ -18,6 +18,12 @@ impl Feature<App> for McpAppsFeature {
- 
-     fn register(&self, builder: &mut KernelBuilder<App>) {
-         builder.register_slot(&MCP_APPS);
-+        // Desktop registers `mcp_apps.poll` from the native module. Android still
-+        // schedules `browser.poll` after that name, so the system has to exist.
-+        #[cfg(target_os = "android")]
-+        builder
-+            .schedule(crate::tick::stage::REACT_PANELS, "mcp_apps.poll", |_s, _, _tx| false)
-+            .after("files.poll");
-     }
- }
- 
 diff --git a/apps/desktop/src/surfaces/updater.rs b/apps/desktop/src/surfaces/updater.rs
-index 1dd506a..3f124c7 100644
+index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8f8dba16d 100644
 --- a/apps/desktop/src/surfaces/updater.rs
 +++ b/apps/desktop/src/surfaces/updater.rs
 @@ -5,36 +5,234 @@
@@ -4251,7 +3959,7 @@ index 1dd506a..3f124c7 100644
  #[path = "updater_progress.rs"]
  mod progress;
  
-@@ -52,6 +250,27 @@ pub(crate) struct WebUpdatePill {
+@@ -54,6 +252,27 @@ pub(crate) struct WebUpdatePill {
      pub busy: bool,
  }
  
@@ -4279,7 +3987,7 @@ index 1dd506a..3f124c7 100644
  /// A button of the toast a check someone asked for ends in (`updater_progress.rs`).
  #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
  #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-@@ -88,9 +307,13 @@ pub(crate) fn msg(key: &str, fallback: &str) -> String {
+@@ -90,9 +309,13 @@ pub(crate) fn msg(key: &str, fallback: &str) -> String {
      crate::plugin_host::sources::builtin_message("updater", lang, key).unwrap_or(fallback).to_owned()
  }
  
@@ -4294,7 +4002,7 @@ index 1dd506a..3f124c7 100644
          phase: UpdaterPhase::parse(view.phase).unwrap_or(UpdaterPhase::Error),
          version: view.version,
          progress: view.progress,
-@@ -107,7 +330,20 @@ fn state_from_view(view: StateView) -> UpdaterState {
+@@ -109,7 +332,20 @@ fn state_from_view(view: StateView) -> UpdaterState {
  /// Where the updater stands, as a typed contract `UpdaterState` (`None` when unavailable).
  #[cfg(not(target_arch = "wasm32"))]
  pub fn state_record(s: &App) -> Option<UpdaterState> {
@@ -4316,7 +4024,7 @@ index 1dd506a..3f124c7 100644
  }
  
  /// Where the updater stands, as the `UpdaterState` plugin record (`Data::Nil` when unavailable).
-@@ -119,31 +355,61 @@ pub fn state_data(s: &App) -> Data {
+@@ -121,31 +357,61 @@ pub fn state_data(s: &App) -> Data {
  /// `Updater:CheckAsync()`: checks now and completes `done` with the `UpdaterState` record.
  #[cfg(not(target_arch = "wasm32"))]
  pub fn check_async(s: &App, done: TypedCompleter<UpdaterState>) {
@@ -4381,7 +4089,7 @@ index 1dd506a..3f124c7 100644
  impl Drop for DialogGuard {
      fn drop(&mut self) {
          CHECK_DIALOG_ACTIVE.store(false, std::sync::atomic::Ordering::Release);
-@@ -156,7 +422,7 @@ impl Drop for DialogGuard {
+@@ -158,7 +424,7 @@ impl Drop for DialogGuard {
  /// window showing (macOS keeps running after the last one closes), the outcome is a native OS
  /// dialog, as official reports it (`packages/gui-plugins/src/updater/main.ts:69-128`).
  pub fn check_with_dialog(s: &mut App) {
@@ -4390,7 +4098,7 @@ index 1dd506a..3f124c7 100644
      {
          use std::sync::atomic::Ordering;
          use opencode_feature_updater::dialog;
-@@ -241,17 +507,17 @@ pub fn check_with_dialog(s: &mut App) {
+@@ -243,17 +509,17 @@ pub fn check_with_dialog(s: &mut App) {
              }
          });
      }
@@ -4412,7 +4120,7 @@ index 1dd506a..3f124c7 100644
  thread_local! {
      static AUTO_CHECK_STORE_VER: std::cell::Cell<u64> = const { std::cell::Cell::new(u64::MAX) };
      static INSTALL_ON_QUIT_STORE_VER: std::cell::Cell<u64> = const { std::cell::Cell::new(u64::MAX) };
-@@ -280,7 +546,7 @@ fn parse_bool_pref(raw: &str) -> Option<bool> {
+@@ -273,7 +539,7 @@ fn parse_bool_pref(raw: &str) -> Option<bool> {
  /// Syncs `plugin.updater` / `autoCheck` (`{"enabled": bool}` or bool, default `true`) into
  /// `opencode_feature_updater::set_auto_check` whenever the store version changes
  /// (`packages/gui-plugins/src/updater/main.ts:33-40`, `opencode#68277`).
@@ -4421,7 +4129,7 @@ index 1dd506a..3f124c7 100644
  pub(crate) fn sync_auto_check_pref() {
      let ver = crate::plugin_host::services::store::store_version("updater", "autoCheck");
      let changed = AUTO_CHECK_STORE_VER.with(|v| {
-@@ -303,7 +569,7 @@ pub(crate) fn sync_auto_check_pref() {
+@@ -296,7 +562,7 @@ pub(crate) fn sync_auto_check_pref() {
  /// Syncs `plugin.updater` / `installOnQuit` (`{"enabled": bool}` or bool, default `false`) into
  /// `opencode_feature_updater::set_install_on_quit` whenever the store version changes
  /// (`packages/gui-plugins/src/updater/main.ts:33-68`, `opencode#66501`).
@@ -4430,7 +4138,7 @@ index 1dd506a..3f124c7 100644
  pub(crate) fn sync_install_on_quit_pref() {
      let ver = crate::plugin_host::services::store::store_version("updater", "installOnQuit");
      let changed = INSTALL_ON_QUIT_STORE_VER.with(|v| {
-@@ -326,20 +592,29 @@ pub(crate) fn sync_install_on_quit_pref() {
+@@ -319,20 +585,29 @@ pub(crate) fn sync_install_on_quit_pref() {
  /// Starts the update service after the first frame when this build updates itself.
  #[cfg(not(target_arch = "wasm32"))]
  pub fn start_if_packaged(s: &mut App) {
@@ -4465,7 +4173,7 @@ index 1dd506a..3f124c7 100644
      {
          let _ = s;
          0
-@@ -348,11 +623,16 @@ pub(crate) fn revision(s: &App) -> u64 {
+@@ -341,11 +616,16 @@ pub(crate) fn revision(s: &App) -> u64 {
  
  /// Untracked revision of the updater service for stamp hashing (`0` on `wasm32`).
  pub(crate) fn revision_untracked(s: &App) -> u64 {
@@ -4484,7 +4192,7 @@ index 1dd506a..3f124c7 100644
      {
          let _ = s;
          0
-@@ -362,11 +642,11 @@ pub(crate) fn revision_untracked(s: &App) -> u64 {
+@@ -355,11 +635,11 @@ pub(crate) fn revision_untracked(s: &App) -> u64 {
  /// Moves as a check someone waits on stages its release (`0` on `wasm32`): only Settings ›
  /// Updates redraws on it; the progress toast and pill follow the updater's poll themselves.
  pub(crate) fn progress_revision_untracked(s: &App) -> u64 {
@@ -4498,7 +4206,7 @@ index 1dd506a..3f124c7 100644
      {
          let _ = s;
          0
-@@ -375,45 +655,24 @@ pub(crate) fn progress_revision_untracked(s: &App) -> u64 {
+@@ -368,45 +648,24 @@ pub(crate) fn progress_revision_untracked(s: &App) -> u64 {
  
  /// The titlebar pill's words while a check someone asked for runs on behind its closed toast.
  pub(crate) fn progress_pill(app: &App) -> Option<String> {
@@ -4549,7 +4257,7 @@ index 1dd506a..3f124c7 100644
      {
          let _ = app;
          None
-@@ -422,35 +681,35 @@ pub(crate) fn progress_summary(app: &App) -> Option<String> {
+@@ -415,35 +674,35 @@ pub(crate) fn progress_summary(app: &App) -> Option<String> {
  
  /// The progress pill was pressed: the check's toast shows again.
  pub(crate) fn progress_pill_pressed(s: &mut App, tx: &mut Tx) {
@@ -4595,7 +4303,7 @@ index 1dd506a..3f124c7 100644
      {
          MenuItem::Check
      }
-@@ -476,7 +735,7 @@ fn sanitize_label(raw: &str) -> String {
+@@ -469,7 +728,7 @@ fn sanitize_label(raw: &str) -> String {
  /// Update opens the download, and the rest checks or brings the check's toast back.
  pub(crate) fn run_menu(s: &mut App) {
      match menu_item() {
@@ -4604,7 +4312,7 @@ index 1dd506a..3f124c7 100644
          MenuItem::Restart(_) | MenuItem::Download(_) if !opencode_feature_updater::is_suppressed() => progress::install(s),
          _ => check_with_dialog(s),
      }
-@@ -484,7 +743,7 @@ pub(crate) fn run_menu(s: &mut App) {
+@@ -477,7 +736,7 @@ pub(crate) fn run_menu(s: &mut App) {
  
  /// Staged or required update version string while an update pill is shown (`None` otherwise or on `wasm32`).
  pub(crate) fn pending_version_untracked(s: &App) -> Option<String> {
@@ -4613,7 +4321,7 @@ index 1dd506a..3f124c7 100644
      {
          s.kernel.slots.untracked(&UPDATER).service().and_then(|svc| match &svc.borrow().snapshot().state {
              opencode_feature_updater::machine::View::Ready(v)
-@@ -493,7 +752,14 @@ pub(crate) fn pending_version_untracked(s: &App) -> Option<String> {
+@@ -486,7 +745,14 @@ pub(crate) fn pending_version_untracked(s: &App) -> Option<String> {
              _ => None,
          })
      }
@@ -4629,7 +4337,7 @@ index 1dd506a..3f124c7 100644
      {
          let _ = s;
          None
-@@ -520,7 +786,7 @@ pub(crate) fn needs_whats_new() -> bool {
+@@ -557,7 +823,7 @@ pub(crate) fn settle_whats_new() -> bool { whats_new_needed(true) }
  
  /// Running version shown in Settings › About (bundle version once reported, else build version).
  pub(crate) fn display_version(s: &App) -> String {
@@ -4638,7 +4346,7 @@ index 1dd506a..3f124c7 100644
      {
          let updater = s.kernel.slots.get(&UPDATER);
          if updater.version.is_empty() {
-@@ -529,7 +795,7 @@ pub(crate) fn display_version(s: &App) -> String {
+@@ -566,7 +832,7 @@ pub(crate) fn display_version(s: &App) -> String {
              updater.version.clone()
          }
      }
@@ -4647,7 +4355,7 @@ index 1dd506a..3f124c7 100644
      {
          let _ = s;
          build_version().to_owned()
-@@ -591,7 +857,7 @@ fn request_update_quit(on_decision: Box<dyn FnOnce(bool) + Send>) -> bool {
+@@ -628,7 +894,7 @@ fn request_update_quit(on_decision: Box<dyn FnOnce(bool) + Send>) -> bool {
  
  /// Configures the extracted updater crate with desktop's provenance and updates path.
  pub fn init() {
@@ -4656,7 +4364,7 @@ index 1dd506a..3f124c7 100644
      opencode_feature_updater::configure(UpdaterConfig {
          build: BuildInfo {
              channel: build_channel(),
-@@ -609,11 +875,7 @@ pub fn init() {
+@@ -646,11 +912,7 @@ pub fn init() {
      });
  }
  
@@ -4669,7 +4377,7 @@ index 1dd506a..3f124c7 100644
  #[derive(Clone, Debug, Default, PartialEq, Eq)]
  enum InstalledNoticeState {
      #[default]
-@@ -621,19 +883,19 @@ enum InstalledNoticeState {
+@@ -658,19 +920,19 @@ enum InstalledNoticeState {
      Announced { version: String },
  }
  
@@ -4692,7 +4400,7 @@ index 1dd506a..3f124c7 100644
  fn step_installed_notice(
      state: &mut InstalledNoticeState,
      event: InstalledNoticeEvent<'_>,
-@@ -668,13 +930,13 @@ fn step_installed_notice(
+@@ -705,13 +967,13 @@ fn step_installed_notice(
      }
  }
  
@@ -4709,7 +4417,7 @@ index 1dd506a..3f124c7 100644
  impl UpdaterHost for App {
      fn updater(&self) -> &Updater {
          self.kernel.slots.get(&UPDATER)
-@@ -690,10 +952,10 @@ impl UpdaterHost for App {
+@@ -727,10 +989,10 @@ impl UpdaterHost for App {
  }
  
  /// Kernel feature registration for the self-updater.

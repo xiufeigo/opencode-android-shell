@@ -1,5 +1,5 @@
 diff --git a/crates/opencode-plugin-runtime/src/audio/capture.rs b/crates/opencode-plugin-runtime/src/audio/capture.rs
-index e8b896a..9718cb3 100644
+index e8b896acf3faa351fc54cfdb66689e15f0c7223e..9718cb3522fccb5efaaae58049625480996405b5 100644
 --- a/crates/opencode-plugin-runtime/src/audio/capture.rs
 +++ b/crates/opencode-plugin-runtime/src/audio/capture.rs
 @@ -9,7 +9,8 @@
@@ -23,7 +23,7 @@ index e8b896a..9718cb3 100644
  #[cfg(not(target_arch = "wasm32"))]
 diff --git a/crates/opencode-plugin-runtime/src/audio/capture_android.rs b/crates/opencode-plugin-runtime/src/audio/capture_android.rs
 new file mode 100644
-index 0000000..68d3439
+index 0000000000000000000000000000000000000000..68d3439ce4065d3a4203fd3b3dbd1c468b60d40b
 --- /dev/null
 +++ b/crates/opencode-plugin-runtime/src/audio/capture_android.rs
 @@ -0,0 +1,121 @@
@@ -149,7 +149,7 @@ index 0000000..68d3439
 +    })
 +}
 diff --git a/crates/opencode-plugin-runtime/src/audio/mod.rs b/crates/opencode-plugin-runtime/src/audio/mod.rs
-index 3d56235..2bd9cf8 100644
+index 3d562355f2fad7f3e34d4a965a75a099a092b41e..2bd9cf827440f50c02a1ce148e1bbba6b0cf001b 100644
 --- a/crates/opencode-plugin-runtime/src/audio/mod.rs
 +++ b/crates/opencode-plugin-runtime/src/audio/mod.rs
 @@ -30,6 +30,10 @@ use playback::{ActiveClip, TempReadyPayload};
@@ -164,7 +164,7 @@ index 3d56235..2bd9cf8 100644
  #[cfg(not(target_arch = "wasm32"))]
  use capture::{ActiveCapture, PendingBuffers, run_capture_effect};
 diff --git a/crates/opencode-plugin-runtime/src/audio/native.rs b/crates/opencode-plugin-runtime/src/audio/native.rs
-index e38d16c..90c19ec 100644
+index e38d16cfd581927fabe20b2faab23c1558ff1123..90c19ec7a0ccf88fb9670622e1b05600446b7493 100644
 --- a/crates/opencode-plugin-runtime/src/audio/native.rs
 +++ b/crates/opencode-plugin-runtime/src/audio/native.rs
 @@ -108,7 +108,7 @@ pub(super) fn list_os_voices() -> Vec<VoiceInfo> {
@@ -304,7 +304,7 @@ index e38d16c..90c19ec 100644
 +    backend.play_source(&target, volume.clamp(0.0, 1.0), cancel.cancelled_flag())
 +}
 diff --git a/crates/opencode-plugin-runtime/src/open_path.rs b/crates/opencode-plugin-runtime/src/open_path.rs
-index e09a2e7..1821d2c 100644
+index e09a2e7e3fe5e0c0434d6962b545a8b4af2b5eaf..1821d2c9bcad5fca7ab9b582d78f6184a7e294b2 100644
 --- a/crates/opencode-plugin-runtime/src/open_path.rs
 +++ b/crates/opencode-plugin-runtime/src/open_path.rs
 @@ -82,10 +82,32 @@ pub fn open_local_path(abs_path: &Path) -> bool {
@@ -342,7 +342,7 @@ index e09a2e7..1821d2c 100644
 +    handler.is_some_and(|f| f(clean))
 +}
 diff --git a/crates/opencode-plugin-runtime/src/power.rs b/crates/opencode-plugin-runtime/src/power.rs
-index e42dafd..b3b653b 100644
+index e42dafdf9e832f1bbf6aa23066451865c6c99174..b3b653b8e89be69399b5b7b28a7b417e9dcc12ab 100644
 --- a/crates/opencode-plugin-runtime/src/power.rs
 +++ b/crates/opencode-plugin-runtime/src/power.rs
 @@ -6,6 +6,7 @@
@@ -443,7 +443,7 @@ index e42dafd..b3b653b 100644
          None => {}
      }
 diff --git a/crates/opencode-plugin-runtime/src/process/worker.rs b/crates/opencode-plugin-runtime/src/process/worker.rs
-index f58fb04..8908750 100644
+index f58fb04fada708e1325cbb4b839bcd69c7bc020f..8908750a11195be607b57077d90709273a839844 100644
 --- a/crates/opencode-plugin-runtime/src/process/worker.rs
 +++ b/crates/opencode-plugin-runtime/src/process/worker.rs
 @@ -12,6 +12,21 @@ use super::{
@@ -469,7 +469,7 @@ index f58fb04..8908750 100644
      if job.ctl.life.lock().is_ok_and(|l| matches!(*l, Life::Cancelled(_))) {
          detached_guard.finish();
 diff --git a/crates/opencode-plugin-runtime/src/secrets.rs b/crates/opencode-plugin-runtime/src/secrets.rs
-index 4da3e26..ad80725 100644
+index 4da3e263c57f7ac8d771ccfcb54eb632db198ee8..ad8072509dd45646213acab617c5fa70f7e0a051 100644
 --- a/crates/opencode-plugin-runtime/src/secrets.rs
 +++ b/crates/opencode-plugin-runtime/src/secrets.rs
 @@ -152,6 +152,52 @@ fn has_session_bus() -> bool {
@@ -580,7 +580,7 @@ index 4da3e26..ad80725 100644
  
  /// Deletes a secret in `plugin_id`'s isolated namespace. Returns `false` if absent, invalid, or
 diff --git a/crates/terminal/build.rs b/crates/terminal/build.rs
-index d563169..d506b1f 100644
+index d563169e2e254907003093b0fc28f11d092aab22..d506b1f204fc2e790d403777e8a7e9d466ad2c4d 100644
 --- a/crates/terminal/build.rs
 +++ b/crates/terminal/build.rs
 @@ -70,6 +70,9 @@ pub(crate) fn run(is_guest: bool, src_prefix: &str) {
@@ -737,7 +737,7 @@ index d563169..d506b1f 100644
          "aarch64-apple-ios-sim" => Ok("aarch64-ios-simulator"),
          other => Err(format!(
 diff --git a/crates/terminal/src/persistent_pty.rs b/crates/terminal/src/persistent_pty.rs
-index bb695c8..18b0494 100644
+index b6f3c5d3f51bcc561de8d56d0141373b1297caaf..383e67f5a37966f8e080fcd26be68ed1a9942c65 100644
 --- a/crates/terminal/src/persistent_pty.rs
 +++ b/crates/terminal/src/persistent_pty.rs
 @@ -142,7 +142,7 @@ pub(crate) fn run_persistent_worker(

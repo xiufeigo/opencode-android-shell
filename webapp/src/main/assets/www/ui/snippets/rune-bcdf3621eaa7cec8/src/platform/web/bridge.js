@@ -28,6 +28,44 @@ export function isMac(nav = globalThis.navigator) {
     return /^(?:mac|iphone|ipad|ipod|ios)/i.test(raw);
 }
 
+// Measures one browser-default CSS line (`font-size: medium; line-height: normal`) in CSS pixels
+// so `WheelEvent.DOM_DELTA_LINE` (e.g. Firefox's `deltaY = 3` per notch) matches a normal page's
+// scroll distance rather than 40 px/line. `all:initial` isolates the probe from author resets
+// (`font-size: 0`, `62.5%`, padding, zoom, writing-mode) while respecting the user's browser
+// default font size. Never throws: returns `NaN` when layout measurement is unavailable or fails
+// so Rust falls back to 20 CSS px instead of trapping across the wasm-bindgen boundary.
+export function wheelLineHeight(doc) {
+    let root = null;
+    let probe = null;
+    try {
+        const targetDoc = doc === undefined ? globalThis.document : doc;
+        root = targetDoc?.body ?? targetDoc?.documentElement ?? null;
+        if (!root || typeof targetDoc?.createElement !== 'function' || typeof root.appendChild !== 'function') {
+            return Number.NaN;
+        }
+        probe = targetDoc.createElement('div');
+        probe.setAttribute?.('aria-hidden', 'true');
+        probe.style.cssText = 'all:initial;display:block;position:fixed;left:-9999px;top:0;visibility:hidden;pointer-events:none;white-space:pre;font-size:medium;line-height:normal;';
+        probe.textContent = 'Hg';
+        root.appendChild(probe);
+        const rectH = probe.getBoundingClientRect?.()?.height;
+        if (typeof rectH === 'number' && Number.isFinite(rectH) && rectH > 0) return rectH;
+        const offH = probe.offsetHeight;
+        if (typeof offH === 'number' && Number.isFinite(offH) && offH > 0) return offH;
+        return Number.NaN;
+    } catch {
+        return Number.NaN;
+    } finally {
+        if (probe) {
+            try {
+                if (typeof probe.remove === 'function') probe.remove();
+                else if (probe.parentNode && typeof probe.parentNode.removeChild === 'function') probe.parentNode.removeChild(probe);
+                else if (root && typeof root.removeChild === 'function') root.removeChild(probe);
+            } catch {}
+        }
+    }
+}
+
 // Encodes `navigator.userAgentData.platform`, `navigator.platform`, `navigator.userAgent`, and
 // `navigator.userAgentData.mobile` separated by ASCII Unit Separator (`\x1f`) so Rust's
 // `web_math::web_autoscroll_enabled_from_hint` is the single classifier across JS and Rust.
@@ -68,7 +106,16 @@ function boundary(text, at, forward) {
     return at;
 }
 
-function replacement(old, next, composition, caret, clampSel, allowEqual = false) {
+function clearPreeditState(h) {
+    h.compRange = null;
+    h.preeditDomValue = null;
+    h.preeditSel = null;
+}
+
+function replacement(
+    old, next, composition, caret, clampSel, allowEqual = false,
+    selStart = caret, selEnd = caret, compRange = null,
+) {
     // Do not trim common prefix/suffix inside a replaced clamped selection (e.g. selecting all of
     // `"a".repeat(20_000)` and typing `"a"`, or genuinely committing/inserting the exact mirrored
     // slice when `allowEqual` is set), which would otherwise shrink past the clamped edge.
@@ -86,17 +133,58 @@ function replacement(old, next, composition, caret, clampSel, allowEqual = false
     }
     let start = 0;
     while (start < maxStart && start < next.length && old[start] === next[start]) start++;
+    const rawPrefix = start;
     start = boundary(old, start, false);
     let end = old.length, nextEnd = next.length;
     while (end > Math.max(start, minEnd) && nextEnd > start && old[end - 1] === next[nextEnd - 1]) { end--; nextEnd--; }
     const adjusted = boundary(old, end, true) - end;
     end += adjusted; nextEnd += adjusted;
-    if (composition && caret >= composition.length && next.slice(caret - composition.length, caret) === composition) {
-        const from = caret - composition.length;
-        const to = caret + old.length - next.length;
-        if (from <= to && to <= old.length) {
-            if (old === next && !allowEqual) { start = from; end = to; nextEnd = caret; }
-            else { start = Math.min(start, from); end = Math.max(end, to); nextEnd = end + next.length - old.length; }
+    if (composition) {
+        const len = composition.length;
+        const delta = old.length - next.length;
+        let matched = false;
+        if (compRange && compRange[0] >= 0 && compRange[0] <= compRange[1] && compRange[1] <= old.length
+            && compRange[0] <= maxStart && compRange[1] >= minEnd
+            && compRange[0] + len - compRange[1] === -delta
+            && (old !== next || compRange[1] > compRange[0])
+            && compRange[0] <= selStart && selEnd <= compRange[0] + len
+            && next.slice(compRange[0], compRange[0] + len) === composition
+            && old.slice(0, compRange[0]) === next.slice(0, compRange[0])
+            && old.slice(compRange[1]) === next.slice(compRange[0] + len)) {
+            start = compRange[0];
+            end = compRange[1];
+            nextEnd = compRange[0] + len;
+            matched = true;
+        } else if (old !== next && len + delta >= 0) {
+            let rawSuffix = 0;
+            const maxSuffix = Math.min(old.length - minEnd, next.length);
+            while (rawSuffix < maxSuffix && old[old.length - 1 - rawSuffix] === next[next.length - 1 - rawSuffix]) rawSuffix++;
+            const lo = Math.max(0, selEnd - len, next.length - rawSuffix - len);
+            const hi = Math.min(selStart, rawPrefix, next.length - len);
+            const pref = compRange ? compRange[0] : caret - len;
+            let best = -1, bestDist = Infinity;
+            for (let from = lo; from <= hi; from++) {
+                const to = from + len + delta;
+                if (boundary(old, from, false) === from && boundary(old, to, true) === to
+                    && next.slice(from, from + len) === composition) {
+                    const dist = Math.abs(from - pref);
+                    if (dist < bestDist) { best = from; bestDist = dist; }
+                }
+            }
+            if (best >= 0) {
+                start = best;
+                end = best + len + delta;
+                nextEnd = best + len;
+                matched = true;
+            }
+        }
+        if (!matched && caret >= len && next.slice(caret - len, caret) === composition) {
+            const from = caret - len;
+            const to = caret + delta;
+            if (from <= to && to <= old.length) {
+                if (old === next && !allowEqual) { start = from; end = to; nextEnd = caret; }
+                else { start = Math.min(start, from); end = Math.max(end, to); nextEnd = end - delta; }
+            }
         }
     }
     // Anchor no-op diffs at the caret rather than old.length so empty mid-field preedits do not
@@ -621,6 +709,11 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
     a11y.setAttribute('data-rune-a11y', '');
     if (canvas.id) a11y.setAttribute('data-rune-canvas-id', canvas.id);
     a11y.setAttribute('role', 'document');
+    // Prevent browser page translators from rewriting only the transparent DOM mirror (for example
+    // wrapping text in `<font>` elements) while canvas pixels stay in the original language, which
+    // breaks screen-reader parity and hit-mapped selection/copy offsets.
+    a11y.setAttribute('translate', 'no');
+    a11y.setAttribute('class', 'notranslate');
     let band = null;
     if (page) {
         // The canvas is a band of the page, not a window fixed to the screen: clipped to the
@@ -651,7 +744,7 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
     const h = { instanceId, canvas, form, textarea, input, password, textInputLabel: DEFAULT_TEXT_INPUT_LABEL, passwordInputLabel: DEFAULT_PASSWORD_INPUT_LABEL, textareaUsesFallback: true, inputUsesFallback: true, passwordUsesFallback: true, a11y, focusContainer: null, focusRow: null, focusProxies: null, focusTurn: 0, focusActive: false, focusSemSig: '', focusOwner: null, focusFieldKey: '', canvasObserver: null, addedRole: false, addedAriaLabel: false, docLangSaved: false, docLangBefore: null, docLangFallback: null, pickStyle: null, automation: auto, testIdAttr: safeTestIdAttr(testIdAttr), a11yNodes: new Map(), a11yMasked: new Set(), a11yByPath: new Map(), a11yPointers: new Map(), forwardedClick: null, webImages: null, webImageNodes: new Map(), nativeViews: null, nativeViewsUnder: null, nativeViewsShield: null, nvShieldActive: false, nvShieldClipPath: '', nvCanvasPeBefore: null, nvIsoHost: null, nvIsoBefore: '', nativeViewStyle: null, nativeViewSlots: new Map(), nativeViewFocusedId: null, nvEntering: null, nvReclaiming: false, nvFocusGen: 0, nvListeners: [], pageHeight: 0, mirrorSel: false, field: textarea, key: '', base: 0, value: '', domValue: '', crlfs: null,
         inputMode: 'text', enterKeyHint: '', autofill: '', autocapitalize: '', autocorrect: '', peerKey: '', peerSecure: false,
         appIme: false, appImeEnabled: false, appImePending: false, appImePreedit: null, appImeJustEnded: false,
-        selection: null, clamped: false, copyText: '', fieldCopyText: null, composing: false, imeSoftReset: false, composition: '', compositionPending: false, compositionGen: 0, compositionJustEnded: false, shift: false, modBits: 0, listeners: [], syncing: false, syncGen: 0, disposed: false,
+        selection: null, clamped: false, copyText: '', fieldCopyText: null, composing: false, imeSoftReset: false, composition: '', compositionPending: false, compositionGen: 0, compositionJustEnded: false, compRange: null, preeditDomValue: null, preeditSel: null, shift: false, modBits: 0, listeners: [], syncing: false, syncGen: 0, disposed: false,
         embedded, fitHeight, page, focused: false, presented: false, swapped: false, touchDown: false,
         keepAwakeWanted: false, wakeLockSentinel: null, wakeLockPending: false, wakeLockGen: 0,
         inhibitShortcutsWanted: false, shortcutsLocked: false, shortcutsLockPending: false, shortcutsLockGen: 0, shortcutsInhibitStatus: 'inactive',
@@ -669,6 +762,10 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
         preserveHostFocus: phfEnabled, runeFocused: false, priorHostFocus: null,
         pendingHostTabDir: null, pendingHostTabGen: 0, pendingHostTabTimer: 0,
         tabExiting: false, suppressTabEnter: false, tabExitRestoreTimer: 0, tabExitSavedInert: null };
+    h.live = {
+        polite: createLiveRegion('polite', h.a11y),
+        assertive: createLiveRegion('assertive', h.a11y),
+    };
     if (!embedded && !ctEnabled && typeof document !== 'undefined' && document?.documentElement) {
         const existingLang = document.documentElement.getAttribute('lang');
         if (!existingLang || !existingLang.trim()) {
@@ -1079,6 +1176,7 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
         h.pendingFieldBlur = false;
         h.domFocused = false;
         h.imeSoftReset = false;
+        clearPreeditState(h);
         cancelReconcile();
         send({ kind: 'field_blur', key: h.key });
         return true;
@@ -1329,7 +1427,10 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
             && (prevSel[0] === 0 || prevSel[1] === h.domValue.length)
             ? prevSel
             : null;
-        const edit = replacement(h.domValue, val, preedit ? h.composition : '', rawEnd, clampSel, replaceEqual);
+        const edit = replacement(
+            h.domValue, val, preedit ? h.composition : '', rawEnd, clampSel, replaceEqual,
+            Math.min(rawStart, rawEnd), Math.max(rawStart, rawEnd), preedit ? h.compRange : null,
+        );
         const start = domToRaw(edit.start, h.crlfs);
         const end = domToRaw(edit.end, h.crlfs);
         const mapNext = pos => {
@@ -1346,6 +1447,7 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
         const selStart = mapNext(rStart);
         const selEnd = mapNext(rEnd);
         if (!preedit) {
+            clearPreeditState(h);
             // Advance the mirrored snapshot optimistically before `send(...)` so back-to-back
             // QuickType / swipe-to-type / dictation `input` events within a single frame diff
             // against the updated text instead of stale `h.domValue`. A synchronous `sync()`
@@ -1361,6 +1463,12 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
                 h.selection = [Math.min(rawStart, rawEnd), Math.max(rawStart, rawEnd), backward ? 'backward' : 'forward'];
                 if (h.clamped && (start === 0 || end === expected.length)) h.clamped = false;
             }
+        } else if (edit.text.length > 0) {
+            h.compRange = [edit.start, edit.end];
+            h.preeditDomValue = val;
+            h.preeditSel = [rawStart, rawEnd, backward];
+        } else {
+            clearPreeditState(h);
         }
         const msg = { kind: preedit ? 'preedit' : 'edit', key: h.key, base: h.base, expected,
             start, end, text: edit.text,
@@ -1414,6 +1522,26 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
     };
     const key = (name, event = {}, after) => send({ kind: 'key', key: name, code: event.code ?? '', shift: !!event.shiftKey,
         ctrl: !!event.ctrlKey, alt: !!event.altKey, meta: !!event.metaKey, repeat: !!event.repeat }, after);
+    const syncComposingSelection = textField => {
+        if (h.disposed || h.syncing || !h.composing
+            || (textField !== textarea && textField !== input)
+            || h.field !== textField || activeElementIn(h) !== textField) return;
+        if (isAppImeField(textField)) {
+            if (!h.appImePending && textField.value) {
+                const p = readAppImePreedit(textField, textField.value);
+                emitAppImePreedit(p.text, p.start, p.end);
+            }
+            return;
+        }
+        if (!h.key || h.compositionPending || h.preeditDomValue === null || textField.value !== h.preeditDomValue) return;
+        if (typeof textField.selectionStart !== 'number' || typeof textField.selectionEnd !== 'number') return;
+        const s = textField.selectionStart;
+        const e = textField.selectionEnd;
+        const b = textField.selectionDirection === 'backward';
+        const prev = h.preeditSel;
+        if (prev && prev[0] === s && prev[1] === e && (s === e || prev[2] === b)) return;
+        changed(textField, true);
+    };
     for (const textField of [textarea, input]) {
         listen(textField, 'input', event => {
             if (textField === input && h.field !== input) {
@@ -1442,11 +1570,20 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
             // No Rune field has the keyboard: nothing to edit, so the field stays empty.
             if (!h.key || h.field !== textField) { textField.value = ''; return; }
             h.compositionPending = false;
+            const wasSoftReset = h.imeSoftReset;
             if (!event.isComposing) h.imeSoftReset = false;
             else if (h.imeSoftReset && textField.value !== h.domValue) { h.composing = true; h.imeSoftReset = false; }
             const isPreedit = h.composing || event.isComposing;
-            if (!isPreedit && h.compositionJustEnded && event.inputType === 'insertFromComposition' && textField.value === h.domValue) return;
             const inputType = event.inputType ?? '';
+            if (isPreedit) {
+                if (typeof event.data === 'string'
+                    && (inputType === 'insertCompositionText' || !h.composition || wasSoftReset || event.data === '')) {
+                    h.composition = normalizeTextarea(event.data).dom;
+                } else if (inputType === 'deleteCompositionText') {
+                    h.composition = '';
+                }
+            }
+            if (!isPreedit && h.compositionJustEnded && inputType === 'insertFromComposition' && textField.value === h.domValue) return;
             const hasData = typeof event.data === 'string' && event.data.length > 0;
             const isInsert = inputType === 'insertText' || inputType === 'insertFromPaste'
                 || inputType === 'insertFromPasteAsQuotation' || inputType === 'insertReplacementText'
@@ -1462,6 +1599,18 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
                 h.compositionPending = false;
                 h.compositionJustEnded = false;
                 h.compositionGen += 1;
+                clearPreeditState(h);
+                if (h.key && h.field === textField && textField.value === h.domValue
+                    && !(h.clamped && h.selection && h.selection[0] < h.selection[1])
+                    && typeof textField.selectionStart === 'number'
+                    && typeof textField.selectionEnd === 'number') {
+                    const len = h.domValue.length;
+                    const lo = Math.max(0, Math.min(len, Math.min(textField.selectionStart, textField.selectionEnd)));
+                    const hi = Math.max(lo, Math.min(len, Math.max(textField.selectionStart, textField.selectionEnd)));
+                    const s0 = boundary(h.domValue, lo, false);
+                    const s1 = lo === hi ? s0 : boundary(h.domValue, hi, true);
+                    h.compRange = [s0, s1];
+                }
                 h.appImePending = false;
                 h.appImePreedit = isAppImeField(textField) ? '' : null;
                 h.appImeJustEnded = false;
@@ -1500,6 +1649,7 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
                 const committed = typeof event?.data === 'string' ? event.data : textField.value;
                 h.composing = false;
                 h.composition = '';
+                clearPreeditState(h);
                 h.appImePending = false;
                 textField.value = '';
                 h.appImeJustEnded = true;
@@ -1516,6 +1666,7 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
                 if (h.field === textField) {
                     h.composing = false; h.imeSoftReset = false; h.composition = '';
                     h.compositionPending = false; h.compositionJustEnded = false; h.compositionGen += 1;
+                    clearPreeditState(h);
                 }
                 if (!h.key) textField.value = '';
                 return;
@@ -1530,6 +1681,7 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
             const cancel = h.clamped && textField.value === h.domValue && !committedMatchesMirror;
             changed(textField, false, committedMatchesMirror, cancel);
             h.composing = false; h.imeSoftReset = false; h.composition = '';
+            clearPreeditState(h);
             if (cancel && h.clamped && textField.value === h.domValue) reselect(h);
             if (!h.disposed && h.syncGen === syncBefore) send({ kind: 'sync' });
             if (!h.disposed && h.key && h.field === textField) {
@@ -1545,6 +1697,7 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
                 const was = h.composing || h.appImePreedit !== null;
                 h.composing = false;
                 h.composition = '';
+                clearPreeditState(h);
                 h.appImePending = false;
                 h.compositionGen += 1;
                 textField.value = '';
@@ -1559,6 +1712,7 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
                 if (h.field === textField) {
                     h.composing = false; h.imeSoftReset = false; h.composition = '';
                     h.compositionPending = false; h.compositionJustEnded = false; h.compositionGen += 1;
+                    clearPreeditState(h);
                 }
                 if (!h.key) textField.value = '';
                 return;
@@ -1570,6 +1724,7 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
             h.compositionPending = false;
             h.compositionJustEnded = false;
             h.compositionGen += 1;
+            clearPreeditState(h);
             if (!was) return;
             if (textField.value !== h.domValue) textField.value = h.domValue;
             reselect(h);
@@ -1583,12 +1738,11 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
         });
         listen(textField, 'select', () => {
             if (h.syncing || h.field !== textField || activeElementIn(h) !== textField) return;
-            if (isAppImeField(textField) && h.composing && textField.value) {
-                const p = readAppImePreedit(textField, textField.value);
-                emitAppImePreedit(p.text, p.start, p.end);
+            if (h.composing) {
+                syncComposingSelection(textField);
                 return;
             }
-            if (h.composing || !h.key) return;
+            if (!h.key) return;
             if (typeof textField.selectionStart !== 'number' || typeof textField.selectionEnd !== 'number') return;
             const backward = textField.selectionDirection === 'backward';
             const selStart = domToRaw(textField.selectionStart, h.crlfs);
@@ -1597,7 +1751,11 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
                 anchor: backward ? selEnd : selStart,
                 focus: backward ? selStart : selEnd });
         });
+        listen(textField, 'selectionchange', () => syncComposingSelection(textField));
     }
+    listen(document, 'selectionchange', () => {
+        if (h.field === textarea || h.field === input) syncComposingSelection(h.field);
+    });
     listen(password, 'input', event => {
         if (h.field !== password) {
             const text = password.value;
@@ -1856,6 +2014,7 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
         const onFieldLostFocus = event => {
             if (h.disposed || h.syncing || field !== h.field || isTempClipboard(event)) return;
             h.imeSoftReset = false;
+            clearPreeditState(h);
             if (!h.key) {
                 if (isAppImeField(field) && h.domFocused) {
                     const gen = h.focusGen;
@@ -2374,17 +2533,18 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
         // El::href forward to the canvas so scrolling never stalls under the pointer.
         listen(a11y, 'wheel', event => {
             if (h.forwarding) return;
+            let r;
             if (Number.isFinite(event.clientX) && Number.isFinite(event.clientY)
                 && (event.clientX !== h.hoverClientX || event.clientY !== h.hoverClientY)) {
                 h.hoverClientX = event.clientX;
                 h.hoverClientY = event.clientY;
-                const r = canvas.getBoundingClientRect();
+                r = canvas.getBoundingClientRect();
                 const hx = event.clientX - r.left;
                 const hy = event.clientY - r.top;
                 if (sendFast) sendFast(FAST_HOVER, 0, hx, hy);
                 else send({ kind: 'hover', x: hx, y: hy });
             }
-            forwardWheelToCanvas(h, event);
+            forwardWheelToCanvas(h, event, r);
         }, { passive: false });
         // Block native HTML link-drag ghosts so a primary drag starting on an armed link promotes
         // into a Rune text-selection drag instead of cancelling pointer moves.
@@ -2738,7 +2898,7 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
             const hy = event.clientY - box.top;
             if (sendFast) sendFast(FAST_HOVER, 0, hx, hy);
             else send({ kind: 'hover', x: hx, y: hy });
-            forwardWheelToCanvas(h, event);
+            forwardWheelToCanvas(h, event, box);
             if (event.defaultPrevented) event.stopPropagation?.();
         }, { capture: true, passive: false });
         listen(window, 'pointerout', event => {
@@ -2854,6 +3014,7 @@ export function sync(
     h.compositionPending = false;
     h.compositionJustEnded = false;
     h.compositionGen += 1;
+    clearPreeditState(h);
     h.appImePending = false;
     h.appImePreedit = null;
     h.appImeJustEnded = false;
@@ -3032,6 +3193,7 @@ export function cancelIme(h) {
     h.compositionPending = false;
     h.compositionJustEnded = false;
     h.compositionGen += 1;
+    clearPreeditState(h);
     h.appImePending = false;
     h.appImePreedit = null;
     h.appImeJustEnded = false;
@@ -3649,10 +3811,14 @@ export function showMenu(h, json, x, y, minWidth, dark) {
     const spec = JSON.parse(json);
     const box = h.canvas.getBoundingClientRect();
     const style = spec.style || {};
+    const overrides = Object.fromEntries(['bg', 'fg', 'muted', 'line', 'hover'].filter(k => /^#[0-9a-f]{8}$/i.test(style[k])).map(k => [k, style[k]]));
     const colors = Object.assign(dark
         ? { bg: '#2b2b2b', fg: '#f2f2f2', muted: '#8f8f8f', line: '#454545', hover: '#3d3d3d' }
         : { bg: '#ffffff', fg: '#1a1a1a', muted: '#8c8c8c', line: '#e0e0e0', hover: '#ebebeb' },
-        Object.fromEntries(['bg', 'fg', 'muted', 'line', 'hover'].filter(k => /^#[0-9a-f]{8}$/i.test(style[k])).map(k => [k, style[k]])));
+        overrides);
+    // Default badge foregrounds meet WCAG AA (>= 4.5:1) against both the chip fill (`hover`)
+    // and menu background (`bg`): #616161 (5.20:1 / 6.19:1) light, #b3b3b3 (5.18:1 / 6.75:1) dark.
+    const badgeFg = overrides.muted ?? (dark ? '#b3b3b3' : '#616161');
     const len = (k, fallback) => Number.isFinite(style[k]) && style[k] >= 0 ? style[k] : fallback;
     const pad = len('padding', 4), radius = len('radius', 8), itemRadius = len('itemRadius', 4);
     const menus = [];
@@ -3721,6 +3887,15 @@ export function showMenu(h, json, x, y, minWidth, dark) {
                 hint.textContent = sub ? '›' : entry.keyEquivalent.replace(/^mod\+/i, navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl+');
                 hint.style.color = colors.muted;
                 row.append(hint);
+            }
+            if (!sub && typeof entry.badge === 'string' && entry.badge.length > 0) {
+                const badge = document.createElement('span');
+                badge.setAttribute('data-rune-menu-badge', '');
+                badge.setAttribute('aria-hidden', 'true');
+                badge.textContent = entry.badge;
+                badge.style.cssText = `font-size:11px;line-height:14px;padding:1px 5px;border-radius:3px;color:${badgeFg};background:${colors.hover};border:1px solid ${colors.line}`;
+                row.setAttribute('aria-description', entry.badge);
+                row.append(badge);
             }
             const item = { row, enabled, sub, id: entry.id };
             rows.push(item);
@@ -4292,7 +4467,20 @@ function recordWheelMeta(h, sourceEvent, dispatchEvent = sourceEvent) {
     return entry;
 }
 
-function forwardWheelToCanvas(h, event) {
+// Unconditionally pin own `offsetX`/`offsetY` CSS coordinates relative to the canvas padding box
+// before dispatching. On Chromium HiDPI (`devicePixelRatio > 1`), Blink's prototype getter returns
+// `clientX`/`clientY` prior to `dispatchEvent()` (so a `forwarded.offsetX !== ox` check skips
+// canvases at `(0, 0)`) and then divides by `devicePixelRatio` during dispatch on synthetic
+// `PointerEvent` and `WheelEvent` instances.
+function pinCanvasOffset(canvas, forwarded, clientX, clientY, rect) {
+    const r = rect ?? canvas.getBoundingClientRect();
+    const ox = clientX - r.left - (canvas.clientLeft || 0);
+    const oy = clientY - r.top - (canvas.clientTop || 0);
+    Object.defineProperty(forwarded, 'offsetX', { value: ox, configurable: true });
+    Object.defineProperty(forwarded, 'offsetY', { value: oy, configurable: true });
+}
+
+function forwardWheelToCanvas(h, event, rect) {
     const init = {
         deltaX: event.deltaX ?? 0,
         deltaY: event.deltaY ?? 0,
@@ -4312,6 +4500,7 @@ function forwardWheelToCanvas(h, event) {
     const forwarded = typeof WheelEvent === 'function'
         ? new WheelEvent('wheel', init)
         : Object.assign({ type: 'wheel', defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } }, init);
+    pinCanvasOffset(h.canvas, forwarded, init.clientX, init.clientY, rect);
     // Stash the original event so the canvas capture listener records its legacy
     // `wheelDeltaX` / `wheelDeltaY` (which `new WheelEvent(...)` omits) and runs the same
     // capture -> bubble reachability lifecycle as direct canvas wheels.
@@ -4347,7 +4536,6 @@ function snapshotPointer(event) {
 }
 
 function forwardPointerToCanvas(h, type, src) {
-    const r = h.canvas.getBoundingClientRect();
     const init = {
         pointerId: src.pointerId ?? 1,
         pointerType: src.pointerType ?? 'mouse',
@@ -4372,12 +4560,7 @@ function forwardPointerToCanvas(h, type, src) {
     if (typeof src.timeStamp === 'number' && Number.isFinite(src.timeStamp) && forwarded.timeStamp !== src.timeStamp) {
         Object.defineProperty(forwarded, 'timeStamp', { value: src.timeStamp });
     }
-    const ox = init.clientX - r.left;
-    const oy = init.clientY - r.top;
-    if (forwarded.offsetX !== ox || forwarded.offsetY !== oy) {
-        Object.defineProperty(forwarded, 'offsetX', { value: ox });
-        Object.defineProperty(forwarded, 'offsetY', { value: oy });
-    }
+    pinCanvasOffset(h.canvas, forwarded, init.clientX, init.clientY);
     // Synthetic PointerEvents return [] from getCoalescedEvents() in Chromium, which causes
     // winit's pointer_move_event() to drop forwarded moves unless we expose the event itself.
     if (type === 'pointermove') {
@@ -5963,28 +6146,64 @@ export function focusA11y(h, json) {
     h.focusFieldKey = focusFieldKey;
 }
 
-// `Tx::announce`: two live regions in the mirror, polite and assertive, made the first time
-// something is said (a region must be in the page before its text changes for a reader to say
-// it). The words go in on the next frame, after the region is emptied, so the same words said
-// twice are said twice.
+const LIVE_REGION_STYLE = 'position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;';
+
+function attachLiveRegion(el, a11y) {
+    if (!a11y || el.parentNode || el.parentElement) return;
+    const parent = a11y.parentNode ?? a11y.parentElement;
+    if (typeof parent?.insertBefore === 'function') parent.insertBefore(el, a11y);
+}
+
+function createLiveRegion(kind, a11y) {
+    const el = document.createElement('div');
+    el.setAttribute('aria-live', kind);
+    el.setAttribute('aria-atomic', 'true');
+    el.setAttribute('aria-relevant', 'additions text');
+    el.setAttribute('role', kind === 'assertive' ? 'alert' : 'status');
+    el.style.cssText = LIVE_REGION_STYLE;
+    el._livePending = [];
+    el._liveScheduled = false;
+    el._liveRaf = 0;
+    el._liveSeq = 0;
+    attachLiveRegion(el, a11y);
+    return el;
+}
+
+// `Tx::announce`: two live regions (polite and assertive) pre-mounted inside `mount()` so screen
+// readers observe the very first announcement. Same-frame calls in the same lane queue and join
+// on a single next-frame flush instead of clobbering earlier messages, while emptying the region
+// before the frame lets identical consecutive announcements re-announce.
 export function announceA11y(h, text, assertive) {
     if (h.disposed) return;
+    // Strip trailing U+200B (appended by Rust's Announcement::words on alternating repeats)
+    // before blank-checking and joining so "Saved.\u200B" + "Copied" yields "Saved. Copied".
+    const trimmed = typeof text === 'string' ? text.replace(/[\s\u200B]+$/, '').trim() : '';
+    if (!trimmed) return;
     h.live ??= {};
     const kind = assertive ? 'assertive' : 'polite';
     let el = h.live[kind];
     if (!el) {
-        el = document.createElement('div');
-        el.setAttribute('aria-live', kind);
-        el.setAttribute('aria-atomic', 'true');
-        el.setAttribute('aria-relevant', 'additions text');
-        el.setAttribute('role', assertive ? 'alert' : 'status');
-        el.style.cssText = 'position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;';
-        (h.a11y.parentNode ?? h.a11y.parentElement)?.insertBefore(el, h.a11y);
+        el = createLiveRegion(kind, h.a11y);
         h.live[kind] = el;
+    } else {
+        attachLiveRegion(el, h.a11y);
     }
+    const pending = (el._livePending ??= []);
+    pending.push(trimmed);
+    if (el._liveScheduled) return;
+    el._liveScheduled = true;
     const seq = (el._liveSeq = (el._liveSeq || 0) + 1);
     el.textContent = '';
-    requestAnimationFrame(() => { if (!h.disposed && el._liveSeq === seq) el.textContent = text; });
+    el._liveRaf = requestAnimationFrame(() => {
+        el._liveScheduled = false;
+        el._liveRaf = 0;
+        if (h.disposed || el._liveSeq !== seq) return;
+        const items = el._livePending?.splice(0) ?? [];
+        if (items.length === 0) return;
+        el.textContent = items.length === 1
+            ? items[0]
+            : items.map((s, i) => (i + 1 < items.length ? s.replace(/\.+$/, '') : s)).filter(Boolean).join('. ');
+    });
 }
 
 const writeTelemetryOut = (tel, out) => {
@@ -6256,14 +6475,25 @@ export function syncTouchHandles(h, visible, sx, sy0, sy1, sVis, ex, ey0, ey1, e
     }
 }
 
+function cancelCaptured(id, cancelFn) {
+    if (id != null && typeof cancelFn === 'function') {
+        try { cancelFn.call(globalThis, id); } catch {}
+    }
+}
+
 export function cancelTouchHoldConfirm(h) {
     const pending = h.touchHoldConfirm;
     if (!pending) return;
     h.touchHoldConfirm = null;
     pending.cancelled = true;
-    if (pending.raf && typeof globalThis.cancelAnimationFrame === 'function') globalThis.cancelAnimationFrame(pending.raf);
+    const { raf, cancelRaf, timer, cancelTimer } = pending;
+    pending.raf = null;
+    pending.cancelRaf = null;
+    pending.timer = null;
+    pending.cancelTimer = null;
+    cancelCaptured(raf, cancelRaf);
     if (pending.controller) pending.controller.abort();
-    if (pending.timer) clearTimeout(pending.timer);
+    cancelCaptured(timer, cancelTimer);
 }
 
 // Waits two animation frames and a trailing user-visible macrotask (re-yielding up to 2 turns if
@@ -6275,13 +6505,14 @@ export function cancelTouchHoldConfirm(h) {
 export function scheduleTouchHoldConfirm(h, attempt) {
     cancelTouchHoldConfirm(h);
     if (h.disposed) return;
-    const token = { cancelled: false, raf: 0, controller: null, timer: 0 };
+    const token = { cancelled: false, raf: null, cancelRaf: null, controller: null, timer: null, cancelTimer: null };
     h.touchHoldConfirm = token;
     let yields = 0;
     const isCancelled = () => token.cancelled || h.disposed || h.touchHoldConfirm !== token;
     const run = () => {
         token.controller = null;
-        token.timer = 0;
+        token.timer = null;
+        token.cancelTimer = null;
         if (isCancelled()) return;
         if (yields < 2 && globalThis.navigator?.scheduling?.isInputPending?.({ includeContinuous: true })) {
             yields += 1;
@@ -6299,34 +6530,53 @@ export function scheduleTouchHoldConfirm(h, attempt) {
             const opts = controller ? { priority: 'user-visible', signal: controller.signal } : { priority: 'user-visible' };
             Promise.resolve(globalThis.scheduler.postTask(run, opts)).catch(() => {});
         } else {
-            token.timer = setTimeout(run, 0);
+            const setFn = globalThis.setTimeout;
+            const cancelFn = typeof globalThis.clearTimeout === 'function' ? globalThis.clearTimeout : null;
+            let fired = false;
+            const id = setFn.call(globalThis, () => { fired = true; run(); }, 0);
+            if (isCancelled()) cancelCaptured(id, cancelFn);
+            else if (!fired) { token.cancelTimer = cancelFn; token.timer = id; }
         }
     };
-    if (typeof globalThis.requestAnimationFrame === 'function') {
-        token.raf = globalThis.requestAnimationFrame(() => {
-            token.raf = 0;
+    const armRaf = (cb) => {
+        const rafFn = globalThis.requestAnimationFrame;
+        if (typeof rafFn !== 'function') return false;
+        const cancelFn = typeof globalThis.cancelAnimationFrame === 'function' ? globalThis.cancelAnimationFrame : null;
+        let fired = false;
+        const id = rafFn.call(globalThis, () => { fired = true; cb(); });
+        if (isCancelled()) cancelCaptured(id, cancelFn);
+        else if (!fired) { token.cancelRaf = cancelFn; token.raf = id; }
+        return true;
+    };
+    if (!armRaf(() => {
+        token.raf = null;
+        token.cancelRaf = null;
+        if (isCancelled()) return;
+        if (!armRaf(() => {
+            token.raf = null;
+            token.cancelRaf = null;
             if (isCancelled()) return;
-            token.raf = globalThis.requestAnimationFrame(() => {
-                token.raf = 0;
-                if (isCancelled()) return;
-                scheduleTask();
-            });
-        });
-    } else {
+            scheduleTask();
+        })) {
+            scheduleTask();
+        }
+    })) {
         scheduleTask();
     }
 }
 
 // Cancels any pending post-scroll settle timer or post-frame idle mirror flush.
 export function cancelA11y(h) {
-    if (h.a11yTimer) {
-        clearTimeout(h.a11yTimer);
-        h.a11yTimer = 0;
+    const timer = h.a11yTimer;
+    if (timer) {
+        h.a11yTimer = null;
+        cancelCaptured(timer.id, timer.cancel);
     }
-    if (h.a11yIdle) {
-        if (h.a11yIdle.idleId && globalThis.cancelIdleCallback) cancelIdleCallback(h.a11yIdle.idleId);
-        if (h.a11yIdle.timerId) clearTimeout(h.a11yIdle.timerId);
+    const idle = h.a11yIdle;
+    if (idle) {
         h.a11yIdle = null;
+        cancelCaptured(idle.idleId, idle.cancelIdle);
+        cancelCaptured(idle.timerId, idle.cancelTimer);
     }
 }
 
@@ -6340,12 +6590,13 @@ const A11Y_IDLE_BACKSTOP_GRACE_MS = 50;
 // to a bounded `setTimeout` at `>= timeoutMs` (at least 250 ms).
 export function scheduleA11yIdle(h, attempt = 0, timeoutMs = A11Y_IDLE_MIN_FALLBACK_MS) {
     cancelA11y(h);
+    const entry = { idleId: null, cancelIdle: null, timerId: null, cancelTimer: null };
+    h.a11yIdle = entry;
     const due = () => {
-        const cur = h.a11yIdle;
-        if (!cur) return;
+        if (h.a11yIdle !== entry) return;
         h.a11yIdle = null;
-        if (cur.idleId && globalThis.cancelIdleCallback) cancelIdleCallback(cur.idleId);
-        if (cur.timerId) clearTimeout(cur.timerId);
+        cancelCaptured(entry.idleId, entry.cancelIdle);
+        cancelCaptured(entry.timerId, entry.cancelTimer);
         if (!h.disposed) {
             if (h.sendFast) h.sendFast(FAST_A11Y_IDLE, attempt >>> 0, 0, 0);
             else h.send({ kind: 'a11y_idle', attempt });
@@ -6354,27 +6605,49 @@ export function scheduleA11yIdle(h, attempt = 0, timeoutMs = A11Y_IDLE_MIN_FALLB
     const idleTimeoutMs = Number.isFinite(timeoutMs) && timeoutMs > 0
         ? timeoutMs
         : A11Y_IDLE_MIN_FALLBACK_MS;
-    if (globalThis.requestIdleCallback) {
+    const ricFn = typeof globalThis.requestIdleCallback === 'function' ? globalThis.requestIdleCallback : null;
+    const cancelIdle = ricFn && typeof globalThis.cancelIdleCallback === 'function' ? globalThis.cancelIdleCallback : null;
+    if (ricFn) {
         const backstopMs = Math.max(idleTimeoutMs + A11Y_IDLE_BACKSTOP_GRACE_MS, A11Y_IDLE_MIN_FALLBACK_MS);
-        const timerId = setTimeout(due, backstopMs);
-        const idleId = requestIdleCallback(due, { timeout: idleTimeoutMs });
-        h.a11yIdle = { idleId, timerId };
+        const setFn = globalThis.setTimeout;
+        const cancelTimer = typeof globalThis.clearTimeout === 'function' ? globalThis.clearTimeout : null;
+        const timerId = setFn.call(globalThis, due, backstopMs);
+        if (h.a11yIdle !== entry) { cancelCaptured(timerId, cancelTimer); return; }
+        entry.timerId = timerId;
+        entry.cancelTimer = cancelTimer;
+        const idleId = ricFn.call(globalThis, due, { timeout: idleTimeoutMs });
+        if (h.a11yIdle !== entry) { cancelCaptured(idleId, cancelIdle); return; }
+        entry.idleId = idleId;
+        entry.cancelIdle = cancelIdle;
     } else {
         const fallbackMs = Math.max(idleTimeoutMs, A11Y_IDLE_MIN_FALLBACK_MS);
-        h.a11yIdle = { idleId: 0, timerId: setTimeout(due, fallbackMs) };
+        const setFn = globalThis.setTimeout;
+        const cancelTimer = typeof globalThis.clearTimeout === 'function' ? globalThis.clearTimeout : null;
+        const timerId = setFn.call(globalThis, due, fallbackMs);
+        if (h.a11yIdle !== entry) { cancelCaptured(timerId, cancelTimer); return; }
+        entry.timerId = timerId;
+        entry.cancelTimer = cancelTimer;
     }
 }
 
 // Arms or resets the post-scroll settle timer so mirror updates wait until scrolling rests.
 export function scheduleA11y(h, attempt = 0, delayMs = 150) {
     cancelA11y(h);
-    h.a11yTimer = setTimeout(() => {
-        h.a11yTimer = 0;
+    const entry = { id: null, cancel: null };
+    h.a11yTimer = entry;
+    const setFn = globalThis.setTimeout;
+    const cancelFn = typeof globalThis.clearTimeout === 'function' ? globalThis.clearTimeout : null;
+    const id = setFn.call(globalThis, () => {
+        if (h.a11yTimer !== entry) return;
+        h.a11yTimer = null;
         if (!h.disposed) {
             if (h.sendFast) h.sendFast(FAST_A11Y_SETTLE, attempt >>> 0, 0, 0);
             else h.send({ kind: 'a11y_settle', attempt });
         }
     }, delayMs);
+    if (h.a11yTimer !== entry) { cancelCaptured(id, cancelFn); return; }
+    entry.id = id;
+    entry.cancel = cancelFn;
 }
 
 // A page's height and whether a Rune control has the keyboard (scroll keys are the page's
@@ -7201,9 +7474,7 @@ export function syncNativeViews(h, scale, prune, updates, clipPaths, shieldChang
         if (cur.pe !== pe) { cur.pe = pe; cs.pointerEvents = pe; }
         if (cur.z !== zStr) { cur.z = zStr; cs.zIndex = zStr; }
         if (cur.o !== oStr) { cur.o = oStr; cs.opacity = oStr; }
-        if (isUnder) {
-            if (cur.cp !== '') { cur.cp = ''; cs.clipPath = ''; }
-        } else if (cpChanged && cur.cp !== nextCp) {
+        if (cpChanged && cur.cp !== nextCp) {
             cur.cp = nextCp;
             cs.clipPath = nextCp;
         }
@@ -7978,7 +8249,7 @@ export function destroy(h) {
     h.syntheticGestureWheel = false;
     cancelA11y(h);
     for (const remove of h.listeners) remove();
-    h.password.value = ''; h.input.value = ''; h.textarea.value = ''; h.value = ''; h.domValue = ''; h.crlfs = null; h.copyText = ''; h.fieldCopyText = null; h.clamped = false; h.selection = null; h.enterKeyHint = ''; h.autocapitalize = ''; h.autocorrect = ''; h.compositionPending = false; h.compositionJustEnded = false; h.peerKey = ''; h.peerSecure = false;
+    h.password.value = ''; h.input.value = ''; h.textarea.value = ''; h.value = ''; h.domValue = ''; h.crlfs = null; h.copyText = ''; h.fieldCopyText = null; h.clamped = false; h.selection = null; h.enterKeyHint = ''; h.autocapitalize = ''; h.autocorrect = ''; h.compositionPending = false; h.compositionJustEnded = false; clearPreeditState(h); h.peerKey = ''; h.peerSecure = false;
     h.a11yNodes.clear();
     h.a11yMasked.clear();
     h.a11yByPath.clear();
@@ -7993,8 +8264,15 @@ export function destroy(h) {
     h.canvasObserver?.disconnect();
     h.canvasObserver = null;
     if (h.live) {
-        h.live.polite?.remove();
-        h.live.assertive?.remove();
+        for (const el of [h.live.polite, h.live.assertive]) {
+            if (!el) continue;
+            el._liveSeq = (el._liveSeq || 0) + 1;
+            el._liveScheduled = false;
+            if (el._liveRaf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(el._liveRaf);
+            el._liveRaf = 0;
+            if (Array.isArray(el._livePending)) el._livePending.length = 0;
+            el.remove();
+        }
         h.live = null;
     }
     if (h.pick) {

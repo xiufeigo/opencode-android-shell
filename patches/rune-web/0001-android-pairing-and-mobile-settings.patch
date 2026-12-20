@@ -1,8 +1,8 @@
 diff --git a/apps/desktop/src/shell/narrow.rs b/apps/desktop/src/shell/narrow.rs
-index 5ade4bd07f45141f4fee9428d039c12167c3b517..16dd1edbed69c93a9731c101b5537610aa0626cc 100644
+index 6a76643bcbafa969ec101e3566904bbf58c2d02b..697e7ffce053a35dc7841fd038711b912caaba38 100644
 --- a/apps/desktop/src/shell/narrow.rs
 +++ b/apps/desktop/src/shell/narrow.rs
-@@ -57,6 +57,8 @@ impl NarrowHost for App {
+@@ -108,6 +108,8 @@ impl NarrowHost for App {
      }
  
      fn layout_has_sidebar(&self) -> bool {
@@ -11,7 +11,7 @@ index 5ade4bd07f45141f4fee9428d039c12167c3b517..16dd1edbed69c93a9731c101b5537610
          self.tab_layout().has_sidebar()
      }
  
-@@ -237,6 +239,9 @@ impl NarrowHost for App {
+@@ -315,6 +317,9 @@ impl NarrowHost for App {
          view_title: Option<&str>,
          size: (f32, f32),
      ) -> El {
@@ -21,7 +21,7 @@ index 5ade4bd07f45141f4fee9428d039c12167c3b517..16dd1edbed69c93a9731c101b5537610
          let Some(reg) = self.resolve_side_region() else { return rune::el() };
          let fallback;
          let plugin_tab = crate::panels::split_panel_key(view).and_then(|(plugin, tab)| {
-@@ -288,7 +293,10 @@ impl NarrowHost for App {
+@@ -366,7 +371,10 @@ impl NarrowHost for App {
              tx.blur();
          }
          if let Some((plugin, _)) = crate::panels::split_panel_key(view) {
@@ -33,7 +33,7 @@ index 5ade4bd07f45141f4fee9428d039c12167c3b517..16dd1edbed69c93a9731c101b5537610
          }
          if view == "terminal:main" && self.active_session_id() == Some(session_id) {
              self.first_terminal(tx);
-@@ -303,6 +311,27 @@ impl NarrowHost for App {
+@@ -381,6 +389,27 @@ impl NarrowHost for App {
          }
      }
  
@@ -61,7 +61,7 @@ index 5ade4bd07f45141f4fee9428d039c12167c3b517..16dd1edbed69c93a9731c101b5537610
      fn open_settings(&mut self) {
          App::open_settings(self);
      }
-@@ -350,6 +379,12 @@ impl App {
+@@ -433,6 +462,12 @@ impl App {
          narrow(self)
      }
  
@@ -74,7 +74,7 @@ index 5ade4bd07f45141f4fee9428d039c12167c3b517..16dd1edbed69c93a9731c101b5537610
      pub fn shows_sidebar(&self) -> bool {
          shows_sidebar(self)
      }
-@@ -358,6 +393,38 @@ impl App {
+@@ -441,6 +476,38 @@ impl App {
          narrow_view(self)
      }
  
@@ -113,7 +113,7 @@ index 5ade4bd07f45141f4fee9428d039c12167c3b517..16dd1edbed69c93a9731c101b5537610
      pub fn select_narrow_view(&mut self, session: &str, view: &str, tx: &mut Tx) {
          if view != CONVERSATION && self.kernel.slots.untracked(&crate::find::FIND).input.focused {
              self.kernel.slots.get_mut(&crate::find::FIND).input.focused = false;
-@@ -385,6 +452,11 @@ impl App {
+@@ -468,6 +535,11 @@ impl App {
      }
  
      pub fn more_drawer(&mut self, event: MoreEvent, tx: &mut Tx) {
@@ -126,10 +126,10 @@ index 5ade4bd07f45141f4fee9428d039c12167c3b517..16dd1edbed69c93a9731c101b5537610
      }
  }
 diff --git a/apps/desktop/src/shell/nav/layout_state.rs b/apps/desktop/src/shell/nav/layout_state.rs
-index c1c5a3afa13573bc10a98faff2574560f6404171..dcb921521f0da52769c220a61dc3b9e06a96ef58 100644
+index 0d770f0b54f5881905c7fd7f31ee874f07fe462b..a4a46c3d91c2b35db119284ce2b981368b9bfe26 100644
 --- a/apps/desktop/src/shell/nav/layout_state.rs
 +++ b/apps/desktop/src/shell/nav/layout_state.rs
-@@ -120,6 +120,10 @@ pub enum PeekEvent {
+@@ -156,6 +156,10 @@ pub enum PeekEvent {
      Pointer { can_start_edge: bool, keep_open: bool },
      /// A press, drag or resize: cancels a dwell, leaves an open peek alone.
      Interrupt,
@@ -140,7 +140,7 @@ index c1c5a3afa13573bc10a98faff2574560f6404171..dcb921521f0da52769c220a61dc3b9e0
      Escape,
      Blur,
      /// Keyboard focus left the sidebar, its toggle and its menus.
-@@ -198,6 +202,7 @@ impl SidebarPeekState {
+@@ -234,6 +238,7 @@ impl SidebarPeekState {
          let next = match (*self, event) {
              (_, E::Disabled) => Self::Idle,
              (Self::Idle | Self::Dwelling { .. }, E::DockClosed) if cx.at_edge => Self::Suppressed,
@@ -148,7 +148,7 @@ index c1c5a3afa13573bc10a98faff2574560f6404171..dcb921521f0da52769c220a61dc3b9e0
              (Self::Idle, E::Pointer { can_start_edge: true, .. }) => Self::Dwelling { due_at: now + cx.dwell },
              (Self::Suppressed, E::Pointer { .. }) if !cx.at_edge => Self::Idle,
              (Self::Suppressed, E::DockOpened) => Self::Idle,
-@@ -206,10 +211,11 @@ impl SidebarPeekState {
+@@ -242,10 +247,11 @@ impl SidebarPeekState {
              (Self::Peeking, E::Pointer { keep_open: false, .. }) => Self::Grace { due_at: now + PEEK_GRACE },
              (Self::Grace { .. }, E::Pointer { keep_open: true, .. }) => Self::Peeking,
              (Self::Peeking | Self::Grace { .. }, E::Escape) => leaving(true),
@@ -267,16 +267,16 @@ index 0000000000000000000000000000000000000000..1aff625c0f7df34742fe2a08acbffd94
 +        })
 +}
 diff --git a/apps/desktop/src/workspace/servers/registry.rs b/apps/desktop/src/workspace/servers/registry.rs
-index e0ac8bf8025933d395f9330cb45551bfd25fc7f0..456f5112e85fa5f167c4d4572b567c0ce78c7cc1 100644
+index 33059728b53bb218cacafa08bc14c43aee6f6333..e261f63a4a93acbe5eecf16bf57990bb956a46c7 100644
 --- a/apps/desktop/src/workspace/servers/registry.rs
 +++ b/apps/desktop/src/workspace/servers/registry.rs
-@@ -69,15 +69,30 @@ pub fn list(s: &App) -> Vec<Entry> {
+@@ -74,15 +74,30 @@ pub(super) fn list_host(host: &dyn ServerRuntimeHost) -> Vec<Entry> {
      } else {
-         !crate::servers::local_server_disabled()
+         !super::local_server_disabled()
      };
 -    if has_sidecar {
 +    let own_base = if has_sidecar {
-         let own_base = own.as_ref().map(|o| o.base.clone()).unwrap_or_else(|| s.server_base().to_owned());
+         let own_base = own.as_ref().map(|o| o.base.clone()).unwrap_or_else(|| host.server_base().to_owned());
          let mut own_http = HttpBase::new(&own_base);
          if let Some(auth) = own.as_ref().and_then(|o| o.auth_header()) {
              own_http = own_http.with_password(auth);
@@ -287,7 +287,7 @@ index e0ac8bf8025933d395f9330cb45551bfd25fc7f0..456f5112e85fa5f167c4d4572b567c0c
 +    } else {
 +        None
 +    };
-     for x in crate::servers::list() {
+     for x in super::list() {
 +        if let Some(base) = own_base.as_deref()
 +            && !out.is_empty()
 +            && x.url.trim_end_matches('/') == base.trim_end_matches('/')
@@ -1485,14 +1485,15 @@ index 83356b409cbd997972975db368de47b426529861..e35b9f32882caab33ea70ee5e43b3628
 +  "rune.web.stay.yes": "Παραμονή σύνδεσης"
  }
 diff --git a/crates/opencode-i18n/locales/rune/en.json b/crates/opencode-i18n/locales/rune/en.json
-index 332fafcea8dd60a2d7e9a104724c1e138feff2c6..916f59280632999b556e3acc2b9ff791cc2fef7f 100644
+index 27163b579e9fd01b359ed35553a059b5f803c60f..da60ff3625fa50207ef705ce32fc653033d040d2 100644
 --- a/crates/opencode-i18n/locales/rune/en.json
 +++ b/crates/opencode-i18n/locales/rune/en.json
-@@ -855,5 +855,82 @@
-   "rune.settings.server.starting.description": "{{server}} is starting. Its settings will appear here once it is ready.",
-   "rune.sidebar.unsentDraft": "Unsent draft",
-   "rune.settings.shortcuts.recordKeys": "Record keys",
--  "rune.settings.shortcuts.stopRecording": "Stop recording"
+@@ -867,5 +867,83 @@
+   "rune.command.prompt.newline": "Insert newline",
+   "rune.command.prompt.submit": "Send prompt",
+   "rune.settings.followUp.unbound": "Choose whether to queue follow-ups or steer the current turn.",
+-  "rune.settings.shortcuts.promptNeedsModifier": "Use a modifier key, Enter, or a function key for prompt shortcuts."
++  "rune.settings.shortcuts.promptNeedsModifier": "Use a modifier key, Enter, or a function key for prompt shortcuts.",
 +  "rune.settings.shortcuts.stopRecording": "Stop recording",
 +  "rune.web.check.code": "Your code: {{code}}",
 +  "rune.web.check.failed": "Failed",
@@ -5725,10 +5726,10 @@ index f04c857f0db3945732913ba37b1eb9a7dcb60b97..05aad65c48f6a011f88a17f0dbab7ddc
 +  "rune.web.stay.yes": "保持登入"
  }
 diff --git a/features/narrow/src/host.rs b/features/narrow/src/host.rs
-index 5e1bf54b4773da6769949ed35bf6f536a0ef3494..28ff3f3815b4099f124c3cdec7fe382fbdb561bb 100644
+index acd8594093b58d7bdc0b843218ff81727f96f838..a6085b4b4be7737f77081815cea61fb3635d70e2 100644
 --- a/features/narrow/src/host.rs
 +++ b/features/narrow/src/host.rs
-@@ -150,6 +150,28 @@ pub trait NarrowHost: opencode_kernel::AppEnv {
+@@ -159,6 +159,28 @@ pub trait NarrowHost: opencode_kernel::AppEnv {
      /// Synchronizes narrow diff line-wrapping preference with active review sessions during poll.
      fn sync_narrow_review_wrap(&mut self) {}
  
@@ -6003,7 +6004,7 @@ index 2dd5bf4cf5b95cad0a3aa0397e92fafa9d736bce..cf7ae19efe722a60b65e29cc80dc5758
  // Presence
  
 diff --git a/features/narrow/src/session.rs b/features/narrow/src/session.rs
-index 75026be5de89f56d2240cb3f1c19724cff720f51..5f389566e70288fe2830663c4610700175954717 100644
+index 1585426d486730823ec9cfe35dd34d5efcef58dc..0e3b0d17693597fde6d40bc45009a2f6a2f60d21 100644
 --- a/features/narrow/src/session.rs
 +++ b/features/narrow/src/session.rs
 @@ -192,20 +192,23 @@ fn tabs<H: NarrowHost + 'static>(s: &H, p: &Pal, id: &str, shown: &str, chrome:
@@ -6066,7 +6067,7 @@ index 75026be5de89f56d2240cb3f1c19724cff720f51..5f389566e70288fe2830663c46107001
  }
  
 diff --git a/features/settings/src/lib.rs b/features/settings/src/lib.rs
-index 2dd46dc7b5538ce936e70d64862ba0b6be5f95fc..7866cf61801d8a6729b11618b4bb9ff77a6a7791 100644
+index 73005df1c6e331d54cd0066bb28fc7dc2d6d5af3..291cff389a00611f8d55c061bf10f2bff7bb2346 100644
 --- a/features/settings/src/lib.rs
 +++ b/features/settings/src/lib.rs
 @@ -604,6 +604,9 @@ fn open_settings_inner(
@@ -6079,7 +6080,7 @@ index 2dd46dc7b5538ce936e70d64862ba0b6be5f95fc..7866cf61801d8a6729b11618b4bb9ff7
  }
  
  /// Closes Settings, clears search / capture / focus, and notifies `OverlayStack` (no-op in a Settings window).
-@@ -681,12 +684,24 @@ pub fn settings_key(host: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) ->
+@@ -700,12 +703,24 @@ pub fn settings_key(host: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) ->
              pages::open_page(host, pages::Page::Projects, tx);
              return true;
          }
@@ -6105,7 +6106,7 @@ index 2dd46dc7b5538ce936e70d64862ba0b6be5f95fc..7866cf61801d8a6729b11618b4bb9ff7
  pub fn back_to_app(host: &mut dyn SettingsHost, tx: &mut Tx) {
      if host.is_settings_window() { return; }
 diff --git a/features/settings/src/pages/mod.rs b/features/settings/src/pages/mod.rs
-index aaadafd427f658a7f7601da06786be23aa25e431..7f84a1245d8b16a8e0dd0fa98001934def89e4f7 100644
+index 13ce027694c1b658e238b10865ef4d3b1173b15c..b78ee0f4eab0cd9da4809d9af0b168b6dd4d204e 100644
 --- a/features/settings/src/pages/mod.rs
 +++ b/features/settings/src/pages/mod.rs
 @@ -40,10 +40,43 @@ use crate::host::SettingsHost;
@@ -6224,10 +6225,10 @@ index aaadafd427f658a7f7601da06786be23aa25e431..7f84a1245d8b16a8e0dd0fa98001934d
                  .child(fade),
          )
 diff --git a/features/settings/src/pages/projects.rs b/features/settings/src/pages/projects.rs
-index eec6d640564a61953b23f3987bd4c12927f3b9ae..396cf32588bce53c9e4ac4ae77083aeb8302c5ba 100644
+index d8852401a2f40e119b71c9f3c1c0b880a4829e64..e6ab8cbfa2fd0920b2dabd6a0c3e0bbbe264c6dc 100644
 --- a/features/settings/src/pages/projects.rs
 +++ b/features/settings/src/pages/projects.rs
-@@ -81,7 +81,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
+@@ -95,7 +95,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
      let add = (!(used.is_empty() && others.is_empty()))
          .then(|| ghost_button::<H>(p, "settings-add-project", t!("home.project.add"), Some(&ic::PLUS), true, true, open_add_project));
      let actions = match (add, super::servers::switcher(s, p)) {
@@ -6237,7 +6238,7 @@ index eec6d640564a61953b23f3987bd4c12927f3b9ae..396cf32588bce53c9e4ac4ae77083aeb
      };
      let mut head = col().w_full().gap(24.0).child(header_with(p, t!("settings.projects.title"), t!("settings.projects.description"), actions));
 diff --git a/features/settings/src/shell.rs b/features/settings/src/shell.rs
-index 170fb535e04c1400533def75d76c82f6ebfbe6e2..26957ebe37d80db01d0b70ab1bcbe1803eb91ddc 100644
+index 8e4982534fe2c2504e256dee91b8297d66a57f1d..aba2653a5d61aa0a292b9f5f5ee4ba12370a856b 100644
 --- a/features/settings/src/shell.rs
 +++ b/features/settings/src/shell.rs
 @@ -1,4 +1,4 @@
@@ -6246,14 +6247,17 @@ index 170fb535e04c1400533def75d76c82f6ebfbe6e2..26957ebe37d80db01d0b70ab1bcbe180
  //! pages beside the open page. At 1008 pt and wider the two sit where Home's columns do, centred
  //! in 1056 with 24 pt gutters (a 256 pt rail, and a 728 pt page column 28 past it whose cards
  //! are Home's 720); from 800 the rail narrows to 240; below that the rail gives way to a bar with Back and the page menu. The
-@@ -90,12 +90,18 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
+@@ -172,7 +172,8 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
      if narrow {
          // `--settings-mobile-inner-inset`: 8 in a narrow window, else 16 (`settings.css:33`).
          let inset = if s.narrow() { 8.0 } else { 16.0 };
+-        let bar = narrow_bar(s, p, inset, &frame);
 +        let mobile_root = s.narrow() && s.settings_pages().mobile == pages::MobileLevel::Root;
++        let bar = narrow_bar(s, p, inset, &frame, mobile_root);
          let field = col().key("settings-search-list").w_full().child(search::field(s, p, true));
          let field = if search::active(s) && !s.settings_pages().find.collapsed_narrow {
-             field.child(search::results(s, p).max_h((height - 96.0).max(120.0)))
+             let snap = frame.search_snapshot();
+@@ -180,6 +181,11 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
          } else {
              field
          };
@@ -6265,13 +6269,11 @@ index 170fb535e04c1400533def75d76c82f6ebfbe6e2..26957ebe37d80db01d0b70ab1bcbe180
          return col()
              .key("settings-page")
              .w_full()
-@@ -103,11 +109,27 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
-             .shrink()
+@@ -188,10 +194,26 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
              .min_h(0.0)
              .on_key_preview(|s: &mut H, ev, tx| pages::shortcuts::preview_key(s, ev, tx))
--            .child(narrow_bar(s, p, inset))
+             .child(bar)
 -            .child(col().key("settings-sidebar").w_full().px(inset).py(8.0).child(field))
-+            .child(narrow_bar(s, p, inset, mobile_root))
 +            .children((!mobile_root).then(|| {
 +                col()
 +                    .key("settings-sidebar")
@@ -6296,7 +6298,7 @@ index 170fb535e04c1400533def75d76c82f6ebfbe6e2..26957ebe37d80db01d0b70ab1bcbe180
      }
      // `settings.css` (opencode#65998): at 1008+ Settings lines up with Home's 1056 box centred
      // with 24 of padding each side (256 rail, content 28 past it and -4 into the end gutter so
-@@ -413,7 +435,7 @@ fn press_back(host: &mut dyn SettingsHost, project: bool, tx: &mut Tx) {
+@@ -498,7 +520,7 @@ fn press_back(host: &mut dyn SettingsHost, project: bool, tx: &mut Tx) {
      tx.instant();
      if project {
          pages::open_page(host, Page::Projects, tx);
@@ -6305,13 +6307,14 @@ index 170fb535e04c1400533def75d76c82f6ebfbe6e2..26957ebe37d80db01d0b70ab1bcbe180
          crate::back_to_app(host, tx);
      }
  }
-@@ -441,6 +463,70 @@ fn back_button<H: SettingsHost + 'static>(p: &Pal, project: bool) -> El {
+@@ -526,6 +548,71 @@ fn back_button<H: SettingsHost + 'static>(p: &Pal, project: bool) -> El {
          .child(text(words).font(BACK).color(p.muted).group_color(p.text))
  }
  
 +/// The narrow root list: Settings' pages as grouped rounded cards with hairlines.
 +/// Search sits in its own rounded card at the top and replaces the cards while it has a query.
 +fn narrow_root<H: SettingsHost + 'static>(s: &H, p: &Pal, height: f32) -> El {
++    let frame = FrameData::default();
 +    let searching = search::active(s);
 +    let search_card = col()
 +        .w_full()
@@ -6339,7 +6342,7 @@ index 170fb535e04c1400533def75d76c82f6ebfbe6e2..26957ebe37d80db01d0b70ab1bcbe180
 +            .box_shadow(Pal::ring_in(p.border_muted))
 +            .clip_rounded(12.0);
 +        for (i, page) in group.iter().enumerate() {
-+            card = card.child(root_nav_item(s, p, page));
++            card = card.child(root_nav_item(s, p, page, &frame));
 +            if i + 1 < len {
 +                card = card.child(el().w_full().px(16.0).child(el().w_full().h(0.5).fill(p.border_muted)));
 +            }
@@ -6350,7 +6353,7 @@ index 170fb535e04c1400533def75d76c82f6ebfbe6e2..26957ebe37d80db01d0b70ab1bcbe180
 +}
 +
 +/// A root row inside a grouped rounded card: 50 points high, its icon and name, then chevron.
-+fn root_nav_item<H: SettingsHost + 'static>(s: &H, p: &Pal, page: &Page) -> El {
++fn root_nav_item<H: SettingsHost + 'static>(s: &H, p: &Pal, page: &Page, frame: &FrameData) -> El {
 +    let label = label(s, page);
 +    let to = page.clone();
 +    row()
@@ -6368,20 +6371,20 @@ index 170fb535e04c1400533def75d76c82f6ebfbe6e2..26957ebe37d80db01d0b70ab1bcbe180
 +        .hover(p.layer2)
 +        .press(p.pressed)
 +        .on_press(move |s: &mut H, tx: &mut Tx| pages::open_page(s, to.clone(), tx))
-+        .child(icon(glyph(s, page), 18.0).color(p.icon_muted).group_color(p.icon))
++        .child(icon(glyph_with(s, page, frame), 18.0).color(p.icon_muted).group_color(p.icon))
 +        .child(text(label).font(rune::TextStyle::new(14.0, 480.0).lh(20.0)).color(p.text).grow(1.0).shrink().min_w(0.0).truncate())
 +        .child(icon(&ic::CHEVRON_RIGHT, 16.0).mirror_in_rtl().color(p.icon_faint).group_color(p.icon_muted))
 +}
 +
  fn build_narrow_menu(s: &dyn SettingsHost) -> Menu {
-     let groups = groups(s);
-     let selected = s.settings_pages().page.id().to_owned();
-@@ -461,24 +547,80 @@ fn pick_narrow_page(host: &mut dyn SettingsHost, picked: Option<&str>, tx: &mut
+     let frame = FrameData::default();
+     let groups = groups_with(s, frame.plugin_pages(s));
+@@ -547,24 +634,80 @@ fn pick_narrow_page(host: &mut dyn SettingsHost, picked: Option<&str>, tx: &mut
      }
  }
  
 -/// `.settings-mobile-nav`: Back on the bar's start, the open page's menu at its end.
--fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32) -> El {
+-fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32, frame: &FrameData) -> El {
 +/// `.settings-mobile-nav`: Back on the bar's start and the open page's menu at its end.
 +/// On the narrow root the menu goes away and the bar is Settings' title; on a pushed page Back
 +/// returns to that root first.
@@ -6409,7 +6412,7 @@ index 170fb535e04c1400533def75d76c82f6ebfbe6e2..26957ebe37d80db01d0b70ab1bcbe180
 +        .child(icon(&ic::CHEVRON_RIGHT, 18.0).rotate(std::f32::consts::PI).mirror_in_rtl().color(p.text))
 +}
 +
-+fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32, mobile_root: bool) -> El {
++fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32, frame: &FrameData, mobile_root: bool) -> El {
      let is_project = matches!(s.settings_pages().page, Page::Project(..));
      let show_back = is_project || !s.is_settings_window();
 +    if mobile_root {
@@ -6442,7 +6445,7 @@ index 170fb535e04c1400533def75d76c82f6ebfbe6e2..26957ebe37d80db01d0b70ab1bcbe180
 +        .fill(p.bg_base)
 +        .border_sides([0.0, 0.0, 0.5, 0.0], p.border_muted)
 +        .border_layout();
-     let current = label(s, &s.settings_pages().page);
+     let current = label_with(s, &s.settings_pages().page, frame);
      let trigger = row()
          .key("settings-mobile-menu")
          .role("button")
@@ -6465,7 +6468,7 @@ index 170fb535e04c1400533def75d76c82f6ebfbe6e2..26957ebe37d80db01d0b70ab1bcbe180
          .press(p.pressed)
          .menu_button("settings-mobile-menu", |s: &mut H, tx: &mut Tx| {
              let menu = build_narrow_menu(s);
-@@ -491,16 +633,5 @@ fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32)
+@@ -577,16 +720,5 @@ fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32,
          .center_y()
          .gap(8.0)
          .child(trigger);

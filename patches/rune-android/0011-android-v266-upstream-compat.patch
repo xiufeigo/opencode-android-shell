@@ -1,0 +1,4246 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index a78a6011760120d6d33b169703fd9ccadbb656b6..ab7a6a03e00c3b2d76472dc6a45ecf44af70d68d 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -2,6 +2,12 @@
+ # It is not intended for manual editing.
+ version = 4
+ 
++[[package]]
++name = "adler2"
++version = "2.0.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
++
+ [[package]]
+ name = "allocator-api2"
+ version = "0.2.21"
+@@ -133,6 +139,12 @@ version = "1.5.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "34fb07aac3b9f547c7af8dc897dfe73c10847b6c71130c364bdd7891d979c816"
+ 
++[[package]]
++name = "byteorder-lite"
++version = "0.1.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "8f1fe948ff07f4bd06c30984e69f5b4899c516a3ef74f34df92a2df2ab535495"
++
+ [[package]]
+ name = "bytes"
+ version = "1.12.1"
+@@ -219,6 +231,15 @@ dependencies = [
+  "libc",
+ ]
+ 
++[[package]]
++name = "crc32fast"
++version = "1.5.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "fd9ae8fcb3ea71b0b26338b4ffb13006bb175de8fd07921089a906ce7e5e6945"
++dependencies = [
++ "cfg-if",
++]
++
+ [[package]]
+ name = "crossbeam-deque"
+ version = "0.8.8"
+@@ -309,7 +330,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
+ dependencies = [
+  "libc",
+- "windows-sys 0.52.0",
++ "windows-sys 0.61.2",
+ ]
+ 
+ [[package]]
+@@ -330,12 +351,32 @@ version = "2.5.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
+ 
++[[package]]
++name = "fdeflate"
++version = "0.3.7"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "1e6853b52649d4ac5c0bd02320cddc5ba956bdb407c4b75a2c6b75bf51500f8c"
++dependencies = [
++ "simd-adler32",
++]
++
+ [[package]]
+ name = "find-msvc-tools"
+ version = "0.1.15"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48"
+ 
++[[package]]
++name = "flate2"
++version = "1.1.11"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4"
++dependencies = [
++ "crc32fast",
++ "miniz_oxide 0.9.1",
++ "zlib-rs",
++]
++
+ [[package]]
+ name = "foldhash"
+ version = "0.2.0"
+@@ -662,6 +703,21 @@ dependencies = [
+  "icu_properties",
+ ]
+ 
++[[package]]
++name = "image"
++version = "0.25.10"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "85ab80394333c02fe689eaf900ab500fbd0c2213da414687ebf995a65d5a6104"
++dependencies = [
++ "bytemuck",
++ "byteorder-lite",
++ "moxcms",
++ "num-traits",
++ "png",
++ "zune-core",
++ "zune-jpeg",
++]
++
+ [[package]]
+ name = "indexmap"
+ version = "2.14.2"
+@@ -713,6 +769,34 @@ version = "1.0.18"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
+ 
++[[package]]
++name = "jni-sys"
++version = "0.3.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "41a652e1f9b6e0275df1f15b32661cf0d4b78d4d87ddec5e0c3c20f097433258"
++dependencies = [
++ "jni-sys 0.4.1",
++]
++
++[[package]]
++name = "jni-sys"
++version = "0.4.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "c6377a88cb3910bee9b0fa88d4f42e1d2da8e79915598f65fb0c7ee14c878af2"
++dependencies = [
++ "jni-sys-macros",
++]
++
++[[package]]
++name = "jni-sys-macros"
++version = "0.4.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "38c0b942f458fe50cdac086d2f946512305e5631e720728f2a61aabcd47a6264"
++dependencies = [
++ "quote",
++ "syn 2.0.119",
++]
++
+ [[package]]
+ name = "jobserver"
+ version = "0.1.35"
+@@ -857,6 +941,26 @@ dependencies = [
+  "libmimalloc-sys",
+ ]
+ 
++[[package]]
++name = "miniz_oxide"
++version = "0.8.9"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "1fa76a2c86f704bdb222d66965fb3d63269ce38518b83cb0575fca855ebb6316"
++dependencies = [
++ "adler2",
++ "simd-adler32",
++]
++
++[[package]]
++name = "miniz_oxide"
++version = "0.9.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
++dependencies = [
++ "adler2",
++ "simd-adler32",
++]
++
+ [[package]]
+ name = "mio"
+ version = "1.2.4"
+@@ -869,6 +973,16 @@ dependencies = [
+  "windows-sys 0.61.2",
+ ]
+ 
++[[package]]
++name = "moxcms"
++version = "0.8.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "c43bc72de2af4ccf9054523f29f90a5d5358c7fa55b10cbed92de2208ba71191"
++dependencies = [
++ "num-traits",
++ "pxfm",
++]
++
+ [[package]]
+ name = "net-trust"
+ version = "0.0.1"
+@@ -976,6 +1090,21 @@ version = "1.21.4"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
+ 
++[[package]]
++name = "opencode-android"
++version = "0.0.1"
++dependencies = [
++ "cc",
++ "jni-sys 0.3.1",
++ "opencode-desktop",
++ "opencode-kit",
++ "opencode-plugin-runtime",
++ "opencode-storage",
++ "opencode-ui",
++ "rune",
++ "serde_json",
++]
++
+ [[package]]
+ name = "opencode-code-view"
+ version = "0.0.1"
+@@ -1001,6 +1130,7 @@ dependencies = [
+  "getrandom 0.4.3",
+  "harness-log",
+  "hex-client",
++ "image",
+  "jpeg-encoder",
+  "js-sys",
+  "libc",
+@@ -2250,6 +2380,19 @@ version = "0.3.34"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
+ 
++[[package]]
++name = "png"
++version = "0.18.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "60769b8b31b2a9f263dae2776c37b1b28ae246943cf719eb6946a1db05128a61"
++dependencies = [
++ "bitflags",
++ "crc32fast",
++ "fdeflate",
++ "flate2",
++ "miniz_oxide 0.8.9",
++]
++
+ [[package]]
+ name = "polling"
+ version = "3.11.0"
+@@ -2342,6 +2485,12 @@ dependencies = [
+  "web-time",
+ ]
+ 
++[[package]]
++name = "pxfm"
++version = "0.2.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "9d5207175643fe365c695fd1305b42d6092df342c55a9e9468fed7f65b6ad54f"
++
+ [[package]]
+ name = "qrcode"
+ version = "0.14.1"
+@@ -3494,7 +3643,7 @@ dependencies = [
+  "errno",
+  "libc",
+  "linux-raw-sys",
+- "windows-sys 0.52.0",
++ "windows-sys 0.61.2",
+ ]
+ 
+ [[package]]
+@@ -3710,6 +3859,12 @@ version = "2.0.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
+ 
++[[package]]
++name = "simd-adler32"
++version = "0.3.10"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
++
+ [[package]]
+ name = "siphasher"
+ version = "1.0.4"
+@@ -3824,10 +3979,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
+ dependencies = [
+  "fastrand",
+- "getrandom 0.3.4",
++ "getrandom 0.4.3",
+  "once_cell",
+  "rustix",
+- "windows-sys 0.52.0",
++ "windows-sys 0.61.2",
+ ]
+ 
+ [[package]]
+@@ -4253,7 +4408,7 @@ version = "0.1.11"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
+ dependencies = [
+- "windows-sys 0.52.0",
++ "windows-sys 0.61.2",
+ ]
+ 
+ [[package]]
+@@ -4576,6 +4731,12 @@ dependencies = [
+  "syn 3.0.9",
+ ]
+ 
++[[package]]
++name = "zlib-rs"
++version = "0.6.10"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "7e4ed0bf7436019eef56a2c8f4a7a7b420b63852ef94040b93a82877682feb14"
++
+ [[package]]
+ name = "zmij"
+ version = "1.0.23"
+@@ -4615,3 +4776,18 @@ dependencies = [
+  "cc",
+  "pkg-config",
+ ]
++
++[[package]]
++name = "zune-core"
++version = "0.5.5"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3514e5fd6f1c692bc739bae3db0800e91556c305919b06c4d757f69be1da4453"
++
++[[package]]
++name = "zune-jpeg"
++version = "0.5.17"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "6eb1cee40a2340f6da285a47e41ff72a40a3a62b23ded56a1612683014489165"
++dependencies = [
++ "zune-core",
++]
+diff --git a/apps/desktop/Cargo.toml b/apps/desktop/Cargo.toml
+index bb103291bdb5ca39e50a2be46029a0cdbf24cd37..0f2834334143de8cd96014ffb8e063a48bd9e402 100644
+--- a/apps/desktop/Cargo.toml
++++ b/apps/desktop/Cargo.toml
+@@ -120,6 +120,12 @@ terminal = { path = "../../crates/terminal" }
+ 
+ # Native I/O crates shared by native desktop and native Android (HTTP, TLS, RNG).
+ [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
++# The browser pane's engine-free tab model and input prediction, shared by plugin embeds on
++# Android (the `engine` sidecar itself stays desktop-only in the per-OS sections below).
++browser-pane = { path = "../../crates/browser-pane" }
++# Process memory/alloc watchers for the memory-reclaim sweeps (Android keeps the same
++# `/proc`-driven reclaim as desktop Linux).
++procwatch.workspace = true
+ # Random ids and passwords for plugins (System:RandomId, the askpass token).
+ getrandom = "0.4"
+ image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+diff --git a/apps/desktop/src/exports.rs b/apps/desktop/src/exports.rs
+index 5425abacc6de5ed74b0e5c553b5df4917aaf8ac4..578c92c111b467a5f8afe9dd830dea0041cc0382 100644
+--- a/apps/desktop/src/exports.rs
++++ b/apps/desktop/src/exports.rs
+@@ -83,7 +83,7 @@ pub(crate) use crate::stories::fixture_ids;
+ #[cfg(not(target_arch = "wasm32"))]
+ #[allow(unused_imports)]
+ pub(crate) use crate::session::timeline::{shell_fold, short_group};
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ #[allow(unused_imports)]
+ pub(crate) use crate::shell::diag::viewer as diag_viewer;
+ #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
+diff --git a/apps/desktop/src/kernel.rs b/apps/desktop/src/kernel.rs
+index 624d29877be8df226292c9e05519ee3db630641b..5741da89547e0079dc29fd0a80e4b09c1ba76a5e 100644
+--- a/apps/desktop/src/kernel.rs
++++ b/apps/desktop/src/kernel.rs
+@@ -223,7 +223,7 @@ pub fn build() -> Kernel<App> {
+     b.add_overlay_key_bands(crate::overlays::key_band::ALL);
+     b.add_escape_bands(crate::overlays::escape_band::ALL);
+     register_core_systems(&mut b);
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     b.with_feature(&crate::diag_viewer::CaptureViewerFeature);
+     b.with_feature(&crate::surfaces::automations::AutomationsFeature);
+     b.with_feature(&crate::surfaces::egg::EggFeature);
+diff --git a/apps/desktop/src/lib.rs b/apps/desktop/src/lib.rs
+index 1248610c36ba45f4daf770b21f05c57b948e6b6f..cf7ad8aa870b108358cb27ffef123786ffebaaef 100644
+--- a/apps/desktop/src/lib.rs
++++ b/apps/desktop/src/lib.rs
+@@ -312,7 +312,7 @@ pub(crate) fn init_features() {
+         settings::init();
+         #[cfg(feature = "office")]
+         office::init();
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         servers::init_sidecar();
+     });
+ }
+@@ -405,7 +405,7 @@ fn view_app(s: &App, cx: &mut rune::Cx<App>) -> rune::El {
+ /// The app's spec: `init` makes its state (`App::new`, or `App::empty`).
+ pub(crate) fn spec(init: fn() -> App) -> AppSpec<App> {
+     init_features();
+-    #[cfg(not(target_arch = "wasm32"))] rune::ImageCache::seed_default_svg_fonts_if_unset(fonts(), appearance::UI_FONTS[0].family);
++    #[cfg(desktop_host)] rune::ImageCache::seed_default_svg_fonts_if_unset(fonts(), appearance::UI_FONTS[0].family);
+     rune::text::set_face_weights(appearance::FACE_WEIGHTS);
+     // Desktop's base.css sets `text-wrap-style: pretty` on every element.
+     rune::text::set_pretty_wrap(true);
+@@ -516,7 +516,12 @@ pub(crate) fn rune_app(spec: AppSpec<App>) -> rune::App<App> {
+         .lazy_pua_fonts(lazy_pua_fonts())
+         .release_gpu_when_minimized(std::time::Duration::from_secs(30))
+         .release_gpu_when_closed()
+-        .on_open_files(diag_viewer::on_open_files);
++        .on_open_files(|s, paths, tx| {
++            #[cfg(desktop_host)]
++            diag_viewer::on_open_files(s, paths, tx);
++            #[cfg(not(desktop_host))]
++            let _ = (s, paths, tx);
++        });
+     // Windows: a later launch's task flag from the Electron app's jump list (`deep_links::task`).
+     #[cfg(windows)]
+     let app = app.on_open_args(deep_links::open_args);
+diff --git a/apps/desktop/src/plugin_host/aux_windows/mod.rs b/apps/desktop/src/plugin_host/aux_windows/mod.rs
+index 3943f3687f74e8a46a0539059c8677e72bb7595c..45a13f668bb1a6fe2a594aa32b3dac63e0475140 100644
+--- a/apps/desktop/src/plugin_host/aux_windows/mod.rs
++++ b/apps/desktop/src/plugin_host/aux_windows/mod.rs
+@@ -717,7 +717,7 @@ use native::{force_rerender, handle_event, on_os_created};
+ mod web;
+ #[cfg(not(desktop_host))]
+ pub use web::{
+-    AUX_EDITORS, AUX_HOST, AUX_MANAGER, WindowAction, apply_action, aux_render_context, forward_requests,
+-    has_open, hide_all, is_aux, is_open_in, list_version, reap_plugin, show_all,
+-    version,
++    AUX_EDITORS, AUX_HOST, AUX_MANAGER, WindowAction, apply_action, aux_live_scale, aux_render_context, build, changes,
++    close_all, forward_requests, has_open, hide_all, is_aux, is_open_in, list_version, parent_app, reap_plugin,
++    set_aux_focused_embed, show_all, sync_renders, version,
+ };
+diff --git a/apps/desktop/src/plugin_host/aux_windows/web.rs b/apps/desktop/src/plugin_host/aux_windows/web.rs
+index 46a7d21b074741b2e6fd3cff1db34017da1a5199..f8e54cd26b8cd27110bbde005babfac89d05390d 100644
+--- a/apps/desktop/src/plugin_host/aux_windows/web.rs
++++ b/apps/desktop/src/plugin_host/aux_windows/web.rs
+@@ -110,3 +110,24 @@ pub fn version(_app: &App, _plugin: &str, _id: &str) -> u64 {
+ pub fn list_version(_app: &App, _plugin: &str) -> u64 {
+     0
+ }
++
++/// Desktop-only aux window queries as no-ops where no auxiliary window ever exists.
++pub fn parent_app(_app: &rune::AppHandle<crate::App>) -> Option<rune::AppHandle<crate::App>> {
++    None
++}
++
++pub fn aux_live_scale(_app: &crate::App) -> f32 {
++    1.0
++}
++
++pub fn set_aux_focused_embed(_app: &crate::App, _tab: Option<u64>) {}
++
++pub fn changes(_app: &crate::App) -> bool {
++    false
++}
++
++pub fn close_all(_app: &mut crate::App) {}
++
++pub fn sync_renders(_app: &mut crate::App, _tx: &mut rune::Tx) -> bool { false }
++
++pub fn build(_app: &mut crate::App) {}
+diff --git a/apps/desktop/src/plugin_host/feature.rs b/apps/desktop/src/plugin_host/feature.rs
+index eac829a60d79126eb4072b06d9db3d37b337cbcf..c8db193205803f1031e31b45900a669fdc0c51fe 100644
+--- a/apps/desktop/src/plugin_host/feature.rs
++++ b/apps/desktop/src/plugin_host/feature.rs
+@@ -141,7 +141,7 @@ pub fn on_app_before_quit(app: Option<&App>) {
+ pub fn finish_app_quit() {
+     if let Some(eng) = runtime::engine::ready_any() { (eng.app_half_finish_quit)(); }
+ }
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ pub fn on_host_window_closed(remaining: usize) { services::app_meta::push_host_window_closed(remaining); bump(); }
+ pub fn workspace_removed(server: &str, directory: &str) {
+     if !directory.is_empty() { services::app_meta::push_workspace_removed(server.to_owned(), directory.to_owned()); bump(); }
+diff --git a/apps/desktop/src/plugin_host/mod.rs b/apps/desktop/src/plugin_host/mod.rs
+index c82bfff10aaed90a9ef4954f0481124b2bb79cdd..bc04b4ef6f4cd0d355ba84b94bd2ff695c742330 100644
+--- a/apps/desktop/src/plugin_host/mod.rs
++++ b/apps/desktop/src/plugin_host/mod.rs
+@@ -65,6 +65,11 @@ pub(crate) use runtime::sidecar::{
+     on_plugins_updated as on_sidecar_plugins_updated,
+     retry_if_failed as retry_sidecar_plugins_if_failed,
+ };
++#[cfg(not(desktop_host))]
++pub(crate) fn on_sidecar_plugins_updated(_: &mut crate::App, _: &opencode_kit::servers::ServerKey) {}
++#[cfg(not(desktop_host))]
++#[allow(dead_code)]
++pub(crate) fn retry_sidecar_plugins_if_failed(_: &mut crate::App, _: &opencode_kit::servers::ServerKey) {}
+ pub use runtime::lifecycle::{drive, fire_named, poll, reload_plugin, toggle};
+ pub use servers::{
+     ServerRec, all as contributed_servers, authenticating as server_authenticating, changed as servers_changed,
+@@ -795,5 +800,7 @@ pub(super) fn mark(host: &PluginHost, now: f64) {
+ }
+ 
+ #[cfg(desktop_host)]
+-pub use feature::{browser_import_site, finish_app_quit, on_app_before_quit, on_host_window_closed};
++pub use feature::{browser_import_site, finish_app_quit, on_app_before_quit};
++#[cfg(not(target_arch = "wasm32"))]
++pub use feature::on_host_window_closed;
+ pub use feature::{PluginHostFeature, workspace_removed};
+diff --git a/apps/desktop/src/plugin_host/native/embeds/adapter.rs b/apps/desktop/src/plugin_host/native/embeds/adapter.rs
+index 8bb69e04863b09aa89db5827fd8b5fd3fac51b8d..2f78abe570c49153aba828a18274ff0d4cfca8aa 100644
+--- a/apps/desktop/src/plugin_host/native/embeds/adapter.rs
++++ b/apps/desktop/src/plugin_host/native/embeds/adapter.rs
+@@ -32,7 +32,14 @@ impl EmbedsHost for App {
+     }
+ 
+     fn has_live_sidecar(&self) -> bool {
+-        self.workspace_panes.browser.host.has_live_sidecar()
++        #[cfg(desktop_host)]
++        {
++            self.workspace_panes.browser.host.has_live_sidecar()
++        }
++        #[cfg(not(desktop_host))]
++        {
++            false
++        }
+     }
+ 
+     fn engine_status(&self) -> EngineStatus {
+@@ -59,39 +66,59 @@ impl EmbedsHost for App {
+         width: f32,
+         height: f32,
+     ) -> u64 {
+-        let tab_id = if App::use_mock_browser(self) {
+-            let id = self.workspace_panes.browser.host.insert_mock_tab(
+-                initial_url,
+-                title,
+-                EngineStatus::Ready,
+-            );
++        #[cfg(target_os = "android")]
++        {
++            let _ = (title, plugin_name);
++            return self
++                .open_remote_embed_tab(
++                    initial_url,
++                    width.round().clamp(240.0, 2560.0) as u32,
++                    height.round().clamp(200.0, 1600.0) as u32,
++                )
++                .unwrap_or(0);
++        }
++        #[cfg(not(target_os = "android"))]
++        {
++            let tab_id = if App::use_mock_browser(self) {
++                let id = self.workspace_panes.browser.host.insert_mock_tab(
++                    initial_url,
++                    title,
++                    EngineStatus::Ready,
++                );
++                self.workspace_panes
++                    .browser
++                    .host
++                    .set_mock_history(id, false, false);
++                id
++            } else {
++                self.workspace_panes.browser.host.open_tab_with_context(
++                    initial_url,
++                    Vec::new(),
++                    ContextKind::Private,
++                    false,
++                    true,
++                )
++            };
+             self.workspace_panes
+                 .browser
+                 .host
+-                .set_mock_history(id, false, false);
+-            id
+-        } else {
+-            self.workspace_panes.browser.host.open_tab_with_context(
+-                initial_url,
+-                Vec::new(),
+-                ContextKind::Private,
+-                false,
+-                true,
+-            )
+-        };
+-        self.workspace_panes
+-            .browser
+-            .host
+-            .set_tab_driver(tab_id, TabDriver::plugin(plugin_name));
+-        let scale = crate::windows::view_scale(self);
+-        self.workspace_panes
+-            .browser
+-            .host
+-            .embed_resize(tab_id, width, height, scale);
+-        tab_id
++                .set_tab_driver(tab_id, TabDriver::plugin(plugin_name));
++            let scale = crate::windows::view_scale(self);
++            self.workspace_panes
++                .browser
++                .host
++                .embed_resize(tab_id, width, height, scale);
++            tab_id
++        }
+     }
+ 
+     fn navigate_tab(&mut self, tab_id: u64, url: &str) -> bool {
++        #[cfg(target_os = "android")]
++        {
++            self.workspace_panes.browser.host.navigate(tab_id, url);
++            return false;
++        }
++        #[cfg(not(target_os = "android"))]
+         if App::use_mock_browser(self) {
+             self.workspace_panes
+                 .browser
+@@ -108,6 +135,17 @@ impl EmbedsHost for App {
+     }
+ 
+     fn navigate_history(&mut self, tab_id: u64, nav: TabNav) {
++        #[cfg(target_os = "android")]
++        {
++            let kind = match nav {
++                TabNav::Reload => "reload",
++                TabNav::Back => "back",
++                TabNav::Forward => "forward",
++            };
++            self.workspace_panes.browser.host.history_action(tab_id, kind);
++            return;
++        }
++        #[cfg(not(target_os = "android"))]
+         match nav {
+             TabNav::Reload => self.workspace_panes.browser.host.reload(tab_id),
+             TabNav::Back => self.workspace_panes.browser.host.back(tab_id),
+@@ -122,7 +160,10 @@ impl EmbedsHost for App {
+     }
+ 
+     fn freeze_tab(&mut self, tab_id: u64, frozen: bool) {
++        #[cfg(not(target_os = "android"))]
+         self.workspace_panes.browser.host.freeze_tab(tab_id, frozen);
++        #[cfg(target_os = "android")]
++        let _ = (tab_id, frozen);
+     }
+ 
+     fn sync_visible_browser_tabs(&mut self) {
+@@ -135,6 +176,12 @@ impl EmbedsHost for App {
+         method: &str,
+         params: serde_json::Value,
+     ) -> Result<u64, String> {
++        #[cfg(target_os = "android")]
++        {
++            let _ = (tab_id, method, params);
++            return Err("embedded web surfaces are not yet bridged on Android".to_owned());
++        }
++        #[cfg(not(target_os = "android"))]
+         self.workspace_panes
+             .browser
+             .host
+@@ -142,7 +189,10 @@ impl EmbedsHost for App {
+     }
+ 
+     fn cancel_cdp(&mut self, request_id: u64) {
++        #[cfg(not(target_os = "android"))]
+         self.workspace_panes.browser.host.cancel_cdp(request_id);
++        #[cfg(target_os = "android")]
++        let _ = request_id;
+     }
+ 
+     fn has_vm_live(&self, plugin_id: &str, vm_id: Option<u64>) -> bool {
+@@ -233,11 +283,17 @@ pub(super) fn defer_on_owner(
+     f: impl FnOnce(&mut dyn EmbedsHost, &mut Tx) + Send + 'static,
+ ) -> JsResult<()> {
+     crate::plugin_host::services::with_app(what, |app| {
++        #[cfg(desktop_host)]
+         if let Some(parent) = crate::plugin_host::aux_windows::parent_app(app) {
+             parent.update(move |s: &mut App, tx: &mut Tx| f(s, tx));
+         } else {
+             app.later(Box::new(move |s: &mut App, tx: &mut Tx| f(s, tx)));
+         }
++        // Android has no auxiliary windows: work always defers onto the single window.
++        #[cfg(not(desktop_host))]
++        app.later(Box::new(move |s: &mut App, tx: &mut Tx| f(s, tx)));
++        #[cfg(not(desktop_host))]
++        let _ = &app;
+         Ok(())
+     })
+ }
+diff --git a/apps/desktop/src/plugin_host/native/embeds/poll.rs b/apps/desktop/src/plugin_host/native/embeds/poll.rs
+index a4ad9c9339d14b720ad01860a12ce08d2f91690b..b43f02469f535860447eec9c79a12e71380dd747 100644
+--- a/apps/desktop/src/plugin_host/native/embeds/poll.rs
++++ b/apps/desktop/src/plugin_host/native/embeds/poll.rs
+@@ -1,20 +1,20 @@
+ //! Per-frame polling, mounted visibility tracking, engine-close handling, IME, and lifecycle
+ //! cleanup for plugin-owned embedded web surfaces.
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use opencode_plugin_runtime::js::json_to_data;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use rune::time::Instant;
+ use rune::Tx;
+ use rune_psychoscript::Data;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use super::bridge::BridgeReply;
+ use super::machine::{self, EMBEDS, EmbedPhase, PendingEmbedCdpKind};
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use super::machine::{BridgeWaitEvent, DrainMode, EmbedEvent, EngineSyncPayload};
+ use super::cancel_pending_for_tab;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use super::{cancel_drain_for_tab, dispatch_html_injection, run_effects};
+ use crate::App;
+ 
+@@ -28,7 +28,7 @@ pub fn is_embed_tab(app: &App, tab_id: u64) -> bool {
+ /// Embed tab IDs currently mounted in a visible surface (panel, dialog, popover, slot, or open
+ /// auxiliary window) plus embeds currently loading their initial document.
+ pub fn active_mounted_tab_ids(app: &App) -> Vec<u64> {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     let mut out = {
+         let mut ids = crate::surfaces::files::pdf::active_visible_tab_ids(app);
+         for tid in crate::surfaces::mcp_apps::active_visible_tab_ids(app) {
+@@ -38,14 +38,14 @@ pub fn active_mounted_tab_ids(app: &App) -> Vec<u64> {
+         }
+         ids
+     };
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     let mut out = Vec::new();
+     let embeds = app.kernel.slots.get(&EMBEDS);
+     if embeds.entries.is_empty() {
+         return out;
+     }
+     let parent_visible = !app.window.hidden
+-        && { #[cfg(not(target_arch = "wasm32"))] { !app.workspace_panes.browser.visibility.window.is_hidden() } #[cfg(target_arch = "wasm32")] { true } };
++        && { #[cfg(desktop_host)] { !app.workspace_panes.browser.visibility.window.is_hidden() } #[cfg(not(desktop_host))] { true } };
+     for entry in embeds.entries.values() {
+         if let EmbedPhase::Loading { tab_id, .. } = &entry.phase
+             && !out.contains(tab_id)
+@@ -151,7 +151,7 @@ pub fn reap_plugin(app: &mut App, plugin_id: &str, keep_vm: Option<u64>) {
+             if embeds.focused_embed_tab == Some(tid) {
+                 embeds.focused_embed_tab = None;
+             }
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             if app.workspace_panes.browser.host.tab(tid).is_some() {
+                 app.workspace_panes.browser.host.close_tab(tid);
+             }
+@@ -163,7 +163,7 @@ pub fn reap_plugin(app: &mut App, plugin_id: &str, keep_vm: Option<u64>) {
+         .surface_embeds
+         .borrow_mut()
+         .retain(|(p, _), _| &**p != plugin_id);
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     app.sync_visible_browser_tabs();
+     crate::plugin_host::bump_scope(crate::plugin_host::SurfaceScope::Panels);
+ }
+@@ -174,16 +174,16 @@ pub fn close_all(app: &mut App) {
+     crate::surfaces::mcp_apps::close_all(app);
+     let tabs: Vec<u64> = app.kernel.slots.get(&EMBEDS).tab_to_embed.keys().copied().collect();
+     for _tid in tabs {
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         if app.workspace_panes.browser.host.tab(_tid).is_some() {
+             app.workspace_panes.browser.host.close_tab(_tid);
+         }
+     }
+     let pending = std::mem::take(&mut app.kernel.slots.get_mut(&EMBEDS).pending_cdp);
+     for (req_id, p) in pending {
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         app.workspace_panes.browser.host.cancel_cdp(req_id);
+-        #[cfg(target_arch = "wasm32")]
++        #[cfg(not(desktop_host))]
+         let _ = req_id;
+         match p.kind {
+             PendingEmbedCdpKind::Eval(done) => {
+@@ -204,12 +204,12 @@ pub fn close_all(app: &mut App) {
+ 
+ /// IME routing for a focused embed surface in the main window.
+ pub fn on_ime(app: &mut App, ime: &rune::Ime) -> bool {
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     {
+         let _ = (app, ime);
+         false
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         if app.composer.focused || crate::plugin_host::field_focused(app) {
+             return false;
+@@ -229,12 +229,12 @@ pub fn on_ime(app: &mut App, ime: &rune::Ime) -> bool {
+ 
+ /// Polls live embed tab state, inline HTML injection, and pending `EvalAsync` CDP replies.
+ pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     {
+         let _ = (app, tx);
+         false
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         let embeds = app.kernel.slots.untracked(&EMBEDS);
+         if embeds.entries.is_empty() && embeds.pending_cdp.is_empty() {
+@@ -447,7 +447,7 @@ pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn reset_bridge_wait(app: &mut App, embed_id: &str, sidecar_live: bool) {
+     if let Some(entry) = app.kernel.slots.get_mut(&EMBEDS).entries.get_mut(embed_id) {
+         let still_ready = sidecar_live
+@@ -461,7 +461,7 @@ fn reset_bridge_wait(app: &mut App, embed_id: &str, sidecar_live: bool) {
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn extract_eval_error(reply: &Result<serde_json::Value, serde_json::Value>) -> Option<String> {
+     match reply {
+         Err(e) => Some(e["message"].as_str().map(str::to_owned).unwrap_or_else(|| e.to_string())),
+@@ -476,7 +476,7 @@ fn extract_eval_error(reply: &Result<serde_json::Value, serde_json::Value>) -> O
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn decode_eval_reply(reply: Result<serde_json::Value, serde_json::Value>) -> Result<Data, String> {
+     if let Some(err) = extract_eval_error(&reply) {
+         return Err(err);
+@@ -489,7 +489,7 @@ fn decode_eval_reply(reply: Result<serde_json::Value, serde_json::Value>) -> Res
+ 
+ /// Version hash for `Dep::EmbedEngine` (engine availability/status only, decoupled from user tabs).
+ pub fn engine_version(app: &App) -> u64 {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         use std::hash::{Hash, Hasher};
+         let mut h = std::hash::DefaultHasher::new();
+@@ -497,7 +497,7 @@ pub fn engine_version(app: &App) -> u64 {
+         super::super::browser::hash_engine_status(&app.workspace_panes.browser.host.status(), &mut h);
+         h.finish()
+     }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     {
+         let _ = app;
+         0
+@@ -510,7 +510,7 @@ pub fn version(app: &App, plugin: &str, id: &str) -> u64 {
+         return 0;
+     };
+     let base = entry.phase.version_hash();
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if let Some(tab_id) = entry.phase.tab_id() {
+         use std::hash::{Hash, Hasher};
+         let mut h = std::hash::DefaultHasher::new();
+diff --git a/apps/desktop/src/plugin_host/native/embeds/view.rs b/apps/desktop/src/plugin_host/native/embeds/view.rs
+index e272623deaa8674d3c1cde86d13ab87ce02966dc..d90af86234914ae4a344237ab1c8e488c3de6c86 100644
+--- a/apps/desktop/src/plugin_host/native/embeds/view.rs
++++ b/apps/desktop/src/plugin_host/native/embeds/view.rs
+@@ -3,14 +3,14 @@
+ 
+ use opencode_ui::palette::{self, Pal};
+ use opencode_ui::style::{UI_MED, UI_SMALL};
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use rune::el;
+ use rune::{Align, El, col, icon, text};
+ use rune_psychoscript::NodeArgs;
+ use rune_theme_opencode::icons as ic;
+ 
+ use super::{EmbedPhase, UNAVAILABLE_MSG};
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use crate::App;
+ use crate::plugin_host::cx::{self, Dep};
+ 
+@@ -39,7 +39,7 @@ pub fn view(a: &mut NodeArgs) -> Result<El, String> {
+             .or_else(|| (!entry.phase.title().is_empty()).then_some(entry.phase.title()))
+             .or_else(|| (!entry.phase.url().is_empty()).then_some(entry.phase.url()))
+             .unwrap_or("Web Embed");
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         {
+             let engine_status = host.engine_status();
+             use browser_pane::EngineStatus as Es;
+@@ -120,7 +120,7 @@ pub fn view(a: &mut NodeArgs) -> Result<El, String> {
+ }
+ 
+ /// Runs `f` on the parent window's browser host (aux windows forward every embed input there).
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn on_parent(parent: &rune::AppHandle<App>, f: impl FnOnce(&mut browser_pane::BrowserHost) + Send + 'static) {
+     parent.update_if(move |parent_app: &mut App, _| {
+         f(&mut parent_app.workspace_panes.browser.host);
+@@ -128,7 +128,7 @@ fn on_parent(parent: &rune::AppHandle<App>, f: impl FnOnce(&mut browser_pane::Br
+     });
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ thread_local! {
+     /// Tab whose `Ctrl+F6` key-down was forwarded from a detached auxiliary window, so releasing
+     /// `Ctrl` before `F6` still forwards the matching key-up instead of letting `claims_app_shortcut`
+@@ -136,18 +136,18 @@ thread_local! {
+     static AUX_F6_FORWARDED: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ type AuxSlot = (usize, u64);
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ #[derive(Clone, Copy)]
+ struct AuxActiveDrag { tab_id: u64, button: rune::PointerButton, x: f32, y: f32, mods: rune::Mods }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ #[derive(Clone, Copy, PartialEq, Eq)]
+ struct AuxSecondaryStamp { frame_id: u64, clock_bits: u64, x_bits: u32, y_bits: u32, touch: bool }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ #[derive(Clone, Copy, Default)]
+ struct AuxDragTrack {
+     active: Option<AuxActiveDrag>,
+@@ -155,21 +155,21 @@ struct AuxDragTrack {
+     suppress_secondary_up: bool,
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ impl AuxDragTrack {
+     fn is_empty(self) -> bool {
+         self.active.is_none() && self.last_secondary_up.is_none() && !self.suppress_secondary_up
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ thread_local! {
+     /// Per-mounted auxiliary embed drag state keyed by `(parent_host_key, surface_id)` so
+     /// in-place tab swaps release the prior tab and sibling unmounts never cancel another drag.
+     static AUX_DRAGS: std::cell::RefCell<Vec<(AuxSlot, AuxDragTrack)>> = const { std::cell::RefCell::new(Vec::new()) };
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn with_aux_drag<R>(slot: AuxSlot, f: impl FnOnce(&mut AuxDragTrack) -> R) -> R {
+     AUX_DRAGS.with_borrow_mut(|entries| {
+         if let Some(i) = entries.iter().position(|(k, _)| *k == slot) {
+@@ -190,12 +190,12 @@ fn with_aux_drag<R>(slot: AuxSlot, f: impl FnOnce(&mut AuxDragTrack) -> R) -> R
+     })
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn send_aux_release(parent: &rune::AppHandle<App>, held: AuxActiveDrag) {
+     on_parent(parent, move |host| host.embed_mouse_button(held.tab_id, held.x, held.y, held.button, true, 1, held.mods));
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn release_aux_slot(slot: AuxSlot, parent: &rune::AppHandle<App>) {
+     let held = AUX_DRAGS.with_borrow_mut(|entries| {
+         let i = entries.iter().position(|(k, _)| *k == slot)?;
+@@ -204,7 +204,7 @@ fn release_aux_slot(slot: AuxSlot, parent: &rune::AppHandle<App>) {
+     if let Some(held) = held { send_aux_release(parent, held); }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn retarget_aux_slot(slot: AuxSlot, tab_id: u64, parent: &rune::AppHandle<App>) {
+     let stale = AUX_DRAGS.with_borrow(|entries| {
+         entries.iter().find(|(k, _)| *k == slot).is_some_and(|(_, st)| {
+@@ -225,7 +225,7 @@ fn retarget_aux_slot(slot: AuxSlot, tab_id: u64, parent: &rune::AppHandle<App>)
+ 
+ /// Renders an embedded `NativeSurface` inside a plugin auxiliary window, forwarding layout,
+ /// pointer, right-click, wheel, keyboard, clipboard paste, and IME focus back to the parent.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn aux_embed_surface(app: &App, embed_id: &str, slot: AuxSlot, tab_id: u64, parent: rune::AppHandle<App>) -> El {
+     retarget_aux_slot(slot, tab_id, &parent);
+     let Some(tab) = app.workspace_panes.browser.host.tab(tab_id) else {
+diff --git a/apps/desktop/src/plugin_host/runtime/boot/adapter.rs b/apps/desktop/src/plugin_host/runtime/boot/adapter.rs
+index 144e05530ef16bb00598adb2e7fe79cbadd33e60..d57115c52230f89f4b198eb43c16bde0f3c6b6d0 100644
+--- a/apps/desktop/src/plugin_host/runtime/boot/adapter.rs
++++ b/apps/desktop/src/plugin_host/runtime/boot/adapter.rs
+@@ -290,11 +290,14 @@ fn prepare_compile_job(id: &str, origin: &Origin, entry: &str) -> CompileJob {
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn tag_compile_thread() {
+     procwatch::alloc::tag_thread("desktop.plugins");
+ }
+ 
++#[cfg(not(desktop_host))]
++fn tag_compile_thread() {}
++
+ fn commit_adopted(app: &mut App, adopted: AdoptedPlugin) {
+     let AdoptedPlugin {
+         found,
+@@ -588,8 +591,10 @@ impl PluginBootHost for App {
+             }
+             BootAction::BeginStores => stores::begin(),
+             BootAction::JoinStorageForHeadless => crate::storage::join_for_headless(),
+-            #[cfg(not(target_arch = "wasm32"))]
+-            BootAction::InitProcessResolver => services::process::init_resolver(),
++            BootAction::InitProcessResolver => {
++                #[cfg(desktop_host)]
++                services::process::init_resolver();
++            }
+             BootAction::ReadOwnVersion => servers::read_own_version(self),
+             BootAction::EnsureDormantRead => self.plugins.dormant.ensure_read(),
+             BootAction::BootAppHalves(app_only) => first_screen::boot_app_halves(self, app_only),
+@@ -615,8 +620,8 @@ impl PluginBootHost for App {
+             }
+             BootAction::MarkEngineExplicit => engine::mark_explicit(self),
+             BootAction::MarkPollDirty => poll_state::mark_dirty(self),
+-            #[cfg(not(target_arch = "wasm32"))]
+             BootAction::OnBrowserPluginChanged => {
++                #[cfg(desktop_host)]
+                 crate::surfaces::browser::rpc::on_browser_plugin_changed(self);
+             }
+             #[cfg(not(target_arch = "wasm32"))]
+diff --git a/apps/desktop/src/plugin_host/runtime/dormant/adapter.rs b/apps/desktop/src/plugin_host/runtime/dormant/adapter.rs
+index 7f22cfa769995fb7516cc5291774c2f489e72d81..dedb11f58e097c590c1503c15bfc77fa87cceb7e 100644
+--- a/apps/desktop/src/plugin_host/runtime/dormant/adapter.rs
++++ b/apps/desktop/src/plugin_host/runtime/dormant/adapter.rs
+@@ -33,7 +33,7 @@ use crate::plugin_host::aux_windows::{AUX_MANAGER, has_open as aux_has_open};
+ use crate::plugin_host::bridge::command_flags;
+ use crate::plugin_host::cx::Dep;
+ use crate::plugin_host::native::embeds;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use crate::plugin_host::native::embeds::machine::EMBEDS;
+ use crate::plugin_host::ui::inspector::{InspectorState, PLUGIN_INSPECTOR};
+ use crate::plugin_host::ui::{prompt_dialog, tooltip};
+@@ -153,9 +153,9 @@ fn merge_deadline(a: Option<f64>, b: Option<f64>) -> Option<f64> {
+ }
+ 
+ fn half_io_busy(half: &plugin::Half) -> bool {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     let native_busy = half.procs.is_busy() || !half.held.borrow().is_empty();
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     let native_busy = false;
+     native_busy || half.sockets.is_busy() || half.watchers.is_busy() || half.has_in_flight_async()
+ }
+@@ -168,9 +168,9 @@ fn mcp_tools_busy(plugins: &PluginHost, half: &plugin::Half) -> bool {
+ }
+ 
+ fn has_native_browser_tabs(app: &App, id: &str) -> bool {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     { id == crate::surfaces::browser::PLUGIN && !Tracked::untracked(&app.workspace_panes.browser).host.tabs().is_empty() }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     { let _ = (app, id); false }
+ }
+ 
+@@ -206,9 +206,9 @@ fn has_visible_titlebar_item(app: &App, i: usize, id: &str) -> bool {
+ }
+ 
+ fn embeds_tv(app: &App) -> (u64, u64) {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     { slot_tv(app, &EMBEDS) }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     { let _ = app; (0, 0) }
+ }
+ 
+@@ -290,9 +290,9 @@ fn scan_running_vms(app: &App) -> VmScan {
+             has_running_vm = true;
+             raw |= half.watches_raw_transcript();
+             sess |= half.watches_session_transcript();
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             let procs_clean = !half.procs.has_pending();
+-            #[cfg(target_arch = "wasm32")]
++            #[cfg(not(desktop_host))]
+             let procs_clean = true;
+             queues_clean &= procs_clean && !half.watchers.has_pending() && !half.sockets.has_pending()
+                 && half.host_window_closed_seq.get() == cur_closed
+@@ -332,9 +332,9 @@ fn host_queues_clean(app: &App, entry_epoch: u64, entry_store_gen: u64, dormant_
+         return false;
+     }
+     let slots = &app.kernel.slots;
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     let embeds_clean = slots.try_untracked(&EMBEDS).is_none_or(|e| e.entries.is_empty() && e.pending_cdp.is_empty() && e.inbound_messages.is_empty());
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     let embeds_clean = true;
+     embeds_clean && slots.try_untracked(&services::timeline::TIMELINE_NAV).is_none_or(|t| matches!(t.state, services::timeline::TimelineNavState::Idle))
+ }
+diff --git a/apps/desktop/src/plugin_host/runtime/dormant_sweep/activity.rs b/apps/desktop/src/plugin_host/runtime/dormant_sweep/activity.rs
+deleted file mode 100644
+index ff8ab0d0daef1cb198be678d2d5af2db81fb6551..0000000000000000000000000000000000000000
+--- a/apps/desktop/src/plugin_host/runtime/dormant_sweep/activity.rs
++++ /dev/null
+@@ -1,275 +0,0 @@
+-//! Work that keeps a window or process-wide plugin half alive.
+-
+-use opencode_plugin_runtime::dormant::{Record, Wait};
+-
+-use super::super::{app_half, plugin};
+-use crate::App;
+-use crate::plugin_host::{Life, Overlay, Tier};
+-
+-/// Whether server-source plugin `id` has remembered, currently listed, or pending servers.
+-pub(in super::super) fn source_active(id: &str) -> bool {
+-    crate::plugin_host::server_sources::remembers(id)
+-        || crate::plugin_host::server_sources::all().iter().any(|(p, _, _)| p == id)
+-        || crate::plugin_host::server_sources::pending_sources().iter().any(|(p, _)| p == id)
+-}
+-
+-/// Whether plugin `id`'s source `source` registers a `cover` handler (live, asleep, or via `record`).
+-fn source_has_cover(app: &App, id: &str, source: &str, record: Option<&Record>) -> bool {
+-    let plugins = rune::Tracked::untracked(&app.plugins);
+-    if let Some(p) = plugins.find(id).map(|i| &plugins.list[i]) && p.running() {
+-        return p.half.contribs.borrow().server_sources.iter().any(|c| c.spec.id == source && c.f("cover").is_some());
+-    }
+-    let rec = record.or_else(|| plugins.dormant.asleep.get(id).map(|a| &a.record));
+-    rec.and_then(|r| r.window.get("server_sources")).is_some_and(|es| {
+-        es.iter().any(|e| {
+-            e.key.strip_prefix(id).and_then(|r| r.strip_prefix('.')) == Some(source)
+-                && e.fns.iter().any(|f| f == "cover")
+-        })
+-    })
+-}
+-
+-/// Whether the active route (`Route::Session` / `Route::Draft`) is currently viewing a non-`Ready`
+-/// server owned by plugin `id` whose source registers a `cover` renderer (keeping the cover and
+-/// its per-visit `offered` state live without waking or pinning cover-less plugins such as `wsl`).
+-pub(in super::super) fn route_on_non_ready_server_cover(app: &App, id: &str, record: Option<&Record>) -> bool {
+-    let server_key = match rune::Tracked::untracked(&app.route) {
+-        crate::Route::Session { server, .. } => Some(server.as_str()),
+-        crate::Route::Draft(tab_id) => {
+-            rune::Tracked::untracked(&app.tabs).iter().find(|t| t.id == *tab_id).map(|t| t.server.as_str())
+-        }
+-        crate::Route::Home | crate::Route::Automations => None,
+-    };
+-    let Some((owner, server_id)) = server_key.and_then(|k| k.split_once(':')) else {
+-        return false;
+-    };
+-    owner == id
+-        && crate::plugin_host::server_sources::all().into_iter().any(|(plugin, _, rec)| {
+-            plugin == id
+-                && rec.id == server_id
+-                && rec.state != opencode_plugin_spec::ServerState::Ready
+-                && source_has_cover(app, id, &rec.source, record)
+-        })
+-}
+-
+-/// Whether any server entry owned by plugin `id` is currently in a transitional `Starting` state.
+-fn source_starting(id: &str) -> bool {
+-    crate::plugin_host::server_sources::all()
+-        .into_iter()
+-        .any(|(plugin, _, rec)| plugin == id && rec.state == opencode_plugin_spec::ServerState::Starting)
+-}
+-
+-fn any_app_half(id: &str, mut pred: impl FnMut(&app_half::AppHalf) -> bool) -> bool {
+-    app_half::each(|a| (&*a.half.id == id).then(|| pred(a))).into_iter().any(|b| b)
+-}
+-
+-fn half_io_busy(half: &plugin::Half) -> bool {
+-    #[cfg(desktop_host)]
+-    let native_busy = half.procs.is_busy() || !half.held.borrow().is_empty();
+-    #[cfg(not(desktop_host))]
+-    let native_busy = false;
+-    native_busy || half.sockets.is_busy() || half.watchers.is_busy() || half.has_in_flight_async()
+-}
+-
+-fn mcp_tools_busy(plugins: &crate::plugin_host::PluginHost, half: &plugin::Half) -> bool {
+-    let calls = plugins.mcp_calls.borrow();
+-    if calls.is_empty() {
+-        return false;
+-    }
+-    let c = half.contribs.borrow();
+-    calls.values().any(|(call, _)| c.mcp_tools.iter().any(|t| t.spec.name == call.name))
+-}
+-
+-/// Whether plugin `id`'s process-wide `app_half` must stay running even if this window's private
+-/// `window_half` sleeps (another live window may share it, or it owns active server sources / I/O).
+-pub(super) fn app_half_busy(app: &App, id: &str) -> bool {
+-    if app.any_other_live_window() {
+-        return true;
+-    }
+-    let plugins = rune::Tracked::untracked(&app.plugins);
+-    any_app_half(id, |a| {
+-        let c = a.half.contribs.borrow();
+-        let has_source = !c.server_sources.is_empty();
+-        // Keep macOS app-half menubar owners (e.g. `updater`'s Check for Updates…) alive so
+-        // zero-window app menus stay intact even while the window half sleeps.
+-        #[cfg(target_os = "macos")]
+-        let has_menubar = !c.menubar_items.is_empty();
+-        #[cfg(not(target_os = "macos"))]
+-        let has_menubar = false;
+-        drop(c);
+-        mcp_tools_busy(plugins, &a.half)
+-            || has_menubar
+-            || (has_source && source_active(id))
+-            || half_io_busy(&a.half)
+-    })
+-}
+-
+-/// When no sibling window remains, stops any running bundled `app_half` whose `window_half` is
+-/// not active in this window (kept alive earlier for a sibling window) and is no longer busy.
+-pub(super) fn reclaim_orphaned_app_halves(app: &App) -> bool {
+-    if app.any_other_live_window() {
+-        return false;
+-    }
+-    let plugins = rune::Tracked::untracked(&app.plugins);
+-    // `Rc<str>` refcount bumps instead of one `String` copy per orphan candidate.
+-    let candidates: Vec<std::rc::Rc<str>> = app_half::each(|a| {
+-        if a.half.tier != Tier::Bundled {
+-            return None;
+-        }
+-        let id = &*a.half.id;
+-        let active_in_window = plugins.find(id).is_some_and(|i| {
+-            matches!(plugins.list[i].life, Life::Loading | Life::Running(_) | Life::Reloading(_))
+-        });
+-        (!active_in_window).then(|| a.half.id.clone())
+-    });
+-    let mut stopped = false;
+-    for id in candidates {
+-        if !app_half_busy(app, &id) {
+-            app_half::stop(&id);
+-            eprintln!("plugins: {id} app half stops (orphaned)");
+-            stopped = true;
+-        }
+-    }
+-    stopped
+-}
+-
+-/// Drops post-boot cached `Compiled` bytecode on running app halves whenever no queued boot plugin
+-/// or waking window half needs it; future window-half wakes compile on demand from `Sources`.
+-pub(super) fn evict_idle_app_half_compiled(app: &App) -> bool {
+-    let plugins = rune::Tracked::untracked(&app.plugins);
+-    let asked = plugins.dormant.asked.borrow();
+-    app_half::evict_compiled(|id| {
+-        plugins.boot.later().iter().any(|f| f.manifest.id == id)
+-            || plugins
+-                .find(id)
+-                .is_some_and(|i| matches!(plugins.list[i].life, Life::Loading | Life::Reloading(_)))
+-            || plugins
+-                .dormant
+-                .asleep
+-                .get(id)
+-                .is_some_and(|a| a.wait > Wait::FirstUse)
+-            || asked.iter().any(|(k, _)| k == id)
+-    }) > 0
+-}
+-
+-/// Whether plugin `i`'s private `window_half` VM is doing something a stop would end.
+-pub(super) fn busy(app: &App, i: usize, id: &str) -> bool {
+-    let plugins = rune::Tracked::untracked(&app.plugins);
+-    let half = &plugins.list[i].half;
+-    let slots = &app.kernel.slots;
+-    let overlay = matches!(
+-        &plugins.overlay,
+-        Overlay::Popover { plugin, .. } | Overlay::PillMenu { plugin, .. } if &**plugin == id
+-    );
+-    let aux_open = slots
+-        .try_untracked(&crate::plugin_host::aux_windows::AUX_MANAGER)
+-        .is_some_and(|m| m.entries.iter().any(|((p, _), e)| &**p == id && e.phase.is_open()));
+-    let inspector_open = slots
+-        .try_untracked(&crate::plugin_host::ui::inspector::PLUGIN_INSPECTOR)
+-        .is_some_and(|s| {
+-            matches!(
+-                &s.state,
+-                crate::plugin_host::ui::inspector::InspectorState::Open(sess) if sess.plugin_id == id
+-            )
+-        });
+-    // `server_sources::call` and `surfaces::server_cover` wake dormant window halves on demand, so
+-    // a dual-half server-source plugin's window half stays awake only while Settings › Servers is
+-    // open, the active route views a non-`Ready` server with a `cover` renderer, `app_half` has
+-    // transient async work (not long-lived `Process.Spawn` tunnels/sidecars), or any entry is
+-    // `Starting`. Window-only server-source plugins stay pinned whenever `source_active(id)`.
+-    let on_servers_page = app.settings_open()
+-        && app
+-            .kernel
+-            .slots
+-            .try_untracked(&crate::settings::SETTINGS_PAGES)
+-            .is_some_and(|st| matches!(st.page, crate::settings::pages::Page::Servers));
+-    let source_busy = !half.contribs.borrow().server_sources.is_empty()
+-        && if plugins.list[i].manifest.app.is_some() {
+-            (on_servers_page && source_active(id))
+-                || crate::plugin_host::servers::authenticating_plugin(id)
+-                || route_on_non_ready_server_cover(app, id, None)
+-                || any_app_half(id, |a| a.half.has_in_flight_async())
+-                || source_starting(id)
+-        } else {
+-            source_active(id)
+-        };
+-    // `Kind::Window` contracts and registries are scoped per window, so sibling windows never
+-    // depend on this VM. Keep it awake only while another running plugin in the same window
+-    // actively reads or holds a live `.Changed` listener for a contract or registry entry owned by
+-    // `vm` in this window's scope (mere creation of `Contracts.Use`'s signal does not count).
+-    let window_contract_busy = half.adopted_vm.get().is_some_and(|vm| {
+-        let scope = crate::plugin_host::services::store::window_scope(app);
+-        crate::plugin_host::services::store::any_contract_owned_in_scope(
+-            id,
+-            plugin::Kind::Window,
+-            scope,
+-            vm,
+-            |is_registry, contract_id| {
+-                plugins.list.iter().enumerate().any(|(j, other)| {
+-                    if j == i || !other.running() {
+-                        return false;
+-                    }
+-                    let read_hit = other.half.reads.try_borrow().is_ok_and(|reads| {
+-                        reads.values().flatten().any(|dep| match dep {
+-                            crate::plugin_host::cx::Dep::Contract(c) => {
+-                                !is_registry && c == contract_id
+-                            }
+-                            crate::plugin_host::cx::Dep::Registry(r) => {
+-                                is_registry && r == contract_id
+-                            }
+-                            _ => false,
+-                        })
+-                    });
+-                    read_hit
+-                        || other.half.adopted_vm.get().is_some_and(|other_vm| {
+-                            other.half.has_contract_signal_listener(
+-                                other_vm,
+-                                is_registry,
+-                                contract_id,
+-                            )
+-                        })
+-                })
+-            },
+-        )
+-    });
+-    half_io_busy(half)
+-        || plugins.shared.audio.borrow().is_busy_for(id)
+-        || (id == "debug" && crate::plugin_host::services::diag::memory_log_active())
+-        || has_native_browser_tabs(app, id)
+-        || plugins.dialog.as_ref().is_some_and(|d| &*d.plugin == id)
+-        || overlay
+-        || aux_open
+-        || inspector_open
+-        || mcp_tools_busy(plugins, half)
+-        || source_busy
+-        || window_contract_busy
+-        || crate::plugin_host::native::embeds::has_any(app, id)
+-        || crate::plugin_host::ui::prompt_dialog::is_open(app)
+-        || plugins.pending_requests.borrow().iter().any(|(p, _)| &**p == id)
+-        || usage_badge_visible(app, id)
+-        || app.settings.theme.strip_prefix(id).is_some_and(|r| r.starts_with(':'))
+-}
+-
+-/// Whether plugin `id` must stay awake for model-picker badges or OpenCode Go usage.
+-/// Workspace-scoped `model_badges` and `go_usage` survive `LifeEvent::Sleep`, so `usage` sleeps
+-/// once the Model Picker closes and wakes on `Composer.PickerChanged` or
+-/// `session.execution.succeeded` (where startup `ensureLimitsForActiveModel()` refreshes Console
+-/// models and catch-up `session.execution.succeeded` refreshes Go-only models).
+-fn usage_badge_visible(app: &App, id: &str) -> bool {
+-    let plugins = rune::Tracked::untracked(&app.plugins);
+-    let has_any = plugins.model_badges.get(id).is_some_and(|(_, m)| !m.is_empty())
+-        || plugins.go_usage.contains_key(id);
+-    has_any && app.composer_ext.pickers.open() == Some(crate::pickers::Kind::Model)
+-}
+-
+-fn has_native_browser_tabs(app: &App, id: &str) -> bool {
+-    #[cfg(desktop_host)]
+-    {
+-        id == crate::surfaces::browser::PLUGIN
+-            && !rune::Tracked::untracked(&app.workspace_panes.browser).host.tabs().is_empty()
+-    }
+-    #[cfg(not(desktop_host))]
+-    {
+-        let _ = (app, id);
+-        false
+-    }
+-}
+diff --git a/apps/desktop/src/plugin_host/runtime/dormant_sweep/mod.rs b/apps/desktop/src/plugin_host/runtime/dormant_sweep/mod.rs
+deleted file mode 100644
+index f09bd826f77422dd45eb68cafbbc7128aec369d4..0000000000000000000000000000000000000000
+--- a/apps/desktop/src/plugin_host/runtime/dormant_sweep/mod.rs
++++ /dev/null
+@@ -1,395 +0,0 @@
+-//! Periodic active-window dormancy sweep and busy/visibility guards for bundled plugins.
+-//!
+-//! Runs both from `App::on_rest` ([`sleep_unused`], sleeping all non-busy bundled plugins on Home)
+-//! and once per active sweep cadence inside `lifecycle::poll` ([`poll_active_sleep`], putting at
+-//! most [`MAX_SLEEP_PER_SWEEP`] unused, non-busy, cold bundled plugin VM to sleep after its grace
+-//! window, with zero idle wake timers so `App::on_rest` remains undisturbed).
+-
+-mod activity;
+-mod settings;
+-mod warmth;
+-
+-use opencode_plugin_runtime::dormant::Record;
+-#[cfg(feature = "perf-monitor")]
+-use opencode_plugin_runtime::dormant::Wait;
+-use rune::Tx;
+-
+-use super::dormant::{code_block_languages, doze, launcher_needs, shows_launchers};
+-use super::first_screen::{
+-    CODE_BLOCK_SCAN_BUDGET_BYTES, messages_have_code_block, needs_file_viewer, record_slot_shown,
+-};
+-use crate::App;
+-use crate::plugin_host::{Life, LifeEvent, drive};
+-use activity::{app_half_busy, busy, evict_idle_app_half_compiled, reclaim_orphaned_app_halves};
+-pub(super) use activity::{route_on_non_ready_server_cover, source_active};
+-pub use settings::wake_settings;
+-pub(super) use settings::{has_shown_dormant_settings, record_matches_active_settings_page};
+-pub(super) use warmth::ActiveSleep;
+-#[cfg(feature = "perf-monitor")]
+-use warmth::btree_key_bytes;
+-use warmth::{
+-    SweepEffect, SweepEvent, WarmthEffect, WarmthEvent, step_sweep, step_warmth,
+-};
+-
+-/// Maximum cold idle window-half VMs put to sleep per active sweep (keeps teardown jitter bounded).
+-const MAX_SLEEP_PER_SWEEP: usize = 1;
+-
+-#[cfg(feature = "perf-monitor")]
+-impl super::dormant::Dormant {
+-    /// Approximate heap bytes retained by dormant contribution records, sleeping plugin buffers,
+-    /// catch-up event queues, warmth tables, and precompile metadata.
+-    pub(crate) fn estimated_bytes(&self) -> usize {
+-        use opencode_plugin_runtime::dormant::json_value_bytes;
+-
+-        let mut total = self
+-            .records
+-            .estimated_bytes()
+-            .saturating_add(self.active.estimated_bytes())
+-            .saturating_add(self.precompile.estimated_bytes())
+-            .saturating_add(btree_key_bytes(&self.asleep))
+-            .saturating_add(btree_key_bytes(&self.catch_up))
+-            .saturating_add(btree_key_bytes(&self.watchdog_retries));
+-        for asleep in self.asleep.values() {
+-            total = total.saturating_add(asleep.estimated_bytes());
+-        }
+-        for evs in self.catch_up.values() {
+-            total = total.saturating_add(
+-                evs.capacity()
+-                    .saturating_mul(std::mem::size_of::<(String, String, std::sync::Arc<serde_json::Value>)>()),
+-            );
+-            for (srv, ty, data) in evs {
+-                total = total
+-                    .saturating_add(srv.capacity())
+-                    .saturating_add(ty.capacity())
+-                    .saturating_add(json_value_bytes(data));
+-            }
+-        }
+-        if let Ok(asked) = self.asked.try_borrow() {
+-            total = total.saturating_add(
+-                asked.capacity().saturating_mul(std::mem::size_of::<(String, Wait)>()),
+-            );
+-            for (id, _) in asked.iter() {
+-                total = total.saturating_add(id.capacity());
+-            }
+-        }
+-        #[cfg(target_arch = "wasm32")]
+-        {
+-            total = total.saturating_add(super::psbc_web::estimated_bytes());
+-        }
+-        total
+-    }
+-}
+-
+-/// Marks plugin `id` as actively used right now (e.g. command, action, or MCP tool dispatch)
+-/// without dirtying `Tracked<PluginHost>`.
+-pub fn note_in_use(app: &App, id: &str) {
+-    let now = *app.clock;
+-    rune::Tracked::untracked(&app.plugins).dormant.active.note_in_use(id, now);
+-}
+-
+-fn sleep_window_half(app: &mut App, i: usize, id: &str, record: Record) {
+-    // Only tear down the process-wide `app_half` when no other live window exists and nothing in
+-    // `app_half` is busy; this window's private `window_half` VM can always sleep independently.
+-    let stop_app = !app_half_busy(app, id);
+-    drive(app, i, LifeEvent::Sleep);
+-    if stop_app {
+-        super::app_half::stop(id);
+-    }
+-    doze(app, i, record, false);
+-}
+-
+-fn sleep_one(app: &mut App, i: usize, id: &str, record: Record, now: f64, reason: &str) {
+-    sleep_window_half(app, i, id, record);
+-    rune::Tracked::untracked(&app.plugins).dormant.active.note_slept(id, now);
+-    eprintln!("plugins: {id} sleeps again ({reason})");
+-}
+-
+-/// Sleeps bundled plugin `id` right after `boot::start_one_later` finished booting it solely to
+-/// capture a missing or stale dormant contribution record (e.g. first launch after an update or
+-/// locale change), provided nothing in the window shows or uses it right now. Leaves warmth
+-/// cleared so a genuine first use right after launch does not trigger ping-pong backoff.
+-pub(super) fn sleep_recorded(app: &mut App, id: &str) -> bool {
+-    let slots = &app.kernel.slots;
+-    if crate::flag("--plugins-eager")
+-        || crate::headless()
+-        || super::boot::background(id)
+-        || !rune::Tracked::untracked(&app.plugins).events.borrow().is_empty()
+-        || slots.try_untracked(&crate::switcher::SWITCHER).is_some_and(|s| s.is_open())
+-        || slots.try_untracked(&crate::suggestions::SUGGEST).is_some_and(|s| s.state.is_open())
+-        || app.composer_ext.pickers.open().is_some()
+-    {
+-        return false;
+-    }
+-    let Some(i) = app.plugins.find(id) else { return false };
+-    let plugins = rune::Tracked::untracked(&app.plugins);
+-    let p = &plugins.list[i];
+-    if !super::sources::supports_dormancy(p.tier) || !matches!(p.life, Life::Running(_)) {
+-        return false;
+-    }
+-    let Some(hash) = super::sources::files_hash(id, &p.origin, p.tier) else { return false };
+-    let Some(record) = plugins.dormant.kept(id, &hash).cloned() else { return false };
+-    if busy(app, i, id) || shown_in_window(app, i, id, &record) {
+-        return false;
+-    }
+-    sleep_window_half(app, i, id, record);
+-    rune::Tracked::untracked(&app.plugins).dormant.active.forget(id);
+-    eprintln!("plugins: {id} sleeps again (recorded at boot)");
+-    true
+-}
+-
+-/// A window at rest showing no session (`App::rest`): sleeps every non-busy bundled plugin's
+-/// private window half using its recorded contributions so commands, keys, and menus stay listed.
+-/// Process-wide `app_half` VMs stay alive while another live window exists or while they hold
+-/// active work (`app_half_busy`, including `pairing` holding `Power.KeepAwake`).
+-pub fn sleep_unused(app: &mut App) {
+-    rune::Tracked::untracked(&app.plugins).dormant.active.reset_sweep();
+-    let now = *app.clock;
+-    let running: Vec<(usize, String)> = app
+-        .plugins
+-        .list
+-        .iter()
+-        .enumerate()
+-        .filter(|(_, p)| super::sources::supports_dormancy(p.tier) && matches!(p.life, Life::Running(_)))
+-        .map(|(i, p)| (i, p.manifest.id.clone()))
+-        .collect();
+-    for (i, id) in running {
+-        if busy(app, i, &id)
+-            || has_visible_titlebar_item(app, i, &id)
+-            || settings::shown_on_active_settings_page(app, i, &id)
+-        {
+-            continue;
+-        }
+-        let p = &app.plugins.list[i];
+-        let Some(hash) = super::sources::files_hash(&id, &p.origin, p.tier) else { continue };
+-        let Some(record) = app.plugins.dormant.record(&id, &hash) else { continue };
+-        sleep_one(app, i, &id, record, now, "nothing shows it");
+-    }
+-    reclaim_orphaned_app_halves(app);
+-    let _ = evict_idle_app_half_compiled(app);
+-}
+-
+-/// Runs at the end of `lifecycle::poll` (after server event delivery and `requests::carry_out`):
+-/// on each sweep cadence tick with zero idle wakes, puts at most [`MAX_SLEEP_PER_SWEEP`]
+-/// unused, non-busy, cold bundled plugin window half VM back to sleep.
+-pub(crate) fn poll_active_sleep(app: &mut App, tx: &Tx) -> bool {
+-    if tx.input_waiting() || crate::launch::trace::held().is_some() {
+-        return false;
+-    }
+-    let now = *app.clock;
+-    let plugins = rune::Tracked::untracked(&app.plugins);
+-    let mut phase = plugins.dormant.active.sweep.get();
+-    let effect = step_sweep(&mut phase, SweepEvent::Poll(now));
+-    plugins.dormant.active.sweep.set(phase);
+-    if !matches!(effect, SweepEffect::Check)
+-        || crate::headless()
+-        || !plugins.boot.later().is_empty()
+-        || !plugins.events.borrow().is_empty()
+-    {
+-        return false;
+-    }
+-    let has_plugin = |id: &String| plugins.list.iter().any(|p| p.manifest.id == *id);
+-    plugins.dormant.active.code_block_cache.borrow_mut().retain(|id, _| has_plugin(id));
+-    let mut warmth = plugins.dormant.active.warmth.borrow_mut();
+-    warmth.retain(|id, _| has_plugin(id));
+-    let mut eligible: Vec<(usize, String, f64)> = Vec::new();
+-    for (i, p) in plugins.list.iter().enumerate() {
+-        if !super::sources::supports_dormancy(p.tier) || !matches!(p.life, Life::Running(_)) {
+-            continue;
+-        }
+-        let id = p.manifest.id.as_str();
+-        let Some(hash) = super::sources::files_hash(id, &p.origin, p.tier) else { continue };
+-        let Some(record) = plugins.dormant.kept(id, &hash) else { continue };
+-        let ev = if busy(app, i, id) || shown_in_window(app, i, id, record) {
+-            WarmthEvent::InUse(now)
+-        } else {
+-            WarmthEvent::IdleCheck(now)
+-        };
+-        // Step in place when the plugin already has a record: only a first sighting allocates its key.
+-        let eff = match warmth.get_mut(id) {
+-            Some(slot) => {
+-                let (next, eff) = step_warmth(Some(*slot), ev);
+-                *slot = next;
+-                eff
+-            }
+-            None => {
+-                let (next, eff) = step_warmth(None, ev);
+-                warmth.insert(id.to_owned(), next);
+-                eff
+-            }
+-        };
+-        if let WarmthEffect::Eligible(since) = eff {
+-            eligible.push((i, id.to_owned(), since));
+-        }
+-    }
+-    drop(warmth);
+-    eligible.sort_unstable_by(|a, b| a.2.total_cmp(&b.2).then_with(|| a.0.cmp(&b.0)));
+-    eligible.truncate(MAX_SLEEP_PER_SWEEP);
+-    let mut slept = false;
+-    for (i, id, _) in eligible {
+-        let Some(p) = app.plugins.list.get(i).filter(|p| p.manifest.id == id && matches!(p.life, Life::Running(_))) else {
+-            continue;
+-        };
+-        if let Some(hash) = super::sources::files_hash(&id, &p.origin, p.tier)
+-            && let Some(record) = app.plugins.dormant.record(&id, &hash)
+-        {
+-            // Only mark the routed session confirmed empty when `goal` slept on a visible
+-            // composer (never when Settings simply covered the composer).
+-            if id == "goal" && !app.settings_open() {
+-                super::event_wakes::note_goal_slept(app);
+-            }
+-            sleep_one(app, i, &id, record, now, "cold while active");
+-            slept = true;
+-        }
+-    }
+-    super::precompile::evict_loaded(app);
+-    let reclaimed = reclaim_orphaned_app_halves(app);
+-    let evicted_compiled = evict_idle_app_half_compiled(app);
+-    if !slept && !reclaimed && !evicted_compiled {
+-        return false;
+-    }
+-    #[cfg(desktop_host)]
+-    crate::purge_free_pages_soft();
+-    slept || reclaimed
+-}
+-
+-/// Whether `record` declares a mobile panel currently shown on narrow chrome: top-bar `tab`
+-/// entries always show, while `menu` / `drawer` entries only show while the More drawer is open
+-/// (matching `ui::panels::narrow_views`; an active narrow/more tab is pinned separately below).
+-pub(super) fn has_shown_mobile_panel(app: &App, record: &Record) -> bool {
+-    let more_open = app.layout.narrow.more.is_open();
+-    record.window.get("panels").is_some_and(|es| {
+-        es.iter().any(|e| {
+-            e.spec.get("mobile").is_some_and(|v| {
+-                !v.is_null()
+-                    && (more_open
+-                        || v.get("kind").and_then(serde_json::Value::as_str) == Some("tab"))
+-            })
+-        })
+-    })
+-}
+-
+-/// Whether `session`'s loaded transcript (or still-displayed cold boot preview) contains a fenced
+-/// code block matching any language recorded by `record`'s `code_blocks` contribution.
+-/// Scans newest-first with a per-plugin `(session_id, own_transcript_version)` cache and a hard
+-/// [`CODE_BLOCK_SCAN_BUDGET_BYTES`] cap (returning conservative `true` past budget).
+-fn session_has_code_block(app: &App, id: &str, session: &str, record: &Record) -> bool {
+-    let Some(langs) = code_block_languages(record) else {
+-        return true;
+-    };
+-    if langs.is_empty() {
+-        return false;
+-    }
+-    let Some(transcript) = rune::Tracked::untracked(&app.transcripts).get(session) else {
+-        return rune::Tracked::untracked(&app.launch).cold_transcripts.contains_key(session);
+-    };
+-    let ver = app.own_transcript_version(session);
+-    let cache = &rune::Tracked::untracked(&app.plugins).dormant.active.code_block_cache;
+-    {
+-        let cached = cache.borrow();
+-        if let Some((sid, cached_ver, hit)) = cached.get(id)
+-            && sid == session
+-            && *cached_ver == ver
+-        {
+-            return *hit;
+-        }
+-    }
+-    let found = messages_have_code_block(&transcript.messages, &langs, CODE_BLOCK_SCAN_BUDGET_BYTES);
+-    let mut cached = cache.borrow_mut();
+-    match cached.get_mut(id) {
+-        // Reuse the plugin's entry and its session-id buffer on a miss (no key or value alloc).
+-        Some(entry) => {
+-            entry.0.clear();
+-            entry.0.push_str(session);
+-            entry.1 = ver;
+-            entry.2 = found;
+-        }
+-        None => {
+-            cached.insert(id.to_owned(), (session.to_owned(), ver, found));
+-        }
+-    }
+-    found
+-}
+-
+-/// Whether plugin `i` currently renders a visible titlebar item.
+-/// Only `updater` has a hide-aware wake gate in `slots::titlebar_pills`, so hidden (`null`)
+-/// `updater` items do not pin its window VM awake while any other titlebar-item plugin stays
+-/// conservatively pinned to avoid sleep/wake ping-pong with `dormant::want`.
+-fn has_visible_titlebar_item(app: &App, i: usize, id: &str) -> bool {
+-    let plugins = rune::Tracked::untracked(&app.plugins);
+-    let p = &plugins.list[i];
+-    let c = p.half.contribs.borrow();
+-    if c.titlebar_items.is_empty() {
+-        return false;
+-    }
+-    if id != "updater" || crate::updater::pending_version_untracked(app).is_some() {
+-        return true;
+-    }
+-    let vm = p.half.adopted_vm.get();
+-    let answers = plugins.titlebar_answers.borrow();
+-    c.titlebar_items.iter().any(|item| {
+-        answers.iter().find(|(k, e)| *k == item.key && e.vm == vm).is_some_and(|(_, e)| e.value.is_some())
+-    })
+-}
+-
+-/// Whether plugin `id` is shown on or backing the active route right now.
+-fn shown_in_window(app: &App, i: usize, id: &str, record: &Record) -> bool {
+-    if has_visible_titlebar_item(app, i, id) {
+-        return true;
+-    }
+-    if id == "debug"
+-        && (super::first_screen::debug_bar_shown() || crate::plugin_host::services::diag::memory_log_active())
+-    {
+-        return true;
+-    }
+-    // Window, sidebar, and active-route slots (shared with `first_screen::plan`; excludes
+-    // `session.panel.new*`, `home.main` / `new-session.composer.after` on other routes, and
+-    // `session.panel.end` while no desktop pane is open).
+-    if record_slot_shown(app, id, record) {
+-        return true;
+-    }
+-    if app.settings_open() {
+-        return settings::shown_on_active_settings_page(app, i, id);
+-    }
+-    let more_tab = app.layout.narrow.more.drawn_view().and_then(crate::panels::tabs::split_panel_key);
+-    if more_tab.is_some_and(|(owner, _)| owner == id) {
+-        return true;
+-    }
+-    match rune::Tracked::untracked(&app.route) {
+-        crate::Route::Home | crate::Route::Automations => false,
+-        crate::Route::Draft(draft_id) => super::event_wakes::has_visible_composer_pill(app, i, id, &format!("draft:{draft_id}"), record),
+-        crate::Route::Session { id: session, .. } => {
+-            // `code_block_actions` buttons render statically from recorded contributions
+-            // (`bridge/contrib.rs`) and wake their owner on click, so only matching `code_blocks`
+-            // need a live VM while idle.
+-            if super::event_wakes::has_visible_composer_pill(app, i, id, session, record)
+-                || session_has_code_block(app, id, session, record)
+-                || (!app.narrow() && shows_launchers(app, session) && launcher_needs(record))
+-                || (app.narrow() && has_shown_mobile_panel(app, record))
+-            {
+-                return true;
+-            }
+-            let narrow_tab =
+-                app.narrow().then(|| crate::panels::tabs::split_panel_key(app.narrow_view())).flatten();
+-            let mut file_instances: Vec<&str> = Vec::new();
+-            // Only visible side/split/bottom pane tabs pin their plugins awake; dormant plugins'
+-            // collapsed `transient: true` tabs are never pruned while asleep (`ui/panels.rs`).
+-            for (owner, inst) in more_tab
+-                .into_iter()
+-                .chain(narrow_tab)
+-                .chain(super::first_screen::shown_panel_tabs(app, session))
+-            {
+-                if owner == id {
+-                    return true;
+-                }
+-                if owner == "file" {
+-                    file_instances.push(inst);
+-                }
+-            }
+-            // `plugins/file` reads `Diff.Files(sid)` directly when no `review.changes` provider is
+-            // active, so open `file://` tabs do not pin `review`. `file_viewers` (e.g. `microsoft-office`)
+-            // only need a live VM when an open `file://` tab matches their recorded extensions; opening
+-            // one later wakes via `surfaces::file_viewer`.
+-            needs_file_viewer(record, &file_instances)
+-        }
+-    }
+-}
+diff --git a/apps/desktop/src/plugin_host/runtime/engine.rs b/apps/desktop/src/plugin_host/runtime/engine.rs
+index c3c6cf38b3cd8421fc303360225a1479ebd1589c..313f15641d121e0adb8c24dd5a7b3eaf0818f3c3 100644
+--- a/apps/desktop/src/plugin_host/runtime/engine.rs
++++ b/apps/desktop/src/plugin_host/runtime/engine.rs
+@@ -225,7 +225,7 @@ pub(crate) struct PsychoscriptEngine {
+     pub(crate) compiled_chunks_bytes: fn(&mut HashSet<usize>) -> usize,
+     #[cfg(feature = "perf-monitor")]
+     pub(crate) key_pool_bytes: fn() -> usize,
+-    #[cfg(desktop_host)]
++    #[cfg(not(target_arch = "wasm32"))]
+     pub(crate) aux_sync_renders: fn(&mut App, &mut Tx) -> bool,
+ }
+ 
+@@ -304,7 +304,7 @@ pub(crate) async fn load_psychoscript_engine() -> PsychoscriptEngine {
+         compiled_chunks_bytes: opencode_plugin_runtime::chunk::estimated_bytes_dedup,
+         #[cfg(feature = "perf-monitor")]
+         key_pool_bytes: rune_psychoscript::key_pool_retained_bytes,
+-        #[cfg(desktop_host)]
++        #[cfg(not(target_arch = "wasm32"))]
+         aux_sync_renders: crate::plugin_host::aux_windows::sync_renders,
+     }
+ }
+diff --git a/apps/desktop/src/plugin_host/runtime/lifecycle.rs b/apps/desktop/src/plugin_host/runtime/lifecycle.rs
+index b0c36784a7482b82bf720f93405aa196acab70e1..702327b757ee4d53f6929f539ac16e7b6a1c9683 100644
+--- a/apps/desktop/src/plugin_host/runtime/lifecycle.rs
++++ b/apps/desktop/src/plugin_host/runtime/lifecycle.rs
+@@ -609,7 +609,7 @@ fn poll_window_vms_host(host: &mut dyn PluginLifecycleVmHost, args: PollVmsInput
+             let dctx = VmDispatchCtx {
+                 perf_spans: &perf_spans,
+                 label,
+-                #[cfg(not(target_arch = "wasm32"))] proc_limit: args.proc_limit,
++                #[cfg(desktop_host)] proc_limit: args.proc_limit,
+                 active_srv: active_srv.as_deref(),
+                 events: &args.events,
+                 video_changes: &args.video_changes,
+diff --git a/apps/desktop/src/plugin_host/runtime/lifecycle/adapter.rs b/apps/desktop/src/plugin_host/runtime/lifecycle/adapter.rs
+index 909d9d39de1ad6e20edb73029da0b54bf9afd57a..c6f9f3b8509f865fc15071b97d66e8bed84f1257 100644
+--- a/apps/desktop/src/plugin_host/runtime/lifecycle/adapter.rs
++++ b/apps/desktop/src/plugin_host/runtime/lifecycle/adapter.rs
+@@ -324,7 +324,12 @@ impl PluginLifecycleHost for App {
+             A::SetLifeAwaitingTrust(i) => self.plugins.list[i].life = Life::AwaitingTrust,
+             A::CancelRestart(id) => self.plugins.restarts.due.retain(|(k, _)| k != id),
+             A::RemovePlugin(i) => { self.plugins.list.remove(i); }
+-            #[cfg(not(target_arch = "wasm32"))] A::NotifyBrowserPluginChanged(id) => if id == crate::surfaces::browser::PLUGIN { crate::surfaces::browser::rpc::on_browser_plugin_changed(self); },
++            A::NotifyBrowserPluginChanged(id) => {
++                #[cfg(desktop_host)]
++                if id == crate::surfaces::browser::PLUGIN { crate::surfaces::browser::rpc::on_browser_plugin_changed(self); }
++                #[cfg(not(desktop_host))]
++                let _ = id;
++            }
+             A::ClearPrecompiledAt(i) => { let h: &mut PluginHost = &mut self.plugins; h.list[i].precompiled = None; h.dormant.precompile.clear(&h.list[i].manifest.id); }
+             A::RequestPackageReloadAt(i) => { let p = &self.plugins.list[i]; let (id, dir) = (p.manifest.id.clone(), p.origin.dir().map(Path::to_path_buf)); sidecar::request_package_reload(self, &id, dir); }
+             #[cfg(target_arch = "wasm32")] A::RequestEngineLoad => engine::request_load(self, None),
+@@ -523,7 +528,7 @@ impl PluginLifecycleVmHost for App {
+             VQ::WatchesTranscript(i) => self.plugins.list[i].half.watches_transcript(),
+             VQ::HasPendingIo(i) => {
+                 let h = &self.plugins.list[i].half;
+-                #[cfg(not(target_arch = "wasm32"))] if h.procs.has_pending() { return true; }
++                #[cfg(desktop_host)] if h.procs.has_pending() { return true; }
+                 h.watchers.has_pending() || h.sockets.has_pending()
+             }
+             VQ::HasEventListeners(i) => !self.plugins.list[i].half.events.borrow().is_empty(),
+@@ -688,5 +693,6 @@ impl PluginLifecycleVmHost for App {
+         let (hot, effects) = std::mem::replace(&mut self.plugins.list[index].hot, Hot::Idle).step(event);
+         self.plugins.list[index].hot = hot; effects
+     }
+-    #[cfg(not(target_arch = "wasm32"))] fn drain_procs(&self, index: usize, vm_id: u64, limit: Option<usize>) -> (Vec<(JsVal, Data)>, bool) { services::process::drain_bounded(&self.plugins.list[index].half, vm_id, limit) }
++    #[cfg(desktop_host)] fn drain_procs(&self, index: usize, vm_id: u64, limit: Option<usize>) -> (Vec<(JsVal, Data)>, bool) { services::process::drain_bounded(&self.plugins.list[index].half, vm_id, limit) }
++    #[cfg(not(desktop_host))] fn drain_procs(&self, _index: usize, _vm_id: u64, _limit: Option<usize>) -> (Vec<(JsVal, Data)>, bool) { (Vec::new(), false) }
+ }
+diff --git a/apps/desktop/src/plugin_host/runtime/sources_host/adapter.rs b/apps/desktop/src/plugin_host/runtime/sources_host/adapter.rs
+index 49dd16118882d06bd96bb03e2ef11b9a16f45cfe..9827e900e9d5c587deb9e2ff45660e3df3d62a60 100644
+--- a/apps/desktop/src/plugin_host/runtime/sources_host/adapter.rs
++++ b/apps/desktop/src/plugin_host/runtime/sources_host/adapter.rs
+@@ -43,7 +43,7 @@ fn is_absolute_any_os(d: &str) -> bool {
+ 
+ fn sidecar_stamp_now() -> u64 {
+     let base = crate::servers::runtime::sidecar_stamp();
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if crate::servers::sidecar::managed() {
+         let published = crate::servers::sidecar::published_version();
+         return base.rotate_left(32) ^ published.wrapping_add(1).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+@@ -65,9 +65,9 @@ fn resolve_server(key: &ServerKey) -> Option<ResolvedServer> {
+         if crate::servers::runtime::signed_out(key) {
+             return None;
+         }
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         let srv = if crate::servers::sidecar::managed() { crate::servers::sidecar::current() } else { crate::servers::runtime::own_server() };
+-        #[cfg(target_arch = "wasm32")]
++        #[cfg(not(desktop_host))]
+         let srv = crate::servers::runtime::own_server();
+         if let Some(server) = srv {
+             let stamp = endpoint_stamp(sidecar_stamp_now(), &server.base, server.auth_header().is_some());
+@@ -88,35 +88,37 @@ fn listed_server_keys() -> BTreeSet<ServerKey> {
+ pub(super) fn sources_env() -> PluginSourcesEnv {
+     PluginSourcesEnv {
+         console_push: console::push,
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         flag: crate::flag,
+-        #[cfg(target_arch = "wasm32")]
++        #[cfg(not(desktop_host))]
+         flag: |_| false,
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         arg: crate::arg,
++        /// Android launches without CLI arguments: plugin-dir overrides come only from the
++        /// on-device config tree.
++        #[cfg(target_os = "android")]
++        arg: |_| None,
+         #[cfg(not(target_arch = "wasm32"))]
+         config_dir: crate::dirs::config,
+         #[cfg(not(target_arch = "wasm32"))]
+         data_dir: crate::dirs::data,
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         home_dir: crate::dirs::home,
+-        #[cfg(target_arch = "wasm32")]
++        #[cfg(not(desktop_host))]
+         home_dir: String::new,
+-        #[cfg(not(target_arch = "wasm32"))]
+-        browser_engine_configured: || {
+-            #[cfg(target_os = "android")]
+-            { true }
+-            #[cfg(not(target_os = "android"))]
+-            { browser_pane::BrowserHost::engine_configured() }
+-        },
++        #[cfg(desktop_host)]
++        browser_engine_configured: browser_pane::BrowserHost::engine_configured,
++        /// No CEF engine ships in the Android build; browser surfaces use the remote host.
++        #[cfg(target_os = "android")]
++        browser_engine_configured: || false,
+         is_builtin_id: |id| sources::builtin_ids().any(|b| b == id),
+         wake_all_windows: crate::windows::wake_all_windows,
+         invalidate_local_options: crate::plugin_host::services::app_meta::invalidate_local_options,
+         sidecar_stamp: sidecar_stamp_now,
+         is_local_sidecar: crate::servers::runtime::is_local_sidecar,
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         is_managed_sidecar: crate::servers::sidecar::managed,
+-        #[cfg(target_arch = "wasm32")]
++        #[cfg(not(desktop_host))]
+         is_managed_sidecar: || false,
+         resolve_server,
+         listed_server_keys,
+@@ -449,9 +451,9 @@ impl PluginSourcesHost for App {
+     }
+ 
+     fn reload_package_same_digest(&mut self, index: usize, expected_hash: String, target_ver: u64) {
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         lifecycle::reload_package_same_digest(self, index, expected_hash, target_ver);
+-        #[cfg(target_arch = "wasm32")]
++        #[cfg(not(desktop_host))]
+         let _ = (index, expected_hash, target_ver);
+     }
+ 
+diff --git a/apps/desktop/src/shell/commands/mod.rs b/apps/desktop/src/shell/commands/mod.rs
+index 5b75c0c45f0a096b6ed139b7f2cae3711fadff1d..de8e25498ea143075a8334410d0e5744889a9294 100644
+--- a/apps/desktop/src/shell/commands/mod.rs
++++ b/apps/desktop/src/shell/commands/mod.rs
+@@ -432,7 +432,8 @@ pub fn register_shell_commands(b: &mut KernelBuilder<App>) {
+         |s, _| s.export_logs(),
+     ));
+     // Privacy-safe `.runecap` v1 diagnostic capture (`docs/diagnostic-capture.md`).
+-    #[cfg(not(target_arch = "wasm32"))]
++    // Android builds ship no embedded engine/memory capture, so the commands stay desktop-only.
++    #[cfg(desktop_host)]
+     b.add_command(
+         CommandEntry::<App>::from_key(
+             "diag.save_capture",
+@@ -442,7 +443,7 @@ pub fn register_shell_commands(b: &mut KernelBuilder<App>) {
+         )
+         .describe(opencode_i18n::key!("rune.command.diag.saveCapture.description")),
+     );
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     b.add_command(
+         CommandEntry::<App>::from_key(
+             "diag.inspect_capture",
+diff --git a/apps/desktop/src/shell/diag/adapter.rs b/apps/desktop/src/shell/diag/adapter.rs
+index 43a66af6c9d55628226c9e52efd5901cc2a88979..577b8040531831e7f47e0556ca238c01ef503e32 100644
+--- a/apps/desktop/src/shell/diag/adapter.rs
++++ b/apps/desktop/src/shell/diag/adapter.rs
+@@ -17,7 +17,7 @@ use opencode_feature_diag::viewer::CaptureViewerSlot;
+ #[cfg(not(target_arch = "wasm32"))]
+ use opencode_feature_diag::{capture, viewer};
+ use opencode_kernel::Slot;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use opencode_kernel::{CommandEntry, EscapeLayer, Feature, KernelBuilder, OverlayRegistration};
+ #[cfg(not(target_arch = "wasm32"))]
+ use rune::{FileDialogOptions, Tx, Waker};
+@@ -172,7 +172,7 @@ impl DiagHost for App {
+         self.kernel.overlays.top().map(|top| top.id)
+     }
+ 
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     fn is_internal_dragged_path(&self, path: &Path) -> bool {
+         self.kernel
+             .slots
+@@ -180,6 +180,12 @@ impl DiagHost for App {
+             .is_dragged_path(path)
+     }
+ 
++    /// Android has no OS file drags into the window, so no path is ever an internal drag.
++    #[cfg(target_os = "android")]
++    fn is_internal_dragged_path(&self, _path: &Path) -> bool {
++        false
++    }
++
+     #[cfg(not(target_arch = "wasm32"))]
+     fn record_glitches(&self) -> bool {
+         self.settings.record_glitches
+@@ -225,10 +231,10 @@ impl App {
+ }
+ 
+ /// Kernel feature registration for the offline `.runecap` time-travel viewer drawer.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(crate) struct CaptureViewerFeature;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ impl Feature<App> for CaptureViewerFeature {
+     fn id(&self) -> &'static str {
+         "feature.diag_viewer"
+diff --git a/apps/desktop/src/shell/diag/mod.rs b/apps/desktop/src/shell/diag/mod.rs
+index 9510eac9018d9a6675e10dac66c427b9c8fc6d9c..2c3362461bdc9687606fc5d9ab16ed387b91957f 100644
+--- a/apps/desktop/src/shell/diag/mod.rs
++++ b/apps/desktop/src/shell/diag/mod.rs
+@@ -18,7 +18,7 @@ pub mod capture {
+     pub use opencode_feature_diag::capture::{on_close, poll};
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub mod viewer {
+     #[cfg(feature = "perf-monitor")]
+     pub(crate) use super::adapter::CAPTURE_VIEWER;
+diff --git a/apps/desktop/src/shell/memory_reclaim.rs b/apps/desktop/src/shell/memory_reclaim.rs
+index 9ecbbe4d779188a346dfdda3ceea8530dbc41b11..1f2d3e3130baa984d649066784aa6b5db91ae2d0 100644
+--- a/apps/desktop/src/shell/memory_reclaim.rs
++++ b/apps/desktop/src/shell/memory_reclaim.rs
+@@ -39,7 +39,7 @@ use crate::{App, Route, files, windows};
+ /// (off-UI `HeapOptimizeResources + HeapCompact` gated in `maintenance::win_optimize`, plus
+ /// all-windows-idle `App::on_rest`; PR #2496, #2685, #2712) and macOS relies on `libmalloc`
+ /// auto-scavenging (PR #2814).
+-#[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++#[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+ mod linux_purge;
+ #[cfg(all(target_os = "linux", target_env = "gnu"))]
+ pub(crate) use self::linux_purge::bound_glibc_arenas;
+@@ -109,7 +109,7 @@ pub(crate) fn active_trim(s: &mut App, tx: &mut rune::Tx) -> bool {
+     let effect = step_sweep(&mut next, SweepEvent::ActiveTrim { now, last_input });
+     if next != prev { commit_phase(s, prev, next, now); }
+     if matches!(effect, SweepEffect::Run) {
+-        #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++        #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+         if matches!(prev, MemorySweep::DropScheduled { .. }) { linux_purge::cancel_fast_sweep(); }
+         run_periodic_sweep(s, tx, now, false);
+     }
+@@ -183,7 +183,7 @@ pub(crate) fn poll(s: &mut App, tx: &mut rune::Tx, changed: bool) {
+     if let Some(prev) = quiet_scheduled {
+         #[cfg(target_os = "windows")]
+         maintenance::poll_windows_post_boot(s, now, false);
+-        #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++        #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+         if linux_purge::observe_live_heap()
+             && matches!(prev, MemorySweep::Scheduled { due } if now + linux_purge::FAST_DROP_DELAY_SECS + 1e-6 < due)
+             && let Some(epoch) = linux_purge::try_arm_fast_sweep()
+@@ -215,7 +215,7 @@ pub(crate) fn poll(s: &mut App, tx: &mut rune::Tx, changed: bool) {
+         active,
+         last_input,
+     });
+-    #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++    #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+     let effect = if (active || !matches!(prev, MemorySweep::Rested))
+         && linux_purge::observe_live_heap()
+         && matches!(effect, SweepEffect::None)
+@@ -236,16 +236,18 @@ pub(crate) fn poll(s: &mut App, tx: &mut rune::Tx, changed: bool) {
+             slice::start(s, tx, now, false, slice::SliceKind::Maintenance);
+         }
+         SweepEffect::None => {}
+-        #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
+         SweepEffect::Schedule(due) => tx.wake_at(due),
+         SweepEffect::Run => run_periodic_sweep(s, tx, now, input_waiting),
+-        #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++        #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+         SweepEffect::RunFastDrop { epoch }
+             if !slice::is_active(s) && linux_purge::claim_fast_sweep(epoch) =>
+         {
+             slice::start(s, tx, now, input_waiting, slice::SliceKind::ActiveFastDrop);
+         }
+-        #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++        #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
++        SweepEffect::RunFastDrop { .. } => {}
++        // Platforms without the fast-drop sweeper never produce this effect.
++        #[cfg(not(all(desktop_host, not(any(target_os = "windows", target_os = "macos")))))]
+         SweepEffect::RunFastDrop { .. } => {}
+     }
+ }
+@@ -287,7 +289,7 @@ pub(crate) fn rest_all(s: &mut App, tx: &mut rune::Tx) -> bool {
+     opencode_kit::servers::fs::clear_cache();
+     opencode_storage::trim_cold();
+     clear_server_etag_caches(s);
+-    #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++    #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+     {
+         crate::purge_free_pages();
+         linux_purge::note_full_rest();
+@@ -393,7 +395,7 @@ pub(crate) fn sweep_code_view_after_close_impl(s: &App, files_vis: bool, review_
+ fn reclaim_heap_on_close() {
+     #[cfg(target_os = "windows")]
+     maintenance::on_windows_view_closed();
+-    #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
++    #[cfg(all(desktop_host, not(any(target_os = "windows", target_os = "macos"))))]
+     {
+         crate::collect_thread_heap();
+         linux_purge::note_external_purge();
+diff --git a/apps/desktop/src/shell/memory_reclaim/maintenance.rs b/apps/desktop/src/shell/memory_reclaim/maintenance.rs
+index 88b3573c35d99669f46349452c507294d6017f64..95a27aaae4e3ae9bc80e3e5dec82ef5621542935 100644
+--- a/apps/desktop/src/shell/memory_reclaim/maintenance.rs
++++ b/apps/desktop/src/shell/memory_reclaim/maintenance.rs
+@@ -407,7 +407,7 @@ fn run_active_tail_body(s: &mut App, kept_ids: &HashSet<String>, now: f64) {
+ pub(super) fn run_active_tail_hooks(s: &mut App, kept_ids: &HashSet<String>, now: f64) {
+     super::trim::trim_caches_post_sweep(s, SweepMode::Active);
+     crate::panels::trim_panel_root_cache(s, false);
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     crate::surfaces::browser::rpc::trim_reconcile_scratch(s);
+     run_active_tail_body(s, kept_ids, now);
+ }
+diff --git a/apps/desktop/src/shell/memory_reclaim/sweep.rs b/apps/desktop/src/shell/memory_reclaim/sweep.rs
+index 7c5a954aa9319bfbbbc4680ae81560319ddd02a7..ca0f7af3ccd43e5e4dbb3548a37da723ab8f481a 100644
+--- a/apps/desktop/src/shell/memory_reclaim/sweep.rs
++++ b/apps/desktop/src/shell/memory_reclaim/sweep.rs
+@@ -5,10 +5,7 @@ pub(crate) use opencode_runtime::machines::memory_reclaim::sweep::MemorySweep;
+ pub(super) use opencode_runtime::machines::memory_reclaim::sweep::{
+     InputActivity, InputEvent, SweepEvent,
+ };
+-#[cfg(all(
+-    desktop_host,
+-    not(any(target_os = "windows", target_os = "macos"))
+-))]
++#[cfg(not(any(target_os = "windows", target_os = "macos", target_arch = "wasm32")))]
+ pub(super) use opencode_runtime::machines::memory_reclaim::sweep::{SweepEffect, step_sweep};
+ 
+ /// Window after an `input_waiting` poll during which `InputActivity` retains its timestamp.
+diff --git a/apps/desktop/src/shell/panels/tabs_stamp.rs b/apps/desktop/src/shell/panels/tabs_stamp.rs
+index 9d07d2039af7780a1b084b31aeb1911ed1e0143c..b94e023e1a688498f5d23f2f75d7db8d6e791993 100644
+--- a/apps/desktop/src/shell/panels/tabs_stamp.rs
++++ b/apps/desktop/src/shell/panels/tabs_stamp.rs
+@@ -320,9 +320,9 @@ pub(super) fn panel_tabs_stamp(app: &App) -> u64 {
+         crate::updater::revision_untracked(app),
+         crate::session_cost::sessions_structural_version(app),
+         {
+-            #[cfg(not(target_arch = "wasm32"))]
++            #[cfg(desktop_host)]
+             { crate::surfaces::browser::poll_fast::effective_browser_cell(app) }
+-            #[cfg(target_arch = "wasm32")]
++            #[cfg(not(desktop_host))]
+             { (Tracked::id(&app.workspace_panes.browser), Tracked::version(&app.workspace_panes.browser)) }
+         },
+         crate::session_cost::projects_structural_version(app),
+diff --git a/apps/desktop/src/shell/perf/breakdown/mod.rs b/apps/desktop/src/shell/perf/breakdown/mod.rs
+index d40181980271b4c24ba31c37a909b5e584be771e..80736de82fe6bfbc8bc7fb6e8b121f470469ef0d 100644
+--- a/apps/desktop/src/shell/perf/breakdown/mod.rs
++++ b/apps/desktop/src/shell/perf/breakdown/mod.rs
+@@ -187,6 +187,7 @@ pub(super) fn collect(app: &App, now: Instant, has_rune_rewind: bool) -> Breakdo
+     push("app.connect.catalogs", connect_catalogs);
+ 
+     #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     push("app.diag.capture_viewer", slots.try_untracked(&crate::diag_viewer::CAPTURE_VIEWER).map_or(0, |v| v.estimated_bytes()));
+     push("app.tab_preview.popup_host", crate::view::tab_preview::estimated_bytes(app));
+     caches::collect(app, ws_bytes.map_or((0, 0), |b| (b[6], b[7])), &mut push);
+diff --git a/apps/desktop/src/shell/tick_cadence/adapter.rs b/apps/desktop/src/shell/tick_cadence/adapter.rs
+index ea0f3b4bee025b481b7bd7c05bd3f4bbf58c5f81..24425d17e9d976836310e06ed4d7e32d191ea588 100644
+--- a/apps/desktop/src/shell/tick_cadence/adapter.rs
++++ b/apps/desktop/src/shell/tick_cadence/adapter.rs
+@@ -3,8 +3,46 @@
+ 
+ #![forbid(unsafe_code)]
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod browser;
++#[cfg(not(desktop_host))]
++mod browser {
++    // Android carries no embedded browser engine: probes report a quiet, uncertified-inactive
++    // browser so cadence logic treats it as absent.
++    use crate::App;
++    use opencode_feature_tick_cadence::browser::BrowserDormancy;
++    use opencode_feature_tick_cadence::host::{BrowserProbeMode, BrowserProbeOutcome};
++
++    #[inline]
++    pub(super) fn dormancy_sig(_s: &App, host_inbox_mail_seq: u64, _dormancy: BrowserDormancy) -> u64 {
++        host_inbox_mail_seq
++    }
++
++    #[inline]
++    pub(super) fn probe_browser(_s: &App, _now_clock: f64, _mode: BrowserProbeMode) -> BrowserProbeOutcome {
++        BrowserProbeOutcome::InactiveUncertified
++    }
++
++    #[inline]
++    pub(super) fn is_browser_rpc_quiet_settled(_s: &App, _browser_dormant: bool) -> bool {
++        true
++    }
++
++    #[inline]
++    pub(super) fn has_same_tick_browser_events(_s: &App) -> bool {
++        false
++    }
++
++    #[inline]
++    pub(super) fn idle_background_fast_exit(_s: &App, _now_clock: f64) -> Option<(u64, u64, f64)> {
++        None
++    }
++
++    #[inline]
++    pub(super) fn is_idle_background_still_valid(_s: &App, _console_ver: u64, _parked_rpc: u64) -> bool {
++        false
++    }
++}
+ mod cert;
+ mod fast_exit;
+ 
+@@ -169,9 +207,9 @@ fn capture_idle_activity(s: &App) -> IdleActivity {
+         find: slot_is(sl, &crate::find::FIND, |f| f.is_open()),
+         model_picker: s.composer_ext.pickers.open() == Some(crate::pickers::Kind::Model),
+         dictation: crate::dictation::needs_poll(s),
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         egg: slot_is(sl, &crate::egg::EGG, |e| e.live.is_some()) || crate::egg::sound::capturing(),
+-        #[cfg(target_arch = "wasm32")]
++        #[cfg(not(desktop_host))]
+         egg: false,
+         hover_prefetch: slot_is(sl, &crate::session::pages::HOVER_PREFETCH, |hp| {
+             hp.is_pending()
+@@ -531,7 +569,7 @@ fn quiet_extra_skip_mask(s: &App, now: f64, tx: &Tx) -> u64 {
+     if layout_quiet {
+         mask |= SKIP_LAYOUT_QUIET;
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if !s.kernel.overlays.contains(crate::diag_viewer::OVERLAY_ID) {
+         mask |= SKIP_DIAG_VIEWER_QUIET;
+     }
+diff --git a/apps/desktop/src/shell/tick_cadence/adapter/cert.rs b/apps/desktop/src/shell/tick_cadence/adapter/cert.rs
+index 305c6e8551fe0099b31ce9664ab7a65d11284897..9cdd89283d45b029f62db42629c8ff089a4f1604 100644
+--- a/apps/desktop/src/shell/tick_cadence/adapter/cert.rs
++++ b/apps/desktop/src/shell/tick_cadence/adapter/cert.rs
+@@ -12,7 +12,7 @@ use opencode_feature_tick_cadence::inputs::str_hash;
+ use opencode_feature_tick_cadence::rpc::{
+     LINE_REVEAL_EARLY_WAKE_GUARD, LINE_REVEAL_MAX_ARMED_SPAN,
+ };
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use opencode_feature_tick_cadence::skip_flags::SKIP_BROWSER_RPC_QUIET;
+ use opencode_feature_tick_cadence::skip_flags::{
+     SKIP_FILES_QUIET, SKIP_HOME_IDLE, SKIP_LAYOUT_QUIET, SKIP_LINE_REVEAL_QUIET,
+@@ -26,7 +26,7 @@ use rune::{Tracked, Tx};
+ 
+ use crate::App;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ #[derive(Default)]
+ struct CachedWindowHandle {
+     window_ver: u64,
+@@ -40,7 +40,7 @@ struct CachedWindowHandle {
+     handle: Option<WindowHandle>,
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ static WINDOW_HANDLE_CACHE: Slot<CachedWindowHandle> = Slot::new_untracked_mut();
+ 
+ /// Reads the live OS window scale factor, caching this window's [`WindowHandle`] and last observed
+@@ -51,7 +51,7 @@ static WINDOW_HANDLE_CACHE: Slot<CachedWindowHandle> = Slot::new_untracked_mut()
+ /// `WindowHandle::is_closed()` instead of locking `NativeWindow.window` and calling Win32
+ /// `IsWindow`. Re-queries `handle.scale()` on DPI, zoom, visibility, or `s.window` changes, and
+ /// drops the cached handle on close or `None`.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn live_window_scale_bits(
+     slots: &mut StateSlots,
+     id: &str,
+@@ -117,7 +117,21 @@ fn live_window_scale_bits(
+ 
+ /// Lock-free O(1) check that the cached [`WindowHandle`] is still open and synced for
+ /// `(window_ver, tx_scale_bits, zoom_bits, visible)` so `live_window_scale_bits` stays unchanged.
+-#[cfg(not(target_arch = "wasm32"))]
++/// Android's single window scale is authoritative on every frame (`tx.scale()` arrives with the
++/// frame itself), so there is no OS-side window-handle scale cache to drift out of sync.
++#[cfg(not(desktop_host))]
++#[inline]
++pub(super) fn is_cached_window_scale_synced(
++    _slots: &StateSlots,
++    _window_ver: u64,
++    _tx_scale_bits: u32,
++    _zoom_bits: u32,
++    _visible: bool,
++) -> bool {
++    true
++}
++
++#[cfg(desktop_host)]
+ #[inline]
+ pub(super) fn is_cached_window_scale_synced(
+     slots: &StateSlots,
+@@ -163,7 +177,9 @@ pub(super) fn ensure_wrapped_waker(
+                 None => (0, launch_ver),
+             }
+         }
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(target_os = "android")]
++        WakerTarget::Browser => (0, Tracked::version(&s.workspace_panes.browser)),
++        #[cfg(desktop_host)]
+         WakerTarget::Browser => {
+             let browser_ver = Tracked::version(&s.workspace_panes.browser);
+             if prev_ptr != 0 && prev_ver == browser_ver {
+@@ -199,9 +215,9 @@ pub(super) fn sync_preamble(
+ ) -> bool {
+     let zoom = s.effective_zoom_untracked();
+     let window_ver = Tracked::version(&s.window);
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     let live_scale_bits = 0_u32;
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     let live_scale_bits = live_window_scale_bits(
+         &mut s.kernel.slots,
+         &Tracked::untracked(&s.window).id,
+@@ -281,21 +297,21 @@ pub(super) fn capture_cert_key(
+     dormancy: BrowserDormancy,
+ ) -> CadenceCertKey {
+     let plugins = Tracked::untracked(&s.plugins);
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     let (conn_ver, outbound_ver) = s.browser_rpc_cert_epochs();
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     let (conn_ver, outbound_ver) = (0_u64, 0_u64);
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     let sidecar_pub = crate::servers::sidecar::published_version();
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     let sidecar_pub = 0_u64;
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     let egg_cap = crate::egg::sound::capturing();
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     let egg_cap = false;
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     let browser_dormancy_sig = super::browser::dormancy_sig(s, host_inbox_mail_seq, dormancy);
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     let browser_dormancy_sig = {
+         let _ = dormancy;
+         0_u64
+@@ -474,7 +490,7 @@ pub(super) fn cert_host_next_due(
+         let p_due = s.plugin_quiescent_clean_due()?;
+         next_due = next_due.min(p_due - 1e-6);
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if (skip_mask & SKIP_BROWSER_RPC_QUIET) != 0 {
+         let b_due = s.browser_rpc_next_due_clock(now)?;
+         next_due = next_due.min(b_due - 1e-3);
+diff --git a/apps/desktop/src/shell/view/sidebar.rs b/apps/desktop/src/shell/view/sidebar.rs
+index 73995a2fb01f2a52633b115208537d0df5f7c2d4..5a854a945d73d5bead1733ff0520a8358c8f64b2 100644
+--- a/apps/desktop/src/shell/view/sidebar.rs
++++ b/apps/desktop/src/shell/view/sidebar.rs
+@@ -290,6 +290,12 @@ pub(crate) fn effective_w(s: &App) -> f32 {
+     effective_w_untracked(s)
+ }
+ 
++/// A floating mount covers the panel gutter as additional end padding
++/// (`shell/shell.tsx`, `sidebar-peek.css`, 9b57cc05cb). Rows stay docked in place.
++pub(super) fn surface_width(s: &App) -> f32 {
++    effective_w(s) + if s.peek_state().shown() { GAP_ROOM } else { 0.0 }
++}
++
+ /// Narrow untracked `SessionInfo` stamp for the active sidebar surface: Tabs hashes
+ /// `sessions_lineage_version` plus open tabs and pins, and the Sidebar's list hashes a
+ /// cached `(sessions_lineage_version, visible_row_digest)` with relative-age-bucketed `updated`
+diff --git a/apps/desktop/src/surfaces/automations/adapter.rs b/apps/desktop/src/surfaces/automations/adapter.rs
+index d40f5bb8fc7e0397d0ee07e1b357ac3232139ae6..ca8ff5df9e64f8bd6fcf4231722b8b442b02017a 100644
+--- a/apps/desktop/src/surfaces/automations/adapter.rs
++++ b/apps/desktop/src/surfaces/automations/adapter.rs
+@@ -246,8 +246,8 @@ impl AutomationsHost for App {
+         }
+     }
+ 
+-    fn collapsed_sidebar_slot(&self) -> El {
+-        crate::view::sidebar::collapsed_slot(self)
++    fn collapsed_sidebar_slot(&self, p: &opencode_ui::palette::Pal) -> El {
++        crate::view::sidebar::collapsed_slot(self, p)
+     }
+ 
+     fn header_window_drag(&self) -> bool {
+diff --git a/apps/desktop/src/surfaces/browser/mod.rs b/apps/desktop/src/surfaces/browser/mod.rs
+index 6947e9d91ecd99b5da565568f13f4aadf4aa71e7..24b1717d81ef55c4d39d6a980b04a9cf569747c4 100644
+--- a/apps/desktop/src/surfaces/browser/mod.rs
++++ b/apps/desktop/src/surfaces/browser/mod.rs
+@@ -38,6 +38,22 @@ pub mod remote;
+ #[cfg(target_os = "android")]
+ mod android_app {
+     impl crate::App {
++        pub(crate) fn use_mock_browser(&self) -> bool {
++            false
++        }
++
++        /// Android never drives a live embedded engine (`RemoteBrowserHost::status` is always
++        /// `Unsupported`); links still route through the remote browser or the OS intent system.
++        pub(crate) fn browser_unsupported(&self) -> bool {
++            true
++        }
++
++        /// No embedded engine tab can be reloaded on Android; remote browser tabs reload through
++        /// their owning server session instead.
++        pub(crate) fn reload_visible_browser_tab(&mut self) -> bool {
++            false
++        }
++
+         pub fn session_browser_heard(&self, _: &opencode_kit::servers::ServerKey, _: &str) -> Option<u64> { None }
+         pub fn browser_heard_stamp(&self) -> u64 { 0 }
+         pub fn session_browser_audio(&self, _: &opencode_kit::servers::ServerKey, _: &str) -> Option<bool> { None }
+@@ -954,5 +970,98 @@ mod native {
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(crate) use native::permission_store;
++
++/// Android link routing: no embedded browser engine exists, so web links open through the
++/// Android intent system (`open_in::open_android_url`) and pane-bound opens fall back to it.
++#[cfg(target_os = "android")]
++mod android_links {
++    use browser_policy::AppSchemeSource;
++    use opencode_feature_browser::host::BrowserLinksHost;
++    use opencode_feature_browser::links::{self, LinkOpen, LinkSource};
++    use rune::Tx;
++
++    use crate::App;
++
++    impl BrowserLinksHost for App {
++        fn browser_links_in_opencode(&self) -> bool {
++            false
++        }
++
++        fn browser_unsupported(&self) -> bool {
++            true
++        }
++
++        fn narrow(&self) -> bool {
++            App::narrow(self)
++        }
++
++        fn external_url_allowed_for_session(&self, sid: Option<&str>, url: &str) -> bool {
++            App::external_url_allowed_for_session(self, sid, url)
++        }
++
++        fn open_external_url(&mut self, _tx: &mut Tx, url: &str) {
++            crate::open_in::open_android_url(url);
++        }
++
++        fn is_same_server_artifact_link(&self, _sid: Option<&str>, _url: &str) -> bool {
++            false
++        }
++
++        fn try_open_artifact_link_in_pane(&mut self, _sid: &str, _url: &str, _tx: &mut Tx) -> bool {
++            false
++        }
++
++        fn open_web_link_in_pane(&mut self, _sid: Option<&str>, url: &str, _agent: bool, tx: &mut Tx) {
++            self.open_external_url(tx, url);
++        }
++
++        fn queue_browser_app_link_review(
++            &mut self,
++            _sid: &str,
++            _href: &str,
++            _source: AppSchemeSource,
++        ) -> bool {
++            false
++        }
++
++        fn clear_native_app_link_reviews(&mut self) {}
++    }
++
++    impl App {
++        pub fn route_web_or_app_link(
++            &mut self,
++            sid: Option<&str>,
++            href: &str,
++            source: LinkSource,
++            open: LinkOpen,
++            tx: &mut Tx,
++        ) {
++            links::route_web_or_app_link(self, sid, href, source, open, tx);
++        }
++
++        pub fn route_plugin_web_or_app_link(
++            &mut self,
++            sid: Option<&str>,
++            href: &str,
++            source: LinkSource,
++            agent: bool,
++            tx: &mut Tx,
++        ) {
++            links::route_plugin_web_or_app_link(self, sid, href, source, agent, tx);
++        }
++
++        pub(crate) fn links_open_in_pane(&self, sid: Option<&str>) -> bool {
++            let _ = sid;
++            false
++        }
++
++        pub(crate) fn clear_app_link_reviews(&mut self) {}
++
++        pub(crate) fn observe_app_link_window_rect(&mut self, _: [f32; 4], _: &mut Tx) -> bool {
++            false
++        }
++    }
++}
++
+diff --git a/apps/desktop/src/surfaces/browser/remote.rs b/apps/desktop/src/surfaces/browser/remote.rs
+index c77484a7ef39d3099485e546675c23aba0e0c67d..3d444505d2704e03d26d909716744bcd246e4d48 100644
+--- a/apps/desktop/src/surfaces/browser/remote.rs
++++ b/apps/desktop/src/surfaces/browser/remote.rs
+@@ -596,6 +596,81 @@ impl Default for RemoteBrowserHost {
+ }
+ 
+ impl RemoteBrowserHost {
++    /// Engine-shaped queries the remote host answers statically: no local CEF engine ever runs
++    /// on Android, so embeds/pdf/mcp callers see an always-`Unsupported`, tab-less engine.
++    pub fn status(&self) -> browser_pane::EngineStatus {
++        browser_pane::EngineStatus::Unsupported
++    }
++
++    pub fn status_seq(&self) -> u64 {
++        0
++    }
++
++    pub fn host_key(&self) -> u64 {
++        0
++    }
++
++    pub fn has_live_sidecar(&self) -> bool {
++        false
++    }
++
++    pub fn uses_host_clipboard(&self) -> bool {
++        false
++    }
++
++    pub fn insert_mock_tab(&mut self, _: &str, _: &str, _: browser_pane::EngineStatus) -> u64 {
++        0
++    }
++
++    pub fn set_mock_history(&mut self, _: u64, _: bool, _: bool) {}
++
++    pub fn set_mock_page(&mut self, _: u64, _: &str, _: &str) {}
++
++    pub fn surface_ime_stamp(&self, _: &str, _: u64) -> u64 {
++        0
++    }
++
++    pub fn cancel_cdp(&mut self, _: u64) {}
++
++    /// Engine key-sequence input tracking: no engine means no sequence state to mirror.
++    pub fn set_sequence_pending(&self, _: bool) {}
++
++    /// Engine tab-list stamp: the remote model is session-driven, so it contributes no stamp.
++    pub fn tabs_seq(&self) -> u64 {
++        0
++    }
++
++    pub fn take_cdp_response(&mut self, _: u64) -> Option<serde_json::Value> {
++        None
++    }
++
++    pub fn navigate_with_policy(&mut self, _: u64, _: &str, _: bool) {}
++
++    pub fn open_tab_with_context(
++        &mut self,
++        _: &str,
++        _: Vec<String>,
++        _: browser_pane::ContextKind,
++        _: bool,
++        _: bool,
++    ) -> u64 {
++        0
++    }
++
++    pub fn freeze_tab(&mut self, _: u64) {}
++
++    pub fn reload(&mut self, _: u64) {}
++
++    pub fn back(&mut self, _: u64) {}
++
++    pub fn forward(&mut self, _: u64) {}
++
++    pub fn focus_embed_tab(&mut self, _: u64) {}
++
++    pub fn embed_key(&mut self, _: u64, _: &rune::KeyEvent, _: bool) {}
++
++    pub fn embed_ime(&mut self, _: u64, _: &str, _: bool) {}
++
+     pub fn popup_focused(&self) -> bool { false }
+ 
+     pub fn set_color_scheme(&self, _: bool) {}
+diff --git a/apps/desktop/src/surfaces/files/pdf/mod.rs b/apps/desktop/src/surfaces/files/pdf/mod.rs
+index 4c094c9cae91593328c3e47f6becbecd495f94e8..d734d2563eead1f34b7a9b9d5ae6ed6c2f02930a 100644
+--- a/apps/desktop/src/surfaces/files/pdf/mod.rs
++++ b/apps/desktop/src/surfaces/files/pdf/mod.rs
+@@ -2,7 +2,7 @@
+ //! and isolated `ContextKind::Private` browser-pane tabs rendering workspace/remote PDFs inline
+ //! with Chromium's built-in PDF viewer.
+ 
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ mod server;
+ mod view;
+ 
+@@ -11,28 +11,28 @@ use std::sync::Arc;
+ use opencode_kernel::Slot;
+ use rune::Tx;
+ 
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ use std::cell::Cell;
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ use std::hash::{Hash, Hasher};
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ use browser_pane::{ContextKind, EngineStatus};
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ use rustc_hash::FxHashMap;
+ 
+ use crate::App;
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ use crate::files::FilesHost;
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ use crate::surfaces::browser::links::{LinkOpen, LinkSource};
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ use server::PdfHttpServer;
+ 
+ pub use view::view;
+ 
+ pub(crate) static PDF_PREVIEWS: Slot<PdfPreviews> = Slot::new();
+ 
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ pub(super) enum PdfPreviewPhase {
+     Spawning,
+     Attached {
+@@ -43,7 +43,7 @@ pub(super) enum PdfPreviewPhase {
+     Failed(String),
+ }
+ 
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ enum PdfPhaseEvent {
+     BytesRefreshed,
+     TabAttached(u64),
+@@ -51,7 +51,7 @@ enum PdfPhaseEvent {
+     SnapshotSynced { loading: bool, load_error: Option<String> },
+ }
+ 
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ pub(super) struct PdfPreviewEntry {
+     pub(super) token: String,
+     pub(super) url: String,
+@@ -60,12 +60,12 @@ pub(super) struct PdfPreviewEntry {
+     pub(super) phase: PdfPreviewPhase,
+ }
+ 
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ fn surface_key(sid: &str, path: &str) -> String {
+     ["files-pdf-", sid, "-", path].concat()
+ }
+ 
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ impl PdfPreviewEntry {
+     pub(super) fn tab_id(&self) -> Option<u64> {
+         match &self.phase {
+@@ -113,7 +113,7 @@ impl PdfPreviewEntry {
+     }
+ }
+ 
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ #[derive(Clone, Copy, PartialEq, Eq)]
+ struct PdfPollStamp {
+     rev: u64,
+@@ -123,7 +123,7 @@ struct PdfPollStamp {
+     can_open: bool,
+ }
+ 
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ #[derive(Default)]
+ pub struct PdfPreviews {
+     /// Indexed as `sid -> path -> entry` so lookups borrow `(&str, &str)` without allocating;
+@@ -137,7 +137,7 @@ pub struct PdfPreviews {
+     last_poll_stamp: Cell<Option<PdfPollStamp>>,
+ }
+ 
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ impl PdfPreviews {
+     pub(super) fn get(&self, sid: &str, path: &str) -> Option<&PdfPreviewEntry> {
+         self.entries.get(sid).and_then(|by_path| by_path.get(path))
+@@ -167,7 +167,7 @@ impl PdfPreviews {
+     }
+ }
+ 
+-#[cfg(not(desktop_host))]
++#[cfg(target_arch = "wasm32")]
+ #[derive(Default)]
+ pub struct PdfPreviews;
+ 
+@@ -176,11 +176,11 @@ impl PdfPreviews {
+     /// server (excluding PDF payloads already accounted under `app.files.docs`).
+     #[cfg(feature = "perf-monitor")]
+     pub(crate) fn estimated_bytes(&self) -> usize {
+-        #[cfg(not(desktop_host))]
++        #[cfg(target_arch = "wasm32")]
+         {
+             0
+         }
+-        #[cfg(desktop_host)]
++        #[cfg(not(target_arch = "wasm32"))]
+         {
+             use std::mem::size_of;
+             let mut total = self
+@@ -229,7 +229,7 @@ impl PdfPreviews {
+ }
+ 
+ /// Returns `true` when no inline PDF preview entries are active (fast-path guard).
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ pub fn is_empty(app: &App) -> bool {
+     app.kernel
+         .slots
+@@ -241,12 +241,12 @@ pub fn is_empty(app: &App) -> bool {
+ /// tab, active load/error transition, or a drifted URL), and `false` once attached PDF tabs are
+ /// idle so `PollMode::Quiet` ticks can defer `files.poll`.
+ pub(crate) fn has_pending_work(app: &App) -> bool {
+-    #[cfg(not(desktop_host))]
++    #[cfg(target_arch = "wasm32")]
+     {
+         let _ = app;
+         false
+     }
+-    #[cfg(desktop_host)]
++    #[cfg(not(target_arch = "wasm32"))]
+     {
+         let Some(pdfs) = app.kernel.slots.try_untracked(&PDF_PREVIEWS) else {
+             return false;
+@@ -281,7 +281,7 @@ pub(crate) fn has_pending_work(app: &App) -> bool {
+ }
+ 
+ /// Whether `tab_id` belongs to an inline Files-pane PDF preview (hidden from user browser tabs).
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ pub fn is_pdf_tab(app: &App, tab_id: u64) -> bool {
+     app.kernel
+         .slots
+@@ -290,7 +290,7 @@ pub fn is_pdf_tab(app: &App, tab_id: u64) -> bool {
+ }
+ 
+ /// Browser tab IDs for inline PDF previews currently visible in any open pane (or actively loading).
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ pub fn active_visible_tab_ids(app: &App) -> Vec<u64> {
+     let Some(pdfs) = app.kernel.slots.try_untracked(&PDF_PREVIEWS) else {
+         return Vec::new();
+@@ -309,7 +309,16 @@ pub fn active_visible_tab_ids(app: &App) -> Vec<u64> {
+         }
+     }
+     let parent_visible = !app.window.hidden
+-        && !rune::Tracked::untracked(&app.workspace_panes.browser).visibility.window.is_hidden()
++        && {
++            #[cfg(desktop_host)]
++            {
++                !rune::Tracked::untracked(&app.workspace_panes.browser).visibility.window.is_hidden()
++            }
++            #[cfg(not(desktop_host))]
++            {
++                true
++            }
++        }
+         && !app.settings_open();
+     if !parent_visible {
+         return out;
+@@ -327,7 +336,7 @@ pub fn active_visible_tab_ids(app: &App) -> Vec<u64> {
+ }
+ 
+ /// Handles an engine-initiated tab close for an inline PDF preview tab.
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ pub fn on_engine_tab_closed(app: &mut App, tab_id: u64) -> bool {
+     if !is_pdf_tab(app, tab_id) {
+         return false;
+@@ -348,7 +357,7 @@ pub fn on_engine_tab_closed(app: &mut App, tab_id: u64) -> bool {
+ }
+ 
+ /// Closes every inline PDF preview tab and revokes all loopback tokens (window close / quit).
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ pub fn close_all(app: &mut App) {
+     if is_empty(app) {
+         return;
+@@ -404,11 +413,11 @@ pub fn on_ime(app: &mut App, ime: &rune::Ime) -> bool {
+ /// Registers or refreshes bounded PDF bytes for `(sid, path)`, updating the loopback token and
+ /// opening or reloading the isolated `ContextKind::Private` PDF viewer tab.
+ pub fn sync_preview(app: &mut App, sid: &str, path: &str, bytes: Arc<[u8]>) {
+-    #[cfg(not(desktop_host))]
++    #[cfg(target_arch = "wasm32")]
+     {
+         let _ = (app, sid, path, bytes);
+     }
+-    #[cfg(desktop_host)]
++    #[cfg(not(target_arch = "wasm32"))]
+     {
+         let registered = PdfHttpServer::global().and_then(|srv| {
+             let pair = srv.register(bytes, path)?;
+@@ -491,11 +500,11 @@ pub fn sync_preview(app: &mut App, sid: &str, path: &str, bytes: Arc<[u8]>) {
+ 
+ /// Closes the inline PDF preview for `(sid, path)` and revokes its loopback token immediately.
+ pub fn close_preview(app: &mut App, sid: &str, path: &str) {
+-    #[cfg(not(desktop_host))]
++    #[cfg(target_arch = "wasm32")]
+     {
+         let _ = (app, sid, path);
+     }
+-    #[cfg(desktop_host)]
++    #[cfg(not(target_arch = "wasm32"))]
+     {
+         if app.kernel.slots.try_untracked(&PDF_PREVIEWS).is_none_or(|p| p.get(sid, path).is_none()) {
+             return;
+@@ -516,11 +525,11 @@ pub fn close_preview(app: &mut App, sid: &str, path: &str) {
+ 
+ /// Closes all inline PDF previews owned by session `sid` and revokes their loopback tokens.
+ pub fn forget_session(app: &mut App, sid: &str) {
+-    #[cfg(not(desktop_host))]
++    #[cfg(target_arch = "wasm32")]
+     {
+         let _ = (app, sid);
+     }
+-    #[cfg(desktop_host)]
++    #[cfg(not(target_arch = "wasm32"))]
+     {
+         if app.kernel.slots.try_untracked(&PDF_PREVIEWS).is_none_or(|p| !p.entries.contains_key(sid)) {
+             return;
+@@ -543,12 +552,12 @@ pub fn forget_session(app: &mut App, sid: &str) {
+ /// recovery, and confining PDF tabs to their own loopback document URL (routing clicked web links
+ /// safely out of the Files pane).
+ pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
+-    #[cfg(not(desktop_host))]
++    #[cfg(target_arch = "wasm32")]
+     {
+         let _ = (app, tx);
+         false
+     }
+-    #[cfg(desktop_host)]
++    #[cfg(not(target_arch = "wasm32"))]
+     {
+         if is_empty(app) {
+             return false;
+@@ -662,12 +671,12 @@ pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
+ /// Version stamp mixed into `Dep::FilesDoc` so plugin-rendered `ui.codeView` rebuilds whenever
+ /// the PDF preview's engine status, load state, or IME caret changes.
+ pub fn doc_version_stamp(app: &App, sid: &str, path: &str) -> u64 {
+-    #[cfg(not(desktop_host))]
++    #[cfg(target_arch = "wasm32")]
+     {
+         let _ = (app, sid, path);
+         0
+     }
+-    #[cfg(desktop_host)]
++    #[cfg(not(target_arch = "wasm32"))]
+     {
+         if !opencode_feature_files::pdf::is_pdf(path) {
+             return 0;
+@@ -690,7 +699,7 @@ pub fn doc_version_stamp(app: &App, sid: &str, path: &str) -> u64 {
+     }
+ }
+ 
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ fn can_open_pdf_tab(app: &App) -> bool {
+     if app.use_mock_browser() {
+         return true;
+@@ -701,7 +710,7 @@ fn can_open_pdf_tab(app: &App) -> bool {
+     )
+ }
+ 
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ fn open_pdf_tab(app: &mut App, url: &str, path: &str) -> u64 {
+     let prev_focused = app
+         .workspace_panes
+@@ -733,7 +742,7 @@ fn open_pdf_tab(app: &mut App, url: &str, path: &str) -> u64 {
+     tab_id
+ }
+ 
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ fn navigate_pdf_tab(app: &mut App, tid: u64, url: &str, title: &str) {
+     if app.use_mock_browser() {
+         app.workspace_panes.browser.host.set_mock_page(tid, url, title);
+@@ -742,7 +751,7 @@ fn navigate_pdf_tab(app: &mut App, tid: u64, url: &str, title: &str) {
+     }
+ }
+ 
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ fn detach_removed_entry(pdfs: &mut PdfPreviews, entry: &PdfPreviewEntry) -> Option<u64> {
+     if let Ok(srv) = PdfHttpServer::global() {
+         srv.revoke(&entry.token);
+@@ -755,14 +764,14 @@ fn detach_removed_entry(pdfs: &mut PdfPreviews, entry: &PdfPreviewEntry) -> Opti
+     Some(tid)
+ }
+ 
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ fn close_detached_tab(app: &mut App, tid: u64) {
+     if app.workspace_panes.browser.host.tab(tid).is_some() {
+         app.workspace_panes.browser.host.close_tab(tid);
+     }
+ }
+ 
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ fn is_drifted_url(current: &str, own_url: &str) -> bool {
+     let t = current.trim();
+     if t.is_empty() || t.eq_ignore_ascii_case("about:blank") || t.starts_with(own_url) {
+diff --git a/apps/desktop/src/surfaces/mcp_apps/adapter.rs b/apps/desktop/src/surfaces/mcp_apps/adapter.rs
+index 6baded495f041f2fc41544c7504b94d7697515d5..74142fdc844b41a0c1f0353b86f0a163bf451e6a 100644
+--- a/apps/desktop/src/surfaces/mcp_apps/adapter.rs
++++ b/apps/desktop/src/surfaces/mcp_apps/adapter.rs
+@@ -1,7 +1,7 @@
+ //! Desktop host adapter implementing `McpAppsHost`, `McpAppsFeature`, panel provider bridges, and
+ //! concrete `App` entry-point wrappers for `opencode-feature-mcp-apps` (native and `wasm32`).
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod native {
+     use browser_pane::{BrowserHost, EngineStatus, Fault};
+     use opencode_feature_mcp_apps::host::{EngineProgressKeys, McpAppsHost, QuietHostCells};
+@@ -108,21 +108,36 @@ mod native {
+             status: &EngineStatus,
+             keys: EngineProgressKeys,
+         ) -> Option<El> {
+-            crate::surfaces::browser::view::engine_progress_card(
+-                p,
+-                status,
+-                crate::surfaces::browser::view::ProgressKeys {
+-                    card: keys.card,
+-                    mb: keys.mb,
+-                    track: keys.track,
+-                    fill: keys.fill,
+-                },
+-                || None,
+-            )
++            #[cfg(desktop_host)]
++            {
++                crate::surfaces::browser::view::engine_progress_card(
++                    p,
++                    status,
++                    crate::surfaces::browser::view::ProgressKeys {
++                        card: keys.card,
++                        mb: keys.mb,
++                        track: keys.track,
++                        fill: keys.fill,
++                    },
++                    || None,
++                )
++            }
++            #[cfg(not(desktop_host))]
++            {
++                let _ = (p, status, keys);
++                None
++            }
+         }
+ 
+         fn engine_fault_text(&self, fault: &Fault) -> String {
+-            crate::surfaces::browser::view::fault_text(fault)
++            #[cfg(desktop_host)]
++            {
++                crate::surfaces::browser::view::fault_text(fault)
++            }
++            #[cfg(not(desktop_host))]
++            {
++                format!("{fault:?}")
++            }
+         }
+ 
+         fn surface_instance_id(
+@@ -132,7 +147,20 @@ mod native {
+             item: &str,
+             node_key: Option<&str>,
+         ) -> u64 {
+-            crate::surfaces::browser::view::surface_instance_id(kind, plugin, item, node_key)
++            #[cfg(desktop_host)]
++            {
++                crate::surfaces::browser::view::surface_instance_id(kind, plugin, item, node_key)
++            }
++            #[cfg(not(desktop_host))]
++            {
++                use std::hash::{Hash, Hasher};
++                let mut h = rustc_hash::FxHasher::default();
++                kind.hash(&mut h);
++                plugin.hash(&mut h);
++                item.hash(&mut h);
++                node_key.hash(&mut h);
++                h.finish()
++            }
+         }
+ 
+         fn active_server(&self) -> &ServerKey {
+@@ -313,7 +341,7 @@ mod native {
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub use native::{
+     MCP_APPS, McpAppsFeature, active_visible_tab_ids, close_all, forget_session_on,
+     has_pending_work, height, is_empty, is_mcp_app_tab, on_engine_tab_closed, on_flag_disabled,
+@@ -321,9 +349,9 @@ pub use native::{
+     panel_tab_on_active_server, panel_version, render, stamp,
+ };
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ mod web {
+-    use opencode_feature_mcp_apps::{McpApps, web as stubs};
++    use opencode_feature_mcp_apps::McpApps;
+     use opencode_kernel::{Feature, KernelBuilder, Slot};
+ 
+     use crate::App;
+@@ -342,22 +370,22 @@ mod web {
+         }
+     }
+ 
++    // No engine-backed MCP-app surfaces exist outside desktop hosts; these mirror the upstream
++    // wasm stubs without importing the wasm-only `web` module.
+     pub fn has_pending_work(_app: &App) -> bool {
+-        stubs::has_pending_work()
++        false
+     }
+ 
+     pub fn panel_version(_app: &App) -> u64 {
+-        stubs::panel_version()
++        0
+     }
+ 
+-    pub fn on_rest(_app: &mut App) {
+-        stubs::on_rest();
+-    }
++    pub fn on_rest(_app: &mut App) {}
+ 
+     pub fn on_ime(_app: &mut App, _ime: &rune::Ime) -> bool {
+-        stubs::on_ime()
++        false
+     }
+ }
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ pub use web::{MCP_APPS, McpAppsFeature, has_pending_work, on_ime, on_rest, panel_version};
+diff --git a/apps/desktop/src/surfaces/mcp_apps/mod.rs b/apps/desktop/src/surfaces/mcp_apps/mod.rs
+index 1006dc7e2e20ca0775ddc4576b86b9860ef6f8cd..1d41099a7bceeeb295fc16b87a21afbb0c059377 100644
+--- a/apps/desktop/src/surfaces/mcp_apps/mod.rs
++++ b/apps/desktop/src/surfaces/mcp_apps/mod.rs
+@@ -9,9 +9,30 @@ mod adapter;
+ pub use adapter::{MCP_APPS, McpAppsFeature, has_pending_work, on_ime, on_rest, panel_version};
+ pub use opencode_feature_mcp_apps::PLUGIN;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub use adapter::{
+     active_visible_tab_ids, close_all, forget_session_on, height, is_empty, is_mcp_app_tab,
+     on_engine_tab_closed, on_flag_disabled, panel_closed, panel_list, panel_registration,
+     panel_render, panel_tab_on_active_server, render, stamp,
+ };
++/// Android has no embedded browser engine, so MCP apps never activate: the embeds/pdf tab
++/// classifiers and panel queries are constant no-op answers.
++#[cfg(all(not(target_arch = "wasm32"), not(desktop_host)))]
++mod android_stubs {
++    pub fn is_mcp_app_tab(_app: &crate::App, _tab_id: u64) -> bool {
++        false
++    }
++
++    pub fn active_visible_tab_ids(_app: &crate::App) -> Vec<u64> {
++        Vec::new()
++    }
++
++    pub fn close_all(_app: &mut crate::App) {}
++
++    pub fn on_engine_tab_closed(_app: &mut crate::App, _tab_id: u64) -> bool {
++        false
++    }
++}
++#[cfg(all(not(target_arch = "wasm32"), not(desktop_host)))]
++pub use android_stubs::{active_visible_tab_ids, close_all, is_mcp_app_tab, on_engine_tab_closed};
++
+diff --git a/apps/desktop/src/workspace/lifecycle/launch/mod.rs b/apps/desktop/src/workspace/lifecycle/launch/mod.rs
+index 3429ed1b5b213800a9d06420249cf0040d872f95..98c9a353b6742e373422184c07feaba086841827 100644
+--- a/apps/desktop/src/workspace/lifecycle/launch/mod.rs
++++ b/apps/desktop/src/workspace/lifecycle/launch/mod.rs
+@@ -5,7 +5,7 @@
+ //! before the first frame, as a snapshot needs, and connect from `setup`.
+ 
+ mod boot;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub mod drive;
+ #[cfg(target_os = "windows")]
+ pub mod io_trace;
+@@ -35,7 +35,7 @@ pub(crate) fn pe_module_base() -> *const u8 {
+     &raw const __ImageBase
+ }
+ pub use boot::{Accepted, FIRST_PATIENCE, First, GRACE, Ready, defer, deferred, initial_server, window_title};
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub use boot::{apply_app_icon, head_start, instance_id, print_version_if_asked, product, unwind_check_if_asked, write_profile};
+ 
+ use std::sync::mpsc::{Receiver, TryRecvError};
+@@ -179,13 +179,13 @@ impl Phase {
+ 
+ /// The browser's work that waits for the launch to be over (`engine_fetch`: the sweep of left
+ /// working copies and the engine's background fetch): owed from `on_ready`, then asked for once.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ #[derive(Clone, Copy, Debug, Default, PartialEq)]
+ enum EngineFetch { #[default] NotYet, Owed { since: f64 }, Asked }
+ 
+ /// The engine's fetch starts when the window shows its content, or this long after `on_ready`
+ /// when no server has answered by then.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ const ENGINE_FETCH_LATEST: Duration = Duration::from_secs(2);
+ 
+ /// The saved first screen's write (`saved`): owed from `connect`, written once the window has
+@@ -202,7 +202,7 @@ const SAVED_WRITE_AFTER: Duration = Duration::from_secs(2);
+ pub struct Launch {
+     network_change: Option<std::sync::Arc<network::Change>>,
+     saved_write: SavedWrite,
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     engine_fetch: EngineFetch,
+     /// A quiet poll for network deliveries; unlike an image completion, the inbox
+     /// often contains nothing that changes this window.
+@@ -233,7 +233,7 @@ pub struct Launch {
+     /// Desktop Beta tabs waiting for Stage B storage to confirm `!seed_deferred()` before applying.
+     pub(super) pending_beta_tabs: Option<Vec<crate::tabs::Tab>>,
+     /// The first reads' thread `setup` started before the first frame, for `on_ready`'s Start.
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     early: Option<Early>,
+ }
+ 
+@@ -241,7 +241,7 @@ pub struct Launch {
+ /// frame, with what they were started for. Started in `on_ready` they began after the first
+ /// frame and took 12,300 µs of a warm launch (`input.ready` to `server.answered`, a loopback
+ /// server); `on_ready` takes this thread up instead, with whatever it has already read.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ struct Early {
+     server: ServerId,
+     rx: Receiver<Ready>,
+@@ -290,7 +290,7 @@ pub(crate) fn save_first_screen(s: &mut App) {
+ 
+ /// A story or `--scene no-server` window whose server didn't answer; `checking` while a Retry
+ /// the person pressed is on its way (its answer never comes).
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(crate) fn story_offline(s: &mut App, checking: bool) {
+     let Some(server) = window_server(s) else { return };
+     let phase = if checking {
+@@ -312,7 +312,7 @@ pub(crate) fn network_available(s: &mut App, tx: &mut Tx) {
+     if !s.live() { return; }
+     Server::wake_reconnects();
+     crate::servers::health::retry_quiet(s, tx);
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     s.workspace_panes.browser.host.network_changed();
+     for key in s.checkout.keys() {
+         crate::reconnect::step_link(s, key.as_str(), opencode_kit::servers::link::Event::NetworkChanged, tx);
+@@ -333,7 +333,7 @@ pub fn setup(s: &mut App) {
+     if matches!(window_phase(s), Some(Phase::Waiting { .. })) { start(s, &mut Tx::default()); }
+     // A window: the reads' thread starts now and `on_ready` takes it up (`Early`). The launch
+     // itself still starts there, so the first frame is drawn from what it was before.
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if let (Some(&Phase::Waiting { beta_tabs, fallback_fixture }), Some(server)) = (window_phase(s), window_server(s)) {
+         let grace = probe_grace(s, &server);
+         let wake = std::sync::Arc::new(std::sync::OnceLock::<rune::Waker>::new());
+@@ -354,7 +354,7 @@ fn probe_grace(s: &App, server: &str) -> Duration {
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn take_early(s: &mut App, server: &str, beta_tabs: bool, fallback_fixture: bool, grace: Duration, tx: &mut Tx) -> Option<(Receiver<Ready>, Accepted)> {
+     if s.launch.early.as_ref().is_none_or(|e| e.server != server) { return None; }
+     let early = s.launch.early.take()?;
+@@ -399,7 +399,7 @@ pub fn inbox_waker(handle: rune::AppHandle<App>) -> rune::Waker {
+ /// shown window would poll only in its next frame, so each DevTools round trip of a command
+ /// waited a frame (17-45 ms as measured); a frame now follows only when the pane changed. The
+ /// server's announcements of an agent's commands wake it too (`rpc::express`).
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub fn browser_waker(handle: rune::AppHandle<App>) -> rune::Waker {
+     coalescing_waker(handle, |s, tx| {
+         crate::surfaces::browser::rpc::express::poll(s);
+@@ -418,7 +418,7 @@ pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
+     crate::view::splash::on_ready(s, tx);
+     if s.live() {
+         s.launch.network_change = (*s.waker).clone().and_then(network::subscribe);
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         if let Some(wake) = wake_for(s) { crate::servers::sidecar::register_wake(wake); }
+     }
+     // The dormant built-ins' app menu rows and keys, before the menu bar lists them.
+@@ -430,7 +430,7 @@ pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
+     // The browser engine, when this build's isn't installed, downloads in the background, and
+     // the working copies an import's read left behind are swept: not from here, but once the
+     // launch is over (`engine_fetch`).
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         s.launch.engine_fetch = EngineFetch::Owed { since: *s.clock };
+         tx.wake_after(ENGINE_FETCH_LATEST);
+@@ -442,14 +442,14 @@ pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
+         crate::windows::reopen::expire(*s.now_ms);
+         // Windows an earlier build lost (rows, and no place in the saved list) leave the boot
+         // record for Reopen closed window: the first frame is up, and the storage thread does it.
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         crate::windows::reopen::sweep_lost(*s.now_ms);
+     }
+     // The window's other servers start from its next poll (`servers::runtime::poll`).
+     s.checkout.boot = crate::servers::runtime::Boot::Ready;
+     // On the web setup already started the probe, and its first poll may already have
+     // connected. Sending Start to Connected would attach workers and prefetch a second time.
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     start(s, tx);
+     // The built-ins the first screen didn't show start now; plugins from folders (`--plugin-dir`,
+     // overrides, installed) are read on a worker. Redraw for their panels and commands without
+@@ -467,7 +467,7 @@ pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
+ 
+ /// Clears any in-flight launch probe or saved list for the local sidecar when disabled at runtime.
+ pub(crate) fn clear_sidecar(s: &mut App) {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if s.launch.early.as_ref().is_some_and(|e| e.server == opencode_kit::servers::ServerKey::SIDECAR) {
+         s.launch.early = None;
+     }
+@@ -496,9 +496,9 @@ fn step(s: &mut App, event: LaunchEvent, tx: &mut Tx) -> bool {
+     for effect in effects {
+         match effect {
+             LaunchEffect::Probe { beta_tabs, fallback_fixture, again, grace } => {
+-                #[cfg(not(target_arch = "wasm32"))]
++                #[cfg(desktop_host)]
+                 let early = if again.is_none() { take_early(s, &server, beta_tabs, fallback_fixture, grace, tx) } else { None };
+-                #[cfg(target_arch = "wasm32")]
++                #[cfg(not(desktop_host))]
+                 let early = None;
+                 let (rx, accepted) = early.unwrap_or_else(|| boot::spawn_probe(s, beta_tabs, fallback_fixture, grace, again.is_some()));
+                 s.launch.set_phase(&server, Phase::Probing { rx, again, accepted, defer_plugins: false });
+@@ -557,7 +557,7 @@ fn first_reads_slow(s: &mut App, tx: &mut Tx) -> bool {
+ ///   engine on its own background-priority thread and downloads only when this build's isn't
+ ///   there. A browser turned off (its plugin disabled) fetches nothing, and a run on the mock
+ ///   browser has no engine to fetch.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn engine_fetch(s: &mut App) {
+     let EngineFetch::Owed { since } = s.launch.engine_fetch else { return };
+     // The timer's wake may come a moment early.
+@@ -605,10 +605,10 @@ pub(crate) fn parked_readiness(
+ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
+     let mut changed = first_reads(s, tx);
+     changed |= onboarding::poll(s, tx);
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     engine_fetch(s);
+     // The launch's other saved windows, one per turn once this one takes input.
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if let Some(after) = crate::windows::open_rest(s) { tx.wake_after(after); }
+     saved_write(s);
+     changed
+@@ -683,7 +683,7 @@ fn first_reads(s: &mut App, tx: &mut Tx) -> bool {
+         Err(TryRecvError::Empty) => return slow,
+         Err(TryRecvError::Disconnected) => Ready { first: Some(Err("The first server reads stopped".into())), ..Default::default() },
+     };
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     if let Some(server_id) = window_server(s) {
+         let grace = probe_grace(s, &server_id);
+         let defer_plugins = matches!(window_phase(s), Some(Phase::Probing { defer_plugins: true, .. }));
+@@ -750,7 +750,7 @@ fn first_reads(s: &mut App, tx: &mut Tx) -> bool {
+ /// quit hook ran: the database's last write, an install-on-quit's helper (it must exist before this
+ /// process ends), the launch trace, then a training build's profile. Rune's fast exit raises every
+ /// thread to normal priority before the process ends itself, so an idle one can't hold it.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(crate) fn quit_last() {
+     // Clear an armed GPU startup probe marker before teardown so quitting cleanly while background
+     // GPU init is still pending is not misclassified as a crash on the next launch.
+diff --git a/apps/desktop/src/workspace/lifecycle/restore.rs b/apps/desktop/src/workspace/lifecycle/restore.rs
+index f894d397286f9b8b55fd810eb57603b50898e19e..6ca7e4d76b6a1b163cf680563566be3f53096436 100644
+--- a/apps/desktop/src/workspace/lifecycle/restore.rs
++++ b/apps/desktop/src/workspace/lifecycle/restore.rs
+@@ -229,6 +229,12 @@ impl RestoreHost for App {
+         fn parked_queue_drafts(&self, out: &mut Vec<(ServerKey, String, String, Mode, Parked)>);
+         fn suggest_drop(&mut self);
+         fn read_toward_place(&mut self, id: &str, tx: &mut Tx) -> bool;
++        fn load_persisted_terminals(&mut self, server: &str);
++    }
++    // Embedded-engine browser tab persistence exists on desktop hosts only; Android and wasm
++    // fall back to the feature crate's default no-op trait implementations.
++    #[cfg(desktop_host)]
++    crate::kernel::forward_app_methods! {
+         fn restore_browser_tabs(&mut self, value: &Value) -> bool;
+         fn restore_browser_tabs_rest(&mut self, tabs: &Value, icons: &Value) -> bool;
+         fn browser_tabs_json_where(&self, pred: &dyn Fn(&str) -> bool) -> Value;
+@@ -236,7 +242,6 @@ impl RestoreHost for App {
+         fn browser_tabs_icons_json(&self) -> Value;
+         fn browser_tabs_icons_stamp(&self) -> Option<u64>;
+         fn browser_tabs_stamp(&self) -> u64;
+-        fn load_persisted_terminals(&mut self, server: &str);
+     }
+     crate::kernel::forward_stateless_to!(crate::storage =>
+         fn storage_is_ready(&self) -> bool = is_ready;
+diff --git a/apps/desktop/src/workspace/servers/adapter.rs b/apps/desktop/src/workspace/servers/adapter.rs
+index d27739f73b777d6060e730dd2403fb80658dd600..4309d598b5264efd53fdaef9a2c333e0492cf1bb 100644
+--- a/apps/desktop/src/workspace/servers/adapter.rs
++++ b/apps/desktop/src/workspace/servers/adapter.rs
+@@ -10,7 +10,7 @@
+ 
+ mod checkout;
+ mod half_ext;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod sidecar;
+ 
+ use std::any::Any;
+@@ -32,7 +32,7 @@ pub(crate) use checkout::{
+     runtime_drop_peer, runtime_keep_peer, runtime_peer, with_server_no_snap,
+ };
+ pub(crate) use half_ext::{with_parked_browser_rpc_data, with_parked_session_data};
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(crate) use sidecar::init_sidecar;
+ 
+ use super::Server;
+@@ -64,14 +64,39 @@ pub(super) fn server_env() -> ServerEnv {
+         server_sources_version: crate::plugin_host::server_sources::version,
+         hidden_servers: crate::projects::home::hidden,
+         sessions_structural: crate::session_cost::sessions_structural_version_cell,
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         probe_sidecar: sidecar::probe_native,
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(target_os = "android")]
++        probe_sidecar: probe_native_no_sidecar,
++        #[cfg(desktop_host)]
+         sidecar_published_version: || {
+             super::sidecar::managed().then(super::sidecar::published_version)
+         },
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(target_os = "android")]
++        sidecar_published_version: || None,
++        #[cfg(desktop_host)]
+         sidecar_current: super::sidecar::current,
++        #[cfg(target_os = "android")]
++        sidecar_current: || None,
++    }
++}
++
++/// Android has no local sidecar slot: the native probe reduces to a direct HTTP health probe of
++/// the configured server, with no discovery, reconnect or daemon adoption.
++#[cfg(target_os = "android")]
++fn probe_native_no_sidecar(
++    server: opencode_kit::client::Server,
++    conn: &opencode_servers::ServerConn,
++    _discover_sidecar: bool,
++) -> super::host::NativeProbeOutcome {
++    let (result, pid) = health::probe_http(&server, conn);
++    super::host::NativeProbeOutcome {
++        server,
++        result,
++        pid,
++        sidecar_gen: 0,
++        notice_gen: 0,
++        discovered: None,
+     }
+ }
+ 
+@@ -243,9 +268,9 @@ impl ServerRuntimeHost for App {
+     }
+ 
+     fn observe_sidecar_healthy(&mut self, pid: Option<u32>, version: &str, notice_gen: u64) {
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         super::sidecar::observe_running_service(pid, version, notice_gen);
+-        #[cfg(target_arch = "wasm32")]
++        #[cfg(not(desktop_host))]
+         let _ = (pid, notice_gen);
+         crate::plugin_host::servers::set_own_version(self, version);
+     }
+@@ -255,17 +280,28 @@ impl ServerRuntimeHost for App {
+         crate::launch::waiting(self)
+     }
+ 
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     fn is_sidecar_probe_fresh(&self, sidecar_gen: u64, from_fallback: &dyn Fn() -> bool) -> bool {
+         sidecar_gen == super::sidecar::published_version()
+             && !(from_fallback() && super::sidecar::managed() && super::sidecar::is_starting())
+     }
+ 
+-    #[cfg(not(target_arch = "wasm32"))]
++    /// Android never manages a local sidecar process: the probe generation never advances, so a
++    /// probe is fresh exactly when the caller's fallback check says so.
++    #[cfg(target_os = "android")]
++    fn is_sidecar_probe_fresh(&self, _sidecar_gen: u64, from_fallback: &dyn Fn() -> bool) -> bool {
++        !from_fallback()
++    }
++
++    #[cfg(desktop_host)]
+     fn poll_sidecar_notice(&mut self, tx: &mut Tx) {
+         super::sidecar::poll_notice(self, tx);
+     }
+ 
++    /// No sidecar process means no sidecar notices to surface on Android.
++    #[cfg(target_os = "android")]
++    fn poll_sidecar_notice(&mut self, _tx: &mut Tx) {}
++
+     fn shared_stamp_cells(&self) -> SharedStampCells {
+         SharedStampCells {
+             tabs: snap::cell(&self.tabs),
+@@ -502,7 +538,10 @@ impl ServerRuntimeHost for App {
+     }
+ 
+     fn retry_sidecar_plugins_if_failed(&mut self, key: &ServerKey) {
++        #[cfg(not(target_arch = "wasm32"))]
+         crate::plugin_host::retry_sidecar_plugins_if_failed(self, key);
++        #[cfg(not(desktop_host))]
++        let _ = key;
+     }
+ 
+     fn leave_server_peer(&mut self, key: &ServerKey) {
+diff --git a/apps/desktop/src/workspace/servers/mod.rs b/apps/desktop/src/workspace/servers/mod.rs
+index 81c2827227b7df744d4ee31a47bf733943bb5277..5058b5797feeb0b7566296d8a240a1fa79cf04a4 100644
+--- a/apps/desktop/src/workspace/servers/mod.rs
++++ b/apps/desktop/src/workspace/servers/mod.rs
+@@ -27,9 +27,11 @@ use std::time::Duration;
+ use serde_json::Value;
+ 
+ pub use adapter::{add, remove_offering};
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(crate) use adapter::init_sidecar;
+ use host::ServerRuntimeHost;
++#[cfg(target_os = "android")]
++use crate::App;
+ 
+ fn cli_arg(name: &str) -> Option<String> {
+     let args = rune::extra_args();
+diff --git a/apps/desktop/src/workspace/system/export_logs/adapter.rs b/apps/desktop/src/workspace/system/export_logs/adapter.rs
+index 7118d96c8990e7302567e25f3a36b8d257623b49..22dedd0d3f5f336c2a402a4832724430c661eb3c 100644
+--- a/apps/desktop/src/workspace/system/export_logs/adapter.rs
++++ b/apps/desktop/src/workspace/system/export_logs/adapter.rs
+@@ -3,7 +3,7 @@
+ 
+ #![forbid(unsafe_code)]
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ mod imp {
+     use opencode_kernel::Slot;
+ 
+@@ -23,7 +23,7 @@ mod imp {
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod imp {
+     use std::path::PathBuf;
+ 
+diff --git a/apps/desktop/src/workspace/system/notifications.rs b/apps/desktop/src/workspace/system/notifications.rs
+index a6d8f8ca8cd0afe5c6d41623fd8abe7326c9ea20..6df429ce15e8650f16704cfb0e158d122ee24b22 100644
+--- a/apps/desktop/src/workspace/system/notifications.rs
++++ b/apps/desktop/src/workspace/system/notifications.rs
+@@ -417,8 +417,7 @@ pub fn clicked(_: &mut App, click: &rune_notify::Click) {
+ 
+ #[cfg(target_os = "android")]
+ pub fn install_android_sink(app: &mut App, sink: Box<dyn Sink>) {
+-    let waker = (*app.waker).clone();
+-    app.kernel.slots.get_mut(&NOTIFIER).set_sink(Some(sink), waker);
++    opencode_feature_notifications::install_sink(app, sink);
+ }
+ 
+ #[cfg(target_os = "android")]
+diff --git a/apps/desktop/src/workspace/windows/adapter.rs b/apps/desktop/src/workspace/windows/adapter.rs
+index 2de3d50f00e066353d80bf06239540e08f27389e..55e8954dff9bfc064eb4373406a4027105153d62 100644
+--- a/apps/desktop/src/workspace/windows/adapter.rs
++++ b/apps/desktop/src/workspace/windows/adapter.rs
+@@ -5,7 +5,7 @@
+ #![forbid(unsafe_code)]
+ 
+ mod pages;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ mod taskbar;
+ 
+ use std::cell::Cell;
+@@ -16,7 +16,9 @@ use opencode_feature_windows::host::{
+     self, WindowSnapshot, WindowsEnv, WindowsHost, WindowsStorage,
+ };
+ #[cfg(not(target_arch = "wasm32"))]
+-use opencode_feature_windows::host::{ClosedWindowArchive, WindowCells, WindowCommand};
++use opencode_feature_windows::host::WindowCells;
++#[cfg(not(target_arch = "wasm32"))]
++use opencode_feature_windows::host::{ClosedWindowArchive, WindowCommand};
+ use opencode_feature_windows::persist_poll_impl::{self, PersistDefer};
+ #[cfg(not(target_arch = "wasm32"))]
+ use opencode_feature_windows::reopen_impl;
+@@ -31,7 +33,7 @@ use rune::{AppHandle, Tracked, Tx, Waker, WindowHandle};
+ 
+ #[cfg(not(target_arch = "wasm32"))]
+ use super::life::Life;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use super::tear::Tear;
+ use crate::App;
+ 
+@@ -45,7 +47,8 @@ static WINDOWS_PERSIST: Slot<WindowsPersistSlot> = Slot::new();
+ 
+ #[cfg(not(target_arch = "wasm32"))]
+ thread_local! {
+-    /// Desktop-only `AppHandle<App>` table kept synchronized with `registry::OPEN`.
++    /// Native `AppHandle<App>` table kept synchronized with `registry::OPEN` (a single entry on
++    /// Android's one-window host).
+     static OPEN_APPS: RefCell<Vec<(String, AppHandle<App>)>> = const { RefCell::new(Vec::new()) };
+ }
+ 
+@@ -54,7 +57,7 @@ fn run_storage(op: StorageOp) {
+     crate::storage::with_storage(op);
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn is_update_restart_quit() -> bool {
+     crate::updater::installs_on_quit() || crate::updater::handoff_quit()
+ }
+@@ -69,7 +72,7 @@ fn scale_arg() -> Option<f32> {
+     crate::arg("--scale").and_then(|v| v.parse::<f32>().ok())
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn on_window_removed(id: &str) {
+     OPEN_APPS.with(|a| a.borrow_mut().retain(|(k, _)| k != id));
+     pages::remove_window(id);
+@@ -81,7 +84,7 @@ fn app_handle_any(id: &str) -> Option<AppHandle<App>> {
+     OPEN_APPS.with(|a| a.borrow().iter().find(|(k, _)| k == id).map(|(_, app)| app.clone()))
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn dispatch_app(id: &str, cmd: WindowCommand) {
+     let Some(app) = app_handle_any(id) else {
+         return;
+@@ -146,18 +149,28 @@ fn build_env() -> WindowsEnv {
+         snooze_count_row: crate::tabs::snooze::count_row,
+         #[cfg(not(target_arch = "wasm32"))]
+         draft_days: crate::tabs::DRAFT_DAYS,
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         is_update_restart_quit,
++        #[cfg(target_os = "android")]
++        is_update_restart_quit: || false,
+         #[cfg(not(target_arch = "wasm32"))]
+         on_host_window_closed: crate::plugin_host::on_host_window_closed,
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         on_window_removed,
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(target_os = "android")]
++        on_window_removed: |_| {},
++        #[cfg(desktop_host)]
+         dispatch_app,
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(target_os = "android")]
++        dispatch_app: |_, _| {},
++        #[cfg(desktop_host)]
+         rest_ids: super::open::rest_ids,
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(target_os = "android")]
++        rest_ids: Vec::new,
++        #[cfg(desktop_host)]
+         take_rest: super::open::take_rest,
++        #[cfg(target_os = "android")]
++        take_rest: Vec::new,
+         #[cfg(target_arch = "wasm32")]
+         web_initial_server_base,
+         harness_writes: crate::harness_writes,
+@@ -272,8 +285,26 @@ pub(crate) fn any_window_settings_open(s: &App) -> bool {
+     shown::any_window_settings_open(s)
+ }
+ 
++#[cfg(target_os = "android")]
++static ANDROID_FOCUSED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
++
++/// Android's host activity reports focus through `set_android_focused` because Rune window
++/// focus events do not track the activity lifecycle there.
++#[cfg(target_os = "android")]
++pub(crate) fn set_android_focused(focused: bool) {
++    ANDROID_FOCUSED.store(focused, std::sync::atomic::Ordering::Release);
++}
++
+ pub(crate) fn app_focused(s: &App) -> bool {
+-    registry::app_focused(s)
++    #[cfg(target_os = "android")]
++    {
++        let _ = s;
++        ANDROID_FOCUSED.load(std::sync::atomic::Ordering::Acquire)
++    }
++    #[cfg(not(target_os = "android"))]
++    {
++        registry::app_focused(s)
++    }
+ }
+ 
+ pub fn view_scale(s: &App) -> f32 {
+@@ -351,11 +382,17 @@ impl WindowsHost for App {
+         App::close_tab_animated(self, id, tx);
+     }
+ 
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     fn defer_last_close(&mut self, tx: &mut Tx) -> bool {
+         App::defer_last_close(self, tx)
+     }
+ 
++    /// Android's single window never defers its close: closing it is quitting the app.
++    #[cfg(target_os = "android")]
++    fn defer_last_close(&mut self, _tx: &mut Tx) -> bool {
++        false
++    }
++
+     fn on_window_hidden_changed(&mut self, hidden: bool, tx: Option<&mut Tx>) {
+         if hidden {
+             crate::incoming::on_hidden(self, true, tx);
+@@ -436,12 +473,12 @@ impl WindowsHost for App {
+             self.kernel.slots.get_mut(&crate::prompt_history::PROMPTS).hydrate((*self.waker).clone());
+         }
+         crate::knobs::persist(self);
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         self.poll_taskbar();
+         crate::jump_list::poll(self);
+         // A window with its own id saves its frame itself (`windows`), as AppKit's one autosave
+         // name can't tell windows apart.
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(target_os = "macos")]
+         if !*self.kernel.slots.untracked(&crate::app::FRAMED) && Tracked::untracked(&self.window).id.is_empty() {
+             *self.kernel.slots.get_mut(&crate::app::FRAMED) = rune_mac::remember_frame("OpenCodeRuneMain");
+         }
+@@ -451,19 +488,29 @@ impl WindowsHost for App {
+         crate::knobs::persist(self);
+     }
+ 
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     fn poll_window_sync(&mut self) {
+         if !matches!(Tracked::untracked(&self.window).tear, Tear::Idle) {
+             self.poll_tear();
+         }
+     }
+ 
++    /// Android windows cannot be torn out or merged, so there is nothing to sync per frame.
++    #[cfg(target_os = "android")]
++    fn poll_window_sync(&mut self) {}
++
+     #[cfg(not(target_arch = "wasm32"))]
+     fn waker(&self) -> Option<Waker> {
+         (*self.waker).clone()
+     }
+ 
+-    #[cfg(not(target_arch = "wasm32"))]
++    /// Closing Android's single window quits the app: there is never a restorable archive.
++    #[cfg(target_os = "android")]
++    fn closed_window_archive(&self) -> Option<ClosedWindowArchive> {
++        None
++    }
++
++    #[cfg(desktop_host)]
+     fn closed_window_archive(&self) -> Option<ClosedWindowArchive> {
+         let id = self.window.id.clone();
+         // Snoozed tabs count: a window holding only those still has tabs to come back.
+@@ -478,7 +525,11 @@ impl WindowsHost for App {
+         })
+     }
+ 
+-    #[cfg(not(target_arch = "wasm32"))]
++    /// Never called on Android (`closed_window_archive` is always `None`).
++    #[cfg(target_os = "android")]
++    fn open_reopened_window(&self, _id: String, _frame: Option<WindowFrame>) {}
++
++    #[cfg(desktop_host)]
+     fn open_reopened_window(&self, id: String, frame: Option<WindowFrame>) {
+         let _ = super::open::open(self, super::Window::new(id, false), frame.and_then(super::open::refit), false);
+     }
+@@ -491,15 +542,23 @@ pub(crate) fn poll_persist(s: &mut App, now: f64, tx: &mut Tx) -> bool {
+ }
+ 
+ impl App {
++    /// This window's `AppHandle<App>` while it is open, for plugin-host window peers and
++    /// cross-thread wakeups (the single Android window included).
++    #[cfg(not(target_arch = "wasm32"))]
++    pub(crate) fn app_handle(&self) -> Option<AppHandle<App>> {
++        app_handle_any(&self.window.id)
++    }
++
+     /// Notes the strip's rect for drops from other windows: laid out in the view's points, kept
+     /// in the window's (times the zoom), as other windows find it (no-op on single-window `wasm32`).
+-    #[cfg(target_arch = "wasm32")]
++    // Single-window platforms (wasm and Android) never receive cross-window strip drops.
++    #[cfg(not(desktop_host))]
+     #[inline]
+     pub(crate) fn strip_laid_out(&mut self, _rect: [f32; 4]) {}
+ 
+     /// Notes the strip's rect for drops from other windows: laid out in the view's points, kept
+     /// in the window's (times the zoom), as other windows find it.
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     pub(crate) fn strip_laid_out(&mut self, rect: [f32; 4]) {
+         let zoom = self.effective_zoom();
+         let strip = Some(rect.map(|v| v * zoom));
+@@ -510,7 +569,7 @@ impl App {
+ 
+     /// Whether another window of the app is open (a torn-out tab's window still following the
+     /// pointer doesn't count).
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     pub(crate) fn other_windows(&self) -> bool {
+         close::other_windows(self)
+     }
+@@ -534,7 +593,7 @@ impl App {
+     }
+ 
+     /// Native close and File > Close Window both pass through the last-window policy.
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     pub(super) fn defer_last_close(&mut self, tx: &mut Tx) -> bool {
+         #[cfg(windows)]
+         if self.settings.close_to_tray
+@@ -569,7 +628,7 @@ impl App {
+     /// Quits the app across all windows, bypassing `close_to_tray` while honoring the first-quit
+     /// background-service notice.
+     pub(crate) fn quit(&mut self, tx: &mut Tx) {
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         if crate::background_notice::holds_quit(self, tx) {
+             self.reveal();
+         } else {
+@@ -598,7 +657,7 @@ impl App {
+         crate::incoming::on_hidden(self, false, tx);
+     }
+ 
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     pub(crate) fn app_handle(&self) -> Option<AppHandle<App>> {
+         app_handle_any(&self.window.id)
+     }
+@@ -635,7 +694,7 @@ impl App {
+     }
+ 
+     /// Saves the restored window list when `.on_quit` runs after `.on_close` completed quit teardown.
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     pub(crate) fn save_quit_window_ids(&self) {
+         ensure_env();
+         persistence::save_quit_window_ids(self);
+diff --git a/apps/desktop/src/workspace/windows/mod.rs b/apps/desktop/src/workspace/windows/mod.rs
+index b8ea2c97bf7df8f39a34178782159c6edeedbe97..bb2d6b95711c3d9ab99a9c453b1bf40cc8081c14 100644
+--- a/apps/desktop/src/workspace/windows/mod.rs
++++ b/apps/desktop/src/workspace/windows/mod.rs
+@@ -120,8 +120,10 @@ pub(crate) use adapter::app_handle_of;
+ #[cfg(not(target_arch = "wasm32"))]
+ pub use adapter::{any_app_handle, focused_main, reopen};
+ pub use adapter::{sync_shown, view_scale, visit_other_windows_cached_user_messages, wake_all_windows};
++#[cfg(target_os = "android")]
++pub(crate) use adapter::set_android_focused;
+ pub use close::handle;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub use open::{launch, open_rest, opened};
+ pub use open::{new_window, open_settings_window};
+ pub(crate) use registry::fnv1a_64;
+@@ -169,16 +171,16 @@ pub struct Window {
+     #[cfg(not(target_arch = "wasm32"))]
+     placement_save: std::cell::Cell<PlacementSave>,
+     /// What its taskbar button shows.
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     pub taskbar: taskbar::Taskbar,
+     /// The tab strip's rect in window points, where a tab dropped from another window lands.
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     pub strip: Option<[f32; 4]>,
+     /// A tab being dragged out of this window's strip into a window of its own.
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     pub tear: tear::Tear,
+     /// Tabs the window opened with (a torn-out tab), and their drafts.
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     pub seed: Option<open::Seed>,
+     /// How it starts its life: open, or a torn-out tab's window following the pointer.
+     #[cfg(not(target_arch = "wasm32"))]
+diff --git a/crates/browser-pane/src/history/mod.rs b/crates/browser-pane/src/history/mod.rs
+index ada29098e4145d1dba2742764b4374cbc97bcc41..b9f82924c3d39973a5a0c68e69cde80daf0bbaed 100644
+--- a/crates/browser-pane/src/history/mod.rs
++++ b/crates/browser-pane/src/history/mod.rs
+@@ -27,3 +27,26 @@ pub use import::{ImportEngine, read_profile_history_in, sweep_stale_import_dirs}
+ pub use page::{FoundPage, MAX_INDEX_PAGES, MAX_PAGES, MAX_TITLE_LENGTH, MAX_URL_LENGTH, PageVisit, bare, page_key, page_title, sanitize_page_title, sanitize_url, web_page};
+ #[cfg(feature = "engine")]
+ pub use store::HistoryStore;
++
++/// No-engine builds (Android, WASM hosts embedding the crate for types) have no persistent
++/// SQLite history store: the zero-sized stub keeps host state machines compiling while every
++/// operation is a no-op.
++#[cfg(not(feature = "engine"))]
++#[derive(Debug)]
++pub struct HistoryStore;
++
++#[cfg(not(feature = "engine"))]
++impl HistoryStore {
++    /// No store to open: always errors so callers take the `Failed` slot path.
++    pub fn open(_path: &std::path::Path) -> Result<Self, String> {
++        Err("browser history requires the engine feature".to_owned())
++    }
++
++    pub fn evict_index(&mut self) {}
++
++    pub fn checkpoint_idle(&mut self) {}
++
++    pub fn index_bytes(&self) -> usize {
++        0
++    }
++}
+diff --git a/features/automations/src/host.rs b/features/automations/src/host.rs
+index 79e00eaed1a8226cc92f63688afbabc2a19305ba..6cf4a27f86f05768015cc0e9ef7ce186c45b9e10 100644
+--- a/features/automations/src/host.rs
++++ b/features/automations/src/host.rs
+@@ -8,6 +8,7 @@ use opencode_kernel::{AppEnv, AppFeedback, AppOverlays};
+ use opencode_kit::client::Server;
+ use opencode_kit::model::{Project, SessionInfo};
+ use opencode_kit::servers::ServerKey;
++use opencode_ui::palette::Pal;
+ use rune::{El, TextEdit, Tx, Waker};
+ 
+ use super::State;
+@@ -121,7 +122,7 @@ pub trait AutomationsHost: AppEnv + AppFeedback + AppOverlays {
+ 
+     // --- Presentation helpers ---
+ 
+-    fn collapsed_sidebar_slot(&self) -> El;
++    fn collapsed_sidebar_slot(&self, p: &Pal) -> El;
+     /// Whether Automations' top header row acts as a window drag surface (only when the host
+     /// renders no main top titlebar row, such as macOS/Linux vertical tabs).
+     fn header_window_drag(&self) -> bool {
+diff --git a/features/automations/src/view.rs b/features/automations/src/view.rs
+index d44002f164ef05e736b542a3555925a032073835..aa44ea880d011ffa65c7c74ff948d176b340304f 100644
+--- a/features/automations/src/view.rs
++++ b/features/automations/src/view.rs
+@@ -64,7 +64,7 @@ fn empty_header(s: &dyn AutomationsHost, p: &Pal) -> El {
+         .px(12.0)
+         .gap(8.0)
+         .center_y()
+-        .child(s.collapsed_sidebar_slot())
++        .child(s.collapsed_sidebar_slot(p))
+         .child(text(t!("automations.title")).key("automations-title").role("heading").level(1).font(SIDEBAR_TITLE).color(p.text).truncate());
+     if s.header_window_drag() { bar.window_drag_thresholded() } else { bar }
+ }
+@@ -79,7 +79,7 @@ fn sidebar_header<H: AutomationsHost + 'static>(s: &H, p: &Pal, has_draft: bool)
+         .pl(16.0)
+         .pr(10.0)
+         .center_y()
+-        .child(s.collapsed_sidebar_slot())
++        .child(s.collapsed_sidebar_slot(p))
+         .child(text(t!("automations.title")).key("automations-title").role("heading").level(1).font(SIDEBAR_TITLE).color(p.muted).truncate())
+         .child(spacer());
+     if s.header_window_drag() {
+diff --git a/features/browser/src/activity.rs b/features/browser/src/activity.rs
+index 70ab45a078db740990af0be872e11ef307dea0ac..362ad8c48d940ecd0bfe63854c84bc0eed150bb5 100644
+--- a/features/browser/src/activity.rs
++++ b/features/browser/src/activity.rs
+@@ -2,25 +2,25 @@
+ //! amber `prompt.tab` when waiting on the user while hidden, and blue `tab.activity` when an
+ //! agent opened or drove the tab while hidden.
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ use super::host::BrowserSurfaceHost;
+ 
+ /// True when tab `id` is waiting on user input while not visible in the side panel
+ /// (`prompt.tab` amber strip dot, `model.ts:900-904`).
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub fn browser_tab_asking(app: &dyn BrowserSurfaceHost, id: u64) -> bool {
+     app.browser().host.tab(id).is_some_and(|t| t.prompts.waiting_on_user())
+         && !app.is_browser_side_tab_visible(id)
+ }
+ 
+ /// True when an agent opened or used tab `id` while it was not visible (`tab.activity` blue dot).
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub fn browser_tab_unseen(app: &dyn BrowserSurfaceHost, id: u64) -> bool {
+     app.browser().unseen_tabs.contains(&id) && !app.is_browser_side_tab_visible(id)
+ }
+ 
+ /// Marks tab `id` as having unseen agent activity when it is not currently visible to the user.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub fn mark_browser_tab_unseen(app: &mut dyn BrowserSurfaceHost, id: u64) {
+     if !app.is_browser_side_tab_visible(id) {
+         app.browser_mut().unseen_tabs.insert(id);
+@@ -30,7 +30,7 @@ pub fn mark_browser_tab_unseen(app: &mut dyn BrowserSurfaceHost, id: u64) {
+ /// Drops unseen marks once a tab closes or becomes visible to the user.
+ /// When `!hard_hidden`, `host.visible_tabs()` was just synced to the active pane tabs,
+ /// avoiding per-frame `resolve_side_region()` and `String` key allocations.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub(super) fn prune_browser_unseen(app: &mut dyn BrowserSurfaceHost, hard_hidden: bool) -> bool {
+     let browser = app.browser_untracked();
+     if browser.unseen_tabs.is_empty() {
+diff --git a/features/browser/src/host/mod.rs b/features/browser/src/host/mod.rs
+index baad2fa42d314b0d20271bb1ed538dead0bfbc6f..da299c1b34939269bd78fcfdc08c866f194eed56 100644
+--- a/features/browser/src/host/mod.rs
++++ b/features/browser/src/host/mod.rs
+@@ -1,21 +1,21 @@
+ //! Object-safe host boundary and pure-data DTOs for the embedded browser surface and RPC driver.
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ mod rpc;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ mod surface;
+ 
+ use browser_policy::AppSchemeSource;
+ use opencode_kernel::{AppEnv, AppFeedback};
+ use rune::Tx;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub use super::BrowserPane;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub use super::preview::PreviewTarget;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub use rpc::{AgentTabTarget, BrowserRpcHost, DeferredSubagentReadiness};
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub use surface::{
+     BrowserSurfaceHost, ClipboardTextDone, CopyTextDone, FileDialogDone, HostAction, MenuPick,
+ };
+@@ -75,7 +75,7 @@ pub trait BrowserLinksHost: AppEnv + AppFeedback {
+ }
+ 
+ /// Host-owned reactive cell stamps for `poll_fast::core_stamp` (excluding `effective_browser_cell`).
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+ pub struct CoreHostCells {
+     pub side: CellStamp,
+@@ -87,7 +87,7 @@ pub struct CoreHostCells {
+ }
+ 
+ /// Host-owned version snapshot for `poll_fast::vis_stamp` (excluding `core` and `panel_surfaces_gen`).
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+ pub struct VisHostCells {
+     pub settings_screen: CellStamp,
+@@ -105,7 +105,7 @@ pub struct VisHostCells {
+ }
+ 
+ /// Host-owned reactive cell stamps for `poll_fast::residency_wake_stamp`.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+ pub struct ResidencyHostCells {
+     pub stops: CellStamp,
+@@ -121,20 +121,20 @@ pub struct ResidencyHostCells {
+ 
+ /// One sibling `CachedInstanceNonBrowser` `(plugin_idx, surface_version)` guard so `vis_stamp`
+ /// stays cacheable without per-frame `panel_listed` / `RefCell` lookups.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+ pub struct SiblingListedGuard {
+     pub plugin_idx: usize,
+     pub surface_ver: (Option<u64>, u64, u64),
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub type SiblingListedGuards = [Option<SiblingListedGuard>; 3];
+ 
+ /// Inline small-buffer result from [`BrowserSurfaceHost::try_fast_visible_pane_tabs`] (zero heap
+ /// allocations for the common case of at most 3 visible browser tabs across `Side`, `Split`, and
+ /// `Bottom`).
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub struct FastVisibleTabs {
+     buf: [(Option<BrowserPaneTarget>, u64); 3],
+     len: usize,
+@@ -144,7 +144,7 @@ pub struct FastVisibleTabs {
+     pub cacheable: bool,
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ impl FastVisibleTabs {
+     pub fn new(cacheable: bool) -> Self {
+         Self {
+diff --git a/features/browser/src/lib.rs b/features/browser/src/lib.rs
+index ef23fd8abc4e08f88331fb2e61bad4a5d28e8bd2..68a5fa632e3b02624e6bf81c43115117e18fe571 100644
+--- a/features/browser/src/lib.rs
++++ b/features/browser/src/lib.rs
+@@ -11,49 +11,49 @@
+ pub mod host;
+ pub mod links;
+ pub mod persist;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub mod activity;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub mod app_icons;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub mod audio;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub mod comment;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ mod comment_describe;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub mod context_menu;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub mod cookie_import;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ mod cookie_migration;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub mod extensions;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub mod keys;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub mod openers;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub mod poll;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub mod poll_fast;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub mod preview;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ mod preview_pool;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub mod prompts;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub mod residency;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub mod rpc;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub mod view;
+ 
+ /// The browser plugin's id: its tabs key as `browser:<page id>`.
+ pub const PLUGIN: &str = "browser";
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ mod state {
+     use std::collections::HashMap;
+ 
+@@ -225,7 +225,7 @@ mod state {
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub use state::{
+     BrowserPane, HistoryLoadMode, HistoryOpenResult, HistoryOpenWaitState, HistoryOpenWaiter,
+     HistorySlot, PendingDevtools, PendingHistory, PendingHistoryOp,
+diff --git a/features/browser/src/links.rs b/features/browser/src/links.rs
+index 491439f998e540fb3dbdcf2242ede9aeca902d4b..efc108706fe64fa163e008379a9d05278a8a2008 100644
+--- a/features/browser/src/links.rs
++++ b/features/browser/src/links.rs
+@@ -4,7 +4,7 @@
+ //! plus the host-owned 500 ms guarded app-link review state machine (60 s expiring 128-bit CSPRNG
+ //! token + live `fits()` full-visibility check).
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ mod review;
+ 
+ use browser_policy::{
+@@ -37,7 +37,7 @@ pub enum LinkOpen {
+     Pane,
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub use self::review::{
+     AppLinkReview, clear_native_app_link_reviews, confirm_app_link_review, dismiss_app_link_review,
+     is_browser_tab_currently_selected_and_open, is_browser_tab_drawn_in_open_pane,
+diff --git a/features/browser/src/persist.rs b/features/browser/src/persist.rs
+index 34b31981af527b38248b9b4489ea416a11c464d2..6c26afbcaa3385c43fa5cd0223929437d8e42910 100644
+--- a/features/browser/src/persist.rs
++++ b/features/browser/src/persist.rs
+@@ -6,7 +6,7 @@
+ //! `oc-preview://`, `workspace://`, `artifact://`, `file://`, `about:blank`, and
+ //! `ContextKind::Private` tabs are never written to disk.
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ mod native {
+     use std::collections::{BTreeMap, HashMap};
+     use std::hash::{DefaultHasher, Hash, Hasher};
+@@ -394,7 +394,7 @@ mod native {
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+ pub use native::{
+     browser_tabs_icons_json, browser_tabs_icons_stamp, browser_tabs_json_where,
+     browser_tabs_stamp, browser_tabs_stamp_where, restore_browser_tabs, restore_browser_tabs_rest,
+diff --git a/features/files/src/download.rs b/features/files/src/download.rs
+index c1b4220b8320e99acba8877d0a4c79371f56e1e5..bf44977490cd8f46c84b839ce07270731da91b6a 100644
+--- a/features/files/src/download.rs
++++ b/features/files/src/download.rs
+@@ -572,7 +572,7 @@ fn report(host: &mut dyn FilesHost, outcome: DownloadOutcome, tx: &mut Tx) {
+ 
+ #[cold]
+ #[inline(never)]
+-fn plain_error(raw: &str) -> String {
++pub(crate) fn plain_error(raw: &str) -> String {
+     let e = raw.trim();
+     let e = match e.rfind(" (os error ") {
+         Some(i) if e.ends_with(')') => &e[..i],
+diff --git a/features/files/src/viewer/toolbar.rs b/features/files/src/viewer/toolbar.rs
+index a0ca708a783e66938aa79f182ca7bbfbed0b89c1..bc2f125fbf9729a6688f2d9a84da8ddc359c1aa8 100644
+--- a/features/files/src/viewer/toolbar.rs
++++ b/features/files/src/viewer/toolbar.rs
+@@ -232,7 +232,7 @@ fn open_artifact_menu(
+                             return;
+                         }
+                         if let Err(e) = opencode_kit::client::save_download(&name, &text) {
+-                            h.toast_fail(opencode_i18n::t!("common.requestFailed").to_owned(), plain_error(&e));
++                            h.toast_fail(opencode_i18n::t!("common.requestFailed").to_owned(), opencode_kit::plain_error::plain_error(&e));
+                         }
+                     }
+                 }
+diff --git a/features/notifications/src/lib.rs b/features/notifications/src/lib.rs
+index 69dbfcd95ebb196e9d71cb8a7e011d8d21724a86..a70bdd6574211d550ecc8590ce9cc8b6a731bf27 100644
+--- a/features/notifications/src/lib.rs
++++ b/features/notifications/src/lib.rs
+@@ -364,6 +364,15 @@ impl Notifier {
+ /// Connects or updates the system notification sink on a persisted window before posting or
+ /// clearing notifications, re-probing `Unavailable` on platforms where availability can transition
+ /// asynchronously (e.g. Linux D-Bus worker startup / daemon restart or Windows identity adoption).
++/// Android installs its JNI/Intent notification sink directly: `rune_notify` has no Android
++/// system backend, so the probe state machine would never leave `Unavailable` on its own.
++#[cfg(target_os = "android")]
++pub fn install_sink(host: &mut dyn NotificationsHost, sink: Box<dyn Sink>) {
++    let n = host.notifier_mut();
++    n.observed_epoch = STATUS_EPOCH.load(Ordering::Acquire);
++    n.state = SinkState::Ready(sink);
++}
++
+ pub(crate) fn ensure_sink(host: &mut dyn NotificationsHost) {
+     sync_sink(
+         host,
+@@ -697,7 +706,7 @@ pub fn clicked(click: &rune_notify::Click) {
+ /// the app's name and icon. On Windows, the setup registered the toasts' name and icon and the
+ /// app's URL scheme for the install (`win_install::register`), and [`settle_identity`] finds out
+ /// after the first frame whether this is that install. macOS takes all of it from the bundle.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+ pub fn identify(product: &win_install::Product, headless: bool) {
+     if headless {
+         return;
+@@ -765,7 +774,7 @@ fn settle_once(product: win_install::Product) {
+     }
+ }
+ 
+-#[cfg(not(any(target_os = "windows", target_arch = "wasm32")))]
++#[cfg(not(any(target_os = "windows", target_arch = "wasm32", target_os = "android")))]
+ pub fn settle_identity(product: &win_install::Product, headless: bool) {
+     let _ = (product, headless);
+ }
+@@ -785,7 +794,7 @@ pub fn take_activation(args: &[String], product: &win_install::Product) {
+     }
+ }
+ 
+-#[cfg(not(any(target_os = "windows", target_arch = "wasm32")))]
++#[cfg(not(any(target_os = "windows", target_arch = "wasm32", target_os = "android")))]
+ pub fn take_activation(args: &[String], product: &win_install::Product) {
+     let _ = (args, product);
+ }
+diff --git a/features/settings/src/shell.rs b/features/settings/src/shell.rs
+index 14567ce226bea9ddbae738dc0e85942d80646a48..768a09f3828758f1e449460c1648e40ec9f697de 100644
+--- a/features/settings/src/shell.rs
++++ b/features/settings/src/shell.rs
+@@ -414,7 +414,7 @@ fn nav_region_inputs(s: &dyn SettingsHost, p: &Pal, width: f32, height: f32, fra
+ /// A project's pages have Back to projects and their tabs, without the search.
+ fn nav<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, width: f32, height: f32, frame: &FrameData) -> El {
+     let is_project = matches!(s.settings_pages().page, Page::Project(..));
+-    let show_back = is_project || !s.is_settings_window() || (s.narrow() && !mobile_root);
++    let show_back = is_project || !s.is_settings_window();
+     let header = show_back.then(|| back_button::<H>(p, is_project).mb(28.0));
+     if let Page::Project(dir, _) = &s.settings_pages().page {
+         let dir = dir.clone();

@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/shell/perf/process.rs b/apps/desktop/src/shell/perf/process.rs
-index acef4c4..a8ab486 100644
+index acef4c4037c83dd03a3388cba6011afd382fd7c7..a8ab48613999aaf7dc92d4414fbba65c0af80a8f 100644
 --- a/apps/desktop/src/shell/perf/process.rs
 +++ b/apps/desktop/src/shell/perf/process.rs
 @@ -380,17 +380,17 @@ fn build_maintenance_reclaim(

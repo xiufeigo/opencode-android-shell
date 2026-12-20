@@ -1,5 +1,5 @@
 diff --git a/crates/terminal/src/ghostty/mod.rs b/crates/terminal/src/ghostty/mod.rs
-index 8e9bdd5..b0a09b8 100644
+index 8e9bdd5312cbe328a8e9304780961fa0fc329636..b0a09b8ed422c43c1101f7c7247678ab4ecee3a6 100644
 --- a/crates/terminal/src/ghostty/mod.rs
 +++ b/crates/terminal/src/ghostty/mod.rs
 @@ -217,7 +217,10 @@ impl OwnedTerminal {
@@ -29,7 +29,7 @@ index 8e9bdd5..b0a09b8 100644
                      term,
                      GHOSTTY_TERMINAL_OPT_MODE_DEFAULT,
 diff --git a/crates/terminal/src/persistent_pty.rs b/crates/terminal/src/persistent_pty.rs
-index 18b0494..1c98b4e 100644
+index 383e67f5a37966f8e080fcd26be68ed1a9942c65..a8fecc13760aa3603fa01fbd3fe0d377124ed2bd 100644
 --- a/crates/terminal/src/persistent_pty.rs
 +++ b/crates/terminal/src/persistent_pty.rs
 @@ -56,7 +56,12 @@ pub(crate) type Socket = WebSocket<MaybeTlsStream<TcpStream>>;

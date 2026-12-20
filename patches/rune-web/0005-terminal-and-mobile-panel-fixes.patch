@@ -1,37 +1,5 @@
-diff --git a/apps/desktop/src/plugin_host/runtime/dormant.rs b/apps/desktop/src/plugin_host/runtime/dormant.rs
-index 550c9dc373637228c3c47d87eced42e8dce14b89..87623c20b7e565cfda68b3bd5143eedec328788c 100644
---- a/apps/desktop/src/plugin_host/runtime/dormant.rs
-+++ b/apps/desktop/src/plugin_host/runtime/dormant.rs
-@@ -505,6 +505,17 @@ fn for_session(app: &App, session: &str, include_goal: bool) -> Vec<String> {
-     let file_instances: Vec<&str> = split_tabs.iter().filter_map(|&(plugin, inst)| (plugin == "file").then_some(inst)).collect();
-     let mobile = app.narrow();
-     let on_new_tab = !mobile && shows_launchers(app, session);
-+    let narrow_owner = app
-+        .narrow()
-+        .then(|| crate::panels::tabs::split_panel_key(app.narrow_view()).map(|(p, _)| p))
-+        .flatten();
-+    let more_owner = app
-+        .layout
-+        .narrow
-+        .more
-+        .drawn_view()
-+        .and_then(crate::panels::tabs::split_panel_key)
-+        .map(|(p, _)| p);
-     let has = |a: &Asleep, kind: &str| a.record.window.get(kind).is_some_and(|es| !es.is_empty());
- 
-     app.plugins
-@@ -517,7 +528,8 @@ fn for_session(app: &App, session: &str, include_goal: bool) -> Vec<String> {
-             let launcher = on_new_tab && launcher_needs(&a.record);
-             let mobile_panel = mobile && super::dormant_sweep::has_shown_mobile_panel(app, &a.record);
-             let pills = has(a, "composer_pills") && super::event_wakes::composer_pill_needs_wake(app, id, session, include_goal);
--            slot || pills || with_tabs.contains(&id.as_str()) || super::first_screen::needs_file_viewer(&a.record, &file_instances) || launcher || mobile_panel
-+            let active_narrow = narrow_owner == Some(id.as_str()) || more_owner == Some(id.as_str());
-+            slot || pills || with_tabs.contains(&id.as_str()) || super::first_screen::needs_file_viewer(&a.record, &file_instances) || launcher || mobile_panel || active_narrow
-         })
-         .map(|(id, _)| id.clone())
-         .collect()
 diff --git a/apps/desktop/src/shell/panels.rs b/apps/desktop/src/shell/panels.rs
-index 1e722a9b35604608a06673fa215f02ae06c28fb2..3edd9e9eae0ec703be12b4f8c49c08869ad08112 100644
+index 730bab72b9690177604ffe50361046e1c9236b98..598eba24a180f9fdeb7620c4425352acabc6ff42 100644
 --- a/apps/desktop/src/shell/panels.rs
 +++ b/apps/desktop/src/shell/panels.rs
 @@ -115,6 +115,13 @@ impl PanelsHost for App {
@@ -49,7 +17,7 @@ index 1e722a9b35604608a06673fa215f02ae06c28fb2..3edd9e9eae0ec703be12b4f8c49c0886
          self.session_untracked(sid).map(|s| s.directory.as_str())
      }
 diff --git a/apps/desktop/src/surfaces/terminal/mod.rs b/apps/desktop/src/surfaces/terminal/mod.rs
-index 9bc7edbb05f5126ee5f1c231eaf879fc44495531..326318636996883f47cd04772c673a529400407f 100644
+index 9eb1f6bb100e297d8d3b315cdd6a049474f0e108..9cb4e765b961061430f4f85a88f227245001618e 100644
 --- a/apps/desktop/src/surfaces/terminal/mod.rs
 +++ b/apps/desktop/src/surfaces/terminal/mod.rs
 @@ -93,7 +93,6 @@ impl TerminalSurfaceHost for App {
@@ -60,7 +28,7 @@ index 9bc7edbb05f5126ee5f1c231eaf879fc44495531..326318636996883f47cd04772c673a52
          fn hide_side_tab(&mut self, key: &str, tx: &mut Tx);
          fn close_side_tab_from_key(&mut self, key: &str, tx: &mut Tx);
          fn side_tab_gesture(&mut self, key: &str, title: &str, draggable: bool, shown: bool, drag: &Drag, tx: &mut Tx);
-@@ -346,11 +345,25 @@ impl TerminalSurfaceHost for App {
+@@ -361,11 +360,25 @@ impl TerminalSurfaceHost for App {
      }
  
      fn focused_pane_shown_tab(&self) -> Option<String> {
@@ -87,7 +55,7 @@ index 9bc7edbb05f5126ee5f1c231eaf879fc44495531..326318636996883f47cd04772c673a52
      fn session_has_terminal_tabs(&self, sid: &str) -> bool {
          self.kernel
              .slots
-@@ -441,6 +454,16 @@ impl App {
+@@ -474,6 +487,16 @@ impl App {
      pub fn new_terminal_in(&mut self, ws_key: &str) -> Option<String> { split::new_in(self, ws_key) }
      pub(crate) fn create_terminal_tab(&mut self, pane: Option<SessionPane>, tx: &mut Tx) { split::create_tab(self, pane, tx); }
      pub(crate) fn first_terminal(&mut self, tx: &mut Tx) { split::first_terminal(self, tx); }
@@ -104,7 +72,7 @@ index 9bc7edbb05f5126ee5f1c231eaf879fc44495531..326318636996883f47cd04772c673a52
  }
  
  /// Kernel feature registration for the Ghostty-VT terminal surface.
-@@ -484,5 +507,10 @@ impl Feature<App> for TerminalSurfaceFeature {
+@@ -517,5 +540,10 @@ impl Feature<App> for TerminalSurfaceFeature {
                  split::poll_system(s, tx)
              })
              .after("files.poll");
@@ -129,7 +97,7 @@ index 95b3913c494d55e3ee56dfff175decdc26a77e04..9fe270a5bb6ea82445c15d5bf2e28a38
          invalidate_server_shell: |s, base| calls::invalidate_server_shell(s, base),
          dispatch_leader_chrome: |s, ev, tx| feat::dispatch_terminal_leader_chrome(s, ev, tx),
 diff --git a/features/panels/src/host.rs b/features/panels/src/host.rs
-index 8cd7fa35ad598395070789700c1ec4085d6e9037..283ea01012d0297304129b5d00b832e2a5e87635 100644
+index 5866c3a820d8ddfc86ae141b6dae36a3611bbadb..712b3d1bece6d81ca1a23f8a7a1cb5778fe598ee 100644
 --- a/features/panels/src/host.rs
 +++ b/features/panels/src/host.rs
 @@ -61,6 +61,10 @@ pub trait PanelsHost: opencode_kernel::AppEnv {
@@ -144,10 +112,10 @@ index 8cd7fa35ad598395070789700c1ec4085d6e9037..283ea01012d0297304129b5d00b832e2
      fn stage_active(&self) -> bool {
          false
 diff --git a/features/panels/src/keys.rs b/features/panels/src/keys.rs
-index 8a57647cc61eca3a5e982cc73dac2e310dac3624..e022ce82d4626fb0648b69fb699184f43a703cc9 100644
+index 89227467fce523ee028b9e54e060852fefa400e9..62cbc1b0c9b3299e9cee5eca58c946ea5e0e0b10 100644
 --- a/features/panels/src/keys.rs
 +++ b/features/panels/src/keys.rs
-@@ -471,7 +471,7 @@ pub fn panels_key(host: &mut dyn PanelsHost, ev: &KeyEvent, tx: &mut Tx) -> bool
+@@ -494,7 +494,7 @@ pub fn panels_key(host: &mut dyn PanelsHost, ev: &KeyEvent, tx: &mut Tx) -> bool
          }
      }
  
@@ -156,7 +124,7 @@ index 8a57647cc61eca3a5e982cc73dac2e310dac3624..e022ce82d4626fb0648b69fb699184f4
          return false;
      }
  
-@@ -481,7 +481,7 @@ pub fn panels_key(host: &mut dyn PanelsHost, ev: &KeyEvent, tx: &mut Tx) -> bool
+@@ -504,7 +504,7 @@ pub fn panels_key(host: &mut dyn PanelsHost, ev: &KeyEvent, tx: &mut Tx) -> bool
          return true;
      }
  
@@ -166,7 +134,7 @@ index 8a57647cc61eca3a5e982cc73dac2e310dac3624..e022ce82d4626fb0648b69fb699184f4
      }
  
 diff --git a/features/terminal-surface/src/grid/pointer.rs b/features/terminal-surface/src/grid/pointer.rs
-index 25c058d1c6df12c47308ca47e66ce537ca0b8d4f..f45a8b78bf903df62f81bb21e3c95c2bb82bd31f 100644
+index 8bf0b7d09aad91b173a0e64a1534a9799210677d..c373c218c6a868d6669d392f38c8034cfe10020d 100644
 --- a/features/terminal-surface/src/grid/pointer.rs
 +++ b/features/terminal-surface/src/grid/pointer.rs
 @@ -159,6 +159,9 @@ fn handle_drag(host: &mut dyn TerminalSurfaceHost, input: &ViewportInput, d: &mu
@@ -180,10 +148,10 @@ index 25c058d1c6df12c47308ca47e66ce537ca0b8d4f..f45a8b78bf903df62f81bb21e3c95c2b
      let mods = tx.mods();
      let primary_mod = links::primary_link_mod(mods, tx.key_platform());
 diff --git a/features/terminal-surface/src/narrow.rs b/features/terminal-surface/src/narrow.rs
-index cbeb133df722caeb77d24f1240da51b4275b879a..fccecef85a91311ee754bf525af9dd6fb4e193e7 100644
+index d394ad2d6133a56fe4a42962fb7c3997901b6c29..3ac1fe2ab1e6929a68e2c8eb14a4e6a0e4567087 100644
 --- a/features/terminal-surface/src/narrow.rs
 +++ b/features/terminal-surface/src/narrow.rs
-@@ -30,6 +30,11 @@ fn new_tab(host: &mut dyn TerminalSurfaceHost, tx: &mut Tx) {
+@@ -31,6 +31,11 @@ fn new_tab(host: &mut dyn TerminalSurfaceHost, tx: &mut Tx) {
  }
  
  pub fn view<H: TerminalSurfaceHost + 'static>(s: &H, p: &Pal, sid: &str) -> El {
@@ -195,7 +163,7 @@ index cbeb133df722caeb77d24f1240da51b4275b879a..fccecef85a91311ee754bf525af9dd6f
      s.terminal().painted_dark.set(Some(p.dark));
      let wk = ops::terminal_workspace_key_for_session(s, sid);
      let ws = s.terminal().workspaces.get(&wk);
-@@ -65,7 +70,7 @@ pub fn view<H: TerminalSurfaceHost + 'static>(s: &H, p: &Pal, sid: &str) -> El {
+@@ -66,7 +71,7 @@ pub fn view<H: TerminalSurfaceHost + 'static>(s: &H, p: &Pal, sid: &str) -> El {
                  &wk,
                  Some(id),
                  size,
@@ -205,10 +173,19 @@ index cbeb133df722caeb77d24f1240da51b4275b879a..fccecef85a91311ee754bf525af9dd6f
                  true,
              );
 diff --git a/features/terminal-surface/src/poll/mod.rs b/features/terminal-surface/src/poll/mod.rs
-index 59ec316a1bf7bd8310106478fe56718b50b75a7b..8fb5297dd48e8752055d5fb32151306349507b24 100644
+index 0845d442f4f1529adf19a37cd5a33e95fbb3267c..0a7af1b62406925a8f2eb9ace7c1f61addc7e0c6 100644
 --- a/features/terminal-surface/src/poll/mod.rs
 +++ b/features/terminal-surface/src/poll/mod.rs
-@@ -211,6 +211,42 @@ fn sync_terminal_mounts(host: &mut dyn TerminalSurfaceHost, now_secs: f64) -> bo
+@@ -11,7 +11,7 @@ use std::time::Duration;
+ use opencode_kit::client::Server;
+ use rune::time::Instant;
+ use rune::{RegionToken, Tx};
+-use terminal::{TerminalConfig, TerminalSession, VtEvent};
++use terminal::{SessionStatus, TerminalConfig, TerminalSession, VtEvent};
+ 
+ pub(crate) use self::state::SideVisCache;
+ use self::state::{
+@@ -200,6 +200,43 @@ fn sync_terminal_mounts(
      changed
  }
  
@@ -232,12 +209,13 @@ index 59ec316a1bf7bd8310106478fe56718b50b75a7b..8fb5297dd48e8752055d5fb321513063
 +    }
 +    let Some(routed) = ops::active_terminal_workspace_key(host) else { return false };
 +    let Some(ws) = host.terminal().workspaces.get(&routed) else { return false };
++    let mut vis = SideVisCache::default();
 +    let ids: Vec<String> = ws
 +        .tabs
 +        .iter()
 +        .filter(|t| {
 +            (matches!(t.mount, mount::Mount::Failed { .. }) || matches!(t.session.status(), SessionStatus::Failed(_)))
-+                && is_tab_shown(host, &t.id)
++                && is_tab_shown(host, &mut vis, &t.id)
 +        })
 +        .map(|t| t.id.clone())
 +        .collect();
@@ -252,10 +230,10 @@ index 59ec316a1bf7bd8310106478fe56718b50b75a7b..8fb5297dd48e8752055d5fb321513063
  /// spawn error transitions to `Mount::Failed` with the error text so the pane renders it without
  /// spinning retries until the next server reconnect.
 diff --git a/features/terminal-surface/src/side_ops.rs b/features/terminal-surface/src/side_ops.rs
-index 440e82effb6d89263e28a98bfb643669ee0fcaad..c03b6ebe742984ba6382a44040c66a7d12fc00e2 100644
+index b6c893ec10789cb425bb4eb2ff2e1f1c5f5a79af..bc8593b058f84d06b301af325c0ff2150edadc92 100644
 --- a/features/terminal-surface/src/side_ops.rs
 +++ b/features/terminal-surface/src/side_ops.rs
-@@ -276,6 +276,7 @@ pub fn ime_terminal(host: &mut dyn TerminalSurfaceHost, ime: &Ime) -> bool {
+@@ -278,6 +278,7 @@ pub fn ime_terminal(host: &mut dyn TerminalSurfaceHost, ime: &Ime) -> bool {
      if !needs_dispatch {
          return false;
      }
@@ -263,7 +241,7 @@ index 440e82effb6d89263e28a98bfb643669ee0fcaad..c03b6ebe742984ba6382a44040c66a7d
      host.speech_terminal_key(&wk, &id);
      let ctrl_latched = if touch_keys::is_bar_active(host) {
          host.terminal().ctrl_latch.is_active()
-@@ -381,6 +382,14 @@ pub fn first_terminal(host: &mut dyn TerminalSurfaceHost, tx: &mut Tx) {
+@@ -383,6 +384,14 @@ pub fn first_terminal(host: &mut dyn TerminalSurfaceHost, tx: &mut Tx) {
          host.terminal_mut().asked = Some(Asked::First { server, session: sid });
          return;
      }

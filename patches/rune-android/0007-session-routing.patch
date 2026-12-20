@@ -1,5 +1,5 @@
 diff --git a/crates/opencode-kit/src/client/mcp/mod.rs b/crates/opencode-kit/src/client/mcp/mod.rs
-index bba42c0..b88c566 100644
+index bba42c01d9c6b68e9c30f3398cb281a70b5b495d..b88c566f2af7dec7727f076930aacc1686d7645a 100644
 --- a/crates/opencode-kit/src/client/mcp/mod.rs
 +++ b/crates/opencode-kit/src/client/mcp/mod.rs
 @@ -401,7 +401,7 @@ impl Server {
@@ -20,7 +20,7 @@ index bba42c0..b88c566 100644
      }
  
 diff --git a/crates/opencode-kit/src/client/mcp/native/dial.rs b/crates/opencode-kit/src/client/mcp/native/dial.rs
-index eca2692..c1d1819 100644
+index eca26928f519b1ce98e69ce25a82bcd210dfa853..c1d18199a9bad91ac9018f9ef945a0deb8a08022 100644
 --- a/crates/opencode-kit/src/client/mcp/native/dial.rs
 +++ b/crates/opencode-kit/src/client/mcp/native/dial.rs
 @@ -8,7 +8,7 @@ use rune_core::time::Instant;

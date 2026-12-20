@@ -1,272 +1,5 @@
-diff --git a/Cargo.lock b/Cargo.lock
-index fb516db..1a60cb0 100644
---- a/Cargo.lock
-+++ b/Cargo.lock
-@@ -306,6 +306,12 @@ version = "1.5.1"
- source = "registry+https://github.com/rust-lang/crates.io-index"
- checksum = "34fb07aac3b9f547c7af8dc897dfe73c10847b6c71130c364bdd7891d979c816"
- 
-+[[package]]
-+name = "byteorder-lite"
-+version = "0.1.0"
-+source = "registry+https://github.com/rust-lang/crates.io-index"
-+checksum = "8f1fe948ff07f4bd06c30984e69f5b4899c516a3ef74f34df92a2df2ab535495"
-+
- [[package]]
- name = "bytes"
- version = "1.12.1"
-@@ -538,7 +544,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
- checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
- dependencies = [
-  "libc",
-- "windows-sys 0.52.0",
-+ "windows-sys 0.61.2",
- ]
- 
- [[package]]
-@@ -589,6 +595,15 @@ version = "2.5.0"
- source = "registry+https://github.com/rust-lang/crates.io-index"
- checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
- 
-+[[package]]
-+name = "fdeflate"
-+version = "0.3.7"
-+source = "registry+https://github.com/rust-lang/crates.io-index"
-+checksum = "1e6853b52649d4ac5c0bd02320cddc5ba956bdb407c4b75a2c6b75bf51500f8c"
-+dependencies = [
-+ "simd-adler32",
-+]
-+
- [[package]]
- name = "find-msvc-tools"
- version = "0.1.15"
-@@ -602,7 +617,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
- checksum = "6e634e2e0ebac1ee034020da1ca582e17ffe4e0f5e985823721e168928136dcb"
- dependencies = [
-  "crc32fast",
-- "miniz_oxide",
-+ "miniz_oxide 0.9.1",
-  "zlib-rs",
- ]
- 
-@@ -967,6 +982,21 @@ dependencies = [
-  "icu_properties",
- ]
- 
-+[[package]]
-+name = "image"
-+version = "0.25.10"
-+source = "registry+https://github.com/rust-lang/crates.io-index"
-+checksum = "85ab80394333c02fe689eaf900ab500fbd0c2213da414687ebf995a65d5a6104"
-+dependencies = [
-+ "bytemuck",
-+ "byteorder-lite",
-+ "moxcms",
-+ "num-traits",
-+ "png",
-+ "zune-core",
-+ "zune-jpeg",
-+]
-+
- [[package]]
- name = "indexmap"
- version = "2.14.2"
-@@ -1024,6 +1054,34 @@ version = "1.0.18"
- source = "registry+https://github.com/rust-lang/crates.io-index"
- checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
- 
-+[[package]]
-+name = "jni-sys"
-+version = "0.3.1"
-+source = "registry+https://github.com/rust-lang/crates.io-index"
-+checksum = "41a652e1f9b6e0275df1f15b32661cf0d4b78d4d87ddec5e0c3c20f097433258"
-+dependencies = [
-+ "jni-sys 0.4.1",
-+]
-+
-+[[package]]
-+name = "jni-sys"
-+version = "0.4.1"
-+source = "registry+https://github.com/rust-lang/crates.io-index"
-+checksum = "c6377a88cb3910bee9b0fa88d4f42e1d2da8e79915598f65fb0c7ee14c878af2"
-+dependencies = [
-+ "jni-sys-macros",
-+]
-+
-+[[package]]
-+name = "jni-sys-macros"
-+version = "0.4.1"
-+source = "registry+https://github.com/rust-lang/crates.io-index"
-+checksum = "38c0b942f458fe50cdac086d2f946512305e5631e720728f2a61aabcd47a6264"
-+dependencies = [
-+ "quote",
-+ "syn 2.0.119",
-+]
-+
- [[package]]
- name = "jobserver"
- version = "0.1.35"
-@@ -1161,6 +1219,16 @@ dependencies = [
-  "libmimalloc-sys",
- ]
- 
-+[[package]]
-+name = "miniz_oxide"
-+version = "0.8.9"
-+source = "registry+https://github.com/rust-lang/crates.io-index"
-+checksum = "1fa76a2c86f704bdb222d66965fb3d63269ce38518b83cb0575fca855ebb6316"
-+dependencies = [
-+ "adler2",
-+ "simd-adler32",
-+]
-+
- [[package]]
- name = "miniz_oxide"
- version = "0.9.1"
-@@ -1183,6 +1251,16 @@ dependencies = [
-  "windows-sys 0.61.2",
- ]
- 
-+[[package]]
-+name = "moxcms"
-+version = "0.8.2"
-+source = "registry+https://github.com/rust-lang/crates.io-index"
-+checksum = "c43bc72de2af4ccf9054523f29f90a5d5358c7fa55b10cbed92de2208ba71191"
-+dependencies = [
-+ "num-traits",
-+ "pxfm",
-+]
-+
- [[package]]
- name = "net-trust"
- version = "0.0.1"
-@@ -1289,6 +1367,21 @@ version = "1.21.4"
- source = "registry+https://github.com/rust-lang/crates.io-index"
- checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
- 
-+[[package]]
-+name = "opencode-android"
-+version = "0.0.1"
-+dependencies = [
-+ "cc",
-+ "jni-sys 0.3.1",
-+ "opencode-desktop",
-+ "opencode-kit",
-+ "opencode-plugin-runtime",
-+ "opencode-storage",
-+ "opencode-ui",
-+ "rune",
-+ "serde_json",
-+]
-+
- [[package]]
- name = "opencode-code-view"
- version = "0.0.1"
-@@ -1315,6 +1408,7 @@ dependencies = [
-  "getrandom 0.4.3",
-  "harness-log",
-  "hex-client",
-+ "image",
-  "jpeg-encoder",
-  "js-sys",
-  "libc",
-@@ -2386,6 +2480,19 @@ version = "0.3.34"
- source = "registry+https://github.com/rust-lang/crates.io-index"
- checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
- 
-+[[package]]
-+name = "png"
-+version = "0.18.1"
-+source = "registry+https://github.com/rust-lang/crates.io-index"
-+checksum = "60769b8b31b2a9f263dae2776c37b1b28ae246943cf719eb6946a1db05128a61"
-+dependencies = [
-+ "bitflags",
-+ "crc32fast",
-+ "fdeflate",
-+ "flate2",
-+ "miniz_oxide 0.8.9",
-+]
-+
- [[package]]
- name = "polling"
- version = "3.11.0"
-@@ -2487,6 +2594,12 @@ dependencies = [
-  "web-time",
- ]
- 
-+[[package]]
-+name = "pxfm"
-+version = "0.2.2"
-+source = "registry+https://github.com/rust-lang/crates.io-index"
-+checksum = "9d5207175643fe365c695fd1305b42d6092df342c55a9e9468fed7f65b6ad54f"
-+
- [[package]]
- name = "qrcode"
- version = "0.14.1"
-@@ -3652,7 +3765,7 @@ dependencies = [
-  "errno 0.3.14",
-  "libc",
-  "linux-raw-sys",
-- "windows-sys 0.52.0",
-+ "windows-sys 0.61.2",
- ]
- 
- [[package]]
-@@ -3936,7 +4049,7 @@ version = "1.4.8"
- source = "registry+https://github.com/rust-lang/crates.io-index"
- checksum = "c4db69cba1110affc0e9f7bcd48bbf87b3f4fc7c61fc9155afd4c469eb3d6c1b"
- dependencies = [
-- "errno 0.2.8",
-+ "errno 0.3.14",
-  "libc",
- ]
- 
-@@ -4060,10 +4173,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
- checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
- dependencies = [
-  "fastrand",
-- "getrandom 0.3.4",
-+ "getrandom 0.4.3",
-  "once_cell",
-  "rustix",
-- "windows-sys 0.52.0",
-+ "windows-sys 0.61.2",
- ]
- 
- [[package]]
-@@ -4580,7 +4693,7 @@ version = "0.1.11"
- source = "registry+https://github.com/rust-lang/crates.io-index"
- checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
- dependencies = [
-- "windows-sys 0.52.0",
-+ "windows-sys 0.61.2",
- ]
- 
- [[package]]
-@@ -5034,6 +5147,21 @@ dependencies = [
-  "pkg-config",
- ]
- 
-+[[package]]
-+name = "zune-core"
-+version = "0.5.5"
-+source = "registry+https://github.com/rust-lang/crates.io-index"
-+checksum = "3514e5fd6f1c692bc739bae3db0800e91556c305919b06c4d757f69be1da4453"
-+
-+[[package]]
-+name = "zune-jpeg"
-+version = "0.5.17"
-+source = "registry+https://github.com/rust-lang/crates.io-index"
-+checksum = "6eb1cee40a2340f6da285a47e41ff72a40a3a62b23ded56a1612683014489165"
-+dependencies = [
-+ "zune-core",
-+]
-+
- [[package]]
- name = "zvariant"
- version = "5.15.1"
 diff --git a/Cargo.toml b/Cargo.toml
-index 0e0193b..061cde8 100644
+index b5a3c5173b1343bb6d19fc82f0f48a82ffe37d57..43d1a0b5cd731df00c634a90e9ce84090adcf96b 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
 @@ -1,6 +1,7 @@
@@ -277,9 +10,9 @@ index 0e0193b..061cde8 100644
      "apps/desktop",
      "apps/desktop-library",
      "apps/desktop-thin",
-@@ -360,6 +361,14 @@ inherits = "release"
+@@ -352,6 +353,14 @@ inherits = "release"
  lto = "thin"
- codegen-units = 4
+ codegen-units = 16
  
 +[profile.release-android]
 +inherits = "release"
@@ -293,10 +26,10 @@ index 0e0193b..061cde8 100644
  inherits = "release-quick"
  incremental = false
 diff --git a/apps/desktop/Cargo.toml b/apps/desktop/Cargo.toml
-index ad08777..71c8c8a 100644
+index 85d11d165258bd2d9c6b7a072ed64d4f53d5fd66..bb103291bdb5ca39e50a2be46029a0cdbf24cd37 100644
 --- a/apps/desktop/Cargo.toml
 +++ b/apps/desktop/Cargo.toml
-@@ -104,16 +104,24 @@ sha2 = "0.10"
+@@ -118,15 +118,23 @@ serde = { version = "1", features = ["derive"] }
  session-view = { path = "../../crates/session-view" }
  terminal = { path = "../../crates/terminal" }
  
@@ -319,20 +52,18 @@ index ad08777..71c8c8a 100644
  rune-drive = { path = "../../crates/rune-drive" }
  browser-extensions = { path = "../../crates/browser-extensions" }
  browser-pane = { path = "../../crates/browser-pane" }
- crc32fast = "1"
 -# Random ids and passwords for plugins (System:RandomId, the askpass token).
 -getrandom = "0.4"
  hex-client = { path = "../../crates/hex-client" }
  jpeg-encoder = { version = "0.6", default-features = false, features = ["std"] }
  opencode-feature-dictation = { path = "../../features/dictation" }
-@@ -126,16 +134,12 @@ rune-codecs.workspace = true
+@@ -144,15 +152,12 @@ rune-codecs.workspace = true
  rune-deflate.workspace = true
  rune-jpeg.workspace = true
  rune-mac.workspace = true
--rune-psychoscript = { workspace = true, default-features = false, features = ["runtime", "compiler", "serde"] }
 -ureq = { workspace = true, features = ["rustls"] }
 -# The build's identity everywhere; its install, uninstall and update registration on Windows.
--win-install = { path = "../../crates/win-install" }
+-win-install = { path = "../../crates/win-install", default-features = false }
  
  # `mimalloc` stays the global allocator on Linux (and other non-Apple Unix targets); Windows uses
  # `std::alloc::System` backed by `SegmentHeap` (`apps/desktop/assets/windows/app.manifest`, #2685),
@@ -341,13 +72,13 @@ index ad08777..71c8c8a 100644
 -[target.'cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))'.dependencies]
 +[target.'cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos", target_os = "android"))))'.dependencies]
  mimalloc = { version = "0.1", default-features = false }
- 
- # Browser (`wasm32`) equivalents used by desktop's own cross-target modules (ureq-web, audio
+ # X11 windowing, clipboard, and XWayland overlay support on Linux and the BSDs.
+ rune = { workspace = true, features = ["x11"] }
 diff --git a/apps/desktop/build.rs b/apps/desktop/build.rs
-index 4286de2..2d9573c 100644
+index 597fb184567950459155203665e4b15e13130a32..21d0d3ff4f79739506e5346d4a2b37029c6c792d 100644
 --- a/apps/desktop/build.rs
 +++ b/apps/desktop/build.rs
-@@ -62,18 +62,22 @@ fn main() {
+@@ -63,19 +63,23 @@ fn main() {
      let track_git_head = packaged || env("OPENCODE_RUNE_TRACK_GIT_HEAD").as_deref() == Some("1");
      let release_profile = std::env::var_os("CARGO_CFG_DEBUG_ASSERTIONS").is_none();
      let wasm = env("CARGO_CFG_TARGET_ARCH").as_deref() == Some("wasm32");
@@ -358,26 +89,27 @@ index 4286de2..2d9573c 100644
      #[cfg(feature = "embed-plugins")]
      let office = std::env::var_os("CARGO_FEATURE_OFFICE").is_some();
      let force_embed = env("OPENCODE_RUNE_EMBED_PLUGINS").as_deref() == Some("1");
+     let disk_builtins = env("OPENCODE_RUNE_DISK_BUILTINS").as_deref() == Some("1");
      #[cfg_attr(not(feature = "embed-plugins"), allow(unused_variables))]
      let rune_pin = embed_rune_pin_commit(manifest_path);
--    if packaged || release_profile || wasm || force_embed {
-+    if packaged || release_profile || wasm || android || force_embed {
+-    if packaged || wasm || force_embed || (release_profile && !disk_builtins) {
++    if packaged || wasm || force_embed || android || (release_profile && !disk_builtins) {
          #[cfg(feature = "embed-plugins")]
 -        embed_js_plugins(manifest_path, out_path, wasm, office, rune_pin.as_deref());
 +        embed_js_plugins(manifest_path, out_path, wasm, office, android, rune_pin.as_deref());
          #[cfg(not(feature = "embed-plugins"))]
          panic!(
              "opencode-desktop requires the `embed-plugins` Cargo feature for packaged, release, \
--             wasm32, or OPENCODE_RUNE_EMBED_PLUGINS=1 builds (pass `--features embed-plugins` or \
-+             wasm32, Android, or OPENCODE_RUNE_EMBED_PLUGINS=1 builds (pass `--features embed-plugins` or \
-              keep default features enabled)."
+-             wasm32, or OPENCODE_RUNE_EMBED_PLUGINS=1 builds (pass `--features embed-plugins`, keep \
++             wasm32, Android, or OPENCODE_RUNE_EMBED_PLUGINS=1 builds (pass `--features embed-plugins`, keep \
+              default features enabled, or set OPENCODE_RUNE_DISK_BUILTINS=1 for local non-packaged \
+              release/perf builds)."
          );
-     } else {
 diff --git a/apps/desktop/embed_plugins.rs b/apps/desktop/embed_plugins.rs
-index a7428f5..6fe55e0 100644
+index 7488331aab91676cd3feec2de3ade86c8bd6ae62..efc46407a8217c94f89957676c320981e92de559 100644
 --- a/apps/desktop/embed_plugins.rs
 +++ b/apps/desktop/embed_plugins.rs
-@@ -127,6 +127,7 @@ fn embed_js_plugins(
+@@ -165,6 +165,7 @@ fn embed_js_plugins(
      out: &std::path::Path,
      wasm: bool,
      office: bool,
@@ -385,7 +117,7 @@ index a7428f5..6fe55e0 100644
      rune_pin: Option<&str>,
  ) {
      use std::fmt::Write as _;
-@@ -174,6 +175,9 @@ fn embed_js_plugins(
+@@ -212,6 +213,9 @@ fn embed_js_plugins(
              continue;
          }
          let id = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -396,7 +128,7 @@ index a7428f5..6fe55e0 100644
              && (WASM_EXCLUDED_PLUGINS.contains(&id.as_str())
                  || (id == "microsoft-office" && !office))
 diff --git a/apps/desktop/src/app.rs b/apps/desktop/src/app.rs
-index 5326ac5..f86c900 100644
+index f9e301759913cb43a77f152b8472f7f08cdb6467..7f56531bc60d0434170c75cbfd214b03b40faf67 100644
 --- a/apps/desktop/src/app.rs
 +++ b/apps/desktop/src/app.rs
 @@ -67,7 +67,7 @@ pub(crate) static CODE_WRAP: Slot<crate::view::CodeWrapState> = Slot::new();
@@ -408,7 +140,7 @@ index 5326ac5..f86c900 100644
  pub(crate) static FRAMED: Slot<bool> = Slot::new();
  /// Monotonic fixture send counter for synthetic reply/prompt IDs.
  pub(crate) static FIXTURE_SENDS: Slot<u32> = Slot::new();
-@@ -378,7 +378,7 @@ impl App {
+@@ -381,7 +381,7 @@ impl App {
          }
          *self.diag.status = "Fixture".into();
          *self.layout = layout_state::Shell::at_rest(self.settings.effective_tab_layout());
@@ -417,7 +149,7 @@ index 5326ac5..f86c900 100644
          {
              *self.kernel.slots.get_mut(&crate::open_in::OPEN_IN) = crate::open_in::OpenIn::with(std::sync::Arc::new(crate::open_in::Fixed(vec!["vscode", "cursor", "zed", "terminal", "ghostty", "xcode", "powershell"])));
              self.kernel.slots.get_mut(&crate::open_in::OPEN_IN).detect();
-@@ -404,7 +404,7 @@ impl App {
+@@ -407,7 +407,7 @@ impl App {
          let setting_changed = servers::sync_local_server_disabled(self.settings.disable_local_server, attended());
          appearance::reconcile_settings_renderer(&mut self.settings, attended());
          let local_disabled = servers::local_server_disabled();
@@ -426,7 +158,7 @@ index 5326ac5..f86c900 100644
          if setting_changed {
              if local_disabled {
                  servers::sidecar::disable();
-@@ -412,7 +412,7 @@ impl App {
+@@ -415,7 +415,7 @@ impl App {
                  servers::sidecar::start();
              }
          }
@@ -435,7 +167,7 @@ index 5326ac5..f86c900 100644
          let _ = setting_changed;
          // A headless snapshot reads the server now; a window reads it and probes after its first frame.
          let deferred = launch::deferred();
-@@ -748,7 +748,7 @@ impl App {
+@@ -744,7 +744,7 @@ impl App {
  
      /// Records the window's latest reported display refresh rate (`FrameEncoded::refresh_hz`)
      /// without invalidating tracked view regions.
@@ -445,7 +177,7 @@ index 5326ac5..f86c900 100644
          if hz.is_finite() && hz > 0.0 {
              self.kernel.slots.untracked(&DISPLAY_HZ).0.set(Some(hz));
 diff --git a/apps/desktop/src/kernel.rs b/apps/desktop/src/kernel.rs
-index c21b1b0..4e5af24 100644
+index 809da932777bf09a821dd3f8ba1b50e5627b464d..624d29877be8df226292c9e05519ee3db630641b 100644
 --- a/apps/desktop/src/kernel.rs
 +++ b/apps/desktop/src/kernel.rs
 @@ -229,15 +229,16 @@ pub fn build() -> Kernel<App> {
@@ -479,7 +211,7 @@ index c21b1b0..4e5af24 100644
      b.with_feature(&crate::projects::ProjectsFeature);
 @@ -373,13 +374,13 @@ pub fn build() -> Kernel<App> {
          crate::plugin_host::WINDOW_SLOT_REGIONS, crate::knobs::SAVED_KNOBS,
-         crate::view::splash::SPLASH, crate::view::HEADER_FIT, crate::shell::chrome::forms::DOCK_FACE_CACHE,
+         crate::view::splash::SPLASH, crate::view::HEADER_FIT, crate::view::SESSION_OVERLAY_REGIONS, crate::shell::chrome::forms::DOCK_FACE_CACHE,
      );
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
@@ -570,7 +302,7 @@ index c21b1b0..4e5af24 100644
          .after_all(&["review.poll", "files.poll", "terminal.poll"]);
      // Precaution: `plugin_host.poll` and `workspace_tools.rune_mcp` (`tools::execute`) can mutate
 diff --git a/apps/desktop/src/lib.rs b/apps/desktop/src/lib.rs
-index fc65bc2..bd666dd 100644
+index 2628807a92bc7dbf53c5c401b5ca9369cfe6377b..1248610c36ba45f4daf770b21f05c57b948e6b6f 100644
 --- a/apps/desktop/src/lib.rs
 +++ b/apps/desktop/src/lib.rs
 @@ -2,11 +2,15 @@
@@ -618,7 +350,7 @@ index fc65bc2..bd666dd 100644
  #[allow(unsafe_code)]
  pub(crate) fn purge_free_pages_soft() {
      unsafe extern "C" {
-@@ -270,7 +282,7 @@ pub(crate) use stories::scenes::open_scene;
+@@ -269,7 +281,7 @@ pub(crate) use stories::scenes::open_scene;
  pub(crate) use tick::{poll, setup, visibility};
  #[allow(unused_imports)]
  pub(crate) use exports::*;
@@ -627,7 +359,7 @@ index fc65bc2..bd666dd 100644
  pub use workspace::lifecycle::launch::last_exit::{OomGuard, alloc_failed};
  
  /// Configures extracted feature crates once per process (native and wasm32).
-@@ -506,7 +518,7 @@ pub(crate) fn rune_app(spec: AppSpec<App>) -> rune::App<App> {
+@@ -512,7 +524,7 @@ pub(crate) fn rune_app(spec: AppSpec<App>) -> rune::App<App> {
  }
  
  /// Runs the native desktop application entrypoint.
@@ -636,7 +368,7 @@ index fc65bc2..bd666dd 100644
  pub fn run_native() {
      // Short-lived Windows self-trampoline for detached server spawning: exits before any runtime init.
      #[cfg(windows)]
-@@ -782,6 +794,283 @@ pub fn run_native() {
+@@ -794,6 +806,283 @@ pub fn run_native() {
      launch::trace::finish(1);
  }
  

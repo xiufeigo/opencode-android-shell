@@ -2556,7 +2556,7 @@ index 0000000000000000000000000000000000000000..c89bbb3d0b83df8ab34b88c1abc6d42e
 +}
 \ No newline at end of file
 diff --git a/apps/web/boot.js b/apps/web/boot.js
-index 92ff9101a4347808b757346310a7d5d7a9b78233..2471d72b332ab3702567ce001bfac7a41c01c5ec 100644
+index c3fc70fc1f47ff0c9c42d51c62fe75a76cb25cc2..714c7310b287bdea360659f7e44bddff0b08d84d 100644
 --- a/apps/web/boot.js
 +++ b/apps/web/boot.js
 @@ -1,56 +1,43 @@
@@ -3839,7 +3839,7 @@ index 92ff9101a4347808b757346310a7d5d7a9b78233..2471d72b332ab3702567ce001bfac7a4
 +const headless = !!navigator.webdriver
 +  || /HeadlessChrome/i.test(navigator.userAgent ?? '')
 +  || (Array.isArray(userAgentData?.brands) && userAgentData.brands.some(brand => /HeadlessChrome/i.test(brand?.brand ?? '')));
-+const warming = !needsSlash && hasWasm && !!userAgentData && !headless && params.get('warm') !== '0'
++const warming = !needsSlash && hasWasm && !!userAgentData && !userAgentData.mobile && !headless && params.get('warm') !== '0'
 +  && !(navigator.deviceMemory < 4) && cores >= 4
 +  && (!warmPrefix || !hasWarmSentinel(warmPrefix));
 +const warmWorkerCount = warming ? Math.min(3, Math.max(1, (cores >> 1) - 1)) : 0;
@@ -3869,7 +3869,7 @@ index 92ff9101a4347808b757346310a7d5d7a9b78233..2471d72b332ab3702567ce001bfac7a4
 -  const headless = !!navigator.webdriver
 -    || /HeadlessChrome/i.test(navigator.userAgent ?? '')
 -    || (Array.isArray(uad?.brands) && uad.brands.some(b => /HeadlessChrome/i.test(b?.brand ?? '')));
--  const enabled = !needsSlash && hasWasm && !!uad && !headless && params.get('warm') !== '0'
+-  const enabled = !needsSlash && hasWasm && !!uad && !uad.mobile && !headless && params.get('warm') !== '0'
 -    && !(navigator.deviceMemory < 4) && cores >= 4
 -    && (!warmPrefix || !hasWarmSentinel(warmPrefix));
 -  if (!enabled) return;

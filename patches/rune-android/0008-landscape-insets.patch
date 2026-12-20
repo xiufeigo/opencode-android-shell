@@ -1,50 +1,31 @@
 diff --git a/crates/opencode-ui/src/dialog.rs b/crates/opencode-ui/src/dialog.rs
-index 42e3006..76735c4 100644
+index 9f14faacff1b4bfc01d4ef99c4999683c06b95f8..f6c838f2d6efc8f099bcaf15d23dd789110d0ce0 100644
 --- a/crates/opencode-ui/src/dialog.rs
 +++ b/crates/opencode-ui/src/dialog.rs
-@@ -46,6 +46,8 @@ impl DialogSize {
-     pub fn height(self, win_h: f32) -> f32 {
-         match self {
-             DialogSize::Normal => (win_h - 32.0).min(368.0),
-+            // Keep the search field and at least one result above a landscape keyboard.
-+            DialogSize::Large if win_h < 240.0 && crate::style::keyboard_inset() > 0.0 => win_h - 8.0,
-             DialogSize::Tall | DialogSize::Large => (win_h - 96.0).min(600.0),
-             DialogSize::XLarge => (win_h - 96.0).min(680.0),
-             DialogSize::Fullscreen => win_h - 32.0,
-@@ -242,18 +244,24 @@ pub fn compact_modal_layer(scrim_key: &'static str, p: &Pal, size: DialogSize, w
-     }
-     .fill(p.scrim)
-     .transition(Transition::none());
-+    let eff_h = compact_window_height(win_h);
-+    let dialog = if crate::style::keyboard_inset() > bottom { dialog.max_h(size.height(eff_h)) } else { dialog };
-+    [scrim, dialog.absolute((win_w - size.width(win_w)) / 2.0, size.top(eff_h))]
-+}
+@@ -307,3 +307,18 @@ pub fn compact_modal_layer(scrim_key: &'static str, p: &Pal, size: DialogSize, w
+         ),
+     ]
+ }
 +
 +/// Resolve the same available space for the results scroller and its outer card.
 +pub fn compact_window_height(win_h: f32) -> f32 {
 +    let [top, _, bottom, _] = crate::style::safe_area();
-     let kb = crate::style::keyboard_inset();
-     let kb_above_safe = (kb - bottom).max(0.0);
-     // Callers using `dialog_window()` already subtract `bottom.max(kb)`, whereas raw
-     // `"window"`/`"zoomed"` callers do not; clamp against measured `"zoom"` so neither
-     // over-runs the keyboard and unmeasured frames never double-subtract `kb - bottom`.
--    let eff_h = if kb_above_safe > 0.0
++    let dialog_top = crate::style::dialog_top_inset();
++    let kb = crate::style::keyboard_inset();
++    let kb_above_safe = (kb - bottom).max(0.0);
 +    if kb_above_safe > 0.0
-         && let Some([_, zoom_h]) = rune::memo::layout_size("zoom")
-     {
-         win_h.min((zoom_h - top - bottom.max(kb)).max(0.0))
-     } else {
-         win_h
--    };
--    let dialog = if kb_above_safe > 0.0 { dialog.max_h(size.height(eff_h)) } else { dialog };
--    [scrim, dialog.absolute((win_w - size.width(win_w)) / 2.0, size.top(eff_h))]
++        && let Some([_, zoom_h]) = rune::memo::layout_size("zoom")
++    {
++        win_h.min((zoom_h - top.max(dialog_top) - bottom.max(kb)).max(0.0))
++    } else {
++        win_h
 +    }
- }
++}
 diff --git a/features/switcher/src/view.rs b/features/switcher/src/view.rs
-index 963a16c..3c7e4af 100644
+index b04c020e7ce125c29636ecb46282daeef1bdb3a9..8ee335fc5af66f9ff5ee48b838fa10b2d21df65b 100644
 --- a/features/switcher/src/view.rs
 +++ b/features/switcher/src/view.rs
-@@ -68,7 +68,7 @@ pub fn view<H: SwitcherPalette>(s: &H, p: &Pal, cx: &Cx<H>) -> [El; 2] {
+@@ -69,7 +69,7 @@ pub fn view<H: SwitcherPalette>(s: &H, p: &Pal, cx: &Cx<H>) -> [El; 2] {
      let win = cx.layout_size("window").or_else(|| cx.layout_size("zoomed")).unwrap_or([1280.0, 820.0]);
      let size = DialogSize::Large;
      let w = size.width(win[0]);
@@ -53,7 +34,7 @@ index 963a16c..3c7e4af 100644
  }
  
  /// The dialog itself, `w` wide and as tall as its rows up to `max_h`.
-@@ -116,7 +116,7 @@ pub fn dialog<H: SwitcherPalette>(s: &H, p: &Pal, w: f32, max_h: f32) -> El {
+@@ -117,7 +117,7 @@ pub fn dialog<H: SwitcherPalette>(s: &H, p: &Pal, w: f32, max_h: f32) -> El {
          let group = rows[i].group;
          let end = rows[i..].iter().position(|e| e.group != group).map_or(rows.len(), |n| i + n);
          let last = end == rows.len();
@@ -62,16 +43,7 @@ index 963a16c..3c7e4af 100644
          // Keep sticky section headings outside `RetainedRegion` so Rune's retained splicer never
          // rejects section row splices with `UnsupportedSubtree`.
          let mut section = section_shell(p, group, bare, last);
-@@ -173,7 +173,7 @@ fn build_section_rows<H: SwitcherHost + 'static>(s: &H, p: &Pal, target_group: &
-         let group = rows[i].group;
-         let end = rows[i..].iter().position(|e| e.group != group).map_or(rows.len(), |n| i + n);
-         let last = end == rows.len();
--        let bare = i == 0 && last && matches!(mode, SwitcherMode::Commands | SwitcherMode::Sessions | SwitcherMode::Archived);
-+        let bare = i == 0 && bare_first_group(last, mode, max_h);
-         let mut top = content_h + if bare { 4.0 } else { dlg::COMPACT_SECTION_H + dlg::COMPACT_ROW_GAP };
-         if group == target_group {
-             let size = end - i;
-@@ -233,6 +233,13 @@ fn dialog_placeholder(s: &dyn SwitcherHost) -> &'static str {
+@@ -226,6 +226,13 @@ fn dialog_placeholder(s: &dyn SwitcherHost) -> &'static str {
      }
  }
  

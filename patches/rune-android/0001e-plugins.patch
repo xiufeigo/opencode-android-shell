@@ -1,13 +1,15 @@
 diff --git a/apps/desktop/src/plugin_host/aux_windows/host.rs b/apps/desktop/src/plugin_host/aux_windows/host.rs
-index c8ba4a3..d175632 100644
+index 68fefdc5a2a810f6c76788b6b6b609c5fa3eea5a..175a64ba8a87e25bcbd643112919cdc394ad82e3 100644
 --- a/apps/desktop/src/plugin_host/aux_windows/host.rs
 +++ b/apps/desktop/src/plugin_host/aux_windows/host.rs
-@@ -5,15 +5,15 @@
+@@ -5,17 +5,17 @@
  use std::cell::RefCell;
  use std::rc::Rc;
  
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
+ use opencode_ui::virtual_key::with_prefixed_key;
+ #[cfg(not(target_arch = "wasm32"))]
  use rune::{AppSpec, Cx, WindowHandle, WindowSpec, col, el};
  use rune::{AppHandle, El, Tx};
  use rustc_hash::FxHashMap;
@@ -21,7 +23,7 @@ index c8ba4a3..d175632 100644
  use crate::palette::pal;
  
  /// Per-auxiliary-window host configuration stored in `App::kernel.slots` (zero `App` fields).
-@@ -22,7 +22,7 @@ pub struct AuxHostSlot {
+@@ -24,7 +24,7 @@ pub struct AuxHostSlot {
      pub config: Option<AuxHostConfig>,
  }
  
@@ -30,7 +32,7 @@ index c8ba4a3..d175632 100644
  impl Drop for AuxHostSlot {
      fn drop(&mut self) {
          if let Some(cfg) = &self.config {
-@@ -32,7 +32,7 @@ impl Drop for AuxHostSlot {
+@@ -34,7 +34,7 @@ impl Drop for AuxHostSlot {
      }
  }
  
@@ -39,7 +41,7 @@ index c8ba4a3..d175632 100644
  pub struct AuxHostConfig {
      pub mailbox_key: u64,
      pub parent_app: AppHandle<App>,
-@@ -41,9 +41,9 @@ pub struct AuxHostConfig {
+@@ -43,9 +43,9 @@ pub struct AuxHostConfig {
      pub transparent: bool,
      pub generation: u64,
      pub last_size: (f32, f32),
@@ -51,7 +53,7 @@ index c8ba4a3..d175632 100644
      pub live_scale: f32,
  }
  
-@@ -67,7 +67,7 @@ pub struct AuxEditorsSlot {
+@@ -69,7 +69,7 @@ pub struct AuxEditorsSlot {
  pub static AUX_EDITORS: opencode_kernel::Slot<AuxEditorsSlot> = opencode_kernel::Slot::new();
  
  type PendingForwardMap = FxHashMap<u64, Vec<(Rc<str>, crate::plugin_host::cx::Request)>>;
@@ -60,7 +62,7 @@ index c8ba4a3..d175632 100644
  type PendingAuxSubmit = FxHashMap<u64, (u64, rune_psychoscript::Press)>;
  
  thread_local! {
-@@ -77,16 +77,16 @@ thread_local! {
+@@ -79,16 +79,16 @@ thread_local! {
      static AUX_RENDER_CTX: RefCell<Option<(AppHandle<App>, Option<rune::Waker>)>> = const { RefCell::new(None) };
      /// UI-thread fallback queue for any `cx::Request`s raised outside the native event router.
      static PENDING_FORWARD: RefCell<PendingForwardMap> = RefCell::new(FxHashMap::default());
@@ -80,7 +82,7 @@ index c8ba4a3..d175632 100644
  pub fn get_or_seed_aux_editor<'a>(
      app: &'a mut App,
      plugin: &str,
-@@ -122,7 +122,7 @@ pub fn get_or_seed_aux_editor<'a>(
+@@ -130,7 +130,7 @@ pub fn get_or_seed_aux_editor<'a>(
  }
  
  /// Forwards the shadow `TextEdit` state back to the owning parent window's `EditorStore`.
@@ -88,8 +90,8 @@ index c8ba4a3..d175632 100644
 +#[cfg(desktop_host)]
  pub fn sync_aux_editor_to_parent(aux: &mut App, plugin: &str, index: usize) {
      let Some(parent) = parent_app(aux) else { return };
-     let key = (plugin.to_owned(), index);
-@@ -143,7 +143,7 @@ pub fn sync_aux_editor_to_parent(aux: &mut App, plugin: &str, index: usize) {
+     let Some(entry) = aux
+@@ -159,7 +159,7 @@ pub fn sync_aux_editor_to_parent(aux: &mut App, plugin: &str, index: usize) {
  }
  
  /// Forwards a submit event from an auxiliary window's shadow editor to the owning parent window.
@@ -98,7 +100,7 @@ index c8ba4a3..d175632 100644
  pub fn submit_aux_editor_to_parent(
      aux: &mut App,
      plugin: &str,
-@@ -167,7 +167,7 @@ pub fn submit_aux_editor_to_parent(
+@@ -183,7 +183,7 @@ pub fn submit_aux_editor_to_parent(
  }
  
  /// Forwards a handed `KeyPressed` chord from an auxiliary window's shadow editor to the parent.
@@ -107,7 +109,7 @@ index c8ba4a3..d175632 100644
  pub fn key_aux_editor_to_parent(aux: &mut App, plugin: &str, index: usize, name: &str) {
      let Some(parent) = parent_app(aux) else { return };
      let plugin = plugin.to_owned();
-@@ -187,7 +187,7 @@ pub(super) fn put_mailbox(mailbox_key: u64, tree: El) {
+@@ -203,7 +203,7 @@ pub(super) fn put_mailbox(mailbox_key: u64, tree: El) {
  }
  
  /// Takes the pending `El` subtree for `mailbox_key`, if one is waiting.
@@ -116,7 +118,7 @@ index c8ba4a3..d175632 100644
  fn take_mailbox(mailbox_key: u64) -> Option<El> {
      MAILBOX.with(|m| m.borrow_mut().remove(&mailbox_key))
  }
-@@ -238,7 +238,7 @@ pub fn parent_app(app: &App) -> Option<AppHandle<App>> {
+@@ -254,7 +254,7 @@ pub fn parent_app(app: &App) -> Option<AppHandle<App>> {
  }
  
  /// Current DPI scale of an auxiliary window (live, updated from `Cx::env().scale`).
@@ -125,16 +127,16 @@ index c8ba4a3..d175632 100644
  pub fn aux_live_scale(app: &App) -> f32 {
      app.kernel
          .slots
-@@ -250,7 +250,7 @@ pub fn aux_live_scale(app: &App) -> f32 {
+@@ -266,7 +266,7 @@ pub fn aux_live_scale(app: &App) -> f32 {
  }
  
  /// Records which embed tab currently has keyboard/IME focus inside an auxiliary window.
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
  pub fn set_aux_focused_embed(app: &mut App, tab_id: Option<u64>) {
-     if let Some(cfg) = app.kernel.slots.try_get_mut(&AUX_HOST).and_then(|s| s.config.as_mut()) {
-         cfg.focused_embed_tab = tab_id;
-@@ -283,14 +283,14 @@ pub fn forward_requests(app: &mut App) {
+     let changed = app
+         .kernel
+@@ -307,14 +307,14 @@ pub fn forward_requests(app: &mut App) {
  }
  
  /// Minimal `poll` for auxiliary windows: stays completely idle unless woken by parent updates.
@@ -150,8 +152,8 @@ index c8ba4a3..d175632 100644
 +#[cfg(desktop_host)]
  pub(super) fn view(s: &App, cx: &mut Cx<App>) -> El {
      let _render_tier = opencode_ui::style::enter_render_tier(cx.render_tier());
-     match cx.system_contrast() {
-@@ -369,7 +369,7 @@ pub(super) fn view(s: &App, cx: &mut Cx<App>) -> El {
+     let _system_accent = opencode_ui::enter_system_accent(cx.core.system_accent);
+@@ -414,7 +414,7 @@ pub(super) fn view(s: &App, cx: &mut Cx<App>) -> El {
  }
  
  /// Parameters needed to spawn a native auxiliary OS window.
@@ -160,34 +162,34 @@ index c8ba4a3..d175632 100644
  pub(super) struct SpawnParams {
      pub mailbox_key: u64,
      pub parent_app: AppHandle<App>,
-@@ -392,7 +392,7 @@ pub(super) struct SpawnParams {
+@@ -437,7 +437,7 @@ pub(super) struct SpawnParams {
      pub generation: u64,
  }
  
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
  fn on_aux_focus(s: &mut App, focused: bool, _: &mut Tx) {
-     let Some(cfg) = s.kernel.slots.try_get(&AUX_HOST).and_then(|slot| slot.config.as_ref()) else {
+     let Some(cfg) = s.kernel.slots.try_untracked(&AUX_HOST).and_then(|slot| slot.config.as_ref()) else {
          return;
-@@ -406,7 +406,7 @@ fn on_aux_focus(s: &mut App, focused: bool, _: &mut Tx) {
+@@ -451,7 +451,7 @@ fn on_aux_focus(s: &mut App, focused: bool, _: &mut Tx) {
      });
  }
  
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
  fn on_aux_close(s: &mut App, _: &mut Tx) {
-     let Some(cfg) = s.kernel.slots.try_get(&AUX_HOST).and_then(|slot| slot.config.as_ref()) else {
+     let Some(cfg) = s.kernel.slots.try_untracked(&AUX_HOST).and_then(|slot| slot.config.as_ref()) else {
          return;
-@@ -420,7 +420,7 @@ fn on_aux_close(s: &mut App, _: &mut Tx) {
+@@ -465,7 +465,7 @@ fn on_aux_close(s: &mut App, _: &mut Tx) {
      });
  }
  
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
  fn on_aux_ime(s: &mut App, ime: &rune::Ime, _: &mut Tx) -> bool {
-     let Some(cfg) = s.kernel.slots.try_get(&AUX_HOST).and_then(|slot| slot.config.as_ref()) else {
+     let Some(cfg) = s.kernel.slots.try_untracked(&AUX_HOST).and_then(|slot| slot.config.as_ref()) else {
          return false;
-@@ -443,7 +443,7 @@ fn on_aux_ime(s: &mut App, ime: &rune::Ime, _: &mut Tx) -> bool {
+@@ -488,7 +488,7 @@ fn on_aux_ime(s: &mut App, ime: &rune::Ime, _: &mut Tx) -> bool {
  }
  
  /// Spawns a lightweight native auxiliary Rune window and returns `(WindowHandle, AppHandle<App>)`.
@@ -196,24 +198,8 @@ index c8ba4a3..d175632 100644
  pub(super) fn spawn_os_window(params: SpawnParams) -> (WindowHandle, AppHandle<App>) {
      let SpawnParams {
          mailbox_key,
-diff --git a/apps/desktop/src/plugin_host/aux_windows/machine.rs b/apps/desktop/src/plugin_host/aux_windows/machine.rs
-index 8f6a02b..8e56e45 100644
---- a/apps/desktop/src/plugin_host/aux_windows/machine.rs
-+++ b/apps/desktop/src/plugin_host/aux_windows/machine.rs
-@@ -170,9 +170,9 @@ impl AuxWindowPhase {
- pub enum AuxWindowEvent {
-     Open(OpenRequest),
-     Created { mailbox_key: u64 },
--    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-+    #[cfg_attr(not(desktop_host), allow(dead_code))]
-     FocusChanged { mailbox_key: u64, focused: bool },
--    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-+    #[cfg_attr(not(desktop_host), allow(dead_code))]
-     Resized { mailbox_key: u64, width: f32, height: f32 },
-     SetTitle(String),
-     SetAlwaysOnTop(bool),
 diff --git a/apps/desktop/src/plugin_host/aux_windows/mod.rs b/apps/desktop/src/plugin_host/aux_windows/mod.rs
-index aaccaf6..ae68a06 100644
+index dda3940315a9bfbcae2d5f00f623c3c1bd0e0ca4..3943f3687f74e8a46a0539059c8677e72bb7595c 100644
 --- a/apps/desktop/src/plugin_host/aux_windows/mod.rs
 +++ b/apps/desktop/src/plugin_host/aux_windows/mod.rs
 @@ -5,23 +5,23 @@
@@ -246,7 +232,7 @@ index aaccaf6..ae68a06 100644
  mod native {
      use std::collections::BTreeMap;
      use std::hash::{Hash, Hasher};
-@@ -702,17 +702,17 @@ mod native {
+@@ -705,17 +705,17 @@ mod native {
      }
  }
  
@@ -269,7 +255,7 @@ index aaccaf6..ae68a06 100644
      AUX_EDITORS, AUX_HOST, AUX_MANAGER, WindowAction, apply_action, aux_render_context, forward_requests,
      has_open, hide_all, is_aux, is_open_in, list_version, reap_plugin, show_all,
 diff --git a/apps/desktop/src/plugin_host/bridge/requests/dispatch.rs b/apps/desktop/src/plugin_host/bridge/requests/dispatch.rs
-index 22ad57f..7b6bae8 100644
+index 17b0f3c339cda61dc535fa22b94ebdaed5c4d73e..ca465b456a9adcc11a4fe2e9eea35ce34af31b18 100644
 --- a/apps/desktop/src/plugin_host/bridge/requests/dispatch.rs
 +++ b/apps/desktop/src/plugin_host/bridge/requests/dispatch.rs
 @@ -445,23 +445,65 @@ pub(super) fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request,
@@ -418,7 +404,7 @@ index 22ad57f..7b6bae8 100644
          Request::EditorChanged(index) => crate::plugin_host::input_changed(app, plugin, index, tx),
          Request::Dev { name, value } => services::diag::apply(app, &name, value, tx),
 diff --git a/apps/desktop/src/plugin_host/bridge/servers.rs b/apps/desktop/src/plugin_host/bridge/servers.rs
-index c37f371..3439c50 100644
+index c37f3718eec1ced26bd9c4112fedb306d42b56c6..3439c50b5a0feea7989b099c103fb93156f30231 100644
 --- a/apps/desktop/src/plugin_host/bridge/servers.rs
 +++ b/apps/desktop/src/plugin_host/bridge/servers.rs
 @@ -113,6 +113,7 @@ pub fn read_own_version(app: &mut App) {
@@ -439,7 +425,7 @@ index c37f371..3439c50 100644
      crate::plugin_host::tasks::run_health_async(async move {
          let version = server.get_json_with("/api/info", parse_info_version_bytes).await.ok().flatten();
 diff --git a/apps/desktop/src/plugin_host/feature.rs b/apps/desktop/src/plugin_host/feature.rs
-index b7d99ed..d4d0502 100644
+index c4d5dc602d510b3434d04cfdd8ddbe9f23309f95..eac829a60d79126eb4072b06d9db3d37b337cbcf 100644
 --- a/apps/desktop/src/plugin_host/feature.rs
 +++ b/apps/desktop/src/plugin_host/feature.rs
 @@ -8,7 +8,7 @@ pub(crate) use caches::surface_key_session;
@@ -450,7 +436,7 @@ index b7d99ed..d4d0502 100644
 +#[cfg(desktop_host)]
  use crate::plugin_host::Overlay;
  use crate::plugin_host::{
-     bump, dialog_view_in, dormant, memory, popover_view, requests, runtime, services,
+     bump, dialog_view_in, dormant, has_running_slot, has_slot, memory, popover_view, requests,
 @@ -23,7 +23,7 @@ pub fn popover_key(app: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
      if ui::slots::reconcile_pill_menu(app, tx) {
          return false;
@@ -498,7 +484,7 @@ index b7d99ed..d4d0502 100644
          builder.register_slot(&runtime::boot::PLUGIN_ROOT_WATCHER);
          builder.register_slot(&runtime::lifecycle::BADGE_SCOPE_STAMP);
 diff --git a/apps/desktop/src/plugin_host/mod.rs b/apps/desktop/src/plugin_host/mod.rs
-index 79971c8..776c172 100644
+index 60a515a1172347010d277e893f0e18585e91d75f..c82bfff10aaed90a9ef4954f0481124b2bb79cdd 100644
 --- a/apps/desktop/src/plugin_host/mod.rs
 +++ b/apps/desktop/src/plugin_host/mod.rs
 @@ -32,7 +32,7 @@ pub use opencode_plugin_runtime::{catalogs, flyout, icons, images, machines, tas
@@ -519,18 +505,17 @@ index 79971c8..776c172 100644
  pub(crate) use feature::notify_updater_state_changed;
  pub use flyout::{Flyout, FlyoutEvent, Overlay};
  #[cfg(not(target_arch = "wasm32"))]
-@@ -59,8 +59,8 @@ pub use machines::HotEffect;
+@@ -59,7 +59,8 @@ pub use machines::HotEffect;
  pub use machines::{Hot, Life, LifeEffect, LifeEvent, LiveVm, Trust, TrustEffect, TrustEvent};
  pub use plugin::{Half, Plugin};
  pub use runtime::boot::{boot_builtin, doze_owed, ensure_plugin_running, first_frame, setup};
 -#[cfg(not(target_arch = "wasm32"))] pub use runtime::lifecycle::dispose_window;
--#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)] pub use runtime::lifecycle::dispose_window;
 +#[cfg(desktop_host)]
  pub(crate) use runtime::sidecar::{
      on_plugins_updated as on_sidecar_plugins_updated,
      retry_if_failed as retry_sidecar_plugins_if_failed,
-@@ -770,6 +770,6 @@ pub(super) fn mark(host: &PluginHost, now: f64) {
+@@ -793,6 +794,6 @@ pub(super) fn mark(host: &PluginHost, now: f64) {
      eprintln!("plugin metrics: mark at {now:.2} s");
  }
  
@@ -539,7 +524,7 @@ index 79971c8..776c172 100644
  pub use feature::{browser_import_site, finish_app_quit, on_app_before_quit, on_host_window_closed};
  pub use feature::{PluginHostFeature, workspace_removed};
 diff --git a/apps/desktop/src/plugin_host/native/browser.rs b/apps/desktop/src/plugin_host/native/browser.rs
-index 626b5a7..e012e41 100644
+index 626b5a731d618f784d2eb8f3719f51bbdd1f78b3..e012e41206414146ca731a44c1eb64f843018934 100644
 --- a/apps/desktop/src/plugin_host/native/browser.rs
 +++ b/apps/desktop/src/plugin_host/native/browser.rs
 @@ -4,7 +4,7 @@
@@ -815,7 +800,7 @@ index 626b5a7..e012e41 100644
          .workspace_panes
 diff --git a/apps/desktop/src/plugin_host/native/browser/android.rs b/apps/desktop/src/plugin_host/native/browser/android.rs
 new file mode 100644
-index 0000000..d5d4a9a
+index 0000000000000000000000000000000000000000..d5d4a9a9909ad2187b6f9bcd083d348870046ea3
 --- /dev/null
 +++ b/apps/desktop/src/plugin_host/native/browser/android.rs
 @@ -0,0 +1,958 @@
@@ -1778,7 +1763,7 @@ index 0000000..d5d4a9a
 +    crate::surfaces::browser::remote::remote_ime(app, ime)
 +}
 diff --git a/apps/desktop/src/plugin_host/native/browser/scope.rs b/apps/desktop/src/plugin_host/native/browser/scope.rs
-index 78ac4bb..6a960e9 100644
+index 78ac4bb2f9be6cc3d7526d1920985f780387dd5f..6a960e91b4f3e91e3207aacea60300a316559e97 100644
 --- a/apps/desktop/src/plugin_host/native/browser/scope.rs
 +++ b/apps/desktop/src/plugin_host/native/browser/scope.rs
 @@ -110,7 +110,7 @@ impl TabScope {
@@ -1790,1291 +1775,8 @@ index 78ac4bb..6a960e9 100644
          {
              let suppressed = match &self.tool_caller {
                  Some(caller_opt) => crate::surfaces::browser::rpc::is_mcp_browser_suppressed(
-diff --git a/apps/desktop/src/plugin_host/native/embeds/bridge.rs b/apps/desktop/src/plugin_host/native/embeds/bridge.rs
-index f804f1d..c62f8fa 100644
---- a/apps/desktop/src/plugin_host/native/embeds/bridge.rs
-+++ b/apps/desktop/src/plugin_host/native/embeds/bridge.rs
-@@ -2,31 +2,33 @@
- //! (`PostMessage` / `Embeds.Message`), and screenshot capture (`CaptureAsync`) for plugin-owned
- //! isolated web embeds.
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- use std::rc::Rc;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- use std::time::Duration;
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- use base64::Engine as _;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- use opencode_plugin_runtime::js::json_to_data;
- use opencode_plugin_runtime::js::{Completer, Data, HostCtx, JsResult, Val, arg_i64};
- use opencode_plugin_spec::ColorSpec;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- use rune::time::Instant;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- use rune::Tx;
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- use super::EVAL_TIMEOUT;
--#[cfg(not(target_arch = "wasm32"))]
--use super::machine::{EMBEDS, EmbedPhase, PendingEmbedCdp, PendingEmbedCdpKind};
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
-+use super::machine::{PendingEmbedCdp, PendingEmbedCdpKind};
-+#[cfg(any(desktop_host, target_os = "android"))]
-+use super::machine::{EMBEDS, EmbedPhase};
-+#[cfg(any(desktop_host, target_os = "android"))]
- use super::poll::active_mounted_tab_ids;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- use super::{caller_identity, defer_to_owner};
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- use crate::plugin_host::services::with_app;
- use crate::App;
- 
-@@ -41,22 +43,22 @@ pub const MAX_EMBED_MSG_BYTES: usize = 1024 * 1024;
- /// Maximum queued outbound messages buffered while an embed is still loading.
- pub const MAX_PENDING_OUTBOUND_MSGS: usize = 32;
- /// Maximum queued inbound `Embeds.Message` items retained before oldest eviction.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- pub const MAX_INBOUND_EMBED_MESSAGES: usize = 256;
- /// Maximum raw base64 characters accepted from `Page.captureScreenshot` (16 MiB).
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- const MAX_CAPTURE_BASE64_BYTES: usize = 16 * 1024 * 1024;
- /// Maximum decoded PNG bytes accepted from `Page.captureScreenshot` (12 MiB).
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- const MAX_CAPTURE_DECODED_BYTES: usize = 12 * 1024 * 1024;
- /// Maximum screenshot side in pixels (matches Rune atlas cap).
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- const MAX_CAPTURE_SIDE: u32 = 8192;
- /// Maximum decoded RGBA byte footprint for a captured screenshot (64 MiB).
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- const MAX_CAPTURE_PIXEL_BYTES: usize = 64 * 1024 * 1024;
- /// Polling cadence for draining `window.opencode.postMessage` when a plugin listens to `Embeds.Message`.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- const MSG_POLL_INTERVAL: Duration = Duration::from_millis(100);
- 
- /// Resolves an embed's optional `ColorSpec` into a linear `rune::Color` for the active color scheme.
-@@ -69,7 +71,7 @@ pub fn resolve_bg_color(spec: ColorSpec, dark: bool) -> rune::Color {
-     }
- }
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- fn eval_fire_and_forget(app: &mut App, tab_id: u64, expr: String) {
-     if !app.workspace_panes.browser.host.has_live_sidecar() {
-         return;
-@@ -78,8 +80,13 @@ fn eval_fire_and_forget(app: &mut App, tab_id: u64, expr: String) {
-     app.workspace_panes.browser.host.send_cdp(tab_id, "Runtime.evaluate".to_owned(), params, None).ok();
- }
- 
-+#[cfg(target_os = "android")]
-+fn eval_fire_and_forget(app: &mut App, tab_id: u64, expr: String) {
-+    app.workspace_panes.browser.host.eval_fire_and_forget(tab_id, expr, true);
-+}
-+
- /// Injects or updates a scoped `<style data-opencode-embed-css="...">` tag inside embed tab `tab_id`.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- pub fn dispatch_insert_css(app: &mut App, tab_id: u64, css_key: &str, css: &str) {
-     const PREFIX: &[u8] = b"(() => {            const k = ";
-     const MID: &[u8] = b";            const css = ";
-@@ -101,7 +108,7 @@ pub fn dispatch_insert_css(app: &mut App, tab_id: u64, css_key: &str, css: &str)
- }
- 
- /// Removes a previously injected `<style data-opencode-embed-css="...">` tag from embed tab `tab_id`.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- pub fn dispatch_remove_css(app: &mut App, tab_id: u64, css_key: &str) {
-     const PREFIX: &[u8] = b"(() => {            const k = ";
-     const SUFFIX: &[u8] = b";            for (const n of document.querySelectorAll('style[data-opencode-embed-css]')) {                if (n.getAttribute('data-opencode-embed-css') === k) n.remove();            }            return true;        })()";
-@@ -116,7 +123,7 @@ pub fn dispatch_remove_css(app: &mut App, tab_id: u64, css_key: &str) {
- }
- 
- /// Applies `opts.backgroundColor` to the embed document root to prevent Chromium's default white canvas.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- pub fn dispatch_background_color(app: &mut App, tab_id: u64, color: ColorSpec) {
-     const PREFIX: &[u8] = b"(() => {            const bg = ";
-     const SUFFIX: &[u8] = b";            if (document.documentElement && !document.documentElement.style.backgroundColor) {                document.documentElement.style.backgroundColor = bg;            }            return true;        })()";
-@@ -133,7 +140,7 @@ pub fn dispatch_background_color(app: &mut App, tab_id: u64, color: ColorSpec) {
- }
- 
- /// Dispatches an `opencode:message` CustomEvent with JSON `detail` into embed tab `tab_id`.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- pub fn dispatch_post_message(app: &mut App, tab_id: u64, payload_json: &str) {
-     let expr = format!(
-         "(() => {{            const detail = {payload_json};            window.dispatchEvent(new CustomEvent('opencode:message', {{ detail }}));            return true;        }})()"
-@@ -143,10 +150,11 @@ pub fn dispatch_post_message(app: &mut App, tab_id: u64, payload_json: &str) {
- 
- /// Re-applies background color, tracked CSS sheets, message bridge, and queued outbound messages
- /// once an embed document transitions to `Ready`.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- pub fn sync_ready_embed(app: &mut App, embed_id: &str) {
--    // Check sidecar liveness BEFORE marking `synced_ready = true` or draining `pending_messages`
--    // so an embed whose sidecar reconnects later does not lose initial CSS or queued messages.
-+    // Check live engine BEFORE marking `synced_ready = true` or draining `pending_messages`
-+    // so an embed whose backend reconnects later does not lose initial CSS or queued messages.
-+    #[cfg(desktop_host)]
-     if !app.workspace_panes.browser.host.has_live_sidecar() {
-         return;
-     }
-@@ -157,6 +165,19 @@ pub fn sync_ready_embed(app: &mut App, embed_id: &str) {
-         if !matches!(entry.phase, EmbedPhase::Ready { .. }) || entry.synced_ready {
-             return;
-         }
-+        #[cfg(target_os = "android")]
-+        let ready_tab = app
-+            .workspace_panes
-+            .browser
-+            .host
-+            .tab(tab_id)
-+            .and_then(|t| t.remote_id.as_ref())
-+            .is_some();
-+        #[cfg(desktop_host)]
-+        let ready_tab = true;
-+        if !ready_tab {
-+            return;
-+        }
-         entry.synced_ready = true;
-         let bg = entry.background_color;
-         let css: Vec<(String, String)> = entry.injected_css.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
-@@ -176,15 +197,15 @@ pub fn sync_ready_embed(app: &mut App, embed_id: &str) {
-     }
- }
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- const BRIDGE_INSTALL_JS: &str = "(() => {    if (!window.__opencodeBridge) {        const q = [];        let bytes = 0;        const MAX_TOTAL = 1048576;        const post = (p) => {            try {                const s = JSON.stringify(p);                if (typeof s !== 'string' || s.length > MAX_TOTAL) return;                while ((q.length >= 64 || bytes + s.length > MAX_TOTAL) && q.length > 0) {                    bytes -= q.shift().length;                }                q.push(s);                bytes += s.length;            } catch (_) {}        };        const drain = () => {            const out = q.splice(0, 64);            bytes = 0;            for (const s of q) bytes += s.length;            return out;        };        window.__opencodeBridge = { q, post, drain };        window.opencode = Object.assign(window.opencode || {}, { postMessage: post });        window.addEventListener('opencode:send', (e) => post(e.detail));    }    return true;})()";
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- const BRIDGE_DRAIN_JS: &str = "(() => {    if (!window.__opencodeBridge) {        const q = [];        let bytes = 0;        const MAX_TOTAL = 1048576;        const post = (p) => {            try {                const s = JSON.stringify(p);                if (typeof s !== 'string' || s.length > MAX_TOTAL) return;                while ((q.length >= 64 || bytes + s.length > MAX_TOTAL) && q.length > 0) {                    bytes -= q.shift().length;                }                q.push(s);                bytes += s.length;            } catch (_) {}        };        const drain = () => {            const out = q.splice(0, 64);            bytes = 0;            for (const s of q) bytes += s.length;            return out;        };        window.__opencodeBridge = { q, post, drain };        window.opencode = Object.assign(window.opencode || {}, { postMessage: post });        window.addEventListener('opencode:send', (e) => post(e.detail));        return [];    }    return window.__opencodeBridge.drain ? window.__opencodeBridge.drain() : window.__opencodeBridge.q.splice(0, 64);})()";
- 
- /// Polls the in-page message bridge ONLY for mounted `Ready` embeds whose owning plugin VM has
- /// subscribed to `Embeds.Message`. Zero timers or CDP traffic when unused.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub fn poll_message_bridges(app: &mut App, now: Instant) -> Option<Instant> {
-     if !app.workspace_panes.browser.host.has_live_sidecar() {
-         return None;
-@@ -248,7 +269,7 @@ pub fn poll_message_bridges(app: &mut App, now: Instant) -> Option<Instant> {
-     next_wake
- }
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- fn has_message_listener(app: &App, plugin_id: &str, vm_id: Option<u64>) -> bool {
-     let Some(vm) = vm_id else { return false };
-     let count = app
-@@ -272,7 +293,7 @@ fn has_message_listener(app: &App, plugin_id: &str, vm_id: Option<u64>) -> bool
- 
- /// Decodes the JSON string array returned by `BRIDGE_DRAIN_JS` into `Vec<Data>`, enforcing
- /// a cumulative byte budget so a hostile page cannot flood host RAM in a single drain.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub fn decode_drained_messages(reply: Result<serde_json::Value, serde_json::Value>) -> Vec<Data> {
-     let Ok(v) = reply else { return Vec::new() };
-     let Some(arr) = v.get("result").and_then(|r| r.get("value")).and_then(serde_json::Value::as_array) else {
-@@ -389,15 +410,131 @@ pub fn take_messages(app: &mut App) -> Vec<(std::rc::Rc<str>, Option<u64>, Strin
-     std::mem::take(&mut app.kernel.slots.get_mut(&super::machine::EMBEDS).inbound_messages)
- }
- 
-+#[cfg(target_os = "android")]
-+pub fn poll_message_bridges_android(app: &mut App, now: Instant) -> Option<Instant> {
-+    let mounted = active_mounted_tab_ids(app);
-+    if mounted.is_empty() {
-+        return None;
-+    }
-+    let mut due: Vec<(String, u64)> = Vec::new();
-+    let mut next_wake: Option<Instant> = None;
-+    {
-+        let embeds = app.kernel.slots.get(&EMBEDS);
-+        for (id, entry) in &embeds.entries {
-+            let EmbedPhase::Ready { tab_id, .. } = &entry.phase else { continue };
-+            if !mounted.contains(tab_id) || !has_message_listener(app, &entry.plugin_id, entry.vm_id) {
-+                continue;
-+            }
-+            let next_at = entry.next_msg_poll.unwrap_or(now);
-+            if next_at <= now {
-+                due.push((id.clone(), *tab_id));
-+            } else {
-+                next_wake = Some(next_wake.map_or(next_at, |cur| cur.min(next_at)));
-+            }
-+        }
-+    }
-+    for (embed_id, tab_id) in due {
-+        let eid = embed_id.clone();
-+        let next_at = now + Duration::from_millis(200);
-+        if let Some(entry) = app.kernel.slots.get_mut(&EMBEDS).entries.get_mut(&embed_id) {
-+            entry.next_msg_poll = Some(next_at);
-+        }
-+        let _ = app.workspace_panes.browser.host.eval(
-+            tab_id,
-+            BRIDGE_DRAIN_JS.to_owned(),
-+            false,
-+            Some(Box::new(move |s: &mut App, res, _| {
-+                if let Ok(serde_json::Value::Array(arr)) = res {
-+                    let embeds = s.kernel.slots.get_mut(&EMBEDS);
-+                    if let Some(entry) = embeds.entries.get(&eid) {
-+                        let (plugin_id, vm_id) = (entry.plugin_id.clone(), entry.vm_id);
-+                        let mut added = false;
-+                        for item in arr.iter().take(64) {
-+                            let Some(raw) = item.as_str() else { continue };
-+                            if raw.len() > MAX_EMBED_MSG_BYTES {
-+                                continue;
-+                            }
-+                            if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(raw) {
-+                                if embeds.inbound_messages.len() >= MAX_INBOUND_EMBED_MESSAGES {
-+                                    embeds.inbound_messages.remove(0);
-+                                }
-+                                embeds.inbound_messages.push((
-+                                    plugin_id.clone(),
-+                                    vm_id,
-+                                    eid.clone(),
-+                                    json_to_data(&parsed),
-+                                ));
-+                                added = true;
-+                            }
-+                        }
-+                        if added {
-+                            crate::plugin_host::bump();
-+                        }
-+                    }
-+                }
-+            })),
-+        );
-+        next_wake = Some(next_wake.map_or(next_at, |cur| cur.min(next_at)));
-+    }
-+    next_wake
-+}
-+
- /// Async handler for `Embeds.CaptureAsync(id) -> ImageId?`.
- pub fn capture_async(ctx: &mut HostCtx<'_>, embed_id: String, done: Completer) -> JsResult<()> {
--    #[cfg(target_arch = "wasm32")]
-+    #[cfg(not(any(desktop_host, target_os = "android")))]
-     {
-         let _ = (ctx, embed_id);
-         done.complete(Data::Nil);
-         Ok(())
-     }
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(target_os = "android")]
-+    {
-+        let (plugin_id, vm_id) = caller_identity(ctx)?;
-+        with_app("Embeds.CaptureAsync", |app| {
-+            defer_to_owner(app, move |s: &mut App, _: &mut Tx| {
-+                let Some(jpg) = s
-+                    .kernel
-+                    .slots
-+                    .get(&EMBEDS)
-+                    .get_owned(&plugin_id, &embed_id)
-+                    .and_then(|e| e.phase.tab_id())
-+                    .and_then(|tid| s.workspace_panes.browser.host.tab(tid))
-+                    .and_then(|t| t.last_jpeg.clone())
-+                else {
-+                    return done.complete(Data::Nil);
-+                };
-+                let deliver = s.deliverer();
-+                let pid = plugin_id.clone();
-+                crate::plugin_host::tasks::run(move || {
-+                    let Ok(dyn_img) = image::load_from_memory_with_format(&jpg, image::ImageFormat::Jpeg) else {
-+                        return done.complete(Data::Nil);
-+                    };
-+                    let mut png = Vec::new();
-+                    if dyn_img
-+                        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-+                        .is_err()
-+                        || png.is_empty()
-+                    {
-+                        return done.complete(Data::Nil);
-+                    }
-+                    deliver(Box::new(move |app: &mut App, _tx: &mut Tx| {
-+                        let live = app.plugins.list.iter().any(|pl| {
-+                            &*pl.half.id == pid.as_str()
-+                                && pl.running()
-+                                && pl.script().and_then(|sc| sc.vm_id()) == vm_id
-+                        });
-+                        if !live {
-+                            return done.complete(Data::Nil);
-+                        }
-+                        let img_id = app.plugins.shared.images.borrow_mut().add_with_vm(&pid, vm_id, &png, 0, 0);
-+                        done.complete(if img_id != 0 { Data::Integer(i64::from(img_id)) } else { Data::Nil });
-+                    }));
-+                });
-+            });
-+            Ok(())
-+        })
-+    }
-+    #[cfg(desktop_host)]
-     {
-         let (plugin_id, vm_id) = caller_identity(ctx)?;
-         with_app("Embeds.CaptureAsync", |app| {
-@@ -447,10 +584,10 @@ pub fn capture_async(ctx: &mut HostCtx<'_>, embed_id: String, done: Completer) -
- }
- 
- /// Ensures a `CaptureAsync` completer resolves to `Nil` if the worker or callback drops early.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- struct CaptureCompleter(Option<Completer>);
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- impl CaptureCompleter {
-     fn complete(mut self, value: Data) {
-         if let Some(done) = self.0.take() {
-@@ -459,7 +596,7 @@ impl CaptureCompleter {
-     }
- }
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- impl Drop for CaptureCompleter {
-     fn drop(&mut self) {
-         if let Some(done) = self.0.take() {
-@@ -470,7 +607,7 @@ impl Drop for CaptureCompleter {
- 
- /// Finishes an in-flight `Embeds:CaptureAsync` CDP screenshot reply, validating liveness and
- /// decoded pixel bounds before storing in the plugin's `Images` store.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub fn finish_capture(
-     app: &mut App,
-     plugin_id: &Rc<str>,
-@@ -526,7 +663,7 @@ pub fn finish_capture(
- }
- 
- /// Inspects a PNG IHDR header to ensure dimensions stay within atlas and pixel-byte caps.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- fn has_valid_png_dimensions(bytes: &[u8]) -> bool {
-     const PNG_SIG: [u8; 8] = [137, 80, 78, 71, 13, 10, 26, 10];
-     if bytes.len() < 24 || bytes[..8] != PNG_SIG || &bytes[12..16] != b"IHDR" {
-diff --git a/apps/desktop/src/plugin_host/native/embeds/create.rs b/apps/desktop/src/plugin_host/native/embeds/create.rs
-index bc6549f..79ac8bf 100644
---- a/apps/desktop/src/plugin_host/native/embeds/create.rs
-+++ b/apps/desktop/src/plugin_host/native/embeds/create.rs
-@@ -10,7 +10,7 @@ use super::machine::{MAX_EMBEDS_PER_PLUGIN, validate_embed_url, validate_inline_
- use super::{
-     EMBEDS, EmbedEntry, EmbedPhase, EmbedTarget, UNAVAILABLE_MSG, bridge, caller_identity, defer_to_owner,
- };
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- use super::{EmbedDocMeta, HtmlInjection};
- use crate::App;
- use crate::plugin_host::services::with_app;
-@@ -101,7 +101,7 @@ fn create_in_app(
-     if s.kernel.slots.get(&EMBEDS).count_live_for(&plugin_id) >= MAX_EMBEDS_PER_PLUGIN {
-         return Err(format!("Plugin reached the maximum of {MAX_EMBEDS_PER_PLUGIN} active embeds."));
-     }
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     {
-         if s.browser_unsupported() {
-             return Ok(insert_unavailable(s, plugin_id, vm_id, &target, title, background_color, initial_css));
-@@ -153,7 +153,27 @@ fn create_in_app(
-         s.sync_visible_browser_tabs();
-         Ok(embed_id)
-     }
--    #[cfg(target_arch = "wasm32")]
-+    #[cfg(target_os = "android")]
-+    {
-+        let initial_url = match &target {
-+            EmbedTarget::Url(u) => u.as_str(),
-+            EmbedTarget::Html { .. } => "about:blank",
-+        };
-+        let tab_id = s.open_remote_embed_tab(
-+            initial_url,
-+            width.round().clamp(240.0, 2560.0) as u32,
-+            height.round().clamp(200.0, 1600.0) as u32,
-+        )?;
-+        let doc = EmbedDocMeta::new(target.display_url().to_owned(), title);
-+        let html = HtmlInjection::from_inline(target.inline_html().map(str::to_owned));
-+        let phase = EmbedPhase::Loading { tab_id, doc, html };
-+        let embeds = s.kernel.slots.get_mut(&EMBEDS);
-+        let embed_id = embeds.alloc_id();
-+        embeds.tab_to_embed.insert(tab_id, embed_id.clone());
-+        embeds.entries.insert(embed_id.clone(), new_entry(plugin_id, vm_id, phase, background_color, initial_css));
-+        Ok(embed_id)
-+    }
-+    #[cfg(not(any(desktop_host, target_os = "android")))]
-     {
-         let _ = (width, height);
-         Ok(insert_unavailable(s, plugin_id, vm_id, &target, title, background_color, initial_css))
-@@ -178,9 +198,9 @@ fn new_entry(
-         background_color,
-         injected_css,
-         pending_messages: VecDeque::new(),
--        #[cfg(not(target_arch = "wasm32"))]
-+        #[cfg(any(desktop_host, target_os = "android"))]
-         synced_ready: false,
--        #[cfg(not(target_arch = "wasm32"))]
-+        #[cfg(any(desktop_host, target_os = "android"))]
-         next_msg_poll: None,
-     }
- }
-diff --git a/apps/desktop/src/plugin_host/native/embeds/machine.rs b/apps/desktop/src/plugin_host/native/embeds/machine.rs
-index e436bde..b335886 100644
---- a/apps/desktop/src/plugin_host/native/embeds/machine.rs
-+++ b/apps/desktop/src/plugin_host/native/embeds/machine.rs
-@@ -59,7 +59,7 @@ pub struct EmbedDocMeta {
- }
- 
- impl EmbedDocMeta {
--    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-+    #[cfg_attr(not(desktop_host), allow(dead_code))]
-     pub fn new(url: String, title: String) -> Self {
-         Self { url, title, can_go_back: false, can_go_forward: false }
-     }
-@@ -185,7 +185,7 @@ impl EmbedPhase {
-         }
-     }
- 
--    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-+    #[cfg_attr(not(desktop_host), allow(dead_code))]
-     pub fn pending_html(&self) -> Option<(u64, &str)> {
-         match self {
-             Self::Loading { tab_id, html: HtmlInjection::Pending(html), .. } => Some((*tab_id, html.as_str())),
-@@ -194,7 +194,7 @@ impl EmbedPhase {
-     }
- 
-     /// Fast read-only equality check against an engine tab snapshot to avoid per-poll clones.
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(any(desktop_host, target_os = "android"))]
-     pub fn matches_engine(
-         &self,
-         url: &str,
-@@ -267,7 +267,7 @@ impl EmbedPhase {
- 
- /// Engine tab snapshot synced into [`step`] via [`EmbedEvent::EngineSync`].
- #[derive(Clone, Debug)]
--#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-+#[cfg_attr(not(desktop_host), allow(dead_code))]
- pub struct EngineSyncPayload {
-     pub url: String,
-     pub title: String,
-@@ -285,16 +285,16 @@ pub enum EmbedEvent {
-     Reload,
-     Back,
-     Forward,
--    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-+    #[cfg_attr(not(desktop_host), allow(dead_code))]
-     HtmlInjectionDispatched,
--    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-+    #[cfg_attr(not(desktop_host), allow(dead_code))]
-     HtmlInjected,
--    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-+    #[cfg_attr(not(desktop_host), allow(dead_code))]
-     HtmlInjectFailed(String),
--    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-+    #[cfg_attr(not(desktop_host), allow(dead_code))]
-     EngineSync(Box<EngineSyncPayload>),
-     Close,
--    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-+    #[cfg_attr(not(desktop_host), allow(dead_code))]
-     EngineClosed,
- }
- 
-@@ -328,14 +328,14 @@ pub struct EmbedEntry {
-     pub background_color: Option<opencode_plugin_spec::ColorSpec>,
-     pub injected_css: BTreeMap<String, String>,
-     pub pending_messages: VecDeque<String>,
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(any(desktop_host, target_os = "android"))]
-     pub synced_ready: bool,
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(any(desktop_host, target_os = "android"))]
-     pub next_msg_poll: Option<Instant>,
- }
- 
- /// One in-flight `Embeds:EvalAsync`, `CaptureAsync`, HTML injection, or message-drain CDP request.
--#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-+#[cfg_attr(not(desktop_host), allow(dead_code))]
- pub struct PendingEmbedCdp {
-     pub embed_id: String,
-     pub tab_id: u64,
-@@ -343,7 +343,7 @@ pub struct PendingEmbedCdp {
-     pub kind: PendingEmbedCdpKind,
- }
- 
--#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-+#[cfg_attr(not(desktop_host), allow(dead_code))]
- pub enum PendingEmbedCdpKind {
-     Eval(Completer),
-     HtmlInject,
-@@ -355,7 +355,7 @@ pub enum PendingEmbedCdpKind {
- pub type InboundEmbedMessage = (Rc<str>, Option<u64>, String, Data);
- 
- /// Explicit timer-arming state for embed CDP/bridge poll deadlines so each deadline is scheduled once.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
- pub enum EmbedWake {
-     #[default]
-@@ -363,7 +363,7 @@ pub enum EmbedWake {
-     Armed(Instant),
- }
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- impl EmbedWake {
-     pub fn step(&mut self, now: Instant, want: Option<Instant>) -> Option<std::time::Duration> {
-         match (*self, want) {
-@@ -398,7 +398,7 @@ pub struct PluginEmbeds {
-     /// Embed tab that most recently received a click in this window (for IME without clobbering
-     /// `BrowserHost::focused_tab`).
-     pub focused_embed_tab: Option<u64>,
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     pub poll_wake: Cell<EmbedWake>,
- }
- 
-diff --git a/apps/desktop/src/plugin_host/native/embeds/mod.rs b/apps/desktop/src/plugin_host/native/embeds/mod.rs
-index 9c3d343..6603be5 100644
---- a/apps/desktop/src/plugin_host/native/embeds/mod.rs
-+++ b/apps/desktop/src/plugin_host/native/embeds/mod.rs
-@@ -31,12 +31,12 @@ pub use web::*;
- use std::cell::RefCell;
- #[cfg(not(target_arch = "wasm32"))]
- use std::rc::Rc;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- use std::time::Duration;
- 
- #[cfg(not(target_arch = "wasm32"))]
- use opencode_plugin_runtime::js::{Data, HostCtx, JsError, JsResult};
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- use rune::time::Instant;
- #[cfg(not(target_arch = "wasm32"))]
- use rune::Tx;
-@@ -45,9 +45,11 @@ use rune::Tx;
- pub use machine::{
-     EMBEDS, EmbedDocMeta, EmbedEffect, EmbedEntry, EmbedEvent, EmbedPhase, EmbedTarget, HtmlInjection,
- };
--#[cfg(not(target_arch = "wasm32"))]
--use machine::{PendingEmbedCdp, PendingEmbedCdpKind, validate_embed_url};
--#[cfg(not(target_arch = "wasm32"))]
-+use machine::validate_embed_url;
-+#[cfg(desktop_host)]
-+use machine::PendingEmbedCdp;
-+#[cfg(any(desktop_host, target_os = "android"))]
-+use machine::PendingEmbedCdpKind;
- pub use bridge::take_messages;
- #[cfg(not(target_arch = "wasm32"))]
- pub use poll::{
-@@ -63,7 +65,7 @@ use super::vmx_of;
- #[cfg(not(target_arch = "wasm32"))]
- use crate::App;
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- const EVAL_TIMEOUT: Duration = Duration::from_secs(10);
- #[cfg(not(target_arch = "wasm32"))]
- const UNAVAILABLE_MSG: &str = "Embedded web surfaces are not available on this build.";
-@@ -123,7 +125,7 @@ pub fn begin_surface_render() -> EmbedSurfaceGuard {
-     EmbedSurfaceGuard { prev: Some(prev) }
- }
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- pub(super) fn note_embed_drawn(tab_id: u64) {
-     RENDERING_EMBEDS.with(|slot| {
-         if let Some(buf) = &mut *slot.borrow_mut()
-@@ -156,6 +158,9 @@ fn caller_identity(ctx: &HostCtx<'_>) -> JsResult<(String, Option<u64>)> {
- 
- #[cfg(not(target_arch = "wasm32"))]
- fn defer_to_owner(app: &App, f: impl FnOnce(&mut App, &mut Tx) + Send + 'static) {
-+    #[cfg(target_os = "android")]
-+    app.later(Box::new(f));
-+    #[cfg(desktop_host)]
-     if let Some(parent) = crate::plugin_host::aux_windows::parent_app(app) {
-         parent.update(move |s: &mut App, tx: &mut Tx| f(s, tx));
-     } else {
-@@ -171,6 +176,7 @@ fn step_embed(app: &mut App, plugin: &str, id: &str, event: EmbedEvent, remove_a
-             return;
-         };
-         let eff = machine::step(&mut entry.phase, event);
-+        #[cfg(any(desktop_host, target_os = "android"))]
-         if matches!(entry.phase, EmbedPhase::Loading { .. }) {
-             entry.synced_ready = false;
-         }
-@@ -199,9 +205,12 @@ pub fn apply_action(app: &mut App, plugin: &Rc<str>, action: EmbedAction, tx: &m
-                 entry.injected_css.insert(key.clone(), css.clone());
-                 matches!(entry.phase, EmbedPhase::Ready { .. }).then(|| entry.phase.tab_id()).flatten()
-             };
-+            #[cfg(any(desktop_host, target_os = "android"))]
-             if let Some(tab_id) = ready_tab {
-                 bridge::dispatch_insert_css(app, tab_id, &key, &css);
-             }
-+            #[cfg(not(any(desktop_host, target_os = "android")))]
-+            let _ = ready_tab;
-         }
-         EmbedAction::RemoveCss { id, key } => {
-             let tab_id = {
-@@ -210,9 +219,12 @@ pub fn apply_action(app: &mut App, plugin: &Rc<str>, action: EmbedAction, tx: &m
-                 entry.injected_css.remove(&key);
-                 entry.phase.tab_id()
-             };
-+            #[cfg(any(desktop_host, target_os = "android"))]
-             if let Some(tab_id) = tab_id {
-                 bridge::dispatch_remove_css(app, tab_id, &key);
-             }
-+            #[cfg(not(any(desktop_host, target_os = "android")))]
-+            let _ = tab_id;
-         }
-         EmbedAction::PostMessage { id, payload_json } => {
-             let ready_tab = {
-@@ -228,9 +240,12 @@ pub fn apply_action(app: &mut App, plugin: &Rc<str>, action: EmbedAction, tx: &m
-                     None
-                 }
-             };
-+            #[cfg(any(desktop_host, target_os = "android"))]
-             if let Some(tab_id) = ready_tab {
-                 bridge::dispatch_post_message(app, tab_id, &payload_json);
-             }
-+            #[cfg(not(any(desktop_host, target_os = "android")))]
-+            let _ = ready_tab;
-         }
-         EmbedAction::Navigate { id, url } => {
-             let event = match validate_embed_url(&url) {
-@@ -246,7 +261,7 @@ pub fn apply_action(app: &mut App, plugin: &Rc<str>, action: EmbedAction, tx: &m
-     }
- }
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- fn apply_tab_nav(app: &mut App, effect: EmbedEffect) {
-     match effect {
-         EmbedEffect::ReloadTab(id) => app.workspace_panes.browser.host.reload(id),
-@@ -263,20 +278,51 @@ pub(super) fn run_effects(app: &mut App, embed_id: &str, effects: Vec<EmbedEffec
-         match effect {
-             EmbedEffect::NavigateTab { tab_id, url } => {
-                 cancel_html_inject_for_tab(app, tab_id);
--                if app.use_mock_browser() {
--                    app.workspace_panes.browser.host.set_mock_page(tab_id, &url, "");
--                    if let Some(entry) = app.kernel.slots.get_mut(&EMBEDS).entries.get_mut(embed_id)
--                        && entry.phase.pending_html().is_some()
--                    {
--                        let _ = machine::step(&mut entry.phase, EmbedEvent::HtmlInjected);
--                        changed = true;
-+                #[cfg(desktop_host)]
-+                {
-+                    if app.use_mock_browser() {
-+                        app.workspace_panes.browser.host.set_mock_page(tab_id, &url, "");
-+                        if let Some(entry) = app.kernel.slots.get_mut(&EMBEDS).entries.get_mut(embed_id)
-+                            && entry.phase.pending_html().is_some()
-+                        {
-+                            let _ = machine::step(&mut entry.phase, EmbedEvent::HtmlInjected);
-+                            changed = true;
-+                        }
-+                    } else {
-+                        app.workspace_panes.browser.host.navigate_with_policy(tab_id, &url, false);
-                     }
--                } else {
--                    app.workspace_panes.browser.host.navigate_with_policy(tab_id, &url, false);
-                 }
-+                #[cfg(target_os = "android")]
-+                {
-+                    app.workspace_panes.browser.host.navigate(tab_id, &url);
-+                    let _ = embed_id;
-+                }
-+                #[cfg(not(any(desktop_host, target_os = "android")))]
-+                let _ = (embed_id, tab_id, url);
-+            }
-+            EmbedEffect::ReloadTab(tab_id) => {
-+                #[cfg(desktop_host)]
-+                app.workspace_panes.browser.host.reload(tab_id);
-+                #[cfg(target_os = "android")]
-+                app.workspace_panes.browser.host.history_action(tab_id, "reload");
-+                #[cfg(not(any(desktop_host, target_os = "android")))]
-+                let _ = tab_id;
-+            }
-+            EmbedEffect::BackTab(tab_id) => {
-+                #[cfg(desktop_host)]
-+                app.workspace_panes.browser.host.back(tab_id);
-+                #[cfg(target_os = "android")]
-+                app.workspace_panes.browser.host.history_action(tab_id, "back");
-+                #[cfg(not(any(desktop_host, target_os = "android")))]
-+                let _ = tab_id;
-             }
--            eff @ (EmbedEffect::ReloadTab(_) | EmbedEffect::BackTab(_) | EmbedEffect::ForwardTab(_)) => {
--                apply_tab_nav(app, eff);
-+            EmbedEffect::ForwardTab(tab_id) => {
-+                #[cfg(desktop_host)]
-+                app.workspace_panes.browser.host.forward(tab_id);
-+                #[cfg(target_os = "android")]
-+                app.workspace_panes.browser.host.history_action(tab_id, "forward");
-+                #[cfg(not(any(desktop_host, target_os = "android")))]
-+                let _ = tab_id;
-             }
-             EmbedEffect::CloseTab(tab_id) => {
-                 cancel_pending_for_tab(app, tab_id, "Embed closed");
-@@ -289,10 +335,17 @@ pub(super) fn run_effects(app: &mut App, embed_id: &str, effects: Vec<EmbedEffec
-                     ids.retain(|&x| x != tab_id);
-                     !ids.is_empty()
-                 });
-+                #[cfg(desktop_host)]
-+                {
-+                    if app.workspace_panes.browser.host.tab(tab_id).is_some() {
-+                        app.workspace_panes.browser.host.close_tab(tab_id);
-+                    }
-+                    app.sync_visible_browser_tabs();
-+                }
-+                #[cfg(target_os = "android")]
-                 if app.workspace_panes.browser.host.tab(tab_id).is_some() {
-                     app.workspace_panes.browser.host.close_tab(tab_id);
-                 }
--                app.sync_visible_browser_tabs();
-             }
-             EmbedEffect::EmitChanged => changed = true,
-         }
-@@ -303,7 +356,7 @@ pub(super) fn run_effects(app: &mut App, embed_id: &str, effects: Vec<EmbedEffec
-     }
- }
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub(super) fn dispatch_html_injection(app: &mut App, embed_id: &str, tab_id: u64, html: &str) -> bool {
-     if !app.workspace_panes.browser.host.has_live_sidecar() {
-         return false;
-@@ -370,7 +423,10 @@ pub(super) fn cancel_pending_for_tab(app: &mut App, tab_id: u64, reason: &str) {
-             }
-         }
-     }
-+    #[cfg(desktop_host)]
-     if cancelled_capture {
-         app.sync_visible_browser_tabs();
-     }
-+    #[cfg(not(desktop_host))]
-+    let _ = cancelled_capture;
- }
-diff --git a/apps/desktop/src/plugin_host/native/embeds/poll.rs b/apps/desktop/src/plugin_host/native/embeds/poll.rs
-index bf6963a..246a872 100644
---- a/apps/desktop/src/plugin_host/native/embeds/poll.rs
-+++ b/apps/desktop/src/plugin_host/native/embeds/poll.rs
-@@ -1,32 +1,38 @@
- //! Per-frame polling, mounted visibility tracking, engine-close handling, IME, and lifecycle
- //! cleanup for plugin-owned embedded web surfaces.
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- use opencode_plugin_runtime::js::json_to_data;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- use rune::time::Instant;
- use rune::Tx;
- use rune_psychoscript::Data;
- 
- use super::machine::{self, EMBEDS, EmbedPhase, PendingEmbedCdpKind};
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- use super::machine::{EmbedEvent, EngineSyncPayload};
- use super::cancel_pending_for_tab;
--#[cfg(not(target_arch = "wasm32"))]
--use super::{dispatch_html_injection, run_effects};
-+#[cfg(desktop_host)]
-+use super::dispatch_html_injection;
-+#[cfg(any(desktop_host, target_os = "android"))]
-+use super::run_effects;
- use crate::App;
- 
- /// Whether `tab_id` is a plugin-owned embed tab (strictly hidden from the `Browser` service).
- pub fn is_embed_tab(app: &App, tab_id: u64) -> bool {
-+    #[cfg(desktop_host)]
-+    let mcp = crate::surfaces::mcp_apps::is_mcp_app_tab(app, tab_id);
-+    #[cfg(not(desktop_host))]
-+    let mcp = false;
-     app.kernel.slots.get(&EMBEDS).is_embed_tab(tab_id)
-         || crate::surfaces::files::pdf::is_pdf_tab(app, tab_id)
--        || crate::surfaces::mcp_apps::is_mcp_app_tab(app, tab_id)
-+        || mcp
- }
- 
- /// Embed tab IDs currently mounted in a visible surface (panel, dialog, popover, slot, or open
- /// auxiliary window) plus embeds currently loading their initial document.
- pub fn active_mounted_tab_ids(app: &App) -> Vec<u64> {
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     let mut out = {
-         let mut ids = crate::surfaces::files::pdf::active_visible_tab_ids(app);
-         for tid in crate::surfaces::mcp_apps::active_visible_tab_ids(app) {
-@@ -36,14 +42,14 @@ pub fn active_mounted_tab_ids(app: &App) -> Vec<u64> {
-         }
-         ids
-     };
--    #[cfg(target_arch = "wasm32")]
-+    #[cfg(not(desktop_host))]
-     let mut out = Vec::new();
-     let embeds = app.kernel.slots.get(&EMBEDS);
-     if embeds.entries.is_empty() {
-         return out;
-     }
-     let parent_visible = !app.window.hidden
--        && { #[cfg(not(target_arch = "wasm32"))] { !app.workspace_panes.browser.visibility.window.is_hidden() } #[cfg(target_arch = "wasm32")] { true } };
-+        && { #[cfg(desktop_host)] { !app.workspace_panes.browser.visibility.window.is_hidden() } #[cfg(not(desktop_host))] { true } };
-     for entry in embeds.entries.values() {
-         if let EmbedPhase::Loading { tab_id, .. } = &entry.phase
-             && !out.contains(tab_id)
-@@ -81,8 +87,11 @@ pub fn active_mounted_tab_ids(app: &App) -> Vec<u64> {
- 
- /// Handles an engine-initiated tab close for a plugin embed tab.
- pub fn on_engine_tab_closed(app: &mut App, tab_id: u64) -> bool {
--    if crate::surfaces::files::pdf::on_engine_tab_closed(app, tab_id)
--        || crate::surfaces::mcp_apps::on_engine_tab_closed(app, tab_id)
-+    #[cfg(desktop_host)]
-+    let mcp_closed = crate::surfaces::mcp_apps::on_engine_tab_closed(app, tab_id);
-+    #[cfg(not(desktop_host))]
-+    let mcp_closed = false;
-+    if crate::surfaces::files::pdf::on_engine_tab_closed(app, tab_id) || mcp_closed
-     {
-         return true;
-     }
-@@ -149,7 +158,7 @@ pub fn reap_plugin(app: &mut App, plugin_id: &str, keep_vm: Option<u64>) {
-             if embeds.focused_embed_tab == Some(tid) {
-                 embeds.focused_embed_tab = None;
-             }
--            #[cfg(not(target_arch = "wasm32"))]
-+            #[cfg(any(desktop_host, target_os = "android"))]
-             if app.workspace_panes.browser.host.tab(tid).is_some() {
-                 app.workspace_panes.browser.host.close_tab(tid);
-             }
-@@ -161,7 +170,7 @@ pub fn reap_plugin(app: &mut App, plugin_id: &str, keep_vm: Option<u64>) {
-         .surface_embeds
-         .borrow_mut()
-         .retain(|(p, _), _| &**p != plugin_id);
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     app.sync_visible_browser_tabs();
-     crate::plugin_host::bump_scope(crate::plugin_host::SurfaceScope::Panels);
- }
-@@ -169,10 +178,11 @@ pub fn reap_plugin(app: &mut App, plugin_id: &str, keep_vm: Option<u64>) {
- /// Closes every embed owned by this window (called on window close/quit).
- pub fn close_all(app: &mut App) {
-     crate::surfaces::files::pdf::close_all(app);
-+    #[cfg(desktop_host)]
-     crate::surfaces::mcp_apps::close_all(app);
-     let tabs: Vec<u64> = app.kernel.slots.get(&EMBEDS).tab_to_embed.keys().copied().collect();
-     for _tid in tabs {
--        #[cfg(not(target_arch = "wasm32"))]
-+        #[cfg(any(desktop_host, target_os = "android"))]
-         if app.workspace_panes.browser.host.tab(_tid).is_some() {
-             app.workspace_panes.browser.host.close_tab(_tid);
-         }
-@@ -198,12 +208,12 @@ pub fn close_all(app: &mut App) {
- 
- /// IME routing for a focused embed surface in the main window.
- pub fn on_ime(app: &mut App, ime: &rune::Ime) -> bool {
--    #[cfg(target_arch = "wasm32")]
-+    #[cfg(not(desktop_host))]
-     {
-         let _ = (app, ime);
-         false
-     }
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     {
-         if app.composer.focused || crate::plugin_host::field_focused(app) {
-             return false;
-@@ -221,14 +231,117 @@ pub fn on_ime(app: &mut App, ime: &rune::Ime) -> bool {
-     }
- }
- 
--/// Polls live embed tab state, inline HTML injection, and pending `EvalAsync` CDP replies.
-+/// Polls live embed tab state, inline HTML injection, and pending `EvalAsync` CDP/RPC replies.
- pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
--    #[cfg(target_arch = "wasm32")]
-+    #[cfg(not(any(desktop_host, target_os = "android")))]
-     {
-         let _ = (app, tx);
-         false
-     }
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(target_os = "android")]
-+    {
-+        if app.kernel.slots.untracked(&EMBEDS).entries.is_empty() {
-+            return false;
-+        }
-+        let mut changed = false;
-+        let now = Instant::now();
-+        let mut to_inject: Vec<(String, u64, String)> = Vec::new();
-+        let mut snapshots: Vec<(String, EmbedEvent)> = Vec::new();
-+        {
-+            let embeds = app.kernel.slots.get(&EMBEDS);
-+            let host = &app.workspace_panes.browser.host;
-+            for (id, entry) in &embeds.entries {
-+                let Some(tid) = entry.phase.tab_id() else { continue };
-+                let Some(tab) = host.tab(tid) else { continue };
-+                let err = tab.load_error.as_deref();
-+                if tab.remote_id.is_some()
-+                    && !tab.loading
-+                    && tab.url.eq_ignore_ascii_case("about:blank")
-+                    && let Some((t, html)) = entry.phase.pending_html()
-+                {
-+                    to_inject.push((id.clone(), t, html.to_owned()));
-+                }
-+                if !entry.phase.matches_engine(&tab.url, &tab.title, tab.loading, tab.can_go_back, tab.can_go_forward, err) {
-+                    snapshots.push((
-+                        id.clone(),
-+                        EmbedEvent::EngineSync(Box::new(EngineSyncPayload {
-+                            url: tab.url.clone(),
-+                            title: tab.title.clone(),
-+                            loading: tab.loading,
-+                            can_go_back: tab.can_go_back,
-+                            can_go_forward: tab.can_go_forward,
-+                            error: err.map(str::to_owned),
-+                        })),
-+                    ));
-+                }
-+            }
-+        }
-+        for (id, ev) in snapshots {
-+            let effects = match app.kernel.slots.get_mut(&EMBEDS).entries.get_mut(&id) {
-+                Some(entry) => {
-+                    let prev_url = entry.phase.url().to_owned();
-+                    let eff = machine::step(&mut entry.phase, ev);
-+                    if matches!(entry.phase, EmbedPhase::Loading { .. }) || entry.phase.url() != prev_url {
-+                        entry.synced_ready = false;
-+                    }
-+                    eff
-+                }
-+                None => Vec::new(),
-+            };
-+            if !effects.is_empty() {
-+                changed = true;
-+                run_effects(app, &id, effects, tx);
-+            }
-+        }
-+        for (id, tid, html) in to_inject {
-+            if let Ok(encoded) = serde_json::to_string(&html) {
-+                if let Some(entry) = app.kernel.slots.get_mut(&EMBEDS).entries.get_mut(&id) {
-+                    let _ = machine::step(&mut entry.phase, EmbedEvent::HtmlInjectionDispatched);
-+                }
-+                let eid = id.clone();
-+                let expr = format!("document.open();document.write({encoded});document.close();true");
-+                let _ = app.workspace_panes.browser.host.eval(
-+                    tid,
-+                    expr,
-+                    true,
-+                    Some(Box::new(move |s: &mut App, res, _| {
-+                        let ev = match res {
-+                            Ok(_) => EmbedEvent::HtmlInjected,
-+                            Err(err) => EmbedEvent::HtmlInjectFailed(err),
-+                        };
-+                        if let Some(entry) = s.kernel.slots.get_mut(&EMBEDS).entries.get_mut(&eid) {
-+                            let _ = machine::step(&mut entry.phase, ev);
-+                            entry.synced_ready = false;
-+                        }
-+                        crate::plugin_host::bump();
-+                    })),
-+                );
-+                changed = true;
-+            }
-+        }
-+        let unsynced: Vec<String> = app
-+            .kernel
-+            .slots
-+            .get(&EMBEDS)
-+            .entries
-+            .iter()
-+            .filter(|(_, e)| matches!(e.phase, EmbedPhase::Ready { .. }) && !e.synced_ready)
-+            .map(|(id, _)| id.clone())
-+            .collect();
-+        for id in unsynced {
-+            super::bridge::sync_ready_embed(app, &id);
-+        }
-+        if let Some(delay) = super::bridge::poll_message_bridges_android(app, now)
-+            .map(|at| at.saturating_duration_since(now).max(std::time::Duration::from_millis(50)))
-+        {
-+            tx.wake_after(delay);
-+        }
-+        if changed {
-+            crate::plugin_host::bump();
-+        }
-+        changed
-+    }
-+    #[cfg(desktop_host)]
-     {
-         let embeds = app.kernel.slots.untracked(&EMBEDS);
-         if embeds.entries.is_empty() && embeds.pending_cdp.is_empty() {
-@@ -381,7 +494,7 @@ pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
-     }
- }
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- fn extract_eval_error(reply: &Result<serde_json::Value, serde_json::Value>) -> Option<String> {
-     match reply {
-         Err(e) => Some(e["message"].as_str().map(str::to_owned).unwrap_or_else(|| e.to_string())),
-@@ -396,7 +509,7 @@ fn extract_eval_error(reply: &Result<serde_json::Value, serde_json::Value>) -> O
-     }
- }
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- fn decode_eval_reply(reply: Result<serde_json::Value, serde_json::Value>) -> Result<Data, String> {
-     if let Some(err) = extract_eval_error(&reply) {
-         return Err(err);
-@@ -409,7 +522,7 @@ fn decode_eval_reply(reply: Result<serde_json::Value, serde_json::Value>) -> Res
- 
- /// Version hash for `Dep::EmbedEngine` (engine availability/status only, decoupled from user tabs).
- pub fn engine_version(app: &App) -> u64 {
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     {
-         use std::hash::{Hash, Hasher};
-         let mut h = std::hash::DefaultHasher::new();
-@@ -417,7 +530,16 @@ pub fn engine_version(app: &App) -> u64 {
-         super::super::browser::hash_engine_status(&app.workspace_panes.browser.host.status(), &mut h);
-         h.finish()
-     }
--    #[cfg(target_arch = "wasm32")]
-+    #[cfg(target_os = "android")]
-+    {
-+        use std::hash::{Hash, Hasher};
-+        let mut h = std::hash::DefaultHasher::new();
-+        app.live().hash(&mut h);
-+        let active_key = crate::servers::runtime::active(app).as_str();
-+        app.workspace_panes.browser.host.has_missing_plugin_server(active_key).hash(&mut h);
-+        h.finish()
-+    }
-+    #[cfg(not(any(desktop_host, target_os = "android")))]
-     {
-         let _ = app;
-         0
-@@ -430,7 +552,7 @@ pub fn version(app: &App, plugin: &str, id: &str) -> u64 {
-         return 0;
-     };
-     let base = entry.phase.version_hash();
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     if let Some(tab_id) = entry.phase.tab_id() {
-         use std::hash::{Hash, Hasher};
-         let mut h = std::hash::DefaultHasher::new();
-@@ -439,6 +561,14 @@ pub fn version(app: &App, plugin: &str, id: &str) -> u64 {
-         (base, host.surface_ime_stamp(&key, tab_id)).hash(&mut h);
-         return h.finish();
-     }
-+    #[cfg(target_os = "android")]
-+    if entry.phase.tab_id().is_some() {
-+        use std::hash::{Hash, Hasher};
-+        let mut h = std::hash::DefaultHasher::new();
-+        let host = &rune::Tracked::untracked(&app.workspace_panes.browser).host;
-+        (base, host.generation()).hash(&mut h);
-+        return h.finish();
-+    }
-     base
- }
- 
-diff --git a/apps/desktop/src/plugin_host/native/embeds/service.rs b/apps/desktop/src/plugin_host/native/embeds/service.rs
-index 6c235ed..18089a9 100644
---- a/apps/desktop/src/plugin_host/native/embeds/service.rs
-+++ b/apps/desktop/src/plugin_host/native/embeds/service.rs
-@@ -3,22 +3,28 @@
- use std::rc::Rc;
- 
- use opencode_plugin_runtime::bindings::{Encoded, TypedCompleter, services::embeds as binding};
-+#[cfg(target_os = "android")]
-+use opencode_plugin_runtime::js::json_to_data;
- use opencode_plugin_runtime::js::{
-     Completer, Data, HostCtx, JsResult, Key, Val, async_method, val_to_data,
- };
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- use rune::{Tx, time::Instant};
-+#[cfg(target_os = "android")]
-+use rune::Tx;
- 
- use super::create::create_async;
- use super::{EMBEDS, EmbedAction, EmbedPhase, bridge, caller_identity};
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- use super::{
-     EVAL_TIMEOUT, defer_to_owner,
-     machine::{PendingEmbedCdp, PendingEmbedCdpKind},
- };
--#[cfg(target_arch = "wasm32")]
-+#[cfg(target_os = "android")]
-+use super::defer_to_owner;
-+#[cfg(not(any(desktop_host, target_os = "android")))]
- use super::UNAVAILABLE_MSG;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- use crate::App;
- use crate::plugin_host::cx::{self, Dep, Request};
- use crate::plugin_host::services::{lazy_signals, spec_half, with_app};
-@@ -36,11 +42,18 @@ impl EmbedsServiceHost {
- impl binding::Service for EmbedsServiceHost {
-     fn available(&self, _ctx: &mut HostCtx<'_>) -> JsResult<bool> {
-         cx::read(Dep::EmbedEngine);
--        #[cfg(not(target_arch = "wasm32"))]
-+        #[cfg(desktop_host)]
-         {
-             with_app("Embeds.Available", |app| Ok(!app.browser_unsupported()))
-         }
--        #[cfg(target_arch = "wasm32")]
-+        #[cfg(target_os = "android")]
-+        {
-+            with_app("Embeds.Available", |app| {
-+                let active_key = crate::servers::runtime::active(app).as_str();
-+                Ok(app.live() && !app.workspace_panes.browser.host.has_missing_plugin_server(active_key))
-+            })
-+        }
-+        #[cfg(not(any(desktop_host, target_os = "android")))]
-         {
-             Ok(false)
-         }
-@@ -163,13 +176,53 @@ pub fn build(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, obj: Val) -> JsResult<()> {
- 
- fn eval_async(ctx: &mut HostCtx<'_>, embed_id: String, js: String, done: Completer) -> JsResult<()> {
-     let (plugin_id, _) = caller_identity(ctx)?;
--    #[cfg(target_arch = "wasm32")]
-+    #[cfg(not(any(desktop_host, target_os = "android")))]
-     {
-         let _ = (embed_id, js, plugin_id);
-         done.reject(UNAVAILABLE_MSG);
-         Ok(())
-     }
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(target_os = "android")]
-+    {
-+        with_app("Embeds.EvalAsync", |app| {
-+            defer_to_owner(app, move |s: &mut App, _: &mut Tx| {
-+                let tab_id = match s.kernel.slots.get(&EMBEDS).get_owned(&plugin_id, &embed_id) {
-+                    Some(entry) => match entry.phase.tab_id() {
-+                        Some(tid) => tid,
-+                        None => {
-+                            return done.reject(format!(
-+                                "Embed {embed_id} is not backed by an active web surface ({}).",
-+                                entry.phase.status()
-+                            ));
-+                        }
-+                    },
-+                    None => {
-+                        return done.reject(format!("Embed {embed_id} was not found or belongs to another plugin."));
-+                    }
-+                };
-+                let slot = std::sync::Arc::new(std::sync::Mutex::new(Some(done)));
-+                let slot_cb = slot.clone();
-+                if let Err(err) = s.workspace_panes.browser.host.eval(
-+                    tab_id,
-+                    js,
-+                    false,
-+                    Some(Box::new(move |_, res, _| {
-+                        if let Some(d) = slot_cb.lock().ok().and_then(|mut g| g.take()) {
-+                            match res {
-+                                Ok(v) => d.complete(json_to_data(&v)),
-+                                Err(e) => d.reject(e),
-+                            }
-+                        }
-+                    })),
-+                ) && let Some(d) = slot.lock().ok().and_then(|mut g| g.take())
-+                {
-+                    d.reject(err);
-+                }
-+            });
-+            Ok(())
-+        })
-+    }
-+    #[cfg(desktop_host)]
-     with_app("Embeds.EvalAsync", |app| {
-         defer_to_owner(app, move |s: &mut App, _: &mut Tx| {
-             let tab_id = match s.kernel.slots.get(&EMBEDS).get_owned(&plugin_id, &embed_id) {
-diff --git a/apps/desktop/src/plugin_host/native/embeds/view.rs b/apps/desktop/src/plugin_host/native/embeds/view.rs
-index 11e552a..d0b20d5 100644
---- a/apps/desktop/src/plugin_host/native/embeds/view.rs
-+++ b/apps/desktop/src/plugin_host/native/embeds/view.rs
-@@ -1,14 +1,14 @@
- //! `ui.embed` host node rendering: live isolated browser surface (main window or auxiliary
- //! window forwarding) with clean fallback status frame on unsupported / `wasm32` / error states.
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- use rune::el;
- use rune::{Align, El, col, icon, text};
- use rune_psychoscript::NodeArgs;
- use rune_theme_opencode::icons as ic;
- 
- use super::{EMBEDS, EmbedPhase, UNAVAILABLE_MSG};
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- use crate::App;
- use crate::palette::Pal;
- use crate::plugin_host::cx::{self, Dep};
-@@ -39,7 +39,7 @@ pub fn view(a: &mut NodeArgs) -> Result<El, String> {
-             .or_else(|| (!entry.phase.title().is_empty()).then_some(entry.phase.title()))
-             .or_else(|| (!entry.phase.url().is_empty()).then_some(entry.phase.url()))
-             .unwrap_or("Web Embed");
--        #[cfg(not(target_arch = "wasm32"))]
-+        #[cfg(desktop_host)]
-         {
-             let engine_status = app.workspace_panes.browser.host.status();
-             use browser_pane::EngineStatus as Es;
-@@ -106,6 +106,28 @@ pub fn view(a: &mut NodeArgs) -> Result<El, String> {
-                 return Ok(fallback_frame(&pal, &embed_id, heading, detail, radius, bg));
-             }
-         }
-+        #[cfg(target_os = "android")]
-+        {
-+            if let Some(tab_id) = entry.phase.tab_id()
-+                && !matches!(entry.phase, EmbedPhase::Error { .. })
-+                && let Some(surface) = crate::surfaces::browser::remote::surface_view(app, &pal, tab_id)
-+            {
-+                super::note_embed_drawn(tab_id);
-+                let mut frame = col()
-+                    .key(format!("plugin-embed-wrap-{embed_id}"))
-+                    .grow(1.0)
-+                    .min_h(0.0)
-+                    .w_full()
-+                    .fill(bg);
-+                if let Some(lbl) = label {
-+                    frame = frame.label(lbl);
-+                }
-+                if radius > 0.0 {
-+                    frame = frame.radius(radius).clip_rounded(radius);
-+                }
-+                return Ok(frame.child(surface));
-+            }
-+        }
-         let detail = entry.phase.error().unwrap_or(match entry.phase {
-             EmbedPhase::Unavailable { .. } => UNAVAILABLE_MSG,
-             EmbedPhase::Closed => "Embed closed.",
-@@ -118,7 +140,7 @@ pub fn view(a: &mut NodeArgs) -> Result<El, String> {
- }
- 
- /// Runs `f` on the parent window's browser host (aux windows forward every embed input there).
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- fn on_parent(parent: &rune::AppHandle<App>, f: impl FnOnce(&mut browser_pane::BrowserHost) + Send + 'static) {
-     parent.update_if(move |parent_app: &mut App, _| {
-         f(&mut parent_app.workspace_panes.browser.host);
-@@ -136,7 +158,7 @@ thread_local! {
- 
- /// Renders an embedded `NativeSurface` inside a plugin auxiliary window, forwarding layout,
- /// pointer, right-click, wheel, keyboard, clipboard paste, and IME focus back to the parent.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- fn aux_embed_surface(app: &App, embed_id: &str, tab_id: u64, parent: rune::AppHandle<App>) -> El {
-     let Some(tab) = app.workspace_panes.browser.host.tab(tab_id) else {
-         return el().key(["plugin-embed-aux-", embed_id].concat());
 diff --git a/apps/desktop/src/plugin_host/native/files.rs b/apps/desktop/src/plugin_host/native/files.rs
-index 234d906..4e0fb21 100644
+index 4d4be0c73ce6c92ccbd26bfb68b76fd4209b822a..053f35bf88d4af44eca02c6f05f99fcc1e5093fb 100644
 --- a/apps/desktop/src/plugin_host/native/files.rs
 +++ b/apps/desktop/src/plugin_host/native/files.rs
 @@ -59,11 +59,11 @@ pub(crate) fn on_open_picker_impl(app: &mut App, sid: &str, query: String, focus
@@ -3110,7 +1812,7 @@ index 234d906..4e0fb21 100644
              let win_rules = browser_policy::preview::root_is_windows(&dir);
              if browser_policy::preview::is_hidden_or_secret_path(&path, win_rules) {
 diff --git a/apps/desktop/src/plugin_host/native/open_in.rs b/apps/desktop/src/plugin_host/native/open_in.rs
-index 37e35a8..665a9ad 100644
+index 37e35a8646ef740ff68e708cdff88e3948f53d74..665a9ad5322b09579111f779cf137cf93e750090 100644
 --- a/apps/desktop/src/plugin_host/native/open_in.rs
 +++ b/apps/desktop/src/plugin_host/native/open_in.rs
 @@ -5,17 +5,17 @@
@@ -3136,10 +1838,10 @@ index 37e35a8..665a9ad 100644
      let key = intern(a.string("key").unwrap_or("open-in"));
      let path = a.string("path").unwrap_or_default().to_owned();
 diff --git a/apps/desktop/src/plugin_host/native/tree.rs b/apps/desktop/src/plugin_host/native/tree.rs
-index 525cbdd..b78454c 100644
+index e498c1e48f757399a6633395a09510922379be30..2dd95baab6d4936c641a35c7d11e3781f3d1969e 100644
 --- a/apps/desktop/src/plugin_host/native/tree.rs
 +++ b/apps/desktop/src/plugin_host/native/tree.rs
-@@ -395,7 +395,7 @@ fn workspace(app: &App, p: &Pal, sid: &str, narrow: bool, width: f32, kinds: Rc<
+@@ -542,7 +542,7 @@ fn workspace(app: &App, p: &Pal, sid: &str, narrow: bool, width: f32, kinds: Rc<
          // Probe installed external apps off-thread as soon as the tree mounts, matching
          // Desktop's `PierreFileTree` (`pierre-tree.tsx:162` -> `open-in-app.tsx:86-89`), so
          // the first right-click already lists VS Code, PowerShell, etc.
@@ -3148,7 +1850,7 @@ index 525cbdd..b78454c 100644
          if app.can_open_in() {
              let _ = app.kernel.slots.get(&crate::open_in::OPEN_IN).options();
          }
-@@ -460,7 +460,7 @@ fn picked(row: El, pick: &Option<crate::files::split::TreePickAttach>, path: &st
+@@ -619,7 +619,7 @@ fn picked(row: El, pick: &Option<crate::files::split::TreePickAttach>, path: &st
  }
  
  fn change_tree(app: &App, p: &Pal, sid: &str, kinds: Rc<HashMap<String, String>>, selected: Option<String>, pick: Option<crate::files::split::TreePickAttach>) -> El {
@@ -3158,7 +1860,7 @@ index 525cbdd..b78454c 100644
          let _ = app.kernel.slots.get(&crate::open_in::OPEN_IN).options();
      }
 diff --git a/apps/desktop/src/plugin_host/runtime/app_half.rs b/apps/desktop/src/plugin_host/runtime/app_half.rs
-index 3a02f33..6a90c41 100644
+index 13d8ec0633d40fd56e6950346d236506241614e2..3007cc2410447354ae46c14f7278ad780b0d9498 100644
 --- a/apps/desktop/src/plugin_host/runtime/app_half.rs
 +++ b/apps/desktop/src/plugin_host/runtime/app_half.rs
 @@ -7,7 +7,7 @@ use std::cell::{Cell, RefCell};
@@ -3214,16 +1916,16 @@ index 3a02f33..6a90c41 100644
      static QUIT_PHASE: Cell<AppQuitPhase> = const { Cell::new(AppQuitPhase::Running) };
      static MENUBAR_EPOCH: Cell<Option<MenubarEpoch>> = const { Cell::new(None) };
      static LAST_POLLED_WAKE_SEQ: Cell<u64> = const { Cell::new(0) };
-@@ -179,7 +179,7 @@ pub fn ensure(
-     options: Arc<serde_json::Value>,
+@@ -180,7 +180,7 @@ pub fn ensure(
      provenance: Option<String>,
+     server: Option<Arc<str>>,
  ) {
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
      if QUIT_PHASE.get() != AppQuitPhase::Running {
          return;
      }
-@@ -313,7 +313,7 @@ pub(super) fn stop_impl(id: &str) {
+@@ -314,7 +314,7 @@ pub(super) fn stop_impl(id: &str) {
  
  /// Fires `App.BeforeQuit` once across all running app halves during shutdown, giving plugins a
  /// bounded synchronous cleanup window and flushing any detached child process spawns.
@@ -3232,7 +1934,7 @@ index 3a02f33..6a90c41 100644
  pub(super) fn before_quit_impl(app: Option<&App>) {
      let (next, effect) = QUIT_PHASE.get().step(AppQuitEvent::BeforeQuit);
      QUIT_PHASE.set(next);
-@@ -325,7 +325,7 @@ pub(super) fn before_quit_impl(app: Option<&App>) {
+@@ -326,7 +326,7 @@ pub(super) fn before_quit_impl(app: Option<&App>) {
  /// Completes process-wide plugin shutdown: ensures `App.BeforeQuit` ran, fires
  /// `ctx.Disposing("quit")` on every app half, reaps non-detached resources, flushes detached
  /// spawns, and removes per-plugin temp directories.
@@ -3241,7 +1943,7 @@ index 3a02f33..6a90c41 100644
  pub(super) fn finish_quit_impl(app: Option<&App>) {
      let (next, effect) = QUIT_PHASE.get().step(AppQuitEvent::FinishQuit);
      QUIT_PHASE.set(next);
-@@ -340,7 +340,7 @@ pub(super) fn finish_quit_impl(app: Option<&App>) {
+@@ -341,7 +341,7 @@ pub(super) fn finish_quit_impl(app: Option<&App>) {
      }
  }
  
@@ -3250,7 +1952,7 @@ index 3a02f33..6a90c41 100644
  fn run_before_quit(app: Option<&App>) {
      HALVES.with_borrow(|halves| {
          let mut any = false;
-@@ -366,11 +366,11 @@ fn run_before_quit(app: Option<&App>) {
+@@ -367,11 +367,11 @@ fn run_before_quit(app: Option<&App>) {
              }
          }
      });
@@ -3264,7 +1966,7 @@ index 3a02f33..6a90c41 100644
  fn run_dispose_all(app: Option<&App>) {
      let halves = HALVES.with_borrow_mut(std::mem::take);
      if !halves.is_empty() {
-@@ -460,7 +460,7 @@ pub(super) fn probe_idle(
+@@ -461,7 +461,7 @@ pub(super) fn probe_idle(
          };
          let mut clean = menubar_clean
              && APP_HALF_WAKE_SEQ.load(Ordering::Acquire) == LAST_POLLED_WAKE_SEQ.get();
@@ -3273,7 +1975,7 @@ index 3a02f33..6a90c41 100644
          {
              clean &= !services::askpass::has_listeners();
          }
-@@ -473,9 +473,9 @@ pub(super) fn probe_idle(
+@@ -474,9 +474,9 @@ pub(super) fn probe_idle(
                  clean &= app_now + 1e-6 < t;
              }
              if clean {
@@ -3285,7 +1987,7 @@ index 3a02f33..6a90c41 100644
                  let procs_clean = true;
                  clean = a.updater_rev.get() == updater_rev
                      && a.half.host_window_closed_seq.get() == cur_closed_seq
-@@ -499,7 +499,7 @@ pub(super) fn poll_impl(app: &App, window_now: f64, tx: &mut Tx) -> bool {
+@@ -500,7 +500,7 @@ pub(super) fn poll_impl(app: &App, window_now: f64, tx: &mut Tx) -> bool {
      }
      POLLED.set(app_now);
      let updater_rev = crate::updater::revision_untracked(app);
@@ -3294,7 +1996,7 @@ index 3a02f33..6a90c41 100644
      let any_askpass = services::askpass::has_listeners();
      let cur_closed_seq = services::app_meta::host_window_closed_seq();
      let cur_removed_seq = services::app_meta::workspace_removed_seq();
-@@ -507,13 +507,13 @@ pub(super) fn poll_impl(app: &App, window_now: f64, tx: &mut Tx) -> bool {
+@@ -508,13 +508,13 @@ pub(super) fn poll_impl(app: &App, window_now: f64, tx: &mut Tx) -> bool {
          halves.iter().fold(false, |changed, a| {
              let before = a.half.epoch.get();
              let vm = a.script.vm_id().unwrap_or(0);
@@ -3310,7 +2012,7 @@ index 3a02f33..6a90c41 100644
              let mut fired = Vec::new();
              let watch_more = if a.half.watchers.has_pending() {
                  let (watches, more) = services::workspace::drain(&a.half, vm);
-@@ -522,7 +522,7 @@ pub(super) fn poll_impl(app: &App, window_now: f64, tx: &mut Tx) -> bool {
+@@ -523,7 +523,7 @@ pub(super) fn poll_impl(app: &App, window_now: f64, tx: &mut Tx) -> bool {
              } else {
                  false
              };
@@ -3319,7 +2021,7 @@ index 3a02f33..6a90c41 100644
              if any_askpass {
                  for (name, args) in services::askpass::drain(&a.half, vm) {
                      if let Some(sig) = a.half.signal(vm, &name) {
-@@ -530,7 +530,7 @@ pub(super) fn poll_impl(app: &App, window_now: f64, tx: &mut Tx) -> bool {
+@@ -531,7 +531,7 @@ pub(super) fn poll_impl(app: &App, window_now: f64, tx: &mut Tx) -> bool {
                      }
                  }
              }
@@ -3328,149 +2030,690 @@ index 3a02f33..6a90c41 100644
              if a.updater_rev.get() != updater_rev {
                  a.updater_rev.set(updater_rev);
                  if let Some(sig) = a.half.signal(vm, "Updater.StateChanged") {
-diff --git a/apps/desktop/src/plugin_host/runtime/boot.rs b/apps/desktop/src/plugin_host/runtime/boot.rs
-index fb63669..0fa3054 100644
---- a/apps/desktop/src/plugin_host/runtime/boot.rs
-+++ b/apps/desktop/src/plugin_host/runtime/boot.rs
-@@ -78,7 +78,7 @@ pub fn setup(app: &mut App, waker: Waker) {
-     let known = ensure_records_known(app);
-     // Plugins resolve commands via the host resolver (`OnceLock` fn pointer, zero threads or
-     // syscalls); the process supervisor queue initializes lazily on the first `Process:Spawn`.
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     services::process::init_resolver();
-     servers::read_own_version(app);
-     // The built-ins this launch's first screen shows start now, the rest after its first frame
-@@ -222,7 +222,7 @@ fn start_later(app: &mut App) {
-         // Stage B is in: what the record couldn't say about overrides and trust, it does now.
-         refresh_records(app);
-         settle_later(app);
--        #[cfg(not(target_arch = "wasm32"))]
-+        #[cfg(desktop_host)]
-         crate::surfaces::browser::rpc::on_browser_plugin_changed(app);
-         first_screen::start_dormant_app_halves(app);
-         if first_screen::debug_bar_shown() {
-@@ -252,7 +252,7 @@ fn start_later(app: &mut App) {
-         }
-         #[cfg(target_arch = "wasm32")]
-         schedule_page_later(app, page_later::PAGE_LATER_AFTER);
--        #[cfg(not(target_arch = "wasm32"))]
-+        #[cfg(any(desktop_host, target_os = "android"))]
-         start_one_later(app, tx);
-     });
- }
-@@ -447,7 +447,7 @@ fn start_one_later(app: &mut App, tx: &mut Tx, token: u64) {
- }
- 
- /// Starts the next built-in the first screen didn't show, and queues the one after for the next turn.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- fn start_one_later(app: &mut App, tx: &mut Tx) {
-     if app.plugins.boot.later().is_empty() {
-         return;
-@@ -483,7 +483,7 @@ fn spawn_read_folders(app: &mut App) {
- 
- /// Explicit per-slot compilation state for [`adopt_pipelined`], avoiding nested `Option`s and
- /// ensuring every slot terminates in either `Ready` or `Failed` so the UI thread can never hang.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- enum CompileSlot {
-     Pending,
-     Failed,
-@@ -492,10 +492,10 @@ enum CompileSlot {
- 
- /// Stack size for scoped plugin-compiler workers, matching the main thread's 8 MiB stack
- /// (`apps/desktop/build.rs`) so deeply nested ASTs never overflow the Windows 1 MiB thread default.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- const COMPILE_WORKER_STACK_BYTES: usize = 8 * 1024 * 1024;
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- fn fail_slot(slot: &(std::sync::Mutex<CompileSlot>, std::sync::Condvar)) {
-     let mut guard = slot.0.lock().unwrap_or_else(|e| e.into_inner());
-     if matches!(*guard, CompileSlot::Pending) {
-@@ -505,7 +505,7 @@ fn fail_slot(slot: &(std::sync::Mutex<CompileSlot>, std::sync::Condvar)) {
-     slot.1.notify_all();
- }
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- fn fail_remaining_slots(ready: &[(std::sync::Mutex<CompileSlot>, std::sync::Condvar)]) {
-     for slot in ready.iter().skip(1) {
-         fail_slot(slot);
-@@ -520,7 +520,7 @@ fn fail_remaining_slots(ready: &[(std::sync::Mutex<CompileSlot>, std::sync::Cond
- /// - The main thread compiles `jobs[0]` immediately, then boots VMs in `found` order as each
- ///   slot's `Compiled` bundle becomes ready — overlapping compilation with VM startup and
- ///   sharing each plugin's `Compiled` bundle across both app and window halves.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- fn adopt_pipelined(app: &mut App, found: Vec<sources::Found>) {
-     use std::collections::HashSet;
-     use std::panic::{AssertUnwindSafe, catch_unwind};
-@@ -617,6 +617,7 @@ fn adopt_pipelined(app: &mut App, found: Vec<sources::Found>) {
-                 .name("plugin-compile".to_owned())
-                 .stack_size(COMPILE_WORKER_STACK_BYTES)
-                 .spawn_scoped(scope, move || {
-+                    #[cfg(desktop_host)]
-                     procwatch::alloc::tag_thread("desktop.plugins");
-                     let _worker_guard = WorkerGuard { live: live_ref, ready: ready_ref };
-                     loop {
-@@ -672,7 +673,7 @@ fn adopt_pipelined(app: &mut App, found: Vec<sources::Found>) {
- /// may run. One from `--plugin-dir` or an override with a built-in's id replaces the built-in;
- /// an installed one can't, and shows refused beside it.
- fn adopt(app: &mut App, found: Vec<sources::Found>) {
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(any(desktop_host, target_os = "android"))]
-     if found.len() >= 2 {
-         return adopt_pipelined(app, found);
-     }
 diff --git a/apps/desktop/src/plugin_host/runtime/dormant_sweep/activity.rs b/apps/desktop/src/plugin_host/runtime/dormant_sweep/activity.rs
-index 1c0bb70..ff8ab0d 100644
---- a/apps/desktop/src/plugin_host/runtime/dormant_sweep/activity.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..ff8ab0d0daef1cb198be678d2d5af2db81fb6551
+--- /dev/null
 +++ b/apps/desktop/src/plugin_host/runtime/dormant_sweep/activity.rs
-@@ -63,9 +63,9 @@ fn any_app_half(id: &str, mut pred: impl FnMut(&app_half::AppHalf) -> bool) -> b
- }
- 
- fn half_io_busy(half: &plugin::Half) -> bool {
--    #[cfg(not(target_arch = "wasm32"))]
+@@ -0,0 +1,275 @@
++//! Work that keeps a window or process-wide plugin half alive.
++
++use opencode_plugin_runtime::dormant::{Record, Wait};
++
++use super::super::{app_half, plugin};
++use crate::App;
++use crate::plugin_host::{Life, Overlay, Tier};
++
++/// Whether server-source plugin `id` has remembered, currently listed, or pending servers.
++pub(in super::super) fn source_active(id: &str) -> bool {
++    crate::plugin_host::server_sources::remembers(id)
++        || crate::plugin_host::server_sources::all().iter().any(|(p, _, _)| p == id)
++        || crate::plugin_host::server_sources::pending_sources().iter().any(|(p, _)| p == id)
++}
++
++/// Whether plugin `id`'s source `source` registers a `cover` handler (live, asleep, or via `record`).
++fn source_has_cover(app: &App, id: &str, source: &str, record: Option<&Record>) -> bool {
++    let plugins = rune::Tracked::untracked(&app.plugins);
++    if let Some(p) = plugins.find(id).map(|i| &plugins.list[i]) && p.running() {
++        return p.half.contribs.borrow().server_sources.iter().any(|c| c.spec.id == source && c.f("cover").is_some());
++    }
++    let rec = record.or_else(|| plugins.dormant.asleep.get(id).map(|a| &a.record));
++    rec.and_then(|r| r.window.get("server_sources")).is_some_and(|es| {
++        es.iter().any(|e| {
++            e.key.strip_prefix(id).and_then(|r| r.strip_prefix('.')) == Some(source)
++                && e.fns.iter().any(|f| f == "cover")
++        })
++    })
++}
++
++/// Whether the active route (`Route::Session` / `Route::Draft`) is currently viewing a non-`Ready`
++/// server owned by plugin `id` whose source registers a `cover` renderer (keeping the cover and
++/// its per-visit `offered` state live without waking or pinning cover-less plugins such as `wsl`).
++pub(in super::super) fn route_on_non_ready_server_cover(app: &App, id: &str, record: Option<&Record>) -> bool {
++    let server_key = match rune::Tracked::untracked(&app.route) {
++        crate::Route::Session { server, .. } => Some(server.as_str()),
++        crate::Route::Draft(tab_id) => {
++            rune::Tracked::untracked(&app.tabs).iter().find(|t| t.id == *tab_id).map(|t| t.server.as_str())
++        }
++        crate::Route::Home | crate::Route::Automations => None,
++    };
++    let Some((owner, server_id)) = server_key.and_then(|k| k.split_once(':')) else {
++        return false;
++    };
++    owner == id
++        && crate::plugin_host::server_sources::all().into_iter().any(|(plugin, _, rec)| {
++            plugin == id
++                && rec.id == server_id
++                && rec.state != opencode_plugin_spec::ServerState::Ready
++                && source_has_cover(app, id, &rec.source, record)
++        })
++}
++
++/// Whether any server entry owned by plugin `id` is currently in a transitional `Starting` state.
++fn source_starting(id: &str) -> bool {
++    crate::plugin_host::server_sources::all()
++        .into_iter()
++        .any(|(plugin, _, rec)| plugin == id && rec.state == opencode_plugin_spec::ServerState::Starting)
++}
++
++fn any_app_half(id: &str, mut pred: impl FnMut(&app_half::AppHalf) -> bool) -> bool {
++    app_half::each(|a| (&*a.half.id == id).then(|| pred(a))).into_iter().any(|b| b)
++}
++
++fn half_io_busy(half: &plugin::Half) -> bool {
 +    #[cfg(desktop_host)]
-     let native_busy = half.procs.is_busy() || !half.held.borrow().is_empty();
--    #[cfg(target_arch = "wasm32")]
++    let native_busy = half.procs.is_busy() || !half.held.borrow().is_empty();
 +    #[cfg(not(desktop_host))]
-     let native_busy = false;
-     native_busy || half.sockets.is_busy() || half.watchers.is_busy() || half.has_in_flight_async()
- }
-@@ -262,12 +262,12 @@ fn usage_badge_visible(app: &App, id: &str) -> bool {
- }
- 
- fn has_native_browser_tabs(app: &App, id: &str) -> bool {
--    #[cfg(not(target_arch = "wasm32"))]
++    let native_busy = false;
++    native_busy || half.sockets.is_busy() || half.watchers.is_busy() || half.has_in_flight_async()
++}
++
++fn mcp_tools_busy(plugins: &crate::plugin_host::PluginHost, half: &plugin::Half) -> bool {
++    let calls = plugins.mcp_calls.borrow();
++    if calls.is_empty() {
++        return false;
++    }
++    let c = half.contribs.borrow();
++    calls.values().any(|(call, _)| c.mcp_tools.iter().any(|t| t.spec.name == call.name))
++}
++
++/// Whether plugin `id`'s process-wide `app_half` must stay running even if this window's private
++/// `window_half` sleeps (another live window may share it, or it owns active server sources / I/O).
++pub(super) fn app_half_busy(app: &App, id: &str) -> bool {
++    if app.any_other_live_window() {
++        return true;
++    }
++    let plugins = rune::Tracked::untracked(&app.plugins);
++    any_app_half(id, |a| {
++        let c = a.half.contribs.borrow();
++        let has_source = !c.server_sources.is_empty();
++        // Keep macOS app-half menubar owners (e.g. `updater`'s Check for Updates…) alive so
++        // zero-window app menus stay intact even while the window half sleeps.
++        #[cfg(target_os = "macos")]
++        let has_menubar = !c.menubar_items.is_empty();
++        #[cfg(not(target_os = "macos"))]
++        let has_menubar = false;
++        drop(c);
++        mcp_tools_busy(plugins, &a.half)
++            || has_menubar
++            || (has_source && source_active(id))
++            || half_io_busy(&a.half)
++    })
++}
++
++/// When no sibling window remains, stops any running bundled `app_half` whose `window_half` is
++/// not active in this window (kept alive earlier for a sibling window) and is no longer busy.
++pub(super) fn reclaim_orphaned_app_halves(app: &App) -> bool {
++    if app.any_other_live_window() {
++        return false;
++    }
++    let plugins = rune::Tracked::untracked(&app.plugins);
++    // `Rc<str>` refcount bumps instead of one `String` copy per orphan candidate.
++    let candidates: Vec<std::rc::Rc<str>> = app_half::each(|a| {
++        if a.half.tier != Tier::Bundled {
++            return None;
++        }
++        let id = &*a.half.id;
++        let active_in_window = plugins.find(id).is_some_and(|i| {
++            matches!(plugins.list[i].life, Life::Loading | Life::Running(_) | Life::Reloading(_))
++        });
++        (!active_in_window).then(|| a.half.id.clone())
++    });
++    let mut stopped = false;
++    for id in candidates {
++        if !app_half_busy(app, &id) {
++            app_half::stop(&id);
++            eprintln!("plugins: {id} app half stops (orphaned)");
++            stopped = true;
++        }
++    }
++    stopped
++}
++
++/// Drops post-boot cached `Compiled` bytecode on running app halves whenever no queued boot plugin
++/// or waking window half needs it; future window-half wakes compile on demand from `Sources`.
++pub(super) fn evict_idle_app_half_compiled(app: &App) -> bool {
++    let plugins = rune::Tracked::untracked(&app.plugins);
++    let asked = plugins.dormant.asked.borrow();
++    app_half::evict_compiled(|id| {
++        plugins.boot.later().iter().any(|f| f.manifest.id == id)
++            || plugins
++                .find(id)
++                .is_some_and(|i| matches!(plugins.list[i].life, Life::Loading | Life::Reloading(_)))
++            || plugins
++                .dormant
++                .asleep
++                .get(id)
++                .is_some_and(|a| a.wait > Wait::FirstUse)
++            || asked.iter().any(|(k, _)| k == id)
++    }) > 0
++}
++
++/// Whether plugin `i`'s private `window_half` VM is doing something a stop would end.
++pub(super) fn busy(app: &App, i: usize, id: &str) -> bool {
++    let plugins = rune::Tracked::untracked(&app.plugins);
++    let half = &plugins.list[i].half;
++    let slots = &app.kernel.slots;
++    let overlay = matches!(
++        &plugins.overlay,
++        Overlay::Popover { plugin, .. } | Overlay::PillMenu { plugin, .. } if &**plugin == id
++    );
++    let aux_open = slots
++        .try_untracked(&crate::plugin_host::aux_windows::AUX_MANAGER)
++        .is_some_and(|m| m.entries.iter().any(|((p, _), e)| &**p == id && e.phase.is_open()));
++    let inspector_open = slots
++        .try_untracked(&crate::plugin_host::ui::inspector::PLUGIN_INSPECTOR)
++        .is_some_and(|s| {
++            matches!(
++                &s.state,
++                crate::plugin_host::ui::inspector::InspectorState::Open(sess) if sess.plugin_id == id
++            )
++        });
++    // `server_sources::call` and `surfaces::server_cover` wake dormant window halves on demand, so
++    // a dual-half server-source plugin's window half stays awake only while Settings › Servers is
++    // open, the active route views a non-`Ready` server with a `cover` renderer, `app_half` has
++    // transient async work (not long-lived `Process.Spawn` tunnels/sidecars), or any entry is
++    // `Starting`. Window-only server-source plugins stay pinned whenever `source_active(id)`.
++    let on_servers_page = app.settings_open()
++        && app
++            .kernel
++            .slots
++            .try_untracked(&crate::settings::SETTINGS_PAGES)
++            .is_some_and(|st| matches!(st.page, crate::settings::pages::Page::Servers));
++    let source_busy = !half.contribs.borrow().server_sources.is_empty()
++        && if plugins.list[i].manifest.app.is_some() {
++            (on_servers_page && source_active(id))
++                || crate::plugin_host::servers::authenticating_plugin(id)
++                || route_on_non_ready_server_cover(app, id, None)
++                || any_app_half(id, |a| a.half.has_in_flight_async())
++                || source_starting(id)
++        } else {
++            source_active(id)
++        };
++    // `Kind::Window` contracts and registries are scoped per window, so sibling windows never
++    // depend on this VM. Keep it awake only while another running plugin in the same window
++    // actively reads or holds a live `.Changed` listener for a contract or registry entry owned by
++    // `vm` in this window's scope (mere creation of `Contracts.Use`'s signal does not count).
++    let window_contract_busy = half.adopted_vm.get().is_some_and(|vm| {
++        let scope = crate::plugin_host::services::store::window_scope(app);
++        crate::plugin_host::services::store::any_contract_owned_in_scope(
++            id,
++            plugin::Kind::Window,
++            scope,
++            vm,
++            |is_registry, contract_id| {
++                plugins.list.iter().enumerate().any(|(j, other)| {
++                    if j == i || !other.running() {
++                        return false;
++                    }
++                    let read_hit = other.half.reads.try_borrow().is_ok_and(|reads| {
++                        reads.values().flatten().any(|dep| match dep {
++                            crate::plugin_host::cx::Dep::Contract(c) => {
++                                !is_registry && c == contract_id
++                            }
++                            crate::plugin_host::cx::Dep::Registry(r) => {
++                                is_registry && r == contract_id
++                            }
++                            _ => false,
++                        })
++                    });
++                    read_hit
++                        || other.half.adopted_vm.get().is_some_and(|other_vm| {
++                            other.half.has_contract_signal_listener(
++                                other_vm,
++                                is_registry,
++                                contract_id,
++                            )
++                        })
++                })
++            },
++        )
++    });
++    half_io_busy(half)
++        || plugins.shared.audio.borrow().is_busy_for(id)
++        || (id == "debug" && crate::plugin_host::services::diag::memory_log_active())
++        || has_native_browser_tabs(app, id)
++        || plugins.dialog.as_ref().is_some_and(|d| &*d.plugin == id)
++        || overlay
++        || aux_open
++        || inspector_open
++        || mcp_tools_busy(plugins, half)
++        || source_busy
++        || window_contract_busy
++        || crate::plugin_host::native::embeds::has_any(app, id)
++        || crate::plugin_host::ui::prompt_dialog::is_open(app)
++        || plugins.pending_requests.borrow().iter().any(|(p, _)| &**p == id)
++        || usage_badge_visible(app, id)
++        || app.settings.theme.strip_prefix(id).is_some_and(|r| r.starts_with(':'))
++}
++
++/// Whether plugin `id` must stay awake for model-picker badges or OpenCode Go usage.
++/// Workspace-scoped `model_badges` and `go_usage` survive `LifeEvent::Sleep`, so `usage` sleeps
++/// once the Model Picker closes and wakes on `Composer.PickerChanged` or
++/// `session.execution.succeeded` (where startup `ensureLimitsForActiveModel()` refreshes Console
++/// models and catch-up `session.execution.succeeded` refreshes Go-only models).
++fn usage_badge_visible(app: &App, id: &str) -> bool {
++    let plugins = rune::Tracked::untracked(&app.plugins);
++    let has_any = plugins.model_badges.get(id).is_some_and(|(_, m)| !m.is_empty())
++        || plugins.go_usage.contains_key(id);
++    has_any && app.composer_ext.pickers.open() == Some(crate::pickers::Kind::Model)
++}
++
++fn has_native_browser_tabs(app: &App, id: &str) -> bool {
 +    #[cfg(desktop_host)]
-     {
-         id == crate::surfaces::browser::PLUGIN
-             && !rune::Tracked::untracked(&app.workspace_panes.browser).host.tabs().is_empty()
-     }
--    #[cfg(target_arch = "wasm32")]
++    {
++        id == crate::surfaces::browser::PLUGIN
++            && !rune::Tracked::untracked(&app.workspace_panes.browser).host.tabs().is_empty()
++    }
 +    #[cfg(not(desktop_host))]
-     {
-         let _ = (app, id);
-         false
++    {
++        let _ = (app, id);
++        false
++    }
++}
 diff --git a/apps/desktop/src/plugin_host/runtime/dormant_sweep/mod.rs b/apps/desktop/src/plugin_host/runtime/dormant_sweep/mod.rs
-index e8361c2..f09bd82 100644
---- a/apps/desktop/src/plugin_host/runtime/dormant_sweep/mod.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..f09bd826f77422dd45eb68cafbbc7128aec369d4
+--- /dev/null
 +++ b/apps/desktop/src/plugin_host/runtime/dormant_sweep/mod.rs
-@@ -247,7 +247,7 @@ pub(crate) fn poll_active_sleep(app: &mut App, tx: &Tx) -> bool {
-     if !slept && !reclaimed && !evicted_compiled {
-         return false;
-     }
--    #[cfg(not(target_arch = "wasm32"))]
+@@ -0,0 +1,395 @@
++//! Periodic active-window dormancy sweep and busy/visibility guards for bundled plugins.
++//!
++//! Runs both from `App::on_rest` ([`sleep_unused`], sleeping all non-busy bundled plugins on Home)
++//! and once per active sweep cadence inside `lifecycle::poll` ([`poll_active_sleep`], putting at
++//! most [`MAX_SLEEP_PER_SWEEP`] unused, non-busy, cold bundled plugin VM to sleep after its grace
++//! window, with zero idle wake timers so `App::on_rest` remains undisturbed).
++
++mod activity;
++mod settings;
++mod warmth;
++
++use opencode_plugin_runtime::dormant::Record;
++#[cfg(feature = "perf-monitor")]
++use opencode_plugin_runtime::dormant::Wait;
++use rune::Tx;
++
++use super::dormant::{code_block_languages, doze, launcher_needs, shows_launchers};
++use super::first_screen::{
++    CODE_BLOCK_SCAN_BUDGET_BYTES, messages_have_code_block, needs_file_viewer, record_slot_shown,
++};
++use crate::App;
++use crate::plugin_host::{Life, LifeEvent, drive};
++use activity::{app_half_busy, busy, evict_idle_app_half_compiled, reclaim_orphaned_app_halves};
++pub(super) use activity::{route_on_non_ready_server_cover, source_active};
++pub use settings::wake_settings;
++pub(super) use settings::{has_shown_dormant_settings, record_matches_active_settings_page};
++pub(super) use warmth::ActiveSleep;
++#[cfg(feature = "perf-monitor")]
++use warmth::btree_key_bytes;
++use warmth::{
++    SweepEffect, SweepEvent, WarmthEffect, WarmthEvent, step_sweep, step_warmth,
++};
++
++/// Maximum cold idle window-half VMs put to sleep per active sweep (keeps teardown jitter bounded).
++const MAX_SLEEP_PER_SWEEP: usize = 1;
++
++#[cfg(feature = "perf-monitor")]
++impl super::dormant::Dormant {
++    /// Approximate heap bytes retained by dormant contribution records, sleeping plugin buffers,
++    /// catch-up event queues, warmth tables, and precompile metadata.
++    pub(crate) fn estimated_bytes(&self) -> usize {
++        use opencode_plugin_runtime::dormant::json_value_bytes;
++
++        let mut total = self
++            .records
++            .estimated_bytes()
++            .saturating_add(self.active.estimated_bytes())
++            .saturating_add(self.precompile.estimated_bytes())
++            .saturating_add(btree_key_bytes(&self.asleep))
++            .saturating_add(btree_key_bytes(&self.catch_up))
++            .saturating_add(btree_key_bytes(&self.watchdog_retries));
++        for asleep in self.asleep.values() {
++            total = total.saturating_add(asleep.estimated_bytes());
++        }
++        for evs in self.catch_up.values() {
++            total = total.saturating_add(
++                evs.capacity()
++                    .saturating_mul(std::mem::size_of::<(String, String, std::sync::Arc<serde_json::Value>)>()),
++            );
++            for (srv, ty, data) in evs {
++                total = total
++                    .saturating_add(srv.capacity())
++                    .saturating_add(ty.capacity())
++                    .saturating_add(json_value_bytes(data));
++            }
++        }
++        if let Ok(asked) = self.asked.try_borrow() {
++            total = total.saturating_add(
++                asked.capacity().saturating_mul(std::mem::size_of::<(String, Wait)>()),
++            );
++            for (id, _) in asked.iter() {
++                total = total.saturating_add(id.capacity());
++            }
++        }
++        #[cfg(target_arch = "wasm32")]
++        {
++            total = total.saturating_add(super::psbc_web::estimated_bytes());
++        }
++        total
++    }
++}
++
++/// Marks plugin `id` as actively used right now (e.g. command, action, or MCP tool dispatch)
++/// without dirtying `Tracked<PluginHost>`.
++pub fn note_in_use(app: &App, id: &str) {
++    let now = *app.clock;
++    rune::Tracked::untracked(&app.plugins).dormant.active.note_in_use(id, now);
++}
++
++fn sleep_window_half(app: &mut App, i: usize, id: &str, record: Record) {
++    // Only tear down the process-wide `app_half` when no other live window exists and nothing in
++    // `app_half` is busy; this window's private `window_half` VM can always sleep independently.
++    let stop_app = !app_half_busy(app, id);
++    drive(app, i, LifeEvent::Sleep);
++    if stop_app {
++        super::app_half::stop(id);
++    }
++    doze(app, i, record, false);
++}
++
++fn sleep_one(app: &mut App, i: usize, id: &str, record: Record, now: f64, reason: &str) {
++    sleep_window_half(app, i, id, record);
++    rune::Tracked::untracked(&app.plugins).dormant.active.note_slept(id, now);
++    eprintln!("plugins: {id} sleeps again ({reason})");
++}
++
++/// Sleeps bundled plugin `id` right after `boot::start_one_later` finished booting it solely to
++/// capture a missing or stale dormant contribution record (e.g. first launch after an update or
++/// locale change), provided nothing in the window shows or uses it right now. Leaves warmth
++/// cleared so a genuine first use right after launch does not trigger ping-pong backoff.
++pub(super) fn sleep_recorded(app: &mut App, id: &str) -> bool {
++    let slots = &app.kernel.slots;
++    if crate::flag("--plugins-eager")
++        || crate::headless()
++        || super::boot::background(id)
++        || !rune::Tracked::untracked(&app.plugins).events.borrow().is_empty()
++        || slots.try_untracked(&crate::switcher::SWITCHER).is_some_and(|s| s.is_open())
++        || slots.try_untracked(&crate::suggestions::SUGGEST).is_some_and(|s| s.state.is_open())
++        || app.composer_ext.pickers.open().is_some()
++    {
++        return false;
++    }
++    let Some(i) = app.plugins.find(id) else { return false };
++    let plugins = rune::Tracked::untracked(&app.plugins);
++    let p = &plugins.list[i];
++    if !super::sources::supports_dormancy(p.tier) || !matches!(p.life, Life::Running(_)) {
++        return false;
++    }
++    let Some(hash) = super::sources::files_hash(id, &p.origin, p.tier) else { return false };
++    let Some(record) = plugins.dormant.kept(id, &hash).cloned() else { return false };
++    if busy(app, i, id) || shown_in_window(app, i, id, &record) {
++        return false;
++    }
++    sleep_window_half(app, i, id, record);
++    rune::Tracked::untracked(&app.plugins).dormant.active.forget(id);
++    eprintln!("plugins: {id} sleeps again (recorded at boot)");
++    true
++}
++
++/// A window at rest showing no session (`App::rest`): sleeps every non-busy bundled plugin's
++/// private window half using its recorded contributions so commands, keys, and menus stay listed.
++/// Process-wide `app_half` VMs stay alive while another live window exists or while they hold
++/// active work (`app_half_busy`, including `pairing` holding `Power.KeepAwake`).
++pub fn sleep_unused(app: &mut App) {
++    rune::Tracked::untracked(&app.plugins).dormant.active.reset_sweep();
++    let now = *app.clock;
++    let running: Vec<(usize, String)> = app
++        .plugins
++        .list
++        .iter()
++        .enumerate()
++        .filter(|(_, p)| super::sources::supports_dormancy(p.tier) && matches!(p.life, Life::Running(_)))
++        .map(|(i, p)| (i, p.manifest.id.clone()))
++        .collect();
++    for (i, id) in running {
++        if busy(app, i, &id)
++            || has_visible_titlebar_item(app, i, &id)
++            || settings::shown_on_active_settings_page(app, i, &id)
++        {
++            continue;
++        }
++        let p = &app.plugins.list[i];
++        let Some(hash) = super::sources::files_hash(&id, &p.origin, p.tier) else { continue };
++        let Some(record) = app.plugins.dormant.record(&id, &hash) else { continue };
++        sleep_one(app, i, &id, record, now, "nothing shows it");
++    }
++    reclaim_orphaned_app_halves(app);
++    let _ = evict_idle_app_half_compiled(app);
++}
++
++/// Runs at the end of `lifecycle::poll` (after server event delivery and `requests::carry_out`):
++/// on each sweep cadence tick with zero idle wakes, puts at most [`MAX_SLEEP_PER_SWEEP`]
++/// unused, non-busy, cold bundled plugin window half VM back to sleep.
++pub(crate) fn poll_active_sleep(app: &mut App, tx: &Tx) -> bool {
++    if tx.input_waiting() || crate::launch::trace::held().is_some() {
++        return false;
++    }
++    let now = *app.clock;
++    let plugins = rune::Tracked::untracked(&app.plugins);
++    let mut phase = plugins.dormant.active.sweep.get();
++    let effect = step_sweep(&mut phase, SweepEvent::Poll(now));
++    plugins.dormant.active.sweep.set(phase);
++    if !matches!(effect, SweepEffect::Check)
++        || crate::headless()
++        || !plugins.boot.later().is_empty()
++        || !plugins.events.borrow().is_empty()
++    {
++        return false;
++    }
++    let has_plugin = |id: &String| plugins.list.iter().any(|p| p.manifest.id == *id);
++    plugins.dormant.active.code_block_cache.borrow_mut().retain(|id, _| has_plugin(id));
++    let mut warmth = plugins.dormant.active.warmth.borrow_mut();
++    warmth.retain(|id, _| has_plugin(id));
++    let mut eligible: Vec<(usize, String, f64)> = Vec::new();
++    for (i, p) in plugins.list.iter().enumerate() {
++        if !super::sources::supports_dormancy(p.tier) || !matches!(p.life, Life::Running(_)) {
++            continue;
++        }
++        let id = p.manifest.id.as_str();
++        let Some(hash) = super::sources::files_hash(id, &p.origin, p.tier) else { continue };
++        let Some(record) = plugins.dormant.kept(id, &hash) else { continue };
++        let ev = if busy(app, i, id) || shown_in_window(app, i, id, record) {
++            WarmthEvent::InUse(now)
++        } else {
++            WarmthEvent::IdleCheck(now)
++        };
++        // Step in place when the plugin already has a record: only a first sighting allocates its key.
++        let eff = match warmth.get_mut(id) {
++            Some(slot) => {
++                let (next, eff) = step_warmth(Some(*slot), ev);
++                *slot = next;
++                eff
++            }
++            None => {
++                let (next, eff) = step_warmth(None, ev);
++                warmth.insert(id.to_owned(), next);
++                eff
++            }
++        };
++        if let WarmthEffect::Eligible(since) = eff {
++            eligible.push((i, id.to_owned(), since));
++        }
++    }
++    drop(warmth);
++    eligible.sort_unstable_by(|a, b| a.2.total_cmp(&b.2).then_with(|| a.0.cmp(&b.0)));
++    eligible.truncate(MAX_SLEEP_PER_SWEEP);
++    let mut slept = false;
++    for (i, id, _) in eligible {
++        let Some(p) = app.plugins.list.get(i).filter(|p| p.manifest.id == id && matches!(p.life, Life::Running(_))) else {
++            continue;
++        };
++        if let Some(hash) = super::sources::files_hash(&id, &p.origin, p.tier)
++            && let Some(record) = app.plugins.dormant.record(&id, &hash)
++        {
++            // Only mark the routed session confirmed empty when `goal` slept on a visible
++            // composer (never when Settings simply covered the composer).
++            if id == "goal" && !app.settings_open() {
++                super::event_wakes::note_goal_slept(app);
++            }
++            sleep_one(app, i, &id, record, now, "cold while active");
++            slept = true;
++        }
++    }
++    super::precompile::evict_loaded(app);
++    let reclaimed = reclaim_orphaned_app_halves(app);
++    let evicted_compiled = evict_idle_app_half_compiled(app);
++    if !slept && !reclaimed && !evicted_compiled {
++        return false;
++    }
 +    #[cfg(desktop_host)]
-     crate::purge_free_pages_soft();
-     slept || reclaimed
- }
++    crate::purge_free_pages_soft();
++    slept || reclaimed
++}
++
++/// Whether `record` declares a mobile panel currently shown on narrow chrome: top-bar `tab`
++/// entries always show, while `menu` / `drawer` entries only show while the More drawer is open
++/// (matching `ui::panels::narrow_views`; an active narrow/more tab is pinned separately below).
++pub(super) fn has_shown_mobile_panel(app: &App, record: &Record) -> bool {
++    let more_open = app.layout.narrow.more.is_open();
++    record.window.get("panels").is_some_and(|es| {
++        es.iter().any(|e| {
++            e.spec.get("mobile").is_some_and(|v| {
++                !v.is_null()
++                    && (more_open
++                        || v.get("kind").and_then(serde_json::Value::as_str) == Some("tab"))
++            })
++        })
++    })
++}
++
++/// Whether `session`'s loaded transcript (or still-displayed cold boot preview) contains a fenced
++/// code block matching any language recorded by `record`'s `code_blocks` contribution.
++/// Scans newest-first with a per-plugin `(session_id, own_transcript_version)` cache and a hard
++/// [`CODE_BLOCK_SCAN_BUDGET_BYTES`] cap (returning conservative `true` past budget).
++fn session_has_code_block(app: &App, id: &str, session: &str, record: &Record) -> bool {
++    let Some(langs) = code_block_languages(record) else {
++        return true;
++    };
++    if langs.is_empty() {
++        return false;
++    }
++    let Some(transcript) = rune::Tracked::untracked(&app.transcripts).get(session) else {
++        return rune::Tracked::untracked(&app.launch).cold_transcripts.contains_key(session);
++    };
++    let ver = app.own_transcript_version(session);
++    let cache = &rune::Tracked::untracked(&app.plugins).dormant.active.code_block_cache;
++    {
++        let cached = cache.borrow();
++        if let Some((sid, cached_ver, hit)) = cached.get(id)
++            && sid == session
++            && *cached_ver == ver
++        {
++            return *hit;
++        }
++    }
++    let found = messages_have_code_block(&transcript.messages, &langs, CODE_BLOCK_SCAN_BUDGET_BYTES);
++    let mut cached = cache.borrow_mut();
++    match cached.get_mut(id) {
++        // Reuse the plugin's entry and its session-id buffer on a miss (no key or value alloc).
++        Some(entry) => {
++            entry.0.clear();
++            entry.0.push_str(session);
++            entry.1 = ver;
++            entry.2 = found;
++        }
++        None => {
++            cached.insert(id.to_owned(), (session.to_owned(), ver, found));
++        }
++    }
++    found
++}
++
++/// Whether plugin `i` currently renders a visible titlebar item.
++/// Only `updater` has a hide-aware wake gate in `slots::titlebar_pills`, so hidden (`null`)
++/// `updater` items do not pin its window VM awake while any other titlebar-item plugin stays
++/// conservatively pinned to avoid sleep/wake ping-pong with `dormant::want`.
++fn has_visible_titlebar_item(app: &App, i: usize, id: &str) -> bool {
++    let plugins = rune::Tracked::untracked(&app.plugins);
++    let p = &plugins.list[i];
++    let c = p.half.contribs.borrow();
++    if c.titlebar_items.is_empty() {
++        return false;
++    }
++    if id != "updater" || crate::updater::pending_version_untracked(app).is_some() {
++        return true;
++    }
++    let vm = p.half.adopted_vm.get();
++    let answers = plugins.titlebar_answers.borrow();
++    c.titlebar_items.iter().any(|item| {
++        answers.iter().find(|(k, e)| *k == item.key && e.vm == vm).is_some_and(|(_, e)| e.value.is_some())
++    })
++}
++
++/// Whether plugin `id` is shown on or backing the active route right now.
++fn shown_in_window(app: &App, i: usize, id: &str, record: &Record) -> bool {
++    if has_visible_titlebar_item(app, i, id) {
++        return true;
++    }
++    if id == "debug"
++        && (super::first_screen::debug_bar_shown() || crate::plugin_host::services::diag::memory_log_active())
++    {
++        return true;
++    }
++    // Window, sidebar, and active-route slots (shared with `first_screen::plan`; excludes
++    // `session.panel.new*`, `home.main` / `new-session.composer.after` on other routes, and
++    // `session.panel.end` while no desktop pane is open).
++    if record_slot_shown(app, id, record) {
++        return true;
++    }
++    if app.settings_open() {
++        return settings::shown_on_active_settings_page(app, i, id);
++    }
++    let more_tab = app.layout.narrow.more.drawn_view().and_then(crate::panels::tabs::split_panel_key);
++    if more_tab.is_some_and(|(owner, _)| owner == id) {
++        return true;
++    }
++    match rune::Tracked::untracked(&app.route) {
++        crate::Route::Home | crate::Route::Automations => false,
++        crate::Route::Draft(draft_id) => super::event_wakes::has_visible_composer_pill(app, i, id, &format!("draft:{draft_id}"), record),
++        crate::Route::Session { id: session, .. } => {
++            // `code_block_actions` buttons render statically from recorded contributions
++            // (`bridge/contrib.rs`) and wake their owner on click, so only matching `code_blocks`
++            // need a live VM while idle.
++            if super::event_wakes::has_visible_composer_pill(app, i, id, session, record)
++                || session_has_code_block(app, id, session, record)
++                || (!app.narrow() && shows_launchers(app, session) && launcher_needs(record))
++                || (app.narrow() && has_shown_mobile_panel(app, record))
++            {
++                return true;
++            }
++            let narrow_tab =
++                app.narrow().then(|| crate::panels::tabs::split_panel_key(app.narrow_view())).flatten();
++            let mut file_instances: Vec<&str> = Vec::new();
++            // Only visible side/split/bottom pane tabs pin their plugins awake; dormant plugins'
++            // collapsed `transient: true` tabs are never pruned while asleep (`ui/panels.rs`).
++            for (owner, inst) in more_tab
++                .into_iter()
++                .chain(narrow_tab)
++                .chain(super::first_screen::shown_panel_tabs(app, session))
++            {
++                if owner == id {
++                    return true;
++                }
++                if owner == "file" {
++                    file_instances.push(inst);
++                }
++            }
++            // `plugins/file` reads `Diff.Files(sid)` directly when no `review.changes` provider is
++            // active, so open `file://` tabs do not pin `review`. `file_viewers` (e.g. `microsoft-office`)
++            // only need a live VM when an open `file://` tab matches their recorded extensions; opening
++            // one later wakes via `surfaces::file_viewer`.
++            needs_file_viewer(record, &file_instances)
++        }
++    }
++}
 diff --git a/apps/desktop/src/plugin_host/runtime/engine.rs b/apps/desktop/src/plugin_host/runtime/engine.rs
-index f76ef14..8e4fdfc 100644
+index f81955487a0be93c8d7d9bcc6ae217386843e4b8..c3c6cf38b3cd8421fc303360225a1479ebd1589c 100644
 --- a/apps/desktop/src/plugin_host/runtime/engine.rs
 +++ b/apps/desktop/src/plugin_host/runtime/engine.rs
 @@ -176,9 +176,9 @@ pub(crate) struct PsychoscriptEngine {
@@ -3515,161 +2758,35 @@ index f76ef14..8e4fdfc 100644
          aux_sync_renders: crate::plugin_host::aux_windows::sync_renders,
      }
  }
-diff --git a/apps/desktop/src/plugin_host/runtime/lifecycle.rs b/apps/desktop/src/plugin_host/runtime/lifecycle.rs
-index 9b12081..3d00b42 100644
---- a/apps/desktop/src/plugin_host/runtime/lifecycle.rs
-+++ b/apps/desktop/src/plugin_host/runtime/lifecycle.rs
-@@ -72,7 +72,6 @@ pub fn drive(app: &mut App, i: usize, event: LifeEvent) {
- }
- 
- 
--
- /// How long a plugin whose start ran out of time shows its error card before it starts again, in s.
- const RESTART_AFTER: f64 = 2.0;
- /// Restarts a plugin gets after its start ran out of time, per window, never reset: one. It repairs
-@@ -89,7 +88,7 @@ pub struct Restarts {
-     count: std::collections::BTreeMap<String, u32>,
- }
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- impl Restarts {
-     /// The window is closing or the app is quitting: no plugin starts again on the way out.
-     pub fn cancel_all(&mut self) { self.due.clear(); }
-@@ -120,17 +119,17 @@ fn poll_restarts(app: &mut App, tx: &mut Tx) -> bool {
- }
- 
- /// Explicit per-window disposal state machine so `ctx.Disposing` fires at most once per window.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
- pub enum WindowDisposePhase { #[default] Running, Disposed }
- 
- /// Registered in `PluginHostFeature::register`.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub static WINDOW_DISPOSE: opencode_kernel::Slot<WindowDisposePhase> = opencode_kernel::Slot::new();
- 
- /// Fires `ctx.Disposing(reason)` on every running window-half plugin as the host window closes or
- /// the application quits, then reaps non-detached resources and flushes detached child spawns.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub fn dispose_window(app: &mut App, reason: opencode_plugin_spec::DisposeReason) {
-     let slot = app.kernel.slots.get_mut(&WINDOW_DISPOSE);
-     if *slot == WindowDisposePhase::Disposed { return; }
-@@ -144,7 +143,7 @@ pub fn dispose_window(app: &mut App, reason: opencode_plugin_spec::DisposeReason
-         }
-     }
-     services::composer_state::refresh_composer_text_observers(app);
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     opencode_plugin_runtime::process::flush_detached(std::time::Duration::from_millis(300));
- }
- 
-@@ -375,7 +374,7 @@ fn reload_inner(app: &mut App, i: usize, prepared: Option<hot::Prepared>, allow_
-             // `half.made` as well to withdraw contracts/resources registered by the aborted VM
-             // (leaving `prev_vm`'s stacked contract provider intact in `contracts::CONTRACTS`).
-             let made_vm = half.made.borrow_mut().take().map(|(v, _)| v);
--            #[cfg(all(feature = "office", not(target_arch = "wasm32")))]
-+            #[cfg(all(feature = "office", desktop_host))]
-             services::office::reap(&half, prev_vm);
-             if [made_vm, vm]
-                 .into_iter()
-@@ -506,11 +505,11 @@ pub fn poll(app: &mut App, fresh: bool, transcript_fresh: bool, watched_stamp: u
-         false
-     };
-     changed |= dormant_woke | poll_restarts(app, tx);
--    if cfg!(target_arch = "wasm32") || app.plugins.boot.later().is_empty() { dormant::save(app); }
-+    if cfg!(not(desktop_host)) || app.plugins.boot.later().is_empty() { dormant::save(app); }
-     if let Some(eng) = engine::ready(app) {
-         changed |= spans::record_opt(perf_spans.as_ref(), spans::POLL_PLUGINS_VM, Some("plugin:app_half"), || (eng.poll_app_half)(app, now, tx));
-     } else {
--        #[cfg(not(target_arch = "wasm32"))]
-+        #[cfg(desktop_host)]
-         if crate::menubar::is_active() && let Some(eng) = engine::ensure_ready(app, Some(tx)) {
-             changed |= spans::record_opt(perf_spans.as_ref(), spans::POLL_PLUGINS_VM, Some("plugin:app_half"), || (eng.poll_app_half)(app, now, tx));
-         }
-@@ -520,7 +519,7 @@ pub fn poll(app: &mut App, fresh: bool, transcript_fresh: bool, watched_stamp: u
-     project_request::poll(app, tx);
-     // In non-realtime headless `--snap` runs only, settle pending async SVG decodes with a
-     // bounded barrier before polling (without holding the image-store borrow across yields).
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     if crate::headless() && !crate::realtime() {
-         let pending = app.plugins.shared.images.borrow().pending_decodes();
-         if !pending.is_empty() {
-@@ -595,10 +594,10 @@ pub fn poll(app: &mut App, fresh: bool, transcript_fresh: bool, watched_stamp: u
-         spans::record_opt(perf_spans.as_ref(), spans::POLL_PLUGINS_MEDIA_REQ, Some("plugin_host.requests"), || requests::carry_out_bounded(app, tx, proc_limit));
-     }
-     changed |= crate::plugin_host::ui::slots::reconcile_pill_menu(app, tx);
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     let sync_changed = crate::plugin_host::aux_windows::has_open(app)
-         && engine::ready(app).is_some_and(|eng| spans::record_opt(perf_spans.as_ref(), spans::POLL_PLUGINS_MEDIA_REQ, Some("plugin_host.aux_windows"), || (eng.aux_sync_renders)(app, tx)));
--    #[cfg(target_arch = "wasm32")]
-+    #[cfg(not(desktop_host))]
-     let sync_changed = false;
-     let slept = !dormant_woke && dormant::poll_active_sleep(app, tx);
-     let exit_store_gen = services::store::generation();
-@@ -657,8 +656,10 @@ pub(super) fn poll_window_vms_impl(app: &mut App, args: PollVmsArgs, tx: &mut Tx
-             let run_watches = !half.signals.borrow().is_empty()
-                 && (args.fresh || (args.transcript_fresh && half.watches_transcript()) || args.pre_loop_dirty || epoch() != args.loop_entry_epoch || services::store::generation() != args.entry_store_gen || broadcast_pending);
-             let has_catch_up = has_any_catch_up && app.plugins.dormant.catch_up.contains_key(&*half.id);
--            #[cfg(not(target_arch = "wasm32"))] let procs_pending = half.procs.has_pending();
--            #[cfg(target_arch = "wasm32")] let procs_pending = false;
-+            #[cfg(desktop_host)]
-+            let procs_pending = half.procs.has_pending();
-+            #[cfg(not(desktop_host))]
-+            let procs_pending = false;
-             let has_work = run_watches || procs_pending || half.watchers.has_pending()
-                 || half.sockets.has_pending() || has_catch_up
-                 || half_matches_any_event(half, vm, &args.events, active_srv.as_deref())
-@@ -670,7 +671,7 @@ pub(super) fn poll_window_vms_impl(app: &mut App, args: PollVmsArgs, tx: &mut Tx
-         let mut ran = if has_work {
-             let dctx = VmDispatchCtx {
-                 perf_spans: perf_spans.as_ref(), label,
--                #[cfg(not(target_arch = "wasm32"))] proc_limit: args.proc_limit,
-+                #[cfg(desktop_host)] proc_limit: args.proc_limit,
-                 active_srv: active_srv.as_deref(), events: &args.events, video_changes: &args.video_changes,
-                 audio_levels: &args.audio_levels, embed_messages: &args.embed_messages,
-             };
-@@ -751,6 +752,6 @@ pub fn toggle(app: &mut App, id: &str, tx: &mut Tx) {
-         Life::Discovered | Life::Loading | Life::Refused(_) => return,
-     }
-     save_record(app, id, None);
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     if id == crate::surfaces::browser::PLUGIN { crate::surfaces::browser::rpc::on_browser_plugin_changed(app); }
- }
 diff --git a/apps/desktop/src/plugin_host/runtime/lifecycle/signals.rs b/apps/desktop/src/plugin_host/runtime/lifecycle/signals.rs
-index 33533c5..27e4760 100644
+index e11e547bdf5c05af8798916a502ab6e31e59b9cb..1357e7d19c390e4cc6d19c5547d9ddda15416897 100644
 --- a/apps/desktop/src/plugin_host/runtime/lifecycle/signals.rs
 +++ b/apps/desktop/src/plugin_host/runtime/lifecycle/signals.rs
-@@ -150,7 +150,7 @@ fn build_event_val(hctx: &mut HostCtx<'_>, srv: &str, ty: &str, data: &serde_jso
+@@ -129,7 +129,7 @@ fn build_event_val(hctx: &mut HostCtx<'_>, srv: &str, ty: &str, data: &Value) ->
  pub(super) struct VmDispatchCtx<'a> {
-     pub(super) perf_spans: Option<&'a spans::HostSpanHandle>,
+     pub(super) perf_spans: &'a SpanRecorder,
      pub(super) label: Option<&'static str>,
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
      pub(super) proc_limit: Option<usize>,
      pub(super) active_srv: Option<&'a str>,
-     pub(super) events: &'a [(String, String, std::sync::Arc<serde_json::Value>)],
-@@ -170,12 +170,12 @@ pub(super) fn dispatch_vm_work(
+     pub(super) events: &'a [ServerEvent],
+@@ -149,12 +149,12 @@ pub(super) fn dispatch_vm_work(
      ctx: &VmDispatchCtx<'_>,
      tx: &mut Tx,
  ) -> bool {
 -    #[cfg(target_arch = "wasm32")]
 +    #[cfg(not(desktop_host))]
      let _ = tx;
-     let half = app.plugins.list[i].half.clone();
-     spans::record_opt(ctx.perf_spans, spans::POLL_PLUGINS_EVENTS, ctx.label, || {
+     let half_id = host.half_id(i).to_owned();
+     ctx.perf_spans.record(PerfSpan::Events, ctx.label, || {
          let mut ran = false;
 -        #[cfg(not(target_arch = "wasm32"))]
 +        #[cfg(desktop_host)]
          let proc_more = {
-             let (proc_events, proc_more) = services::process::drain_bounded(&half, vm, ctx.proc_limit);
+             let (proc_events, proc_more) = host.drain_procs(i, vm, ctx.proc_limit);
              for (signal, args) in proc_events {
-@@ -193,7 +193,7 @@ pub(super) fn dispatch_vm_work(
+@@ -172,7 +172,7 @@ pub(super) fn dispatch_vm_work(
                  vals.extend(payload.into_js_args(hctx));
              });
          }
@@ -3678,38 +2795,8 @@ index 33533c5..27e4760 100644
          if proc_more {
              tx.wake_after(std::time::Duration::ZERO);
          }
-diff --git a/apps/desktop/src/plugin_host/runtime/lifecycle/start.rs b/apps/desktop/src/plugin_host/runtime/lifecycle/start.rs
-index 46fd95d..99af23b 100644
---- a/apps/desktop/src/plugin_host/runtime/lifecycle/start.rs
-+++ b/apps/desktop/src/plugin_host/runtime/lifecycle/start.rs
-@@ -62,6 +62,7 @@ pub(super) fn start(app: &mut App, i: usize) {
-                     bump();
-                     poll_state::mark_dirty(app);
-                     if id == crate::surfaces::browser::PLUGIN {
-+                        #[cfg(desktop_host)]
-                         crate::surfaces::browser::rpc::on_browser_plugin_changed(app);
-                     }
-                 } else if !app.plugins.list[i].trust.allows() {
-@@ -177,7 +178,7 @@ pub(in crate::plugin_host::runtime) fn start_loaded_impl(app: &mut App, i: usize
-         crate::plugin_host::contrib::bump();
-         bump();
-         poll_state::mark_dirty(app);
--        #[cfg(not(target_arch = "wasm32"))]
-+        #[cfg(desktop_host)]
-         if id == crate::surfaces::browser::PLUGIN {
-             crate::surfaces::browser::rpc::on_browser_plugin_changed(app);
-         }
-@@ -276,7 +277,7 @@ pub(in crate::plugin_host::runtime) fn start_loaded_impl(app: &mut App, i: usize
-     if app.plugins.list[i].running() {
-         dormant::note_started(app, i);
-     }
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     if id == crate::surfaces::browser::PLUGIN {
-         crate::surfaces::browser::rpc::on_browser_plugin_changed(app);
-     }
 diff --git a/apps/desktop/src/plugin_host/runtime/memory/mod.rs b/apps/desktop/src/plugin_host/runtime/memory/mod.rs
-index fb95234..01b189c 100644
+index e6dd0ed0b62b14d4dc3477b4f3152fec12ab1e70..bac0231b0f0cb846e3190d613d3e3ff2c84039a0 100644
 --- a/apps/desktop/src/plugin_host/runtime/memory/mod.rs
 +++ b/apps/desktop/src/plugin_host/runtime/memory/mod.rs
 @@ -15,7 +15,7 @@ use gc_state::{
@@ -3755,7 +2842,7 @@ index fb95234..01b189c 100644
      {
          json!({
              "footprint": Value::Null,
-@@ -545,7 +570,7 @@ pub fn publish_vms(app: &crate::App) {
+@@ -597,7 +622,7 @@ pub fn publish_vms(app: &crate::App) {
  
  /// A measuring build's heap dumps (procwatch `alloc-sites`) also list each plugin VM's JS heap
  /// and SQLite's own heap, which the allocator sites can't name by plugin or see at all.
@@ -3765,11 +2852,11 @@ index fb95234..01b189c 100644
      opencode_storage::count_sqlite_memory();
      procwatch::alloc::sites::contribute("plugin-vms", || {
 diff --git a/apps/desktop/src/plugin_host/runtime/plugin.rs b/apps/desktop/src/plugin_host/runtime/plugin.rs
-index b0c75aa..0e7bbfd 100644
+index 935304da0ec2f88b207a40d2fbb833bbe2628f0b..5771d9f53cc728f31a7b955ecdfc3fc162538326 100644
 --- a/apps/desktop/src/plugin_host/runtime/plugin.rs
 +++ b/apps/desktop/src/plugin_host/runtime/plugin.rs
-@@ -77,7 +77,7 @@ pub struct Half {
-     pub reads: RefCell<HashMap<String, Vec<Dep>>>,
+@@ -79,7 +79,7 @@ pub struct Half {
+     pub reads: RefCell<FxHashMap<String, Vec<Dep>>>,
      pub catalogs: Rc<RefCell<crate::plugin_host::Catalogs>>,
      /// Supervised processes (`Process.Spawn` and `Process.RunAsync`) owned by this half.
 -    #[cfg(not(target_arch = "wasm32"))]
@@ -3777,7 +2864,7 @@ index b0c75aa..0e7bbfd 100644
      pub procs: Rc<opencode_plugin_runtime::process::service::Procs>,
      /// Live client WebSockets (`WebSocket.Connect`) owned by this half.
      pub sockets: Rc<opencode_plugin_runtime::websocket::WebSockets>,
-@@ -89,7 +89,7 @@ pub struct Half {
+@@ -91,7 +91,7 @@ pub struct Half {
      pub workspace_removed_seq: Cell<u64>,
      /// What the half holds of the host's process-wide services (display locks, prompt
      /// listeners), by VM, let go with the half.
@@ -3786,7 +2873,7 @@ index b0c75aa..0e7bbfd 100644
      pub held: RefCell<Vec<(u64, crate::plugin_host::services::Held)>>,
      /// Bumped when anything a surface may read from this half changes outside a render.
      pub epoch: Cell<u64>,
-@@ -311,13 +311,13 @@ impl Half {
+@@ -315,13 +315,13 @@ impl Half {
              resource_generation: Cell::new(0),
              reads: RefCell::default(),
              catalogs: Rc::default(),
@@ -3803,64 +2890,781 @@ index b0c75aa..0e7bbfd 100644
              epoch: Cell::new(0),
              seen: RefCell::default(),
 diff --git a/apps/desktop/src/plugin_host/runtime/poll_state/quiescence.rs b/apps/desktop/src/plugin_host/runtime/poll_state/quiescence.rs
-index a9b9008..f1795d4 100644
---- a/apps/desktop/src/plugin_host/runtime/poll_state/quiescence.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..f1795d4e9296720ff05b38876daf87daad422e91
+--- /dev/null
 +++ b/apps/desktop/src/plugin_host/runtime/poll_state/quiescence.rs
-@@ -56,9 +56,9 @@ fn slot_tv<T: 'static>(app: &App, slot: &'static opencode_kernel::Slot<T>) -> (u
- 
- fn capture_zero_vm_stamp(app: &App, tx: &Tx, has_dormant_due: bool) -> ZeroVmStamp {
-     let plugins = Tracked::untracked(&app.plugins);
--    #[cfg(not(target_arch = "wasm32"))]
+@@ -0,0 +1,765 @@
++//! Check VM and host work before skipping a poll or settling back to sleep.
++
++use std::sync::atomic::Ordering;
++
++use rune::{Tracked, Tx};
++
++use super::{
++    DormantReadiness, PLUGIN_POLL_STATE, PluginPollSlot, PluginPollState, PollEffect, PollEvent,
++    PollSnap, QuiescentProbe, step, sync_timer_wake,
++};
++use crate::App;
++use crate::plugin_host::runtime::{app_half, dormant, hot, lifecycle};
++use crate::plugin_host::{Overlay, PluginHost, epoch, project_request, services};
++
++/// O(1) quiescence stamp for windows with zero running window VMs and zero running app halves,
++/// stored inside [`PluginPollState::ZeroVmQuiescent`] and shared by both `lifecycle::poll` and
++/// `tick_cadence`.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub(crate) struct ZeroVmStamp {
++    plugins: (u64, u64),
++    route: (u64, u64),
++    tabs: (u64, u64),
++    settings: (u64, u64),
++    sessions: (u64, u64),
++    default_dir: (u64, u64),
++    source: (u64, u64),
++    checkout: (u64, u64),
++    side: (u64, u64),
++    settings_screen: (u64, u64),
++    settings_pages: (u64, u64),
++    tooltip: (u64, u64),
++    composer_ghost: (u64, u64),
++    embeds: (u64, u64),
++    timeline_nav: (u64, u64),
++    epoch: u64,
++    contrib_epoch: u64,
++    store_gen: u64,
++    wake_seq: u64,
++    media_wake_seq: u64,
++    goal_epoch: u64,
++    server_sources_ver: u64,
++    servers_ver: u64,
++    servers_health_ver: u64,
++    flags: u8,
++}
++
++#[inline]
++fn cell_tv<T>(t: &Tracked<T>) -> (u64, u64) {
++    (Tracked::id(t), Tracked::version(t))
++}
++
++#[inline]
++fn slot_tv<T: 'static>(app: &App, slot: &'static opencode_kernel::Slot<T>) -> (u64, u64) {
++    app.kernel.slots.try_tracked(slot).map_or((0, 0), cell_tv)
++}
++
++fn capture_zero_vm_stamp(app: &App, tx: &Tx, has_dormant_due: bool) -> ZeroVmStamp {
++    let plugins = Tracked::untracked(&app.plugins);
 +    #[cfg(desktop_host)]
-     let embeds = slot_tv(app, &crate::plugin_host::native::embeds::machine::EMBEDS);
--    #[cfg(target_arch = "wasm32")]
++    let embeds = slot_tv(app, &crate::plugin_host::native::embeds::machine::EMBEDS);
 +    #[cfg(not(desktop_host))]
-     let embeds = (0, 0);
-     let flags = u8::from(app.settings_open())
-         | (u8::from(app.narrow()) << 1)
-@@ -145,9 +145,9 @@ pub(super) struct QuiescentCleanEntry {
- 
- #[inline]
- fn capture_running_vm_cells(app: &App) -> [(u64, u64); 10] {
--    #[cfg(not(target_arch = "wasm32"))]
++    let embeds = (0, 0);
++    let flags = u8::from(app.settings_open())
++        | (u8::from(app.narrow()) << 1)
++        | (u8::from(crate::storage::is_ready()) << 2)
++        | (u8::from(crate::menubar::is_active()) << 3)
++        | (u8::from(crate::updater::shared_enabled()) << 4)
++        | (u8::from(crate::launch::trace::held().is_some()) << 5)
++        | (u8::from(has_dormant_due && tx.input_waiting()) << 6);
++    ZeroVmStamp {
++        plugins: cell_tv(&app.plugins),
++        route: cell_tv(&app.route),
++        tabs: cell_tv(&app.tabs),
++        settings: cell_tv(&app.settings),
++        sessions: cell_tv(&app.sessions),
++        default_dir: cell_tv(&app.default_dir),
++        source: cell_tv(&app.source),
++        checkout: (Tracked::id(app.checkout.tracked()), app.checkout.version()),
++        side: crate::panels::structural_version(app),
++        settings_screen: slot_tv(app, &crate::settings::SETTINGS_SCREEN),
++        settings_pages: slot_tv(app, &crate::settings::SETTINGS_PAGES),
++        tooltip: slot_tv(app, &crate::plugin_host::ui::tooltip::TOOLTIP),
++        composer_ghost: slot_tv(app, &services::composer_state::COMPOSER_GHOST),
++        embeds,
++        timeline_nav: slot_tv(app, &services::timeline::TIMELINE_NAV),
++        epoch: epoch(),
++        contrib_epoch: crate::plugin_host::contrib::epoch(),
++        store_gen: services::store::generation(),
++        wake_seq: plugins.wake_seq.load(Ordering::Acquire),
++        media_wake_seq: plugins.media_wake_seq.load(Ordering::Acquire),
++        goal_epoch: dormant::goal_epoch(app),
++        server_sources_ver: crate::plugin_host::server_sources::version(),
++        servers_ver: crate::servers::version(),
++        servers_health_ver: crate::servers::health::version(),
++        flags,
++    }
++}
++
++#[inline]
++fn zero_vm_queues_clean(app: &App, tx: &Tx) -> bool {
++    let focused_pill = tx.focused().and_then(|k| k.strip_prefix("plugin-titlebar-"));
++    allow_quiesce()
++        && lifecycle::running_vm_count(app) == 0
++        && !app_half::has_running()
++        && !super::super::sidecar::has_pending_work(app)
++        && app.plugin_cert_queues_clean(focused_pill)
++}
++
++#[derive(Clone, Copy, PartialEq, Eq)]
++enum CertTranscriptScope {
++    None,
++    Raw((u64, u64)),
++    SessionSignal((u64, u64)),
++    Both { raw: (u64, u64), signal: (u64, u64) },
++}
++
++#[derive(Clone, Copy, PartialEq, Eq)]
++enum CertScope {
++    ZeroVm(ZeroVmStamp),
++    RunningVm { watched_stamp: u64, transcript: CertTranscriptScope, cells: [(u64, u64); 10] },
++}
++
++#[derive(Clone, Copy, PartialEq, Eq)]
++struct QuiescentCleanKey {
++    wake_seq: u64,
++    media_wake_seq: u64,
++    servers: (u64, u64, u64, u64, u64),
++    epochs: [u64; 10],
++    theme_active: usize,
++    locale: usize,
++    flags: u16,
++}
++
++/// Window-owned O(1) clean certificate stored directly on [`PluginPollSlot`] (scoped to watched
++/// fast-key + raw/signal transcript versions so streaming token deltas never bust `clean_cert`).
++#[derive(Clone, Copy)]
++pub(super) struct QuiescentCleanEntry {
++    armed_at_bits: u64,
++    pub(super) next_due_clock: f64,
++    active_render_anchor: u64,
++    has_dormant_due: bool,
++    key: QuiescentCleanKey,
++    scope: CertScope,
++}
++
++#[inline]
++fn capture_running_vm_cells(app: &App) -> [(u64, u64); 10] {
 +    #[cfg(desktop_host)]
-     let embeds = slot_tv(app, &crate::plugin_host::native::embeds::machine::EMBEDS);
--    #[cfg(target_arch = "wasm32")]
++    let embeds = slot_tv(app, &crate::plugin_host::native::embeds::machine::EMBEDS);
 +    #[cfg(not(desktop_host))]
-     let embeds = (0, 0);
-     [
-         cell_tv(&app.plugins), cell_tv(&app.route), cell_tv(&app.tabs),
-@@ -529,9 +529,9 @@ fn scan_vms(plugins: &PluginHost, cur_closed_seq: u64, cur_removed_seq: u64) ->
-             has_running_vm = true;
-             any_watches_raw_transcript |= half.watches_raw_transcript();
-             any_watches_session_transcript |= half.watches_session_transcript();
--            #[cfg(not(target_arch = "wasm32"))]
++    let embeds = (0, 0);
++    [
++        cell_tv(&app.plugins), cell_tv(&app.route), cell_tv(&app.tabs),
++        crate::panels::structural_version(app), slot_tv(app, &crate::settings::SETTINGS_SCREEN),
++        slot_tv(app, &crate::settings::SETTINGS_PAGES),
++        (Tracked::id(app.checkout.tracked()), app.checkout.version()),
++        slot_tv(app, &crate::plugin_host::aux_windows::AUX_MANAGER), embeds,
++        slot_tv(app, &services::timeline::TIMELINE_NAV),
++    ]
++}
++
++#[inline]
++fn capture_quiescent_clean_key(app: &App, plugins: &PluginHost, tx: &Tx, has_dormant_due: bool) -> QuiescentCleanKey {
++    let flags = u16::from(plugins.dark.get()) | (u16::from(plugins.window_blurred.get()) << 1)
++        | (u16::from(crate::storage::is_ready()) << 2) | (u16::from(crate::menubar::is_active()) << 3)
++        | (u16::from(crate::updater::shared_enabled()) << 4)
++        | (u16::from(crate::launch::trace::held().is_some()) << 5)
++        | (u16::from(has_dormant_due && tx.input_waiting()) << 6)
++        | (u16::from(app.settings_open()) << 7) | (u16::from(app.narrow()) << 8);
++    QuiescentCleanKey {
++        wake_seq: plugins.wake_seq.load(Ordering::Acquire),
++        media_wake_seq: plugins.media_wake_seq.load(Ordering::Acquire),
++        servers: services::servers_version_parts(app),
++        epochs: [
++            epoch(), crate::plugin_host::contrib::epoch(), crate::plugin_host::signal_epoch(),
++            services::store::generation(), dormant::goal_epoch(app), crate::updater::revision_untracked(app),
++            opencode_kit::model::project_sandboxes_version(), crate::themes::generation(),
++            services::app_meta::host_window_closed_seq(), services::app_meta::workspace_removed_seq(),
++        ],
++        theme_active: crate::themes::active(),
++        locale: opencode_i18n::I18N.locale_untracked(),
++        flags,
++    }
++}
++
++#[inline]
++#[allow(clippy::too_many_arguments)]
++fn publish_quiescent_clean(
++    app: &App, slot: &PluginPollSlot, plugins: &PluginHost, pre_key: QuiescentCleanKey,
++    armed_at: f64, next_due_clock: f64, active_render_anchor: u64, has_dormant_due: bool, scope: CertScope,
++) {
++    if plugins.wake_seq.load(Ordering::Acquire) == pre_key.wake_seq
++        && plugins.media_wake_seq.load(Ordering::Acquire) == pre_key.media_wake_seq
++        && epoch() == pre_key.epochs[0]
++        && services::store::generation() == pre_key.epochs[3]
++        && dormant::goal_epoch(app) == pre_key.epochs[4]
++    {
++        slot.clean_cert.set(Some(QuiescentCleanEntry {
++            armed_at_bits: armed_at.to_bits(), next_due_clock, active_render_anchor,
++            has_dormant_due, key: pre_key, scope,
++        }));
++    }
++}
++
++fn try_quiescent_clean_hit(app: &App, slot: &PluginPollSlot, now: f64, tx: &Tx, armed_at: f64) -> bool {
++    let Some(entry) = slot.clean_cert.get() else { return false };
++    if entry.armed_at_bits != armed_at.to_bits() || now < armed_at || now + 1e-6 >= entry.next_due_clock || app_half::has_running() {
++        return false;
++    }
++    let plugins = Tracked::untracked(&app.plugins);
++    let focused_pill = tx.focused().and_then(|k| k.strip_prefix("plugin-titlebar-"));
++    if super::super::sidecar::has_pending_work(app) || !app.plugin_cert_queues_clean(focused_pill) || capture_quiescent_clean_key(app, plugins, tx, entry.has_dormant_due) != entry.key {
++        return false;
++    }
++    match entry.scope {
++        CertScope::ZeroVm(stamp) => lifecycle::running_vm_count(app) == 0 && capture_zero_vm_stamp(app, tx, entry.has_dormant_due) == stamp,
++        CertScope::RunningVm { watched_stamp, transcript, cells } => {
++            if capture_running_vm_cells(app) != cells || !crate::panels::plugin_watched_stamp_matches(app, watched_stamp)
++                || services::timeline::render_anchor_state(app) != (entry.active_render_anchor, true)
++            {
++                return false;
++            }
++            match transcript {
++                CertTranscriptScope::None => true,
++                CertTranscriptScope::Raw(raw) => cell_tv(&app.transcripts) == raw,
++                CertTranscriptScope::SessionSignal(sig) => {
++                    let cur = cell_tv(&app.transcripts);
++                    app.transcript_edits.session_signal_version(cur.0, cur.1) == sig
++                }
++                CertTranscriptScope::Both { raw, signal } => {
++                    let cur = cell_tv(&app.transcripts);
++                    cur == raw && app.transcript_edits.session_signal_version(cur.0, cur.1) == signal
++                }
++            }
++        }
++    }
++}
++
++impl App {
++    /// Earliest clock deadline (`f64`, or `f64::INFINITY` if none) for this window's quiescent plugin certificate.
++    #[inline]
++    pub(crate) fn plugin_quiescent_clean_due(&self) -> Option<f64> {
++        if app_half::has_running() { return None; }
++        self.kernel.slots.try_untracked(&PLUGIN_POLL_STATE)?.clean_cert.get().map(|e| e.next_due_clock)
++    }
++
++    #[inline]
++    pub(crate) fn plugin_has_running_app_half(&self) -> bool { app_half::has_running() }
++
++    #[inline]
++    pub(crate) fn plugin_cert_queues_clean(&self, focused_pill: Option<&str>) -> bool {
++        let p = Tracked::untracked(&self.plugins);
++        !p.asked.get() && p.titlebar_focus.as_deref() == focused_pill
++            && p.dormant.asked.borrow().is_empty() && p.events.borrow().is_empty()
++            && p.pending_requests.borrow().is_empty() && p.watcher.as_ref().is_none_or(|w| !w.has_ready()) && !crate::plugin_host::runtime::engine::needs_poll(self)
++    }
++}
++
++fn arm_zero_vm_quiescent(app: &App, now: f64, tx: &Tx, next_dormant_at: Option<f64>) {
++    let Some(slot) = app.kernel.slots.try_untracked(&PLUGIN_POLL_STATE) else {
++        return;
++    };
++    let can_arm = allow_quiesce() && !lifecycle::metrics_flag_enabled();
++    let stamp = capture_zero_vm_stamp(app, tx, next_dormant_at.is_some());
++    let mut state = slot.state.get();
++    let _ = step(&mut state, PollEvent::SettledZeroVm { now, next_dormant_at, stamp, can_arm });
++    slot.state.set(state);
++    slot.clean_cert.set(None);
++}
++
++/// Steps [`PluginPollState::ZeroVmQuiescent`] at the top of `lifecycle::poll`, skipping
++/// `servers::poll_actions`, `dormant::readiness`, `host_queues_clean`, `app_half::probe_idle`,
++/// and `tooltip::poll` when zero VMs are running and every watermark/queue is still clean.
++pub(crate) fn check_zero_vm_quiescent(app: &App, now: f64, tx: &Tx) -> bool {
++    let Some(slot) = app.kernel.slots.try_untracked(&PLUGIN_POLL_STATE) else {
++        return false;
++    };
++    let mut state = slot.state.get();
++    let PluginPollState::ZeroVmQuiescent { due, .. } = state else {
++        return false;
++    };
++    let queues_clean = zero_vm_queues_clean(app, tx);
++    let stamp = if queues_clean {
++        capture_zero_vm_stamp(app, tx, due.is_finite())
++    } else {
++        // State transitions to `Dirty` immediately when `queues_clean == false`; avoid stamp work.
++        let _ = step(&mut state, PollEvent::MarkDirty);
++        slot.state.set(state);
++        slot.clean_cert.set(None);
++        return false;
++    };
++    let effect = step(&mut state, PollEvent::CheckZeroVm { now, stamp, queues_clean });
++    slot.state.set(state);
++    if effect != PollEffect::SkipQuiescent {
++        slot.clean_cert.set(None);
++    }
++    effect == PollEffect::SkipQuiescent
++}
++
++/// Read-only probe for `tick_cadence::quiet_extra_skip_mask` (`SKIP_PLUGINS_QUIET`): returns
++/// `true` when either [`PluginPollState::ZeroVmQuiescent`] or [`PluginPollState::Quiescent`]
++/// remains clean (no due timers/sleep checks, unchanged watermarks, clean host/VM/app-half queues).
++pub(crate) fn is_plugins_quiescent(app: &App, now: f64, tx: &Tx) -> bool {
++    let Some(slot) = app.kernel.slots.try_untracked(&PLUGIN_POLL_STATE) else {
++        return false;
++    };
++    if !allow_quiesce() || !now.is_finite() {
++        return false;
++    }
++    match slot.state.get() {
++        PluginPollState::Dirty => false,
++        PluginPollState::ZeroVmQuiescent { armed_at, due, stamp } => {
++            if try_quiescent_clean_hit(app, slot, now, tx, armed_at) {
++                return true;
++            }
++            let plugins = Tracked::untracked(&app.plugins);
++            let has_dormant_due = due.is_finite();
++            let pre_key = capture_quiescent_clean_key(app, plugins, tx, has_dormant_due);
++            let ok = now >= armed_at
++                && now + 1e-6 < due
++                && zero_vm_queues_clean(app, tx)
++                && capture_zero_vm_stamp(app, tx, has_dormant_due) == stamp;
++            if ok {
++                publish_quiescent_clean(app, slot, plugins, pre_key, armed_at, due, 0, has_dormant_due, CertScope::ZeroVm(stamp));
++            }
++            ok
++        }
++        PluginPollState::Quiescent {
++            armed_at, next_vm_timer_at, next_dormant_at, next_sleep_check_at, watched_stamp,
++            transcript_stamp, session_signal_seq, active_render_anchor, epoch: cached_epoch,
++            store_gen, wake_seq, vm_fingerprint,
++        } => {
++            if try_quiescent_clean_hit(app, slot, now, tx, armed_at) {
++                return true;
++            }
++            let plugins = Tracked::untracked(&app.plugins);
++            let pre_key = capture_quiescent_clean_key(app, plugins, tx, next_dormant_at.is_some());
++            if now < armed_at
++                || now + 1e-6 >= next_sleep_check_at
++                || next_vm_timer_at.is_some_and(|t| now + 1e-6 >= t)
++                || next_dormant_at.is_some_and(|t| now + 1e-6 >= t)
++                || epoch() != cached_epoch
++                || services::store::generation() != store_gen
++                || !crate::panels::plugin_watched_stamp_matches(app, watched_stamp)
++            {
++                return false;
++            }
++            let focused_pill = tx.focused().and_then(|k| k.strip_prefix("plugin-titlebar-"));
++            if plugins.wake_seq.load(Ordering::Acquire) != wake_seq
++                || plugins.asked.get()
++                || plugins.titlebar_focus.as_deref() != focused_pill
++            {
++                return false;
++            }
++            let scan = scan_running_vms(app, plugins);
++            if !scan.queues_clean || scan.fingerprint != vm_fingerprint {
++                return false;
++            }
++            let cur_transcript = (Tracked::id(&app.transcripts), Tracked::version(&app.transcripts));
++            if scan.any_watches_raw_transcript && cur_transcript != transcript_stamp {
++                return false;
++            }
++            if scan.any_watches_session_transcript
++                && app.transcript_edits.session_signal_version(cur_transcript.0, cur_transcript.1)
++                    != session_signal_seq
++            {
++                return false;
++            }
++            let (cur_anchor, anchor_synced) = services::timeline::render_anchor_state(app);
++            if cur_anchor != active_render_anchor || !anchor_synced {
++                return false;
++            }
++            let dormant_state = dormant::readiness(app, tx.input_waiting());
++            if matches!(dormant_state, DormantReadiness::ReadyNow) {
++                return false;
++            }
++            let dormant_live_due = match dormant_state {
++                DormantReadiness::DueAfter(rem) => {
++                    let due = now + rem.max(0.0);
++                    if next_dormant_at.is_none_or(|c| due + 1e-2 < c) || now + 1e-6 >= due {
++                        return false;
++                    }
++                    Some(due)
++                }
++                _ => None,
++            };
++            if !host_queues_clean(app, plugins, cached_epoch, store_gen, false, anchor_synced) {
++                return false;
++            }
++            let app_now = app_half::clock_now(now);
++            let (app_clean, app_next) = app_half::probe_idle(app, app_now, cached_epoch, store_gen);
++            if !app_clean {
++                return false;
++            }
++            let translated_app = app_next.map(|due| translate_app_deadline(slot, now, app_now, due));
++            let live_next_timer_at = merge_deadline(scan.earliest_deadline, translated_app);
++            let timer_armed_earlier = match (next_vm_timer_at, live_next_timer_at) {
++                (None, Some(_)) => true,
++                (Some(c), Some(l)) => l < c,
++                _ => false,
++            };
++            let ok = !timer_armed_earlier && live_next_timer_at.is_none_or(|t| now + 1e-6 < t);
++            if ok && !app_half::has_running() {
++                let mut next_due = next_sleep_check_at;
++                for due in [next_vm_timer_at, next_dormant_at, live_next_timer_at, dormant_live_due]
++                    .into_iter()
++                    .flatten()
++                {
++                    next_due = next_due.min(due);
++                }
++                let has_dormant_due = next_dormant_at.is_some() || dormant_live_due.is_some();
++                if has_dormant_due == next_dormant_at.is_some() {
++                    let transcript = match (scan.any_watches_raw_transcript, scan.any_watches_session_transcript) {
++                        (false, false) => CertTranscriptScope::None,
++                        (true, false) => CertTranscriptScope::Raw(transcript_stamp),
++                        (false, true) => CertTranscriptScope::SessionSignal(session_signal_seq),
++                        (true, true) => CertTranscriptScope::Both { raw: transcript_stamp, signal: session_signal_seq },
++                    };
++                    let scope = CertScope::RunningVm { watched_stamp, transcript, cells: capture_running_vm_cells(app) };
++                    publish_quiescent_clean(app, slot, plugins, pre_key, armed_at, next_due, cur_anchor, has_dormant_due, scope);
++                }
++            }
++            ok
++        }
++    }
++}
++
++/// Maximum tolerated per-frame sample jitter (seconds) before re-anchoring a window's cached
++/// `window_now - app_now` clock offset.
++const APP_CLOCK_OFFSET_DRIFT_SECS: f64 = 0.01;
++
++/// Translates an `AppHalf` deadline (`app_due` on `app_half::clock_now`) into this window's
++/// clock domain (`window_now`) using a cached per-window offset so identical `app_due` values
++/// map to bit-identical window deadlines across frames without `TxCold` wake churn.
++fn translate_app_deadline(
++    slot: &PluginPollSlot,
++    window_now: f64,
++    app_now: f64,
++    app_due: f64,
++) -> f64 {
++    if !window_now.is_finite() || !app_now.is_finite() {
++        return app_due;
++    }
++    if app_due <= app_now {
++        return window_now;
++    }
++    let sample = window_now - app_now;
++    let offset = match slot.app_clock_offset.get() {
++        Some(cached) if (sample - cached).abs() <= APP_CLOCK_OFFSET_DRIFT_SECS => cached,
++        _ => {
++            slot.app_clock_offset.set(Some(sample));
++            sample
++        }
++    };
++    let due = app_due + offset;
++    // If a slow-frame cached offset makes a still-future app deadline appear already due,
++    // re-anchor once to the tighter current offset so the window sleeps until the true deadline.
++    if due <= window_now + 1e-6 {
++        slot.app_clock_offset.set(Some(sample));
++        app_due + sample
++    } else {
++        due
++    }
++}
++
++#[inline]
++fn merge_deadline(a: Option<f64>, b: Option<f64>) -> Option<f64> {
++    match (a, b) {
++        (Some(x), Some(y)) => Some(x.min(y)),
++        (Some(x), None) | (None, Some(x)) => Some(x),
++        (None, None) => None,
++    }
++}
++
++#[cfg(feature = "alloc-sites")]
++#[inline]
++fn allow_quiesce() -> bool {
++    false
++}
++
++#[cfg(not(feature = "alloc-sites"))]
++#[inline]
++fn allow_quiesce() -> bool {
++    // Keep non-realtime virtual-clock headless scripts running every poll pass unconditionally.
++    !crate::headless() || crate::realtime()
++}
++
++/// Single-pass, zero-borrow summary of all window-half VMs in `plugins.list`.
++struct VmScan {
++    has_running_vm: bool,
++    any_watches_raw_transcript: bool,
++    any_watches_session_transcript: bool,
++    queues_clean: bool,
++    earliest_deadline: Option<f64>,
++    fingerprint: u64,
++}
++
++#[inline]
++fn mix(acc: u64, v: u64) -> u64 {
++    acc.rotate_left(13) ^ v.wrapping_mul(0x9e37_79b9_7f4a_7c15)
++}
++
++fn scan_running_vms(app: &App, plugins: &PluginHost) -> VmScan {
++    if lifecycle::running_vm_count(app) == 0 {
++        return VmScan {
++            has_running_vm: false,
++            any_watches_raw_transcript: false,
++            any_watches_session_transcript: false,
++            queues_clean: true,
++            earliest_deadline: None,
++            fingerprint: 0,
++        };
++    }
++    scan_vms(plugins, services::app_meta::host_window_closed_seq(), services::app_meta::workspace_removed_seq())
++}
++
++fn scan_vms(plugins: &PluginHost, cur_closed_seq: u64, cur_removed_seq: u64) -> VmScan {
++    let mut has_running_vm = false;
++    let mut any_watches_raw_transcript = false;
++    let mut any_watches_session_transcript = false;
++    let mut queues_clean = true;
++    let mut earliest_deadline = None;
++    let mut fingerprint = plugins.list.len() as u64;
++    for p in &plugins.list {
++        let half = &p.half;
++        if let Some(script) = p.script()
++            && (half.adopted_vm.get().is_some() || script.vm_id().is_some())
++        {
++            has_running_vm = true;
++            any_watches_raw_transcript |= half.watches_raw_transcript();
++            any_watches_session_transcript |= half.watches_session_transcript();
 +            #[cfg(desktop_host)]
-             let procs_clean = !half.procs.has_pending();
--            #[cfg(target_arch = "wasm32")]
++            let procs_clean = !half.procs.has_pending();
 +            #[cfg(not(desktop_host))]
-             let procs_clean = true;
-             queues_clean &= procs_clean
-                 && !half.watchers.has_pending()
-@@ -588,11 +588,11 @@ fn host_queues_clean(
-         return false;
-     }
-     let slots = &app.kernel.slots;
--    #[cfg(not(target_arch = "wasm32"))]
++            let procs_clean = true;
++            queues_clean &= procs_clean
++                && !half.watchers.has_pending()
++                && !half.sockets.has_pending()
++                && half.host_window_closed_seq.get() == cur_closed_seq
++                && half.workspace_removed_seq.get() == cur_removed_seq;
++            earliest_deadline = merge_deadline(earliest_deadline, script.next_deadline());
++            fingerprint = mix(fingerprint, half.adopted_vm.get().unwrap_or(0));
++            fingerprint = mix(fingerprint, script.version());
++            fingerprint = mix(fingerprint, half.epoch.get());
++            fingerprint = mix(fingerprint, u64::from(half.signal_mask.get()));
++        } else {
++            fingerprint = mix(fingerprint, u64::from(p.life.listed()));
++        }
++    }
++    VmScan {
++        has_running_vm,
++        any_watches_raw_transcript,
++        any_watches_session_transcript,
++        queues_clean,
++        earliest_deadline,
++        fingerprint,
++    }
++}
++
++/// True when every non-VM host queue/subsystem polled by `lifecycle::poll` is completely idle.
++fn host_queues_clean(
++    app: &App,
++    plugins: &PluginHost,
++    entry_epoch: u64,
++    entry_store_gen: u64,
++    dormant_ready: bool,
++    timeline_anchor_synced: bool,
++) -> bool {
++    if entry_epoch != epoch()
++        || plugins.last_store_gen.get() != entry_store_gen
++        || dormant_ready
++        || !timeline_anchor_synced
++        || !plugins.restarts.due.is_empty()
++        || plugins.dormant.records.is_dirty()
++        || !plugins.dormant.catch_up.is_empty()
++        || matches!(plugins.project, project_request::State::Waiting { .. })
++        || matches!(&plugins.overlay, Overlay::Popover { flyout, .. } if flyout.due().is_some())
++        || plugins.watcher.as_ref().is_some_and(hot::Watcher::has_ready)
++        || super::super::sidecar::has_pending_work(app)
++        || !plugins.events.borrow().is_empty()
++        || !plugins.pending_requests.borrow().is_empty()
++        || plugins.shared.images.borrow().has_pending()
++        || plugins.shared.videos.borrow().has_pending()
++        || plugins.shared.audio.borrow().has_pending()
++        || crate::plugin_host::aux_windows::has_open(app)
++        || (plugins.boot.is_started() && plugins.synced.get() != crate::plugin_host::contrib::epoch())
++    {
++        return false;
++    }
++    let slots = &app.kernel.slots;
 +    #[cfg(desktop_host)]
-     let embeds_clean = slots
-         .try_untracked(&crate::plugin_host::native::embeds::machine::EMBEDS)
-         .is_none_or(|e| e.entries.is_empty() && e.pending_cdp.is_empty() && e.inbound_messages.is_empty());
--    #[cfg(target_arch = "wasm32")]
++    let embeds_clean = slots
++        .try_untracked(&crate::plugin_host::native::embeds::machine::EMBEDS)
++        .is_none_or(|e| e.entries.is_empty() && e.pending_cdp.is_empty() && e.inbound_messages.is_empty());
 +    #[cfg(not(desktop_host))]
-     let embeds_clean = true;
-     embeds_clean
-         && slots
++    let embeds_clean = true;
++    embeds_clean
++        && slots
++            .try_untracked(&services::timeline::TIMELINE_NAV)
++            .is_none_or(|t| matches!(t.state, services::timeline::TimelineNavState::Idle))
++}
++
++/// Earliest armed JS timer or live deferred-task deadline across all running window halves.
++fn earliest_window_timer_at(plugins: &PluginHost) -> Option<f64> {
++    let mut earliest = None;
++    for p in &plugins.list {
++        if let Some(script) = p.script()
++            && (p.half.adopted_vm.get().is_some() || script.vm_id().is_some())
++        {
++            earliest = merge_deadline(earliest, script.next_deadline());
++        }
++    }
++    earliest
++}
++
++/// Checks whether `lifecycle::poll` can take the quiescent fast exit on this tick.
++///
++/// Handles both zero-VM windows (immediate skip only when neither window VMs nor app halves are
++/// running) and awake-VM / awake-app-half windows governed by [`PluginPollState`](super::PluginPollState).
++pub(crate) fn check_quiescent(app: &App, snap: PollSnap, tx: &mut Tx) -> bool {
++    if !allow_quiesce() {
++        return false;
++    }
++    let has_app_half = app_half::has_running();
++    let plugins = rune::Tracked::untracked(&app.plugins);
++    let scan = scan_running_vms(app, plugins);
++    let dormant_state = dormant::readiness(app, tx.input_waiting());
++    let dormant_ready = matches!(dormant_state, dormant::DormantReadiness::ReadyNow);
++    let (active_render_anchor, timeline_anchor_synced) = services::timeline::render_anchor_state(app);
++    let host_idle_clean = scan.queues_clean
++        && host_queues_clean(app, plugins, snap.entry_epoch, snap.entry_store_gen, dormant_ready, timeline_anchor_synced);
++    let (app_half_clean, app_now, app_next_timer) = if host_idle_clean {
++        let app_now = app_half::clock_now(snap.now);
++        let (clean, next) = app_half::probe_idle(app, app_now, snap.entry_epoch, snap.entry_store_gen);
++        (clean, app_now, next)
++    } else {
++        (false, snap.now, None)
++    };
++
++    // Truly zero VMs (neither window halves nor process-wide app halves): skip immediately and
++    // arm O(1) zero-VM quiescence with the synced dormant wake deadline.
++    // When any app half is running, keep the 1 s `PluginPollState` cadence for periodic sweeps.
++    if !scan.has_running_vm && !has_app_half {
++        if let Some(slot) = app.kernel.slots.try_untracked(&PLUGIN_POLL_STATE) {
++            sync_timer_wake(slot, snap.now, None, tx);
++        }
++        if host_idle_clean && app_half_clean {
++            let next_dormant_at = dormant::sync_idle_wake(app, dormant_state, tx);
++            arm_zero_vm_quiescent(app, snap.now, tx, next_dormant_at);
++            return true;
++        }
++        return false;
++    }
++
++    let Some(slot) = app.kernel.slots.try_untracked(&PLUGIN_POLL_STATE) else {
++        return false;
++    };
++    let live_dormant_at = if host_idle_clean {
++        dormant::sync_idle_wake(app, dormant_state, tx)
++    } else {
++        None
++    };
++    let translated_app_timer = app_next_timer
++        .map(|due| translate_app_deadline(slot, snap.now, app_now, due));
++    let live_next_timer_at = merge_deadline(scan.earliest_deadline, translated_app_timer);
++    let session_signal_seq =
++        app.transcript_edits.session_signal_version(snap.transcript_stamp.0, snap.transcript_stamp.1);
++    let mut state = slot.state.get();
++    let effect = step(&mut state, PollEvent::Check(QuiescentProbe {
++        now: snap.now, live_next_timer_at, live_dormant_at, watched_stamp: snap.watched_stamp,
++        transcript_stamp: snap.transcript_stamp, session_signal_seq, active_render_anchor,
++        any_running_watches_raw_transcript: scan.any_watches_raw_transcript,
++        any_running_watches_session_transcript: scan.any_watches_session_transcript,
++        epoch: snap.entry_epoch, store_gen: snap.entry_store_gen, wake_seq: snap.entry_wake_seq,
++        vm_fingerprint: scan.fingerprint, host_idle_clean, app_half_clean,
++    }));
++    slot.state.set(state);
++    slot.clean_cert.set(None);
++    if effect == PollEffect::SkipQuiescent {
++        sync_timer_wake(slot, snap.now, live_next_timer_at, tx);
++        true
++    } else {
++        false
++    }
++}
++
++/// Records the post-poll state into [`PLUGIN_POLL_STATE`], transitioning to
++/// [`PluginPollState::Quiescent`](super::PluginPollState::Quiescent) only when the full poll settled cleanly with zero concurrent
++/// waker, epoch, or store races, and syncs [`PLUGIN_TIMER_WAKE_KEY`](super::PLUGIN_TIMER_WAKE_KEY) to the exact earliest
++/// `Script::next_deadline()` (with process-wide `AppHalf` deadlines translated onto this window's
++/// clock domain).
++pub(crate) fn settle(app: &App, snap: PollSnap, changed: bool, asked: bool, dormant_serviced: bool, tx: &mut Tx) {
++    let Some(slot) = app.kernel.slots.try_untracked(&PLUGIN_POLL_STATE) else { return; };
++    let plugins = rune::Tracked::untracked(&app.plugins);
++    let dormant_state = dormant::readiness(app, tx.input_waiting());
++    // If `dormant::poll` was skipped this turn and work became ready mid-poll, arm an immediate
++    // next-frame wake instead of cancelling the key so the ready dormant plugin wakes next tick.
++    let wake_readiness = match dormant_state {
++        DormantReadiness::ReadyNow if !dormant_serviced => DormantReadiness::DueAfter(0.0),
++        other => other,
++    };
++    let next_dormant_at = dormant::sync_idle_wake(app, wake_readiness, tx);
++    if !allow_quiesce() || changed || asked {
++        let window_timer = earliest_window_timer_at(plugins);
++        let app_timer = app_half::next_timer_at().map(|due| {
++            translate_app_deadline(slot, snap.now, app_half::clock_now(snap.now), due)
++        });
++        sync_timer_wake(slot, snap.now, merge_deadline(window_timer, app_timer), tx);
++        let mut st = slot.state.get();
++        let _ = step(&mut st, PollEvent::MarkDirty);
++        slot.state.set(st);
++        slot.clean_cert.set(None);
++        return;
++    }
++    let exit_epoch = epoch();
++    let exit_store_gen = services::store::generation();
++    let exit_wake_seq = plugins.wake_seq.load(Ordering::Acquire);
++    let exit_transcript = (rune::Tracked::id(&app.transcripts), rune::Tracked::version(&app.transcripts));
++    let session_signal_seq =
++        app.transcript_edits.session_signal_version(exit_transcript.0, exit_transcript.1);
++    let no_concurrent_wake = exit_epoch == snap.entry_epoch
++        && exit_store_gen == snap.entry_store_gen
++        && exit_wake_seq == snap.entry_wake_seq
++        && exit_transcript == snap.transcript_stamp;
++    let has_app_half = app_half::has_running();
++    let scan = scan_running_vms(app, plugins);
++    let any_live_vm = scan.has_running_vm || has_app_half;
++    let dormant_ready = matches!(dormant_state, dormant::DormantReadiness::ReadyNow);
++    let (active_render_anchor, timeline_anchor_synced) = services::timeline::render_anchor_state(app);
++    let queues_ok = no_concurrent_wake
++        && scan.queues_clean
++        && host_queues_clean(app, plugins, exit_epoch, exit_store_gen, dormant_ready, timeline_anchor_synced);
++    let host_idle_clean = queues_ok && any_live_vm;
++    let app_now = app_half::clock_now(snap.now);
++    let (app_half_clean, app_next_timer) = if queues_ok {
++        app_half::probe_idle(app, app_now, exit_epoch, exit_store_gen)
++    } else {
++        (false, app_half::next_timer_at())
++    };
++    if !any_live_vm {
++        sync_timer_wake(slot, snap.now, None, tx);
++        if queues_ok && app_half_clean {
++            arm_zero_vm_quiescent(app, snap.now, tx, next_dormant_at);
++        } else {
++            let mut st = slot.state.get();
++            let _ = step(&mut st, PollEvent::MarkDirty);
++            slot.state.set(st);
++            slot.clean_cert.set(None);
++        }
++        return;
++    }
++    let translated_app_timer = app_next_timer
++        .map(|due| translate_app_deadline(slot, snap.now, app_now, due));
++    let next_vm_timer_at = merge_deadline(scan.earliest_deadline, translated_app_timer);
++    sync_timer_wake(slot, snap.now, next_vm_timer_at, tx);
++    let mut state = slot.state.get();
++    let _ = step(&mut state, PollEvent::Settled {
++        now: snap.now, next_vm_timer_at, next_dormant_at, watched_stamp: snap.watched_stamp,
++        transcript_stamp: snap.transcript_stamp, session_signal_seq, active_render_anchor,
++        epoch: exit_epoch, store_gen: exit_store_gen, wake_seq: exit_wake_seq,
++        vm_fingerprint: scan.fingerprint, host_idle_clean, app_half_clean,
++    });
++    slot.state.set(state);
++    slot.clean_cert.set(None);
++}
 diff --git a/apps/desktop/src/plugin_host/runtime/sources.rs b/apps/desktop/src/plugin_host/runtime/sources.rs
-index 2b01e08..0cdb9c9 100644
+index ca1b1e28e30cb1e97e4156dfad9f3c6157b1518e..847a5f819771bd65464ec6b2d56cb222bd791ccc 100644
 --- a/apps/desktop/src/plugin_host/runtime/sources.rs
 +++ b/apps/desktop/src/plugin_host/runtime/sources.rs
-@@ -211,16 +211,31 @@ fn embedded_builtins() -> &'static [EmbeddedBuiltin] {
+@@ -228,16 +228,31 @@ fn embedded_builtins() -> &'static [EmbeddedBuiltin] {
      })
  }
  
@@ -3893,7 +3697,7 @@ index 2b01e08..0cdb9c9 100644
          {
              let mut out = opencode_plugin_runtime::sources::scan(Tier::Bundled, repo_root());
              let embedded: Vec<Found> = {
-@@ -234,9 +249,13 @@ pub fn builtins() -> Vec<Found> {
+@@ -251,9 +266,13 @@ pub fn builtins() -> Vec<Found> {
              out.extend(embedded);
              out
          }
@@ -3909,7 +3713,7 @@ index 2b01e08..0cdb9c9 100644
          }
      }
  }
-@@ -244,6 +263,9 @@ pub fn builtins() -> Vec<Found> {
+@@ -261,6 +280,9 @@ pub fn builtins() -> Vec<Found> {
  /// Looks up a single built-in plugin by manifest `id`, preferring the repository folder in debug
  /// builds and cloning only the matched cached embedded manifest otherwise.
  pub fn builtin_by_id(id: &str) -> Option<Found> {
@@ -3919,7 +3723,7 @@ index 2b01e08..0cdb9c9 100644
      #[cfg(disk_builtins)]
      {
          read_dir_builtin(disk::root(), id).or_else(|| {
-@@ -254,7 +276,7 @@ pub fn builtin_by_id(id: &str) -> Option<Found> {
+@@ -271,7 +293,7 @@ pub fn builtin_by_id(id: &str) -> Option<Found> {
      }
      #[cfg(not(disk_builtins))]
      {
@@ -3928,37 +3732,49 @@ index 2b01e08..0cdb9c9 100644
          if let Some(found) = read_dir_builtin(repo_root(), id) {
              return Some(found);
          }
-@@ -414,8 +436,13 @@ pub fn files_hash(id: &str, origin: &Origin, tier: Tier) -> Option<String> {
-     }?;
-     // The browser plugin registers its MCP tools only on builds with an engine, so an update that
-     // adds or removes the engine source invalidates its dormant contribution record.
--    #[cfg(not(target_arch = "wasm32"))]
--    if id == "browser" && !browser_pane::BrowserHost::engine_configured() {
-+    #[cfg(desktop_host)]
-+    let engine_configured = browser_pane::BrowserHost::engine_configured();
-+    #[cfg(target_os = "android")]
-+    let engine_configured = true;
-+    #[cfg(not(any(desktop_host, target_os = "android")))]
-+    let engine_configured = false;
-+    if id == "browser" && !engine_configured {
-         return Some(format!("{base}:no-engine"));
-     }
-     Some(base)
+diff --git a/apps/desktop/src/plugin_host/runtime/sources_host/adapter.rs b/apps/desktop/src/plugin_host/runtime/sources_host/adapter.rs
+index c1d7c0a8ac39204e096749b3045059bf12f25b95..49dd16118882d06bd96bb03e2ef11b9a16f45cfe 100644
+--- a/apps/desktop/src/plugin_host/runtime/sources_host/adapter.rs
++++ b/apps/desktop/src/plugin_host/runtime/sources_host/adapter.rs
+@@ -103,7 +103,12 @@ pub(super) fn sources_env() -> PluginSourcesEnv {
+         #[cfg(target_arch = "wasm32")]
+         home_dir: String::new,
+         #[cfg(not(target_arch = "wasm32"))]
+-        browser_engine_configured: browser_pane::BrowserHost::engine_configured,
++        browser_engine_configured: || {
++            #[cfg(target_os = "android")]
++            { true }
++            #[cfg(not(target_os = "android"))]
++            { browser_pane::BrowserHost::engine_configured() }
++        },
+         is_builtin_id: |id| sources::builtin_ids().any(|b| b == id),
+         wake_all_windows: crate::windows::wake_all_windows,
+         invalidate_local_options: crate::plugin_host::services::app_meta::invalidate_local_options,
 diff --git a/apps/desktop/src/plugin_host/runtime/sync.rs b/apps/desktop/src/plugin_host/runtime/sync.rs
-index 341d7af..25288a2 100644
+index 82a33d0999e469a6c6f5a6af58fb725094354ca5..ab477c87b2b10eb1cc64fc6e692896b45d9bf9cc 100644
 --- a/apps/desktop/src/plugin_host/runtime/sync.rs
 +++ b/apps/desktop/src/plugin_host/runtime/sync.rs
-@@ -16,7 +16,7 @@
- //!   the owner's `PluginAuth` (`disabled` switch or trust state) and never touch higher-priority
- //!   `Dev`, `Override`, `Bundled`, or `User` plugins.
+@@ -22,7 +22,7 @@
+ 
+ #![forbid(unsafe_code)]
  
 -#[cfg(target_arch = "wasm32")]
 +#[cfg(not(desktop_host))]
  mod imp {
-     use std::sync::Arc;
+     use std::path::{Path, PathBuf};
  
-@@ -89,7 +89,7 @@ mod imp {
- 
+@@ -47,9 +47,17 @@ mod imp {
+     #[inline] pub(in crate::plugin_host::runtime) fn broadcast_trust_deferred(_sender: &dyn PluginLifecycleHost, _id: &str, _hash: Option<String>, _tier: Tier, _dir: Option<PathBuf>) {}
+     #[inline] pub(in crate::plugin_host::runtime) fn is_trust_deferred(_id: &str, _tier: Tier, _dir: Option<&Path>, _hash: &str) -> bool { false }
+     #[inline] pub(in crate::plugin_host::runtime) fn broadcast_trust_invalidated(sender: &dyn PluginLifecycleHost, id: &str, _hash: String, _files: Option<DirFiles>) { sender.run_ro(R::StopAppHalf(id)); }
++
++    /// Single-window hosts never carry cross-window plugin authority state.
++    #[derive(Clone, Debug, Default)]
++    pub(in crate::plugin_host::runtime) struct PluginAuth;
++
++    #[inline] pub(in crate::plugin_host::runtime) fn unregister(_host: &dyn PluginLifecycleHost) {}
++    #[inline] pub(in crate::plugin_host::runtime::lifecycle) fn apply_stop_in_app(_app: &mut crate::App, _id: &str, _auth: &PluginAuth) -> bool { false }
++    #[inline] pub(in crate::plugin_host::runtime::lifecycle) fn apply_settled_in_app(_app: &mut crate::App, _id: &str, _auth: &PluginAuth) -> bool { false }
  }
  
 -#[cfg(not(target_arch = "wasm32"))]
@@ -3966,28 +3782,8 @@ index 341d7af..25288a2 100644
  #[path = "sync"]
  mod imp {
      use std::cell::RefCell;
-@@ -769,9 +769,16 @@ mod imp {
-     }
- }
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub(crate) use imp::{broadcast_package_teardown, has_pending_package_teardown, unregister};
- pub(crate) use imp::{
-     broadcast_disable, broadcast_enable, broadcast_trust_deferred, broadcast_trust_granted,
-     broadcast_trust_invalidated, has_pending_teardown, is_trust_deferred, poll_window,
--};
-\ No newline at end of file
-+};
-+#[cfg(target_os = "android")]
-+pub(crate) fn has_pending_package_teardown(_: &str) -> bool { false }
-+
-+#[cfg(target_os = "android")]
-+pub(crate) fn broadcast_package_teardown(_: &crate::App, _: &str, _: bool, _: bool) {
-+    // Android hosts a single Rune window. Local teardown already ran.
-+}
 diff --git a/apps/desktop/src/plugin_host/services/app.rs b/apps/desktop/src/plugin_host/services/app.rs
-index be7daf9..46dafb0 100644
+index be7daf90876f68eb59735022f0f3de4a9e329617..46dafb053c66dee1d0a6ed0dbeff52b55c9668af 100644
 --- a/apps/desktop/src/plugin_host/services/app.rs
 +++ b/apps/desktop/src/plugin_host/services/app.rs
 @@ -193,7 +193,7 @@ impl app_binding::Service for AppHost {
@@ -4020,7 +3816,7 @@ index be7daf9..46dafb0 100644
          } else if cfg!(target_os = "windows") {
              "windows"
 diff --git a/apps/desktop/src/plugin_host/services/browser_contract.rs b/apps/desktop/src/plugin_host/services/browser_contract.rs
-index a5829a8..c34b0ed 100644
+index a5829a8a94a26d7c45db345433bd1922d7635b01..c34b0ed94afccb6fcf6553790307fd58fe8599a1 100644
 --- a/apps/desktop/src/plugin_host/services/browser_contract.rs
 +++ b/apps/desktop/src/plugin_host/services/browser_contract.rs
 @@ -29,7 +29,7 @@ use super::super::cx::{self, Dep};
@@ -4082,7 +3878,7 @@ index a5829a8..c34b0ed 100644
              let _ = (&ctx, &v_get);
              Ok(Val::NULL)
 diff --git a/apps/desktop/src/plugin_host/services/mod.rs b/apps/desktop/src/plugin_host/services/mod.rs
-index a706459..81f16b0 100644
+index e49ae3e446ad8582a654238ac01e3182e7b4156f..c812e65c584e2bcac2a4c001d4e97ed4320effd8 100644
 --- a/apps/desktop/src/plugin_host/services/mod.rs
 +++ b/apps/desktop/src/plugin_host/services/mod.rs
 @@ -7,7 +7,7 @@
@@ -4094,7 +3890,7 @@ index a706459..81f16b0 100644
  pub mod askpass;
  pub mod audio;
  pub mod browser_contract;
-@@ -21,10 +21,11 @@ pub mod notifications;
+@@ -23,10 +23,11 @@ pub mod notifications;
  #[cfg(all(feature = "office", not(target_arch = "wasm32")))]
  pub(crate) mod office;
  mod plugins;
@@ -4108,7 +3904,7 @@ index a706459..81f16b0 100644
  mod qr;
  mod secrets;
  pub(crate) mod shaders;
-@@ -35,7 +36,7 @@ pub(crate) mod tabs;
+@@ -37,7 +38,7 @@ pub(crate) mod tabs;
  pub mod timeline;
  pub(crate) mod ui;
  mod ui_bindings;
@@ -4117,7 +3913,7 @@ index a706459..81f16b0 100644
  mod updater;
  pub mod video;
  mod watch;
-@@ -68,7 +69,7 @@ pub use store::store_version;
+@@ -70,7 +71,7 @@ pub use store::store_version;
  pub use watch::{fire_watched, sync_editor_watches};
  pub(crate) use watch::{CachedSessionSweep, SessionInputs};
  
@@ -4126,7 +3922,7 @@ index a706459..81f16b0 100644
  pub use opencode_plugin_runtime::contribs::Held;
  
  /// Per-VM cache of built host service objects, stored in `Session` user data. Keyed by host
-@@ -79,14 +80,14 @@ struct ServiceCache(FxHashMap<String, JsObj>);
+@@ -81,14 +82,14 @@ struct ServiceCache(FxHashMap<String, JsObj>);
  /// Lets go of what a half's VMs other than `keep_vm` started or hold: processes, display locks
  /// and prompt endpoints (the half turned off, failed or reloaded).
  pub fn reap(half: &Half, keep_vm: Option<u64>) {
@@ -4143,7 +3939,7 @@ index a706459..81f16b0 100644
      {
          let gone: Vec<Held> = {
              let mut held = half.held.borrow_mut();
-@@ -153,21 +154,22 @@ pub fn get_service(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str) -> JsResult
+@@ -155,21 +156,22 @@ pub fn get_service(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str) -> JsResult
          "Secrets" => secrets::build(ctx, vmx, obj)?,
          "WebSocket" => websocket::build(ctx, vmx, obj)?,
          "Plugins" => plugins::build(ctx, vmx, obj)?,
@@ -4170,7 +3966,7 @@ index a706459..81f16b0 100644
          "Updater" => updater::build(ctx, vmx, obj)?,
          "Images" => images::build(ctx, vmx, obj)?,
          "Video" => video::build(ctx, vmx, obj)?,
-@@ -175,9 +177,9 @@ pub fn get_service(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str) -> JsResult
+@@ -177,9 +179,9 @@ pub fn get_service(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str) -> JsResult
          #[cfg(all(feature = "office", not(target_arch = "wasm32")))]
          "Office" => office::build(ctx, vmx, obj)?,
          "Diff" | "Terminal" | "Composer" => super::native::build(ctx, vmx, name, obj)?,
@@ -4182,134 +3978,8 @@ index a706459..81f16b0 100644
          "Windows" => super::aux_windows::build(ctx, vmx, obj)?,
          "Timeline" => timeline::build(ctx, vmx, obj)?,
          "Comments" => comments::build(ctx, vmx, obj)?,
-diff --git a/apps/desktop/src/plugin_host/services/notifications.rs b/apps/desktop/src/plugin_host/services/notifications.rs
-index 3359970..39c9f0e 100644
---- a/apps/desktop/src/plugin_host/services/notifications.rs
-+++ b/apps/desktop/src/plugin_host/services/notifications.rs
-@@ -5,7 +5,7 @@
- use std::cell::RefCell;
- use std::collections::VecDeque;
- use std::rc::Rc;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- use std::sync::atomic::{AtomicU64, Ordering};
- 
- use opencode_kit::servers::ServerKey;
-@@ -13,7 +13,7 @@ use opencode_plugin_runtime::bindings::{
-     RecordWithRaw, records::notification_spec as notif_keys, services::notifications as binding,
- };
- use opencode_plugin_spec as spec;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- use rune::Tx;
- use rustc_hash::FxHashMap;
- 
-@@ -24,12 +24,12 @@ use crate::plugin_host::plugin;
- use crate::plugin_host::vm::Vmx;
- 
- /// Maximum pending `onClick` callbacks kept per window (or app half) before oldest eviction.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- const MAX_CALLBACKS: usize = 64;
- 
- /// Process-wide monotonic callback ID so notifications posted from different windows never
- /// share an ID even if one window closes before a click arrives.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- static NEXT_CALLBACK_ID: AtomicU64 = AtomicU64::new(1);
- 
- /// Queued `Notifications.Notify` request from either a window or app plugin half.
-@@ -49,9 +49,9 @@ pub struct NotifyRequest {
- struct ClickCallback {
-     plugin_id: Rc<str>,
-     vm_id: Option<u64>,
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(any(desktop_host, target_os = "android"))]
-     window_id: Option<String>,
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(any(desktop_host, target_os = "android"))]
-     func: JsFn,
- }
- 
-@@ -63,7 +63,7 @@ pub struct PluginNotifications {
- }
- 
- impl PluginNotifications {
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(any(desktop_host, target_os = "android"))]
-     fn insert(&mut self, cb: ClickCallback) -> u64 {
-         while self.callbacks.len() >= MAX_CALLBACKS
-             && let Some(oldest) = self.order.pop_front()
-@@ -76,7 +76,7 @@ impl PluginNotifications {
-         id
-     }
- 
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(any(desktop_host, target_os = "android"))]
-     fn remove(&mut self, id: u64) -> Option<ClickCallback> {
-         self.order.retain(|&k| k != id);
-         self.callbacks.remove(&id)
-@@ -98,7 +98,7 @@ thread_local! {
-     /// Process-wide app-half notification `onClick` callbacks (pruned on `app_half::stop`).
-     static APP_CALLBACKS: RefCell<PluginNotifications> = RefCell::new(PluginNotifications::default());
-     /// Fallback dedup ring on `wasm32` where `features/notifications` is omitted.
--    #[cfg(target_arch = "wasm32")]
-+    #[cfg(not(any(desktop_host, target_os = "android")))]
-     static WASM_CLAIMED: RefCell<VecDeque<String>> = const { RefCell::new(VecDeque::new()) };
- }
- 
-@@ -188,7 +188,7 @@ pub fn deliver(app: &mut App, plugin: &Rc<str>, req: NotifyRequest) {
-             crate::sounds::play(clip);
-         }
-     }
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(any(desktop_host, target_os = "android"))]
-     {
-         let window_id = app.window.id.clone();
-         let registered = req.on_click.map(|func| {
-@@ -239,7 +239,7 @@ pub fn deliver(app: &mut App, plugin: &Rc<str>, req: NotifyRequest) {
-             crate::status_toast::say(app, req.title, req.body);
-         }
-     }
--    #[cfg(target_arch = "wasm32")]
-+    #[cfg(not(any(desktop_host, target_os = "android")))]
-     {
-         let _ = (req.half_kind, req.vm_id);
-         if let Some(run) = req.on_click {
-@@ -260,11 +260,11 @@ pub fn deliver(app: &mut App, plugin: &Rc<str>, req: NotifyRequest) {
- }
- 
- fn claim_dedup(plugin: &str, dedup_id: &str) -> bool {
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(any(desktop_host, target_os = "android"))]
-     {
-         crate::notifications::claim_plugin_notice(plugin, dedup_id)
-     }
--    #[cfg(target_arch = "wasm32")]
-+    #[cfg(not(any(desktop_host, target_os = "android")))]
-     {
-         let key = format!("plugin:{plugin}\0{dedup_id}");
-         WASM_CLAIMED.with_borrow_mut(|c| {
-@@ -281,7 +281,7 @@ fn claim_dedup(plugin: &str, dedup_id: &str) -> bool {
- }
- 
- /// Invokes a registered plugin `onClick` callback after the user clicked its OS notification.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- pub fn on_clicked(app: &mut App, plugin_id: &str, callback_id: &str, tx: &mut Tx) {
-     if let Some(rest) = callback_id.strip_prefix("w:") {
-         let Some((win_id, raw_id)) = rest.rsplit_once(':') else { return };
-@@ -324,7 +324,7 @@ pub fn on_clicked(app: &mut App, plugin_id: &str, callback_id: &str, tx: &mut Tx
- /// Reaps window-half notification callbacks (and OS toasts on full stop) for `plugin_id`.
- pub fn reap_window(app: &mut App, plugin_id: &str, keep_vm: Option<u64>) {
-     app.kernel.slots.get_mut(&PLUGIN_NOTIFICATIONS).reap(plugin_id, keep_vm);
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(any(desktop_host, target_os = "android"))]
-     if keep_vm.is_none() {
-         crate::notifications::clear_plugin_notifications(app, plugin_id);
-     }
 diff --git a/apps/desktop/src/plugin_host/services/process.rs b/apps/desktop/src/plugin_host/services/process.rs
-index 54204a7..9cca4d9 100644
+index 54204a72b7d02e08a634b3bdc9852891f9b3ada1..9cca4d98275adde2b5bc35f7869edddd4524d10c 100644
 --- a/apps/desktop/src/plugin_host/services/process.rs
 +++ b/apps/desktop/src/plugin_host/services/process.rs
 @@ -10,15 +10,15 @@ use crate::plugin_host::vm::Vmx;
@@ -4340,10 +4010,10 @@ index 54204a7..9cca4d9 100644
      #[cfg(windows)]
      {
 diff --git a/apps/desktop/src/plugin_host/services/session.rs b/apps/desktop/src/plugin_host/services/session.rs
-index a758061..b2cf3d3 100644
+index a661c1b16482b22232525b181c906183f634857e..284d8ada39bdaf15c2a17aa09d9aed351516920c 100644
 --- a/apps/desktop/src/plugin_host/services/session.rs
 +++ b/apps/desktop/src/plugin_host/services/session.rs
-@@ -734,7 +734,7 @@ fn own_server_version(app: &App) -> Option<String> {
+@@ -737,7 +737,7 @@ fn own_server_version(app: &App) -> Option<String> {
      if let Some(ver) = app.plugins.shared.facts.server_version.as_deref().and_then(non_empty) {
          return Some(ver);
      }
@@ -4353,7 +4023,7 @@ index a758061..b2cf3d3 100644
          return crate::servers::sidecar::cached_cli_version();
      }
 diff --git a/apps/desktop/src/plugin_host/services/watch/dispatch.rs b/apps/desktop/src/plugin_host/services/watch/dispatch.rs
-index b67224e..b1c524d 100644
+index b67224ee8c396589581ca32ac5582f49429b0f12..b1c524d6877c795eae96fd510fa8162873e74fdd 100644
 --- a/apps/desktop/src/plugin_host/services/watch/dispatch.rs
 +++ b/apps/desktop/src/plugin_host/services/watch/dispatch.rs
 @@ -6,7 +6,7 @@ use super::{SessionInputs, observe_payload, observe_version, session_data, with_
@@ -4419,7 +4089,7 @@ index b67224e..b1c524d 100644
          for (id, v) in aux_windows::changes(app, &half.id) {
              seen.entry(format!("Windows.Changed:{id}")).or_insert(v);
 diff --git a/apps/desktop/src/plugin_host/ui/nodes/field.rs b/apps/desktop/src/plugin_host/ui/nodes/field.rs
-index d59d349..ddb507e 100644
+index 8b3b87461d3ff6a798035523a8d51d9cb6291eb1..d73355418310ea605acfcb2a89e097f497a834cf 100644
 --- a/apps/desktop/src/plugin_host/ui/nodes/field.rs
 +++ b/apps/desktop/src/plugin_host/ui/nodes/field.rs
 @@ -159,7 +159,7 @@ pub(in crate::plugin_host::ui) fn edit_target<'a>(
@@ -4470,29 +4140,22 @@ index d59d349..ddb507e 100644
      cx::with_app(|app| {
          let editors = rune::Tracked::untracked(&app.plugins).editors.borrow();
 diff --git a/apps/desktop/src/plugin_host/ui/panels.rs b/apps/desktop/src/plugin_host/ui/panels.rs
-index 2453242..d503ee8 100644
+index c5db50764914e1bec00b8a9e68e704b7792b138f..ae17f06eb05e623ecbd4e309b32a5172c7038112 100644
 --- a/apps/desktop/src/plugin_host/ui/panels.rs
 +++ b/apps/desktop/src/plugin_host/ui/panels.rs
-@@ -492,11 +492,13 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
+@@ -473,9 +473,9 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
      if let Some(nd) = nested_data {
          hash_json(nd, &mut ph);
      }
 -    #[cfg(not(target_arch = "wasm32"))]
--    let _panel_slot = crate::surfaces::browser::view::begin_panel_render(ctx.pane, ctx.mobile);
--    #[cfg(not(target_arch = "wasm32"))]
--    let track_surface = (ctx.visible && !ctx.mobile)
--        .then(|| (plugins.renders.get(), crate::surfaces::browser::poll::begin_panel_surface_render()));
 +    #[cfg(desktop_host)]
-+    let track_surface = (ctx.visible && !ctx.mobile).then(|| {
-+        (
-+            plugins.renders.get(),
-+            crate::surfaces::browser::poll::begin_panel_surface_render(),
-+        )
-+    });
+     let _panel_slot = crate::surfaces::browser::view::begin_panel_render(crate::surfaces::browser::pane_target(ctx.pane), ctx.mobile);
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     let track_surface = (ctx.visible && !ctx.mobile)
+         .then(|| (plugins.renders.get(), crate::surfaces::browser::poll::begin_panel_surface_render()));
      let body = render_lazy(app, p, i, &surface, &f, ph.finish(), || {
-         let inst_val = if is_instance { Data::String(ctx.tab.id.clone()) } else { Data::Nil };
-         let mut data = map([
-@@ -517,7 +519,7 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
+@@ -498,7 +498,7 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
          }
          data
      });
@@ -4501,7 +4164,7 @@ index 2453242..d503ee8 100644
      if let Some((renders_before, guard)) = track_surface {
          guard.finish(
              app,
-@@ -527,7 +529,7 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
+@@ -508,7 +508,7 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
          );
      }
      let key = if instance.is_empty() || shared_file { format!("plugin-{}-{spec_id}", ctx.plugin) } else { format!("plugin-{}-{spec_id}-{instance}", ctx.plugin) };
@@ -4510,7 +4173,7 @@ index 2453242..d503ee8 100644
      let review_bar = if ctx.plugin == crate::surfaces::browser::PLUGIN
          && plugins.is_builtin_plugin(ctx.plugin)
          && ctx.visible
-@@ -539,7 +541,7 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
+@@ -520,7 +520,7 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
      } else {
          None
      };
@@ -4519,7 +4182,7 @@ index 2453242..d503ee8 100644
      let review_bar: Option<El> = None;
      // Keep layout/clip modifiers off `body`'s `memo_with_hash` placeholder so Rune's
      // `same_root_el` flattened-node reuse succeeds on hits. The `"panel-body"` `col()` wrapper
-@@ -672,7 +674,7 @@ pub fn focused(app: &mut App, plugin: &str, session: &str, tab: &str, restored:
+@@ -660,7 +660,7 @@ pub fn focused(app: &mut App, plugin: &str, session: &str, tab: &str, restored:
  
  /// Tab `tab` left `session`'s strip: its panel's `onClose` runs.
  pub fn closed(app: &mut App, plugin: &str, session: &str, tab: &str, tx: &mut Tx) {
@@ -4529,10 +4192,10 @@ index 2453242..d503ee8 100644
          && let Ok(id) = tab.parse::<u64>()
      {
 diff --git a/apps/desktop/src/plugin_host/ui/slots/pills.rs b/apps/desktop/src/plugin_host/ui/slots/pills.rs
-index f45af59..7f26250 100644
+index 2189ca990937d5b003669103fc669256215eb3e0..bd3238161ef90b8fdc2e4d7ea02f557695960946 100644
 --- a/apps/desktop/src/plugin_host/ui/slots/pills.rs
 +++ b/apps/desktop/src/plugin_host/ui/slots/pills.rs
-@@ -89,6 +89,7 @@ fn titlebar_pills(app: &App, p: &Pal, vertical: bool, always_only: bool) -> Vec<
+@@ -103,6 +103,7 @@ fn titlebar_pills(app: &App, p: &Pal, vertical: bool, always_only: bool) -> Vec<
          })
          .into_iter()
          .collect();
@@ -4541,10 +4204,10 @@ index f45af59..7f26250 100644
          let icon = (&titlebar_pill::DOWNLOAD).into();
          let pill = titlebar_pill::Pill {
 diff --git a/apps/desktop/src/plugin_host/ui/surfaces.rs b/apps/desktop/src/plugin_host/ui/surfaces.rs
-index 2e60936..81627b7 100644
+index 674b1ded2cccc37b76371b2598c6510f1a624c17..7831c3a09ccd74cc4cb7b46afeb03562bf97616d 100644
 --- a/apps/desktop/src/plugin_host/ui/surfaces.rs
 +++ b/apps/desktop/src/plugin_host/ui/surfaces.rs
-@@ -113,7 +113,7 @@ pub(in crate::plugin_host) fn render_opt_lazy_impl(app: &App, p: &Pal, i: usize,
+@@ -120,7 +120,7 @@ pub(in crate::plugin_host) fn render_opt_lazy_impl(app: &App, p: &Pal, i: usize,
          let embed_guard = crate::plugin_host::native::embeds::begin_surface_render();
          let dnd_guard = super::dnd::begin_surface_render(surface);
          let _split_guard = super::split_pane::begin_surface_render();

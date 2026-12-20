@@ -3,8 +3,8 @@ import {
   createOfflineController,
   createStatusController,
   installPanicRecovery,
-} from './boot-ui.js?v=faa24a0e6199';
-import { createSwController, isWasmMismatchError } from './boot-sw.js?v=faa24a0e6199';
+} from './boot-ui.js?v=8cad1a95377c';
+import { createSwController, isWasmMismatchError } from './boot-sw.js?v=8cad1a95377c';
 import {
   authOf,
   decodeAuthToken,
@@ -15,7 +15,7 @@ import {
   isSameOrigin,
   normalizeServerBase,
   serverKey,
-} from './boot-pairing.js?v=faa24a0e6199';
+} from './boot-pairing.js?v=8cad1a95377c';
 import {
   DECLINED_KEY,
   NOTICE_KEY,
@@ -32,7 +32,7 @@ import {
   revokeRejectedCredential,
   signInKind,
   writeJson,
-} from './boot-auth.js?v=faa24a0e6199';
+} from './boot-auth.js?v=8cad1a95377c';
 
 // Every URL in the page is relative to the page, so it runs wherever it's mounted (`/rune/` behind
 // a proxy that strips it). Normalize bare mount paths (`/rune` -> `/rune/`) and legacy slashless
@@ -596,7 +596,7 @@ const userAgentData = navigator.userAgentData;
 const headless = !!navigator.webdriver
   || /HeadlessChrome/i.test(navigator.userAgent ?? '')
   || (Array.isArray(userAgentData?.brands) && userAgentData.brands.some(brand => /HeadlessChrome/i.test(brand?.brand ?? '')));
-const warming = !needsSlash && hasWasm && !!userAgentData && !headless && params.get('warm') !== '0'
+const warming = !needsSlash && hasWasm && !!userAgentData && !userAgentData.mobile && !headless && params.get('warm') !== '0'
   && !(navigator.deviceMemory < 4) && cores >= 4
   && (!warmPrefix || !hasWarmSentinel(warmPrefix));
 const warmWorkerCount = warming ? Math.min(3, Math.max(1, (cores >> 1) - 1)) : 0;
