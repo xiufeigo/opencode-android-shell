@@ -448,19 +448,6 @@ index 01f6d25d42f4495a6c2f3c1cbfa9b9055ce7ac9c..e80de1450c7029d2d4c524de80c4f633
  pub(crate) fn sign_out() {}
  
  #[cfg(not(target_arch = "wasm32"))]
-diff --git a/apps/desktop/src/workspace/lifecycle/restore.rs b/apps/desktop/src/workspace/lifecycle/restore.rs
-index 65d1aeaf19ae9c4ef6705d3235cdb6e84a31a239..f894d397286f9b8b55fd810eb57603b50898e19e 100644
---- a/apps/desktop/src/workspace/lifecycle/restore.rs
-+++ b/apps/desktop/src/workspace/lifecycle/restore.rs
-@@ -523,7 +523,7 @@ impl RestoreHost for App {
-     fn commit_pending_undos(&mut self) { crate::undo::commit_all(self); }
- 
-     fn before_close(&mut self) {
--        #[cfg(not(target_arch = "wasm32"))]
-+        #[cfg(desktop_host)]
-         crate::surfaces::browser::rpc::dispose_all(self);
-         self.tear_back();
-         self.close_rune_mcp();
 diff --git a/apps/desktop/src/workspace/lifecycle/rune_mcp.rs b/apps/desktop/src/workspace/lifecycle/rune_mcp.rs
 index bb1269f726352f1d08ecb51f40c0f32519818971..006c54ad22a8a71bd0c444b2f49dcd2b5c1cbfcf 100644
 --- a/apps/desktop/src/workspace/lifecycle/rune_mcp.rs
@@ -501,83 +488,6 @@ index 4f15d27469bb123b7c06234f1af34bc43012faab..2354297a12c90cfccdbf972feb328d8b
      let reason = if crate::updater::installs_on_quit() || crate::updater::handoff_quit() {
          FlushReason::UpdateRestart
      } else {
-diff --git a/apps/desktop/src/workspace/servers/mod.rs b/apps/desktop/src/workspace/servers/mod.rs
-index 0b851f83048b310a790a9e50104812a52d8b5c12..81c2827227b7df744d4ee31a47bf733943bb5277 100644
---- a/apps/desktop/src/workspace/servers/mod.rs
-+++ b/apps/desktop/src/workspace/servers/mod.rs
-@@ -17,7 +17,7 @@ pub mod pairing;
- pub mod registry;
- pub mod remove;
- pub mod runtime;
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub mod sidecar;
- mod snap;
- 
-@@ -390,3 +390,63 @@ pub(super) fn remove_offering_host(host: &mut dyn ServerRuntimeHost, url: &str)
-         host.offer_removed_server_undo(server, index);
-     }
- }
-+
-+#[cfg(target_os = "android")]
-+/// Synchronizes the encrypted Android server list in memory (never persisting plaintext
-+/// passwords into SQLite) and registers custom username/password/headers per server base.
-+pub fn replace_android_list(s: &mut App, primary_url: &str, entries: Vec<AndroidServerEntry>) -> Option<opencode_kit::servers::ServerKey> {
-+    let primary_norm = pairing::normalize(primary_url).unwrap_or_else(|| primary_url.trim_end_matches('/').to_owned());
-+    let mut secondary = Vec::new();
-+    let mut switch_key = None;
-+    let mut primary_name: Option<String> = None;
-+
-+    for e in entries {
-+        let Some(url) = pairing::normalize(&e.url) else { continue };
-+        let user = e.username.trim();
-+        if !user.is_empty() {
-+            opencode_kit::local_service::remember_page_username(&url, user);
-+        }
-+        let pass = e.password.trim();
-+        opencode_kit::local_service::remember_page_password(&url, pass);
-+        opencode_kit::local_service::remember_page_headers(&url, e.headers);
-+        let name = (!e.name.trim().is_empty()).then(|| e.name.trim().to_owned());
-+        if url.trim_end_matches('/') == primary_norm.trim_end_matches('/') {
-+            primary_name = name;
-+            if e.select {
-+                switch_key = Some(opencode_kit::servers::ServerKey::sidecar());
-+            }
-+            continue;
-+        }
-+        if e.select {
-+            switch_key = opencode_servers::ServerConn::http_server(&url).map(|c| c.key());
-+        }
-+        secondary.push(Server {
-+            url,
-+            username: (!user.is_empty()).then(|| user.to_owned()),
-+            label: None,
-+            auth_token: None,
-+            password: (!pass.is_empty()).then(|| pass.to_owned()),
-+            name,
-+        });
-+    }
-+
-+    registry::set_android_primary_name(primary_name);
-+    with(|r| {
-+        r.loaded = true;
-+        r.list = secondary;
-+    });
-+    changed();
-+    let _ = s;
-+    switch_key
-+}
-+
-+#[cfg(target_os = "android")]
-+#[derive(Clone, Debug)]
-+pub struct AndroidServerEntry {
-+    pub url: String,
-+    pub username: String,
-+    pub password: String,
-+    pub name: String,
-+    pub headers: Vec<(String, String)>,
-+    pub select: bool,
-+}
 diff --git a/apps/desktop/src/workspace/servers/registry.rs b/apps/desktop/src/workspace/servers/registry.rs
 index 33059728b53bb218cacafa08bc14c43aee6f6333..e61056c85a2bad302ec7916a90e56d561b2cd94e 100644
 --- a/apps/desktop/src/workspace/servers/registry.rs
@@ -841,76 +751,6 @@ index 2e9430e901b4fb1d4ede6bae4efc56dfa3bf5883..908c886aa1ef750498892b3c2ceecb9c
 +#[cfg(desktop_host)]
  pub fn poll(s: &mut App) {
      native::poll(s);
- }
-diff --git a/apps/desktop/src/workspace/system/notifications.rs b/apps/desktop/src/workspace/system/notifications.rs
-index 52fe1e8eb0ca5ae86144bba9b62f2b9491b572f7..a6d8f8ca8cd0afe5c6d41623fd8abe7326c9ea20 100644
---- a/apps/desktop/src/workspace/system/notifications.rs
-+++ b/apps/desktop/src/workspace/system/notifications.rs
-@@ -365,14 +365,14 @@ impl NotificationsHost for App {
-     }
- 
-     fn on_extension_notification_clicked(&mut self, ext_id: &str, notif_id: &str) {
--        #[cfg(not(target_arch = "wasm32"))]
-+        #[cfg(desktop_host)]
-         self.workspace_panes.browser.host.send_extension_notification_event(
-             ext_id.to_owned(),
-             notif_id.to_owned(),
-             true,
-             true,
-         );
--        #[cfg(target_arch = "wasm32")]
-+        #[cfg(not(desktop_host))]
-         let _ = (ext_id, notif_id);
-     }
- 
-@@ -383,6 +383,7 @@ impl NotificationsHost for App {
-         let _ = (plugin_id, callback_id, tx);
-     }
- 
-+    #[cfg(desktop_host)]
-     fn takes_extension_clicks(&self) -> bool {
-         #[cfg(not(target_arch = "wasm32"))]
-         {
-@@ -409,25 +410,36 @@ pub fn event(app: &mut App, e: &crate::events::StreamEvent, sid: &str) {
- }
- 
- /// A notification's link, opened with the app (`deep_links`).
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(any(desktop_host, target_os = "android"))]
- pub fn clicked(_: &mut App, click: &rune_notify::Click) {
-     opencode_feature_notifications::clicked(click);
- }
- 
-+#[cfg(target_os = "android")]
-+pub fn install_android_sink(app: &mut App, sink: Box<dyn Sink>) {
-+    let waker = (*app.waker).clone();
-+    app.kernel.slots.get_mut(&NOTIFIER).set_sink(Some(sink), waker);
-+}
-+
-+#[cfg(target_os = "android")]
-+pub fn dispatch_android_click(click: &rune_notify::Click) {
-+    opencode_feature_notifications::clicked(click);
-+}
-+
- /// Gives a windowed run the app's identity before its window opens.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub fn identify() {
-     opencode_feature_notifications::identify(&crate::launch::product(), crate::headless());
- }
- 
- /// Settles Windows toast registration and starts serving toast activations off the UI thread.
- pub fn settle_identity() {
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     opencode_feature_notifications::settle_identity(&crate::launch::product(), crate::headless());
- }
- 
- /// Captures a COM toast-button activation when launched after quit.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- pub fn take_activation(args: &[String]) {
-     opencode_feature_notifications::take_activation(args, &crate::launch::product());
  }
 diff --git a/apps/desktop/src/workspace/system/open_in.rs b/apps/desktop/src/workspace/system/open_in.rs
 index c5d074cb12d208aa06422440960d26eed447c36f..2277846f41ec4e4e77dd0f149482cbaf4890aacf 100644

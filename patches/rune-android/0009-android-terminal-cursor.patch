@@ -29,7 +29,7 @@ index 8e9bdd5312cbe328a8e9304780961fa0fc329636..b0a09b8ed422c43c1101f7c7247678ab
                      term,
                      GHOSTTY_TERMINAL_OPT_MODE_DEFAULT,
 diff --git a/crates/terminal/src/persistent_pty.rs b/crates/terminal/src/persistent_pty.rs
-index 383e67f5a37966f8e080fcd26be68ed1a9942c65..a8fecc13760aa3603fa01fbd3fe0d377124ed2bd 100644
+index b6f3c5d3f51bcc561de8d56d0141373b1297caaf..a8fecc13760aa3603fa01fbd3fe0d377124ed2bd 100644
 --- a/crates/terminal/src/persistent_pty.rs
 +++ b/crates/terminal/src/persistent_pty.rs
 @@ -56,7 +56,12 @@ pub(crate) type Socket = WebSocket<MaybeTlsStream<TcpStream>>;
@@ -46,3 +46,36 @@ index 383e67f5a37966f8e080fcd26be68ed1a9942c65..a8fecc13760aa3603fa01fbd3fe0d377
  const DEFAULT_CURSOR: &[u8] = b"\x1b[5 q";
  
  /// Minimum spacing between outbound mouse motion reports (~60 Hz) so high-rate pointer streams
+@@ -142,7 +147,7 @@ pub(crate) fn run_persistent_worker(
+         Err(status) => return finish(&shared, &waker, status),
+     };
+     let Some(mut worker) = Worker::new(&config, &snapshot, &shared, &waker, &id) else { return };
+-    let ws = match connect(&url) {
++    let ws = match connect(&url, server.extra_headers()) {
+         Ok(socket) => socket,
+         // Setting the socket up failed (`socket.errored`).
+         Err(_) => return worker.errored(),
+@@ -209,10 +214,20 @@ fn interleave_addrs(addrs: Vec<std::net::SocketAddr>) -> Vec<std::net::SocketAdd
+ /// [`CONNECT_TIMEOUT`] deadline, then clears socket timeouts before switching to non-blocking mode
+ /// for [`SocketWait::watch`].
+ #[cfg(not(target_arch = "wasm32"))]
+-fn connect(url: &str) -> tungstenite::Result<Socket> {
+-    use std::net::ToSocketAddrs as _;
++fn connect(url: &str, extra_headers: &[(String, String)]) -> tungstenite::Result<Socket> {
++    use std::net::ToSocketAddrs;
+     use tungstenite::client::IntoClientRequest as _;
+-    let request = url.into_client_request()?;
++    use tungstenite::http::header::{HeaderName, HeaderValue};
++    let mut request = url.into_client_request()?;
++    for (k, v) in extra_headers {
++        if let (Ok(name), Ok(val)) = (
++            HeaderName::from_bytes(k.as_bytes()),
++            HeaderValue::from_str(v),
++        ) && !request.headers().contains_key(&name)
++        {
++            request.headers_mut().insert(name, val);
++        }
++    }
+     let uri = request.uri();
+     let host = uri.host().ok_or(tungstenite::Error::Url(tungstenite::error::UrlError::NoHostName))?;
+     let host = host.trim_start_matches('[').trim_end_matches(']').to_owned();
