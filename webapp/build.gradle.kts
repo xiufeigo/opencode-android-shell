@@ -68,9 +68,10 @@ android {
         // 82 官方 UI 升到 2.5.1（跳过单独的 2.5.0）。81 已由同包名的 rune 3.0.1 占用，这里跳过。
         // 83 合并 rune 分支到 main（切换为 Rune web 静态包，沿用 main 包名与 2.0.x 版本线原地升级）。
         // 84 官方桌面升到 v2.6.3（af61279），重放 rune web 与 Android 补丁。
-        versionCode = 84
+        // 85 官方桌面升到 v2.6.4（a448ad5），合并上游 Wasm 能力检测与缓存完整性校验。
+        versionCode = 86
         // 保持正式包名和原 CI 签名，允许从旧版原地升级。
-        versionName = "2.0.55"
+        versionName = "2.0.57"
     }
 
     signingConfigs {

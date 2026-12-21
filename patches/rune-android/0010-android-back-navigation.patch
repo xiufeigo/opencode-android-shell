@@ -1,0 +1,209 @@
+diff --git a/apps/desktop/src/surfaces/terminal/mod.rs b/apps/desktop/src/surfaces/terminal/mod.rs
+index 9eb1f6bb100e297d8d3b315cdd6a049474f0e108..b25f38791b202e9b4b4702b3179a32b366e42098 100644
+--- a/apps/desktop/src/surfaces/terminal/mod.rs
++++ b/apps/desktop/src/surfaces/terminal/mod.rs
+@@ -223,6 +223,17 @@ impl TerminalSurfaceHost for App {
+     }
+ 
+     fn intercept_terminal_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> TerminalKeyIntercept {
++        // Android has no distinct system-Back key: it arrives as plain Escape while the terminal
++        // viewport owns keyboard focus. Let that Escape bubble to the narrow shell so Back leaves
++        // the Terminal view instead of becoming a literal ESC byte in the PTY. The touch Esc key
++        // still writes Escape directly to the terminal input path.
++        #[cfg(target_os = "android")]
++        if ev.key == rune::Key::Escape
++            && ev.mods == rune::Mods::default()
++            && self.narrow_terminal_active()
++        {
++            return TerminalKeyIntercept::SkipTerminal;
++        }
+         crate::key_sequence::terminal_key(self, ev, tx)
+     }
+ 
+diff --git a/features/narrow/src/lib.rs b/features/narrow/src/lib.rs
+index a5159705cd122cb5b03af19a73d34979a1b936cf..f8cc7c3e3cd5bde81a05af63446309ef35e21868 100644
+--- a/features/narrow/src/lib.rs
++++ b/features/narrow/src/lib.rs
+@@ -22,9 +22,9 @@ use rune::{Key, KeyEvent, Tx};
+ 
+ pub use host::{NarrowChrome, NarrowHost, NarrowTab, NarrowTabStatus, TabStatus};
+ pub use machine::{
+-    BREAKPOINT, CONVERSATION, LANDSCAPE_HEIGHT_BREAKPOINT, Mode, ModeEffect, ModeEvent, MoreDrawer, MoreEvent, Nested,
+-    PENDING_TTL, Presence, PresenceEffect, PresenceEvent, SLIDE_OUT, TABS_CLOSE_TIMEOUT, TabsDrawer, TabsEffect,
+-    TabsEvent, View, ViewEffect, ViewEvent, is_narrow_viewport,
++    BREAKPOINT, CONVERSATION, Edge, EdgeSwipe, EdgeSwipeEffect, EdgeSwipeEvent, Mode, ModeEffect, ModeEvent, MoreDrawer,
++    MoreEvent, Nested, PENDING_TTL, Presence, PresenceEffect, PresenceEvent, SLIDE_OUT, SwipeDirection, TABS_CLOSE_TIMEOUT,
++    TabsDrawer, TabsEffect, TabsEvent, View, ViewEffect, ViewEvent, is_narrow_viewport,
+ };
+ pub use session::{Kind, MORE_SHEET, NarrowView};
+ pub use tabs::SHEET as TABS_SHEET;
+@@ -57,6 +57,8 @@ pub struct Narrow {
+     pub tabs_presence: Presence,
+     pub more: MoreDrawer,
+     pub more_presence: Presence,
++    /// One active edge-swipe recognizer. Drawer/panel visibility stays in their own machines.
++    pub edge: EdgeSwipe,
+     pub(crate) pull: sheet::Pull,
+ }
+ 
+@@ -107,9 +109,18 @@ pub fn narrow(host: &dyn NarrowHost) -> bool {
+     host.narrow_state().is_narrow() && !host.stage_active()
+ }
+ 
+-/// The side-tabs or inbox sidebar shows: its layout has one, and the window is wide.
++/// Leave enough space for a composer and its controls when the IME covers a short screen.
++pub fn compact_ime(host: &dyn NarrowHost) -> bool {
++    let h = host.narrow_state().height();
++    let [top, _, bottom, _] = opencode_ui::style::safe_area();
++    let keyboard = opencode_ui::style::keyboard_inset();
++    narrow(host) && h > 0.0 && keyboard > 0.0 && h - top - bottom.max(keyboard) < 216.0
++}
++
++/// The side-tabs or inbox sidebar shows. Wide windows dock it; narrow windows keep the same
++/// vertical-tabs or inbox contents available as the left edge's overlay.
+ pub fn shows_sidebar(host: &dyn NarrowHost) -> bool {
+-    host.layout_has_sidebar() && !narrow(host)
++    host.layout_has_sidebar()
+ }
+ 
+ fn schedule_wake(tx: &mut Tx, at: f64, now: f64) {
+@@ -151,6 +162,58 @@ pub fn select_narrow_view(host: &mut dyn NarrowHost, session: &str, view: &str,
+     }
+ }
+ 
++/// A horizontal swipe that began in the shell's edge zone. The recognizer reports direction;
++/// this handler alone decides what that means from the sidebar and narrow-view state.
++pub fn edge_swipe(host: &mut dyn NarrowHost, event: EdgeSwipeEvent, tx: &mut Tx) {
++    if !narrow(host) || host.settings_open() || host.overlay_blocking() {
++        host.narrow_state_mut().edge.clear();
++        return;
++    }
++    let zoom = host.zoom().max(0.01);
++    let event = match event {
++        EdgeSwipeEvent::Move { dx, dy } => EdgeSwipeEvent::Move { dx: dx / zoom, dy: dy / zoom },
++        other => other,
++    };
++    let (next, effect) = host.narrow_state().edge.step(event);
++    host.narrow_state_mut().edge = next;
++    let Some(EdgeSwipeEffect::Recognized { edge, direction }) = effect else {
++        tx.live_only();
++        return;
++    };
++    tx.animated();
++    match (edge, direction) {
++        (Edge::Left, SwipeDirection::Right) => host.open_mobile_sidebar(tx),
++        (Edge::Left, SwipeDirection::Left) => host.close_mobile_sidebar(tx),
++        (Edge::Right, SwipeDirection::Left) => open_edge_panel(host, tx),
++        (Edge::Right, SwipeDirection::Right) => close_edge_panel(host, tx),
++    }
++}
++
++/// The right edge opens the first panel the desktop side region would show as a tab
++/// (`review:changes` ahead of terminal and plugin panels). It replaces the narrow conversation,
++/// as Desktop's side region replaces the centre column when it fills the window.
++fn open_edge_panel(host: &mut dyn NarrowHost, tx: &mut Tx) {
++    let Some(session) = host.active_session_id().map(str::to_owned) else {
++        return;
++    };
++    let mut views = session::views(host);
++    views.sort_by(|a, b| a.order.total_cmp(&b.order));
++    let Some(view) = views.into_iter().find(|v| v.kind == Kind::Tab) else {
++        return;
++    };
++    session::enter(host, &session, &view.id, tx);
++}
++
++/// Swiping back toward the right edge returns from the replacement panel to the conversation.
++fn close_edge_panel(host: &mut dyn NarrowHost, tx: &mut Tx) {
++    let Some(session) = host.active_session_id().map(str::to_owned) else {
++        return;
++    };
++    if narrow_view(host) != CONVERSATION {
++        select_narrow_view(host, &session, CONVERSATION, tx);
++    }
++}
++
+ /// An open of tab `key` in `session` while the window is narrow (`host-apis.tsx` `place`):
+ /// picks its panel's narrow view instead of opening the side region or bottom pane.
+ /// Returns `true` when the window is narrow (so the caller restores the side/bottom pane
+@@ -185,11 +248,12 @@ pub fn place_narrow(host: &mut dyn NarrowHost, session: &str, key: &str) -> bool
+ 
+ /// The tabs drawer hears `event`.
+ pub fn tabs_drawer(host: &mut dyn NarrowHost, event: TabsEvent, tx: &mut Tx) {
+-    let effect = {
++    let (was_open, effect) = {
+         let narrow = host.narrow_state_mut();
++        let was_open = narrow.tabs.is_open();
+         let (next, effect) = narrow.tabs.step(event, &mut narrow.tab_attempts);
+         narrow.tabs = next;
+-        effect
++        (was_open, effect)
+     };
+     let now = host.clock();
+     match effect {
+@@ -199,6 +263,9 @@ pub fn tabs_drawer(host: &mut dyn NarrowHost, event: TabsEvent, tx: &mut Tx) {
+     }
+     let narrow = host.narrow_state_mut();
+     let open = narrow.tabs.is_open();
++    if !was_open && open {
++        tx.blur();
++    }
+     if !open {
+         narrow.pull.clear(tabs::SHEET);
+     }
+@@ -212,8 +279,12 @@ pub fn more_drawer(host: &mut dyn NarrowHost, event: MoreEvent, tx: &mut Tx) {
+     }
+     let now = host.clock();
+     let narrow = host.narrow_state_mut();
++    let was_open = narrow.more.is_open();
+     narrow.more = std::mem::take(&mut narrow.more).step(event);
+     let open = narrow.more.is_open();
++    if !was_open && open {
++        tx.blur();
++    }
+     if !open {
+         narrow.pull.clear(session::MORE_SHEET);
+     }
+@@ -242,6 +313,8 @@ pub fn settle(host: &mut dyn NarrowHost, tx: &mut Tx) -> bool {
+         } else {
+             more_drawer(host, MoreEvent::Close, tx);
+         }
++        host.close_mobile_sidebar(tx);
++        host.narrow_state_mut().edge.clear();
+     }
+     !crossed.is_empty()
+ }
+@@ -307,6 +380,7 @@ pub fn follow_route(host: &mut dyn NarrowHost, tx: &mut Tx) -> bool {
+     if more {
+         more_drawer(host, MoreEvent::Close, tx);
+     }
++    host.close_mobile_sidebar(tx);
+     narrow(host) && (view || tabs || more)
+ }
+ 
+@@ -360,6 +434,10 @@ pub fn key(host: &mut dyn NarrowHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
+     if ev.key != Key::Escape || !narrow(host) {
+         return false;
+     }
++    if host.mobile_sidebar_open() {
++        host.close_mobile_sidebar(tx);
++        return true;
++    }
+     if host.narrow_state().tabs.is_open() {
+         tabs_drawer(host, TabsEvent::Changed { open: false }, tx);
+         return true;
+@@ -368,6 +446,14 @@ pub fn key(host: &mut dyn NarrowHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
+         more_drawer(host, MoreEvent::Close, tx);
+         return true;
+     }
++    // Android routes the system Back gesture through Escape. More rows of kind `menu`
++    // replace the conversation as the active narrow view instead of leaving a drawer open,
++    // so drawer-only Escape handling would otherwise background the app from Terminal/Files.
++    #[cfg(target_os = "android")]
++    if narrow_view(host) != CONVERSATION {
++        close_edge_panel(host, tx);
++        return true;
++    }
+     false
+ }
+ 

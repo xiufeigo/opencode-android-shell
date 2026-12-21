@@ -114,7 +114,7 @@ export const isRetryableHttpStatus = status => status === 408 || status === 429 
 export const isRetryableReason = reason => reason === 'unreachable' || reason === 'retryable';
 
 // `URL.parse` landed in Safari 18 / Chrome 126 / Firefox 126; guard with `new URL` so
-// pre-17.4 iOS Safari reaches the localized `needsJspi` error instead of throwing `TypeError`.
+// pre-17.4 iOS Safari reaches the localized `needsWasm` error instead of throwing `TypeError`.
 export const parseUrl = (input, base) => {
   try { return base === undefined ? new URL(input) : new URL(input, base); } catch { return null; }
 };

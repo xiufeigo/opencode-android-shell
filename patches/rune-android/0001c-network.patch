@@ -1,8 +1,8 @@
 diff --git a/crates/opencode-kit/src/client.rs b/crates/opencode-kit/src/client.rs
-index d8d2f26d36..04bca22a1c 100644
+index 711ad098caa015449b1740469badf8c04a1a7418..b33ee44233fc4d26d267dac2d0c82954b78b80f4 100644
 --- a/crates/opencode-kit/src/client.rs
 +++ b/crates/opencode-kit/src/client.rs
-@@ -271,6 +271,7 @@ pub struct Server {
+@@ -275,6 +275,7 @@ pub struct Server {
      /// it bypasses the shared cached agent in [`Server::agent`]).
      pub base: String,
      pub(crate) auth: Option<String>,
@@ -10,7 +10,7 @@ index d8d2f26d36..04bca22a1c 100644
      pub(crate) media_refs: bool,
      /// Its files aren't this machine's even on a loopback address (a WSL distro's server, an SSH
      /// tunnel), as Desktop treats a contributed server.
-@@ -308,6 +309,44 @@ pub(crate) fn base64_into(input: &[u8], out: &mut Vec<u8>) {
+@@ -314,6 +315,44 @@ pub(crate) fn base64_into(input: &[u8], out: &mut Vec<u8>) {
  impl Server {
      /// Interrupt only sleeping stream retries; healthy streams stay connected.
      pub fn wake_reconnects() { worker::wake_reconnects(); }
@@ -55,7 +55,7 @@ index d8d2f26d36..04bca22a1c 100644
      pub fn new(base: &str) -> Server {
          let clean = base.trim_end_matches('/').to_owned();
          // Public standalone client API; opencode-kit has no app config.rs layer.
-@@ -315,16 +354,19 @@ impl Server {
+@@ -321,16 +360,19 @@ impl Server {
          let password = std::env::var("OPENCODE_SERVER_PASSWORD")
              .ok()
              .or_else(|| crate::local_service::password_for_base(&clean));
@@ -63,22 +63,22 @@ index d8d2f26d36..04bca22a1c 100644
          let auth = password
              .filter(|p| !p.is_empty())
 -            .map(|p| format!("Basic {}", base64(format!("opencode:{p}").as_bytes())));
--        Server { agent: std::sync::Arc::new(std::sync::OnceLock::new()), base: clean, auth, media_refs: false, remote_files: false, scope: None }
+-        Server { agent: std::sync::Arc::new(std::sync::OnceLock::new()), transport: std::sync::Arc::default(), base: clean, auth, media_refs: false, remote_files: false, scope: None }
 +            .map(|p| Self::encode_basic_auth(&username, &p));
 +        let extra_headers = Self::resolve_extra_headers(&clean);
-+        Server { agent: std::sync::Arc::new(std::sync::OnceLock::new()), base: clean, auth, extra_headers, media_refs: false, remote_files: false, scope: None }
++        Server { agent: std::sync::Arc::new(std::sync::OnceLock::new()), transport: std::sync::Arc::default(), base: clean, auth, extra_headers, media_refs: false, remote_files: false, scope: None }
      }
  
      /// `base` with no password (not even the environment's), for a caller that brings its own.
      pub fn anonymous(base: &str) -> Server {
          let clean = base.trim_end_matches('/').to_owned();
--        Server { agent: std::sync::Arc::new(std::sync::OnceLock::new()), base: clean, auth: None, media_refs: false, remote_files: false, scope: None }
+-        Server { agent: std::sync::Arc::new(std::sync::OnceLock::new()), transport: std::sync::Arc::default(), base: clean, auth: None, media_refs: false, remote_files: false, scope: None }
 +        let extra_headers = Self::resolve_extra_headers(&clean);
-+        Server { agent: std::sync::Arc::new(std::sync::OnceLock::new()), base: clean, auth: None, extra_headers, media_refs: false, remote_files: false, scope: None }
++        Server { agent: std::sync::Arc::new(std::sync::OnceLock::new()), transport: std::sync::Arc::default(), base: clean, auth: None, extra_headers, media_refs: false, remote_files: false, scope: None }
      }
  
      /// Joins `self.base` (without surrounding whitespace, `#fragment`, or trailing `/`) with
-@@ -370,7 +412,23 @@ impl Server {
+@@ -377,7 +419,23 @@ impl Server {
  
      /// Uses `password` (a token from a connect link, say) in place of the one `new` found.
      pub fn with_password(self, password: &str) -> Server {
@@ -103,13 +103,14 @@ index d8d2f26d36..04bca22a1c 100644
      }
  
      /// The `Authorization` header value this connection sends, if any.
-@@ -775,6 +833,59 @@ impl Server {
-         out.extend(self.pending_forms(session).unwrap_or_default());
+@@ -783,6 +841,62 @@ impl Server {
+         out.extend(self.pending_forms(session).await.unwrap_or_default());
          out
      }
 +
 +    /// Invokes a server-side v2 plugin RPC method (`POST /api/rpc/{plugin_id}/{method}`)
 +    /// with optional workspace `location[directory]`, unwrapping `{ data: { output } }` / `{ output }`.
++    #[cfg(not(target_arch = "wasm32"))]
 +    pub fn plugin_rpc(
 +        &self,
 +        plugin_id: &str,
@@ -117,26 +118,28 @@ index d8d2f26d36..04bca22a1c 100644
 +        directory: &str,
 +        input: &Value,
 +    ) -> Result<Value, WireError> {
-+        let mut path = format!(
-+            "/api/rpc/{}/{}",
-+            encode_component(plugin_id),
-+            encode_component(method)
-+        );
-+        if !directory.trim().is_empty() {
-+            path.push_str("?location%5Bdirectory%5D=");
-+            path.push_str(&encode_component(directory));
-+        }
-+        let body = serde_json::to_vec(&serde_json::json!({ "input": input }))
-+            .map_err(|e| WireError::new("POST", &path, WireKind::Shape(e.to_string())))?;
-+        let answer = self.exchange(
-+            "POST",
-+            &path,
-+            Some(&body),
-+            Some(Duration::from_secs(30)),
-+            &[],
-+        )?;
-+        let (value, _, _) = answer.json("POST", &path)?;
-+        unwrap_plugin_rpc_value(&path, value)
++        crate::async_task::block_on_fast(async {
++            let mut path = format!(
++                "/api/rpc/{}/{}",
++                encode_component(plugin_id),
++                encode_component(method)
++            );
++            if !directory.trim().is_empty() {
++                path.push_str("?location%5Bdirectory%5D=");
++                path.push_str(&encode_component(directory));
++            }
++            let body = serde_json::to_vec(&serde_json::json!({ "input": input }))
++                .map_err(|e| WireError::new("POST", &path, WireKind::Shape(e.to_string())))?;
++            let answer = self.exchange(
++                "POST",
++                &path,
++                Some(&body),
++                Some(Duration::from_secs(30)),
++                &[],
++            ).await?;
++            let (value, _, _) = answer.json("POST", &path)?;
++            unwrap_plugin_rpc_value(&path, value)
++        })
 +    }
 +}
 +
@@ -164,23 +167,28 @@ index d8d2f26d36..04bca22a1c 100644
  
  /// Non-blocking approximate heap bytes retained by the native shared SSE reactor's active stream
 diff --git a/crates/opencode-kit/src/client/http.rs b/crates/opencode-kit/src/client/http.rs
-index 9941e07356..e58e41973c 100644
+index 24f920e69f81aee93d4cad4b408705f0d91c5f33..acf3ade5107235ee02bee995d00ccad0010d293b 100644
 --- a/crates/opencode-kit/src/client/http.rs
 +++ b/crates/opencode-kit/src/client/http.rs
-@@ -377,6 +377,11 @@ impl Server {
-         if let Some(a) = &self.auth {
-             req = req.header("Authorization", a);
+@@ -641,6 +641,16 @@ impl Server {
          }
+         #[cfg(not(target_arch = "wasm32"))]
+         let (mut has_range, mut has_accept_encoding) = (false, false);
 +        for (k, v) in &self.extra_headers {
 +            if !headers.iter().any(|(hk, _)| hk.eq_ignore_ascii_case(k)) {
++                #[cfg(not(target_arch = "wasm32"))]
++                {
++                    has_range |= k.eq_ignore_ascii_case("range");
++                    has_accept_encoding |= k.eq_ignore_ascii_case("accept-encoding");
++                }
 +                req = req.header(k.as_str(), v.as_str());
 +            }
 +        }
          for (k, v) in headers {
-             req = req.header(*k, *v);
-         }
+             #[cfg(not(target_arch = "wasm32"))]
+             {
 diff --git a/crates/opencode-kit/src/client/preview.rs b/crates/opencode-kit/src/client/preview.rs
-index 77ca9f586d..db2337e9e6 100644
+index 77ca9f586d5112ec65039f49daf57eddd291b42f..db2337e9e63b209a2208d764051b8349d28e2c02 100644
 --- a/crates/opencode-kit/src/client/preview.rs
 +++ b/crates/opencode-kit/src/client/preview.rs
 @@ -389,6 +389,11 @@ impl Server {
@@ -208,10 +216,10 @@ index 77ca9f586d..db2337e9e6 100644
                  req = req.header("Range", r);
              }
 diff --git a/crates/opencode-kit/src/client/sse/dial.rs b/crates/opencode-kit/src/client/sse/dial.rs
-index bace1c359e..6617587202 100644
+index 2773aca2ab1af58759cf544bbfc403bd462d4beb..e51b9832526ba42cc53a286d874b1add8ad37d86 100644
 --- a/crates/opencode-kit/src/client/sse/dial.rs
 +++ b/crates/opencode-kit/src/client/sse/dial.rs
-@@ -96,6 +96,15 @@ pub(in crate::client) fn dial_sse(server: &Server) -> Result<ConnectedSse, WireE
+@@ -106,6 +106,15 @@ pub(in crate::client) fn dial_sse(server: &Server) -> Result<ConnectedSse, WireE
          req.push_str(auth);
          req.push_str("\r\n");
      }
@@ -228,10 +236,10 @@ index bace1c359e..6617587202 100644
      write_all_deadline(&mut transport, req.as_bytes(), deadline)?;
  
 diff --git a/crates/opencode-kit/src/client/streams.rs b/crates/opencode-kit/src/client/streams.rs
-index 0f3c939442..0f39321201 100644
+index 2b7bf59cbd68d4e7df3d1274eb2f1242776bea4c..fca28ec05b99b2504113699a525e5fd0441e435a 100644
 --- a/crates/opencode-kit/src/client/streams.rs
 +++ b/crates/opencode-kit/src/client/streams.rs
-@@ -230,6 +230,9 @@ fn answers(server: &Server) -> Result<bool, WireError> {
+@@ -232,6 +232,9 @@ fn answers(server: &Server) -> Result<bool, WireError> {
      if let Some(a) = &server.auth {
          req = req.header("Authorization", a);
      }
@@ -242,10 +250,10 @@ index 0f3c939442..0f39321201 100644
          .map(|resp| (200..300).contains(&resp.status().as_u16()))
          .map_err(|e| WireError::new("GET", "/api/info", transport(e)))
 diff --git a/crates/opencode-kit/src/lib.rs b/crates/opencode-kit/src/lib.rs
-index 8720a179ac..3db86e53f9 100644
+index c846da68800de5d7bb03f94e76240a685ab29a8f..9ff64b532835bf6fc72d26123b9865d7c09a3e5f 100644
 --- a/crates/opencode-kit/src/lib.rs
 +++ b/crates/opencode-kit/src/lib.rs
-@@ -23,6 +23,8 @@ pub mod project;
+@@ -24,6 +24,8 @@ pub mod project;
  pub mod prompt;
  pub mod pty;
  pub mod quote;
@@ -255,7 +263,7 @@ index 8720a179ac..3db86e53f9 100644
  mod session_ops;
  pub mod wire_error;
 diff --git a/crates/opencode-kit/src/local_service.rs b/crates/opencode-kit/src/local_service.rs
-index 9ad0da3cdd..26954120a6 100644
+index ff56fd7b9585b7ea54f4d17690f82f37eaf0ae64..041eabb927f95dfdb877543ab61e0135d83ba5b2 100644
 --- a/crates/opencode-kit/src/local_service.rs
 +++ b/crates/opencode-kit/src/local_service.rs
 @@ -117,7 +117,7 @@ fn local_port(base: &str) -> Option<u16> {
@@ -422,7 +430,7 @@ index 9ad0da3cdd..26954120a6 100644
  }
  
  /// Whether `server`, which accepts connections, answers as OpenCode's server
-@@ -245,7 +364,6 @@ pub fn discover_local_reach(default: &Server, registered_up: Option<bool>) -> (S
+@@ -244,7 +363,6 @@ pub fn discover_local_reach(default: &Server, registered_up: Option<bool>) -> (S
          )
      }
  }
@@ -430,14 +438,14 @@ index 9ad0da3cdd..26954120a6 100644
  /// Whether a non-empty `OPENCODE_SERVER_URL` names the server, read once at launch: every launch
  /// and health discovery pass asks. A value that isn't Unicode names none (as `env::var` read it).
  #[cfg(not(target_arch = "wasm32"))]
-@@ -256,4 +374,3 @@ fn explicit_env_url() -> bool {
+@@ -255,4 +373,3 @@ fn explicit_env_url() -> bool {
              .is_some_and(|v| v.to_str().is_some_and(|v| !v.trim().is_empty()))
      })
  }
 -
 diff --git a/crates/opencode-kit/src/release.rs b/crates/opencode-kit/src/release.rs
 new file mode 100644
-index 0000000000..3ebb718baa
+index 0000000000000000000000000000000000000000..3ebb718baaf8b04c396c77af28a27366fc7c1e31
 --- /dev/null
 +++ b/crates/opencode-kit/src/release.rs
 @@ -0,0 +1,122 @@
@@ -565,7 +573,7 @@ index 0000000000..3ebb718baa
 +}
 diff --git a/crates/opencode-kit/src/server_monitor.rs b/crates/opencode-kit/src/server_monitor.rs
 new file mode 100644
-index 0000000000..25e1d9f4bc
+index 0000000000000000000000000000000000000000..25e1d9f4bcceca990ec5aa83b40a9bb45dff79f6
 --- /dev/null
 +++ b/crates/opencode-kit/src/server_monitor.rs
 @@ -0,0 +1,640 @@

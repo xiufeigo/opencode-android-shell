@@ -1,130 +1,237 @@
 /* @ts-self-types="./app.d.ts" */
-import { fetchPsbcPack } from './snippets/opencode-desktop-ad7dd083478b0aa3/inline0.js';
-import { fetchLocaleText, takeBootLocale } from './snippets/opencode-i18n-7af88877ef4885d3/inline0.js';
-import { revokeObjectUrlLater } from './snippets/opencode-kit-1381225e0224fb36/inline0.js';
-import { requestWebLock } from './snippets/opencode-storage-379e7731394b2659/inline0.js';
-import { fetchIconPack } from './snippets/opencode-web-394183289b1a235e/inline1.js';
-import { announceA11y, attachNativeView, claimPickedFile, claimWebFile, focusA11y, focusNativeView, mount, navigatorPlatformHint, openFilePicker, pastedImage, pickedFile, readPickedFileRange, readPickedFile, readWebFile, releasePickedFile, releaseWebFile, scheduleA11yIdle, scheduleA11y, scheduleTouchHoldConfirm, setFullScreen, showMenu, syncA11y, syncAutoscroll, syncClickThrough, syncCopy, syncDropClaimed, syncDrop, syncFamilies, syncGesture, syncInhibitShortcuts, syncKeepAwake, syncKey, syncMediaKeys, syncNativeViews, syncPage, syncRuneFocus, syncScrollX, syncSecondary, syncTouchHandles, syncVisualViewport, syncWebImages, syncWheel, sync, takePointerTelemetry, takeTouchTelemetry, takeWebGesture, takeWheelMeta, webFile, writePickedFile } from './snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js';
-import { putRgbaStrip } from './snippets/rune-bcdf3621eaa7cec8/src/platform/web/cpu_canvas.js';
-import { dispatchGpuFallback, dispatchPanic, gpuSummary, probeWebGpuCanvas, watchGpu, watchWebglContext } from './snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js';
-import { beginPartialReplay, beginRangeReplay, popGroupScope, rangeReady, settleRange } from './snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js';
-import { addFontFace, assignLink, currentUrl, fetchBytes, nextIdle, objectUrl, openLink, printHtml, printPdf, printRgbaPages, pushUrl, readClipboard, replaceUrl, resolveLink, revokeUrl, scheduleIdleTask, setConfirmLeave, setCursor, styleInlineCanvas, syncLocation, systemHourCycle, viewport, writeClipboardImage, writeClipboard } from './snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js';
-import { beginRenderPass1, bindEntryBuffer, bindEntryResource, copyBufferToTexture, copyTextureToBuffer, copyTextureToTexture, queueWriteTexture } from './snippets/rune-gpu-4303e599f0048915/src/webgpu/hot.js';
-import { postHighlightsWorkerRequest } from './snippets/rune-highlights-131a16d28ed8fb0b/src/web.js';
-import { acquireBitmapGpuSource, cancelFetch, closeBitmap, decodeAnimatedFrame, decodeStillImage, decodeSvg, fetchBytes as fetchBytes3, openAnimatedDecoder, readBitmapRgba } from './snippets/rune-image-290a1f3643548f35/src/from_url.js';
-import { postMermaidWorkerRequest } from './snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js';
-import { fetchBytes as fetchBytes2, postSpellWorkerRequest } from './snippets/rune-spell-b55301a9d71ab36f/src/web.js';
-import { wordBounds } from './snippets/rune-text-3b942e9dab7e9790/src/segmenter/web.js';
-import { compareNames } from './snippets/rune-text-fonts-c55f22749241df22/src/fonts/collate/web.js';
-import { measureRun, rasterizeBatch, rasterize } from './snippets/rune-text-fonts-c55f22749241df22/src/fonts/platform_text.js';
-import { browserPlatform } from './snippets/rune-text-raster-d0ea3afe13fe1fbc/src/raster/browser_platform.js';
-import { add_passive_listener } from './snippets/rune-window-24441365a5c360a3/inline0.js';
-import { copyImageBytesAsPng, openImageBlob } from './snippets/session-view-73efff891aeb808e/inline0.js';
-import { readAhead } from './snippets/ureq-web-698f7f84f95eb6d9/src/body.js';
-import * as import1 from "./snippets/opencode-storage-379e7731394b2659/inline0.js"
-import * as import2 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js"
-import * as import3 from "./snippets/opencode-desktop-ad7dd083478b0aa3/inline1.js"
-import * as import4 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js"
-import * as import5 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js"
-import * as import6 from "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js"
-import * as import7 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js"
-import * as import8 from "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js"
-import * as import9 from "./snippets/rune-spell-b55301a9d71ab36f/src/web.js"
-import * as import10 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js"
-import * as import11 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js"
-import * as import12 from "./snippets/rune-image-290a1f3643548f35/src/from_url.js"
-import * as import13 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js"
-import * as import14 from "./snippets/rune-gpu-4303e599f0048915/src/webgpu/hot.js"
-import * as import15 from "./snippets/rune-gpu-4303e599f0048915/src/webgpu/hot.js"
-import * as import16 from "./snippets/rune-gpu-4303e599f0048915/src/webgpu/hot.js"
-import * as import17 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js"
-import * as import18 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js"
-import * as import19 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js"
-import * as import20 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js"
-import * as import21 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js"
-import * as import22 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js"
-import * as import23 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js"
-import * as import24 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js"
-import * as import25 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js"
-import * as import26 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js"
-import * as import27 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js"
-import * as import28 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js"
-import * as import29 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js"
-import * as import30 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js"
-import * as import31 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js"
-import * as import32 from "./snippets/rune-text-3b942e9dab7e9790/src/segmenter/web.js"
-import * as import33 from "./snippets/opencode-storage-379e7731394b2659/inline0.js"
-import * as import34 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js"
-import * as import35 from "./snippets/opencode-web-394183289b1a235e/inline0.js"
-import * as import36 from "./snippets/opencode-web-394183289b1a235e/inline0.js"
-import * as import37 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js"
-import * as import38 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js"
-import * as import39 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js"
-import * as import40 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js"
-import * as import41 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js"
-import * as import42 from "./snippets/opencode-storage-379e7731394b2659/inline0.js"
-import * as import43 from "./snippets/rune-image-290a1f3643548f35/src/from_url.js"
-import * as import44 from "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js"
-import * as import45 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js"
-import * as import46 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js"
-import * as import47 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js"
-import * as import48 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js"
-import * as import49 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js"
-import * as import50 from "./snippets/opencode-desktop-ad7dd083478b0aa3/inline1.js"
-import * as import51 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js"
-import * as import52 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js"
-import * as import53 from "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js"
-import * as import54 from "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js"
-import * as import55 from "./snippets/rune-spell-b55301a9d71ab36f/src/web.js"
-import * as import56 from "./snippets/rune-image-290a1f3643548f35/src/from_url.js"
-import * as import57 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js"
-import * as import58 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js"
-import * as import59 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js"
-import * as import60 from "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js"
-import * as import61 from "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js"
-import * as import62 from "./snippets/rune-spell-b55301a9d71ab36f/src/web.js"
-import * as import63 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js"
-import * as import64 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js"
-import * as import65 from "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js"
-import * as import66 from "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js"
-import * as import67 from "./snippets/rune-spell-b55301a9d71ab36f/src/web.js"
-import * as import68 from "./snippets/opencode-desktop-ad7dd083478b0aa3/inline1.js"
-import * as import69 from "./snippets/opencode-desktop-ad7dd083478b0aa3/inline1.js"
-import * as import70 from "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js"
-import * as import71 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js"
-import * as import72 from "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js"
-import * as import73 from "./snippets/rune-spell-b55301a9d71ab36f/src/web.js"
-import * as import74 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js"
-import * as import75 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js"
-import * as import76 from "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js"
-import * as import77 from "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js"
-import * as import78 from "./snippets/rune-spell-b55301a9d71ab36f/src/web.js"
-import * as import79 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js"
-import * as import80 from "./snippets/rune-text-raster-d0ea3afe13fe1fbc/src/raster/browser_platform.js"
-import * as import81 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js"
-import * as import82 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js"
-import * as import83 from "./snippets/opencode-web-394183289b1a235e/inline0.js"
-import * as import84 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js"
-import * as import85 from "./snippets/opencode-web-394183289b1a235e/inline0.js"
-import * as import86 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js"
-import * as import87 from "./snippets/opencode-web-394183289b1a235e/inline0.js"
-import * as import88 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js"
+import { fetchPsbcPack } from './snippets/opencode-desktop-ad7dd083478b0aa3/inline0.js?v=383c37a1345d';
+import { fetchLocaleText, takeBootLocale } from './snippets/opencode-i18n-7af88877ef4885d3/inline0.js?v=383c37a1345d';
+import { revokeObjectUrlLater } from './snippets/opencode-kit-1381225e0224fb36/inline0.js?v=383c37a1345d';
+import { requestWebLock } from './snippets/opencode-storage-379e7731394b2659/inline0.js?v=383c37a1345d';
+import { fetchIconPack } from './snippets/opencode-web-394183289b1a235e/inline1.js?v=383c37a1345d';
+import { announceA11y, attachNativeView, claimPickedFile, claimWebFile, focusA11y, focusNativeView, mount, navigatorPlatformHint, openFilePicker, pastedImage, pickedFile, readPickedFileRange, readPickedFile, readWebFile, releasePickedFile, releaseWebFile, scheduleA11yIdle, scheduleA11y, scheduleTouchHoldConfirm, setFullScreen, showMenu, syncA11y, syncAutoscroll, syncClickThrough, syncCopy, syncDropClaimed, syncDrop, syncFamilies, syncFieldCopy, syncGesture, syncInhibitShortcuts, syncKeepAwake, syncKey, syncMediaKeys, syncNativeViews, syncPage, syncRuneFocus, syncScrollX, syncSecondary, syncTouchHandles, syncVisualViewport, syncWebImages, syncWheel, sync, takePointerTelemetry, takeTouchTelemetry, takeWebGesture, takeWheelMeta, webFile, writePickedFile } from './snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js?v=383c37a1345d';
+import { putRgbaStrip } from './snippets/rune-bcdf3621eaa7cec8/src/platform/web/cpu_canvas.js?v=383c37a1345d';
+import { createGlUploader, uploadGlRects } from './snippets/rune-bcdf3621eaa7cec8/src/platform/web/cpu_canvas_gl.js?v=383c37a1345d';
+import { dispatchGpuFallback, dispatchPanic, gpuSummary, probeWebGpuCanvas, watchGpu, watchWebglContext } from './snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js?v=383c37a1345d';
+import { createOwnedCanvas } from './snippets/rune-bcdf3621eaa7cec8/src/platform/web/islands/js_bridge.js?v=383c37a1345d';
+import { beginPartialReplay, beginRangeReplay, popGroupScope, rangeReady, settleRange } from './snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js?v=383c37a1345d';
+import { addFontFace, assignLink, currentUrl, fetchBytes, nextIdle, objectUrl, openLink, printHtml, printPdf, printRgbaPages, pushUrl, readClipboard, replaceUrl, resolveLink, revokeUrl, scheduleIdleTask, setConfirmLeave, setCursor, styleInlineCanvas, syncLocation, systemHourCycle, viewport, writeClipboardImage, writeClipboard } from './snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js?v=383c37a1345d';
+import { beginRenderPass1, bindEntryBuffer, bindEntryResource, copyBufferToTexture, copyTextureToBuffer, copyTextureToTexture, queueWriteTexture } from './snippets/rune-gpu-4303e599f0048915/src/webgpu/hot.js?v=383c37a1345d';
+import { postHighlightsWorkerRequest } from './snippets/rune-highlights-131a16d28ed8fb0b/src/web.js?v=383c37a1345d';
+import { acquireBitmapGpuSource, cancelFetch, closeBitmap, decodeAnimatedFrame, decodeStillImage, decodeSvg, fetchBytes as fetchBytes3, openAnimatedDecoder, readBitmapRgba } from './snippets/rune-image-290a1f3643548f35/src/from_url.js?v=383c37a1345d';
+import { postMermaidWorkerRequest } from './snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js?v=383c37a1345d';
+import { fetchBytes as fetchBytes2, postSpellWorkerRequest } from './snippets/rune-spell-b55301a9d71ab36f/src/web.js?v=383c37a1345d';
+import { wordBounds } from './snippets/rune-text-3b942e9dab7e9790/src/segmenter/web.js?v=383c37a1345d';
+import { compareNames } from './snippets/rune-text-fonts-c55f22749241df22/src/fonts/collate/web.js?v=383c37a1345d';
+import { measureRun, rasterizeBatch, rasterize } from './snippets/rune-text-fonts-c55f22749241df22/src/fonts/platform_text.js?v=383c37a1345d';
+import { browserPlatform } from './snippets/rune-text-raster-d0ea3afe13fe1fbc/src/raster/browser_platform.js?v=383c37a1345d';
+import { add_passive_listener } from './snippets/rune-window-24441365a5c360a3/inline0.js?v=383c37a1345d';
+import { copyImageBytesAsPng, openImageBlob } from './snippets/session-view-73efff891aeb808e/inline0.js?v=383c37a1345d';
+import { readAhead } from './snippets/ureq-web-698f7f84f95eb6d9/src/body.js?v=383c37a1345d';
+import * as import1 from "./snippets/opencode-storage-379e7731394b2659/inline0.js?v=383c37a1345d"
+import * as import2 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js?v=383c37a1345d"
+import * as import3 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/cpu_canvas_gl.js?v=383c37a1345d"
+import * as import4 from "./snippets/opencode-desktop-ad7dd083478b0aa3/inline1.js?v=383c37a1345d"
+import * as import5 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js?v=383c37a1345d"
+import * as import6 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js?v=383c37a1345d"
+import * as import7 from "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js?v=383c37a1345d"
+import * as import8 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js?v=383c37a1345d"
+import * as import9 from "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js?v=383c37a1345d"
+import * as import10 from "./snippets/rune-spell-b55301a9d71ab36f/src/web.js?v=383c37a1345d"
+import * as import11 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js?v=383c37a1345d"
+import * as import12 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js?v=383c37a1345d"
+import * as import13 from "./snippets/rune-image-290a1f3643548f35/src/from_url.js?v=383c37a1345d"
+import * as import14 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js?v=383c37a1345d"
+import * as import15 from "./snippets/rune-gpu-4303e599f0048915/src/webgpu/hot.js?v=383c37a1345d"
+import * as import16 from "./snippets/rune-gpu-4303e599f0048915/src/webgpu/hot.js?v=383c37a1345d"
+import * as import17 from "./snippets/rune-gpu-4303e599f0048915/src/webgpu/hot.js?v=383c37a1345d"
+import * as import18 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js?v=383c37a1345d"
+import * as import19 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js?v=383c37a1345d"
+import * as import20 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js?v=383c37a1345d"
+import * as import21 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js?v=383c37a1345d"
+import * as import22 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js?v=383c37a1345d"
+import * as import23 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js?v=383c37a1345d"
+import * as import24 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/cpu_canvas_gl.js?v=383c37a1345d"
+import * as import25 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js?v=383c37a1345d"
+import * as import26 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js?v=383c37a1345d"
+import * as import27 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js?v=383c37a1345d"
+import * as import28 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js?v=383c37a1345d"
+import * as import29 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js?v=383c37a1345d"
+import * as import30 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js?v=383c37a1345d"
+import * as import31 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js?v=383c37a1345d"
+import * as import32 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js?v=383c37a1345d"
+import * as import33 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js?v=383c37a1345d"
+import * as import34 from "./snippets/rune-text-3b942e9dab7e9790/src/segmenter/web.js?v=383c37a1345d"
+import * as import35 from "./snippets/opencode-storage-379e7731394b2659/inline0.js?v=383c37a1345d"
+import * as import36 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js?v=383c37a1345d"
+import * as import37 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js?v=383c37a1345d"
+import * as import38 from "./snippets/opencode-web-394183289b1a235e/inline0.js?v=383c37a1345d"
+import * as import39 from "./snippets/opencode-web-394183289b1a235e/inline0.js?v=383c37a1345d"
+import * as import40 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js?v=383c37a1345d"
+import * as import41 from "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js?v=383c37a1345d"
+import * as import42 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js?v=383c37a1345d"
+import * as import43 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/cpu_canvas_gl.js?v=383c37a1345d"
+import * as import44 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js?v=383c37a1345d"
+import * as import45 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/cpu_canvas.js?v=383c37a1345d"
+import * as import46 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js?v=383c37a1345d"
+import * as import47 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js?v=383c37a1345d"
+import * as import48 from "./snippets/opencode-storage-379e7731394b2659/inline0.js?v=383c37a1345d"
+import * as import49 from "./snippets/rune-image-290a1f3643548f35/src/from_url.js?v=383c37a1345d"
+import * as import50 from "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js?v=383c37a1345d"
+import * as import51 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js?v=383c37a1345d"
+import * as import52 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js?v=383c37a1345d"
+import * as import53 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js?v=383c37a1345d"
+import * as import54 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js?v=383c37a1345d"
+import * as import55 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js?v=383c37a1345d"
+import * as import56 from "./snippets/opencode-desktop-ad7dd083478b0aa3/inline1.js?v=383c37a1345d"
+import * as import57 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js?v=383c37a1345d"
+import * as import58 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js?v=383c37a1345d"
+import * as import59 from "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js?v=383c37a1345d"
+import * as import60 from "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js?v=383c37a1345d"
+import * as import61 from "./snippets/rune-spell-b55301a9d71ab36f/src/web.js?v=383c37a1345d"
+import * as import62 from "./snippets/rune-image-290a1f3643548f35/src/from_url.js?v=383c37a1345d"
+import * as import63 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/islands/js_bridge.js?v=383c37a1345d"
+import * as import64 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js?v=383c37a1345d"
+import * as import65 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js?v=383c37a1345d"
+import * as import66 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js?v=383c37a1345d"
+import * as import67 from "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js?v=383c37a1345d"
+import * as import68 from "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js?v=383c37a1345d"
+import * as import69 from "./snippets/rune-spell-b55301a9d71ab36f/src/web.js?v=383c37a1345d"
+import * as import70 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js?v=383c37a1345d"
+import * as import71 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js?v=383c37a1345d"
+import * as import72 from "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js?v=383c37a1345d"
+import * as import73 from "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js?v=383c37a1345d"
+import * as import74 from "./snippets/rune-spell-b55301a9d71ab36f/src/web.js?v=383c37a1345d"
+import * as import75 from "./snippets/opencode-desktop-ad7dd083478b0aa3/inline1.js?v=383c37a1345d"
+import * as import76 from "./snippets/opencode-desktop-ad7dd083478b0aa3/inline1.js?v=383c37a1345d"
+import * as import77 from "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js?v=383c37a1345d"
+import * as import78 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js?v=383c37a1345d"
+import * as import79 from "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js?v=383c37a1345d"
+import * as import80 from "./snippets/rune-spell-b55301a9d71ab36f/src/web.js?v=383c37a1345d"
+import * as import81 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js?v=383c37a1345d"
+import * as import82 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js?v=383c37a1345d"
+import * as import83 from "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js?v=383c37a1345d"
+import * as import84 from "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js?v=383c37a1345d"
+import * as import85 from "./snippets/rune-spell-b55301a9d71ab36f/src/web.js?v=383c37a1345d"
+import * as import86 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js?v=383c37a1345d"
+import * as import87 from "./snippets/rune-text-raster-d0ea3afe13fe1fbc/src/raster/browser_platform.js?v=383c37a1345d"
+import * as import88 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js?v=383c37a1345d"
+import * as import89 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js?v=383c37a1345d"
+import * as import90 from "./snippets/opencode-web-394183289b1a235e/inline0.js?v=383c37a1345d"
+import * as import91 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js?v=383c37a1345d"
+import * as import92 from "./snippets/opencode-web-394183289b1a235e/inline0.js?v=383c37a1345d"
+import * as import93 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js?v=383c37a1345d"
+import * as import94 from "./snippets/opencode-web-394183289b1a235e/inline0.js?v=383c37a1345d"
+import * as import95 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/service_worker.js?v=383c37a1345d"
+import * as import96 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js?v=383c37a1345d"
+import * as import97 from "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js?v=383c37a1345d"
 
 
 /**
+ * JavaScript-facing handle returned by [`mount_rune_island`].
+ *
+ * Supports multiple independent islands on one page and idempotent [`Self::unmount`] (safe under
+ * React `<StrictMode>` mount → unmount → remount cycles). Dropping the handle also unmounts the
+ * island and removes any Rune-owned child `<canvas>`.
+ */
+export class JsIslandHandle {
+    static __wrap(ptr) {
+        const obj = Object.create(JsIslandHandle.prototype);
+        obj.__wbg_ptr = ptr;
+        JsIslandHandleFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        JsIslandHandleFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_jsislandhandle_free(ptr, 0);
+    }
+    /**
+     * Whether the underlying island is currently mounted and has not been unmounted.
+     * @returns {boolean}
+     */
+    is_mounted() {
+        const ret = wasm.jsislandhandle_is_mounted(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * Registered name of this island.
+     * @returns {string}
+     */
+    name() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.jsislandhandle_name(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * Unmounts the island, detaching its observers, listeners, and runtime, and removing any
+     * `<canvas>` Rune created inside a container host element. Safe to call more than once.
+     */
+    unmount() {
+        wasm.jsislandhandle_unmount(this.__wbg_ptr);
+    }
+    /**
+     * Delivers a JSON-encoded props update to the island.
+     *
+     * Returns an error if the handle has already been unmounted or if parsing `props_json` fails.
+     * @param {string} props_json
+     */
+    update(props_json) {
+        const ptr0 = passStringToWasm0(props_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.jsislandhandle_update(this.__wbg_ptr, ptr0, len0);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+}
+if (Symbol.dispose) JsIslandHandle.prototype[Symbol.dispose] = JsIslandHandle.prototype.free;
+
+/**
+ * Mounts the registered Rune island `name` into `element`.
+ *
+ * `element` may be either an `HTMLCanvasElement` (mounted directly and preserved on unmount) or a
+ * container `HTMLElement` (Rune creates a `100% × 100%` child `<canvas>` and removes it on
+ * unmount). Passing a container element is recommended for React `<StrictMode>` so each remount
+ * receives a fresh `<canvas>`. When `props_json` is omitted (`null`/`undefined`) or blank, `"{}"`
+ * is passed to the island factory.
+ * @param {Element} element
+ * @param {string} name
+ * @param {string | null} [props_json]
+ * @returns {JsIslandHandle}
+ */
+export function mount_rune_island(element, name, props_json) {
+    const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    var ptr1 = isLikeNone(props_json) ? 0 : passStringToWasm0(props_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len1 = WASM_VECTOR_LEN;
+    const ret = wasm.mount_rune_island(element, ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return JsIslandHandle.__wrap(ret[0]);
+}
+
+/**
  * The page calls this once the module is in, with the resolved page server base URL (same-origin
- * mount base or explicit `?server=`) and optional token/password. A JSPI export, so background
- * work runs on fibers without holding the page (`rune::task`).
+ * mount base or explicit `?server=`) and optional token/password. Background work runs as browser
+ * microtask futures via `opencode_kit::async_task` without blocking the page.
  * @param {string | null} [server]
  * @param {string | null} [password]
- * @returns {Promise<void>}
  */
-export async function start(server, password) {
+export function start(server, password) {
     var ptr0 = isLikeNone(server) ? 0 : passStringToWasm0(server, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     var len0 = WASM_VECTOR_LEN;
     var ptr1 = isLikeNone(password) ? 0 : passStringToWasm0(password, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     var len1 = WASM_VECTOR_LEN;
-    await (__wbg_jspi_start ??= WebAssembly.promising(wasm.start))(ptr0, len0, ptr1, len1);
+    wasm.start(ptr0, len0, ptr1, len1);
 }
 function __wbg_get_imports() {
     const import0 = {
@@ -162,19 +269,6 @@ function __wbg_get_imports() {
             const ret = arg0 === undefined;
             return ret;
         },
-        __wbg___wbindgen_jspi_spawn_first_4c95a17adc86dbf7: function(arg0) {
-            Promise.resolve().then(() => (__wbg_jspi_task_poll_promising ??= WebAssembly.promising(wasm.__wbg_jspi_task_poll))(arg0 >>> 0));
-        },
-        __wbg___wbindgen_jspi_spawn_poll_4e3f923bdfe46933: function(arg0) {
-            Promise.resolve().then(() => (__wbg_jspi_task_poll_promising ??= WebAssembly.promising(wasm.__wbg_jspi_task_poll))(arg0 >>> 0));
-        },
-        __wbg___wbindgen_jspi_suspend_475f797d0556cea1: ((__inner) => new WebAssembly.Suspending(function(...args) {
-            try { return __inner.apply(this, args); }
-            catch (e) { return Promise.reject(e); }
-        }))(function(arg0) {
-            const ret = arg0;
-            return ret;
-        }),
         __wbg___wbindgen_jsval_eq_02babf21faa37971: function(arg0, arg1) {
             const ret = arg0 === arg1;
             return ret;
@@ -268,8 +362,8 @@ function __wbg_get_imports() {
         __wbg_assignLink_ae5caa2e62b481c8: function() { return handleError(function (arg0, arg1) {
             assignLink(getStringFromWasm0(arg0, arg1));
         }, arguments); },
-        __wbg_attachNativeView_02b13fbd900af6b3: function(arg0, arg1, arg2, arg3, arg4) {
-            attachNativeView(arg0, getStringFromWasm0(arg1, arg2), arg3, arg4);
+        __wbg_attachNativeView_310a4c8340f8e649: function(arg0, arg1, arg2, arg3, arg4, arg5) {
+            attachNativeView(arg0, getStringFromWasm0(arg1, arg2), arg3, arg4, arg5 !== 0);
         },
         __wbg_baseURI_8f55f952617f648f: function() { return handleError(function (arg0, arg1) {
             const ret = arg1.baseURI;
@@ -389,9 +483,6 @@ function __wbg_get_imports() {
         __wbg_call_939a2607c4484b0b: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4) {
             const ret = arg0.call(arg1, arg2, arg3, arg4);
             return ret;
-        }, arguments); },
-        __wbg_cancelAnimationFrame_6d30ac112c49342a: function() { return handleError(function (arg0, arg1) {
-            arg0.cancelAnimationFrame(arg1);
         }, arguments); },
         __wbg_cancelFetch_74ca4047070639d7: function(arg0) {
             cancelFetch(arg0 >>> 0);
@@ -530,12 +621,12 @@ function __wbg_get_imports() {
         __wbg_configure_ae24b68c50f8021d: function() { return handleError(function (arg0, arg1) {
             arg0.configure(arg1);
         }, arguments); },
+        __wbg_construct_2cc135b78387ed16: function() { return handleError(function (arg0, arg1) {
+            const ret = Reflect.construct(arg0, arg1);
+            return ret;
+        }, arguments); },
         __wbg_contains_4222f17acc5763a3: function(arg0, arg1, arg2) {
             const ret = arg0.contains(getStringFromWasm0(arg1, arg2));
-            return ret;
-        },
-        __wbg_contains_dd3796baeaeb3211: function(arg0, arg1) {
-            const ret = arg0.contains(arg1);
             return ret;
         },
         __wbg_contentRect_65cd41b1e711b4e1: function(arg0) {
@@ -577,6 +668,10 @@ function __wbg_get_imports() {
             const ret = arg0.createElement(getStringFromWasm0(arg1, arg2));
             return ret;
         }, arguments); },
+        __wbg_createGlUploader_54e937591891e0fc: function() { return handleError(function (arg0, arg1, arg2) {
+            const ret = createGlUploader(arg0, arg1 !== 0, arg2);
+            return ret;
+        }, arguments); },
         __wbg_createImageData_eba92f20690e49b9: function() { return handleError(function (arg0, arg1, arg2) {
             const ret = arg0.createImageData(arg1, arg2);
             return ret;
@@ -599,6 +694,10 @@ function __wbg_get_imports() {
             const len1 = WASM_VECTOR_LEN;
             getDataViewMemory0().setInt32(arg0 + 4 * 1, len1, true);
             getDataViewMemory0().setInt32(arg0 + 4 * 0, ptr1, true);
+        }, arguments); },
+        __wbg_createOwnedCanvas_612971753b88a22d: function() { return handleError(function (arg0, arg1, arg2) {
+            const ret = createOwnedCanvas(arg0, getStringFromWasm0(arg1, arg2));
+            return ret;
         }, arguments); },
         __wbg_createPipelineLayout_43eee653ee59572d: function(arg0, arg1) {
             const ret = arg0.createPipelineLayout(arg1);
@@ -889,6 +988,14 @@ function __wbg_get_imports() {
             const ret = arg0.finish();
             return ret;
         },
+        __wbg_firstElementChild_d5206a011a5ecd0c: function(arg0) {
+            const ret = arg0.firstElementChild;
+            return isLikeNone(ret) ? 0 : addToExternrefTable0(ret);
+        },
+        __wbg_firstElementChild_f6b421e4ab05c00d: function(arg0) {
+            const ret = arg0.firstElementChild;
+            return isLikeNone(ret) ? 0 : addToExternrefTable0(ret);
+        },
         __wbg_focusA11y_b8fbaf260a5db6d5: function(arg0, arg1, arg2) {
             focusA11y(arg0, getStringFromWasm0(arg1, arg2));
         },
@@ -979,6 +1086,10 @@ function __wbg_get_imports() {
             return ret;
         }, arguments); },
         __wbg_getElementById_cc94972b404e4eaa: function(arg0, arg1, arg2) {
+            const ret = arg0.getElementById(getStringFromWasm0(arg1, arg2));
+            return isLikeNone(ret) ? 0 : addToExternrefTable0(ret);
+        },
+        __wbg_getElementById_dfa9d72479c5de29: function(arg0, arg1, arg2) {
             const ret = arg0.getElementById(getStringFromWasm0(arg1, arg2));
             return isLikeNone(ret) ? 0 : addToExternrefTable0(ret);
         },
@@ -1253,6 +1364,16 @@ function __wbg_get_imports() {
             const ret = result;
             return ret;
         },
+        __wbg_instanceof_Global_76f1f64e4c458137: function(arg0) {
+            let result;
+            try {
+                result = arg0 instanceof WebAssembly.Global;
+            } catch (_) {
+                result = false;
+            }
+            const ret = result;
+            return ret;
+        },
         __wbg_instanceof_HtmlCanvasElement_0a30c11fbbf41841: function(arg0) {
             let result;
             try {
@@ -1425,6 +1546,10 @@ function __wbg_get_imports() {
         },
         __wbg_isArray_e15a2ff68ffdbef2: function(arg0) {
             const ret = Array.isArray(arg0);
+            return ret;
+        },
+        __wbg_isConnected_3c975c49e16d3a29: function(arg0) {
+            const ret = arg0.isConnected;
             return ret;
         },
         __wbg_isFallbackAdapter_36644d97ef598445: function(arg0) {
@@ -1628,7 +1753,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined_______true__2(a, state0.b, arg0, arg1);
+                        return wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined_______true__7(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -1679,10 +1804,6 @@ function __wbg_get_imports() {
             const ret = new IntersectionObserver(arg0);
             return ret;
         }, arguments); },
-        __wbg_new_from_slice_37a3c3a194266cb8: function(arg0, arg1) {
-            const ret = new Uint32Array(getArrayU32FromWasm0(arg0, arg1));
-            return ret;
-        },
         __wbg_new_from_slice_9a868026ffa4208a: function(arg0, arg1) {
             const ret = new Uint8Array(getArrayU8FromWasm0(arg0, arg1));
             return ret;
@@ -1694,7 +1815,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined_______true__3(a, state0.b, arg0, arg1);
+                        return wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined_______true__8(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -1741,6 +1862,14 @@ function __wbg_get_imports() {
             const ret = new Blob(arg0, arg1);
             return ret;
         }, arguments); },
+        __wbg_new_with_u8_array_sequence_and_options_fccc08fe93f4b8fd: function() { return handleError(function (arg0, arg1) {
+            const ret = new Blob(arg0, arg1);
+            return ret;
+        }, arguments); },
+        __wbg_nextElementSibling_8f66909f2ee45565: function(arg0) {
+            const ret = arg0.nextElementSibling;
+            return isLikeNone(ret) ? 0 : addToExternrefTable0(ret);
+        },
         __wbg_nextIdle_6458816e5d480454: function(arg0) {
             const ret = nextIdle(arg0 >>> 0);
             return ret;
@@ -2086,6 +2215,10 @@ function __wbg_get_imports() {
         __wbg_rect_c6f60004ffec8f09: function(arg0, arg1, arg2, arg3, arg4) {
             arg0.rect(arg1, arg2, arg3, arg4);
         },
+        __wbg_redirected_31ed95e9c60afcfe: function(arg0) {
+            const ret = arg0.redirected;
+            return ret;
+        },
         __wbg_region_9b7419e99c0bec42: function(arg0) {
             const ret = arg0.region;
             return isLikeNone(ret) ? 0 : addToExternrefTable0(ret);
@@ -2143,10 +2276,6 @@ function __wbg_get_imports() {
             const ret = arg0.requestAdapter(arg1);
             return ret;
         },
-        __wbg_requestAnimationFrame_7b526ab7aa550c74: function() { return handleError(function (arg0, arg1) {
-            const ret = arg0.requestAnimationFrame(arg1);
-            return ret;
-        }, arguments); },
         __wbg_requestDevice_54d3cd9d71317494: function(arg0, arg1) {
             const ret = arg0.requestDevice(arg1);
             return ret;
@@ -2497,6 +2626,9 @@ function __wbg_get_imports() {
         __wbg_set_type_dcf75b2afa60c694: function(arg0, arg1, arg2) {
             arg0.type = getStringFromWasm0(arg1, arg2);
         },
+        __wbg_set_value_0f1dbe7ec7ddd265: function(arg0, arg1) {
+            arg0.value = arg1;
+        },
         __wbg_set_volume_228c47b4d9701614: function(arg0, arg1) {
             arg0.volume = arg1;
         },
@@ -2509,6 +2641,10 @@ function __wbg_get_imports() {
         __wbg_settleRange_d6beb3fc7a28da3a: function(arg0, arg1, arg2, arg3) {
             const ret = settleRange(arg0, arg1 >>> 0, arg2 >>> 0, arg3);
             return ret;
+        },
+        __wbg_shadowRoot_1e2b60ee336536cc: function(arg0) {
+            const ret = arg0.shadowRoot;
+            return isLikeNone(ret) ? 0 : addToExternrefTable0(ret);
         },
         __wbg_shiftKey_be6d5295ee392b33: function(arg0) {
             const ret = arg0.shiftKey;
@@ -2611,6 +2747,9 @@ function __wbg_get_imports() {
         __wbg_syncFamilies_319ebe19fce99867: function(arg0, arg1, arg2, arg3, arg4) {
             syncFamilies(arg0, getStringFromWasm0(arg1, arg2), getStringFromWasm0(arg3, arg4));
         },
+        __wbg_syncFieldCopy_4e6d5002c504a638: function(arg0, arg1, arg2) {
+            syncFieldCopy(arg0, getStringFromWasm0(arg1, arg2));
+        },
         __wbg_syncGesture_9aab2862d14bea6d: function(arg0, arg1) {
             syncGesture(arg0, arg1 !== 0);
         },
@@ -2633,8 +2772,8 @@ function __wbg_get_imports() {
         __wbg_syncMediaKeys_e677d757136b4ebd: function(arg0, arg1) {
             syncMediaKeys(arg0, arg1 !== 0);
         },
-        __wbg_syncNativeViews_9ef6f3d2bf214bb4: function(arg0, arg1, arg2, arg3, arg4, arg5, arg6) {
-            syncNativeViews(arg0, arg1, arg2 !== 0, getArrayF64FromWasm0(arg3, arg4), getStringFromWasm0(arg5, arg6));
+        __wbg_syncNativeViews_2b35dbf9cf3f4d60: function(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9) {
+            syncNativeViews(arg0, arg1, arg2 !== 0, getArrayF64FromWasm0(arg3, arg4), getStringFromWasm0(arg5, arg6), arg7 !== 0, getStringFromWasm0(arg8, arg9));
         },
         __wbg_syncPage_255216731e11b39b: function(arg0, arg1, arg2) {
             syncPage(arg0, arg1, arg2 !== 0);
@@ -2660,8 +2799,8 @@ function __wbg_get_imports() {
         __wbg_syncWheel_54c9e9eea0145797: function(arg0, arg1) {
             syncWheel(arg0, arg1 !== 0);
         },
-        __wbg_sync_4ba20bc4f5455d78: function(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14, arg15, arg16, arg17, arg18, arg19, arg20, arg21, arg22, arg23, arg24, arg25, arg26, arg27, arg28, arg29) {
-            sync(arg0, getStringFromWasm0(arg1, arg2), getStringFromWasm0(arg3, arg4), arg5 >>> 0, arg6 >>> 0, arg7 >>> 0, arg8 !== 0, arg9 !== 0, getStringFromWasm0(arg10, arg11), getStringFromWasm0(arg12, arg13), getStringFromWasm0(arg14, arg15), arg16 !== 0, getStringFromWasm0(arg17, arg18), getStringFromWasm0(arg19, arg20), getStringFromWasm0(arg21, arg22), arg23 !== 0, getStringFromWasm0(arg24, arg25), getStringFromWasm0(arg26, arg27), getStringFromWasm0(arg28, arg29));
+        __wbg_sync_ccfcca08740032c7: function(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14, arg15, arg16, arg17, arg18, arg19, arg20, arg21, arg22, arg23, arg24, arg25, arg26, arg27, arg28, arg29, arg30) {
+            sync(arg0, getStringFromWasm0(arg1, arg2), getStringFromWasm0(arg3, arg4), arg5 >>> 0, arg6 >>> 0, arg7 >>> 0, arg8 !== 0, arg9 !== 0, getStringFromWasm0(arg10, arg11), getStringFromWasm0(arg12, arg13), getStringFromWasm0(arg14, arg15), arg16 !== 0, getStringFromWasm0(arg17, arg18), getStringFromWasm0(arg19, arg20), getStringFromWasm0(arg21, arg22), arg23 !== 0, getStringFromWasm0(arg24, arg25), getStringFromWasm0(arg26, arg27), getStringFromWasm0(arg28, arg29), arg30 !== 0);
         },
         __wbg_systemHourCycle_9aa9a204f3dc839f: function(arg0) {
             const ret = systemHourCycle();
@@ -2745,6 +2884,13 @@ function __wbg_get_imports() {
         __wbg_transform_4b6d4da6c1cb61d0: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4, arg5, arg6) {
             arg0.transform(arg1, arg2, arg3, arg4, arg5, arg6);
         }, arguments); },
+        __wbg_type_b805b444107983c3: function(arg0, arg1) {
+            const ret = arg1.type;
+            const ptr1 = passStringToWasm0(ret, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len1 = WASM_VECTOR_LEN;
+            getDataViewMemory0().setInt32(arg0 + 4 * 1, len1, true);
+            getDataViewMemory0().setInt32(arg0 + 4 * 0, ptr1, true);
+        },
         __wbg_type_cab8c70e28a984c8: function(arg0) {
             const ret = arg0.type;
             return (__wbindgen_enum_ResponseType.indexOf(ret) + 1 || 7) - 1;
@@ -2758,6 +2904,10 @@ function __wbg_get_imports() {
         __wbg_unobserve_dacc4f2ae056f6c2: function(arg0, arg1) {
             arg0.unobserve(arg1);
         },
+        __wbg_uploadGlRects_83625138d3ccaebc: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7) {
+            const ret = uploadGlRects(arg0, getArrayU8FromWasm0(arg1, arg2), arg3 >>> 0, arg4 >>> 0, getArrayU32FromWasm0(arg5, arg6), arg7 !== 0);
+            return ret;
+        }, arguments); },
         __wbg_userAgentData_e0644fd4b8f5ed36: function(arg0) {
             const ret = arg0.userAgentData;
             return isLikeNone(ret) ? 0 : addToExternrefTable0(ret);
@@ -2864,12 +3014,12 @@ function __wbg_get_imports() {
             return ret;
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Boolean, Externref, Boolean], shim_idx: 10528, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Boolean, Externref, Boolean], shim_idx: 12157, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___bool__wasm_bindgen_5bf6194647cb5d76___JsValue__bool______true_);
             return ret;
         },
         __wbindgen_generic_0000000000000002: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Boolean, Externref], shim_idx: 301, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Boolean, Externref], shim_idx: 339, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___bool__wasm_bindgen_5bf6194647cb5d76___JsValue______true_);
             return ret;
         },
@@ -2879,211 +3029,221 @@ function __wbg_get_imports() {
             return ret;
         },
         __wbindgen_generic_0000000000000004: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Boolean], shim_idx: 13255, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Boolean], shim_idx: 15573, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___bool______true_);
             return ret;
         },
         __wbindgen_generic_0000000000000005: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Boolean], shim_idx: 13580, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Boolean], shim_idx: 16165, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___bool______true__1_);
             return ret;
         },
         __wbindgen_generic_0000000000000006: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Boolean], shim_idx: 14877, ret: Externref, inner_ret: Some(Externref) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Boolean], shim_idx: 17551, ret: Externref, inner_ret: Some(Externref) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___bool__wasm_bindgen_5bf6194647cb5d76___JsValue__true_);
             return ret;
         },
         __wbindgen_generic_0000000000000007: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 10527, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___wasm_bindgen_5bf6194647cb5d76___JsValue______true__1_);
-            return ret;
-        },
-        __wbindgen_generic_0000000000000008: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 15198, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 10682, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___wasm_bindgen_5bf6194647cb5d76___JsValue______true_);
             return ret;
         },
+        __wbindgen_generic_0000000000000008: function(arg0, arg1) {
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 12156, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___wasm_bindgen_5bf6194647cb5d76___JsValue______true__1_);
+            return ret;
+        },
         __wbindgen_generic_0000000000000009: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 16842, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___rune_gpu_91ccf0aaf816cd00___webgpu__bindings__GpuUncapturedErrorEvent______true_);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 17880, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___wasm_bindgen_5bf6194647cb5d76___JsValue______true__2_);
             return ret;
         },
         __wbindgen_generic_000000000000000a: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 18042, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___wasm_bindgen_5bf6194647cb5d76___JsValue__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_5bf6194647cb5d76___JsError___true_);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 19647, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___rune_gpu_c42de100bd88a894___webgpu__bindings__GpuUncapturedErrorEvent______true_);
             return ret;
         },
         __wbindgen_generic_000000000000000b: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [F64, Externref], shim_idx: 15199, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___f64__wasm_bindgen_5bf6194647cb5d76___JsValue______true_);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 20990, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___wasm_bindgen_5bf6194647cb5d76___JsValue__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_5bf6194647cb5d76___JsError___true_);
             return ret;
         },
         __wbindgen_generic_000000000000000c: function(arg0, arg1) {
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [F64, Externref], shim_idx: 17881, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___f64__wasm_bindgen_5bf6194647cb5d76___JsValue______true_);
+            return ret;
+        },
+        __wbindgen_generic_000000000000000d: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [F64], shim_idx: 12, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___f64______true_);
             return ret;
         },
-        __wbindgen_generic_000000000000000d: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [I32, I32, I32, I32, I32, I32], shim_idx: 13259, ret: I32, inner_ret: Some(I32) }, mutable: false }) -> Externref`.
+        __wbindgen_generic_000000000000000e: function(arg0, arg1) {
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [I32, I32, I32, I32, I32, I32], shim_idx: 15577, ret: I32, inner_ret: Some(I32) }, mutable: false }) -> Externref`.
             const ret = makeClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___i32__i32__i32__i32__i32__i32__i32__true_);
             return ret;
         },
-        __wbindgen_generic_000000000000000e: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [I32, I32, I32, I32, I32], shim_idx: 13258, ret: I32, inner_ret: Some(I32) }, mutable: false }) -> Externref`.
+        __wbindgen_generic_000000000000000f: function(arg0, arg1) {
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [I32, I32, I32, I32, I32], shim_idx: 15576, ret: I32, inner_ret: Some(I32) }, mutable: false }) -> Externref`.
             const ret = makeClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___i32__i32__i32__i32__i32__i32__true_);
             return ret;
         },
-        __wbindgen_generic_000000000000000f: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [I32, I32], shim_idx: 13256, ret: I32, inner_ret: Some(I32) }, mutable: false }) -> Externref`.
+        __wbindgen_generic_0000000000000010: function(arg0, arg1) {
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [I32, I32], shim_idx: 15574, ret: I32, inner_ret: Some(I32) }, mutable: false }) -> Externref`.
             const ret = makeClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___i32__i32__i32__true_);
             return ret;
         },
-        __wbindgen_generic_0000000000000010: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("Array<any>"), NamedExternref("ResizeObserver")], shim_idx: 16913, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array__web_sys_1fd2c12a3416783d___features__gen_ResizeObserver__ResizeObserver______true_);
-            return ret;
-        },
         __wbindgen_generic_0000000000000011: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("Array<any>")], shim_idx: 16912, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true_);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("Array<any>"), NamedExternref("ResizeObserver")], shim_idx: 19721, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array__web_sys_211625d2821c64d4___features__gen_ResizeObserver__ResizeObserver______true_);
             return ret;
         },
         __wbindgen_generic_0000000000000012: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("ErrorEvent")], shim_idx: 12691, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_1fd2c12a3416783d___features__gen_ErrorEvent__ErrorEvent______true_);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("Array<any>")], shim_idx: 19720, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true_);
             return ret;
         },
         __wbindgen_generic_0000000000000013: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("Event")], shim_idx: 15198, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___wasm_bindgen_5bf6194647cb5d76___JsValue______true__22);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("ErrorEvent")], shim_idx: 14880, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_211625d2821c64d4___features__gen_ErrorEvent__ErrorEvent______true_);
             return ret;
         },
         __wbindgen_generic_0000000000000014: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("Event")], shim_idx: 16912, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__23);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("Event")], shim_idx: 11128, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_211625d2821c64d4___features__gen_Event__Event______true_);
             return ret;
         },
         __wbindgen_generic_0000000000000015: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("Event")], shim_idx: 9645, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_1fd2c12a3416783d___features__gen_Event__Event______true_);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("Event")], shim_idx: 17880, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___wasm_bindgen_5bf6194647cb5d76___JsValue______true__2__29);
             return ret;
         },
         __wbindgen_generic_0000000000000016: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("FocusEvent")], shim_idx: 16912, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__25);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("Event")], shim_idx: 19720, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__30);
             return ret;
         },
         __wbindgen_generic_0000000000000017: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("KeyboardEvent")], shim_idx: 16912, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__26);
-            return ret;
-        },
-        __wbindgen_generic_0000000000000018: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("MessageEvent")], shim_idx: 12691, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_1fd2c12a3416783d___features__gen_ErrorEvent__ErrorEvent______true__27);
-            return ret;
-        },
-        __wbindgen_generic_0000000000000019: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("MessageEvent")], shim_idx: 17017, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_1fd2c12a3416783d___features__gen_MessageEvent__MessageEvent______true_);
-            return ret;
-        },
-        __wbindgen_generic_000000000000001a: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("PageTransitionEvent")], shim_idx: 16912, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__29);
-            return ret;
-        },
-        __wbindgen_generic_000000000000001b: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("PageTransitionEvent")], shim_idx: 17017, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_1fd2c12a3416783d___features__gen_MessageEvent__MessageEvent______true__30);
-            return ret;
-        },
-        __wbindgen_generic_000000000000001c: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("PointerEvent")], shim_idx: 16912, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("FocusEvent")], shim_idx: 19720, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__31);
             return ret;
         },
-        __wbindgen_generic_000000000000001d: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("PopStateEvent")], shim_idx: 11, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_1fd2c12a3416783d___features__gen_PopStateEvent__PopStateEvent______true_);
+        __wbindgen_generic_0000000000000018: function(arg0, arg1) {
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("KeyboardEvent")], shim_idx: 19720, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__32);
             return ret;
         },
-        __wbindgen_generic_000000000000001e: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("Uint8Array"), Boolean], shim_idx: 13257, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Uint8Array__bool______true_);
+        __wbindgen_generic_0000000000000019: function(arg0, arg1) {
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("MessageEvent")], shim_idx: 14880, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_211625d2821c64d4___features__gen_ErrorEvent__ErrorEvent______true__33);
             return ret;
         },
-        __wbindgen_generic_000000000000001f: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("Uint8Array"), Boolean], shim_idx: 16488, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Uint8Array__bool______true__1_);
+        __wbindgen_generic_000000000000001a: function(arg0, arg1) {
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("MessageEvent")], shim_idx: 19830, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_211625d2821c64d4___features__gen_MessageEvent__MessageEvent______true_);
             return ret;
         },
-        __wbindgen_generic_0000000000000020: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("WheelEvent")], shim_idx: 16912, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+        __wbindgen_generic_000000000000001b: function(arg0, arg1) {
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("PageTransitionEvent")], shim_idx: 19720, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__35);
             return ret;
         },
+        __wbindgen_generic_000000000000001c: function(arg0, arg1) {
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("PageTransitionEvent")], shim_idx: 19830, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_211625d2821c64d4___features__gen_MessageEvent__MessageEvent______true__36);
+            return ret;
+        },
+        __wbindgen_generic_000000000000001d: function(arg0, arg1) {
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("PointerEvent")], shim_idx: 19720, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__37);
+            return ret;
+        },
+        __wbindgen_generic_000000000000001e: function(arg0, arg1) {
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("PopStateEvent")], shim_idx: 11, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_211625d2821c64d4___features__gen_PopStateEvent__PopStateEvent______true_);
+            return ret;
+        },
+        __wbindgen_generic_000000000000001f: function(arg0, arg1) {
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("Uint8Array"), Boolean], shim_idx: 15575, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Uint8Array__bool______true_);
+            return ret;
+        },
+        __wbindgen_generic_0000000000000020: function(arg0, arg1) {
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("Uint8Array"), Boolean], shim_idx: 19290, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Uint8Array__bool______true__1_);
+            return ret;
+        },
         __wbindgen_generic_0000000000000021: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [String, F32, F32, F32], shim_idx: 13582, ret: Vector(U32), inner_ret: Some(Vector(U32)) }, mutable: false }) -> Externref`.
-            const ret = makeClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___alloc_42d2b33bd937efdb___string__String__f32__f32__f32__alloc_42d2b33bd937efdb___vec__Vec_u32___true_);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("WheelEvent")], shim_idx: 19720, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__41);
             return ret;
         },
         __wbindgen_generic_0000000000000022: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [String, String], shim_idx: 13581, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___alloc_42d2b33bd937efdb___string__String__alloc_42d2b33bd937efdb___string__String______true_);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [String, Boolean], shim_idx: 16167, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___alloc_42d2b33bd937efdb___string__String__bool______true_);
             return ret;
         },
         __wbindgen_generic_0000000000000023: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [String], shim_idx: 13579, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___alloc_42d2b33bd937efdb___string__String______true_);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [String, F32, F32, F32], shim_idx: 16168, ret: Vector(U32), inner_ret: Some(Vector(U32)) }, mutable: false }) -> Externref`.
+            const ret = makeClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___alloc_42d2b33bd937efdb___string__String__f32__f32__f32__alloc_42d2b33bd937efdb___vec__Vec_u32___true_);
             return ret;
         },
         __wbindgen_generic_0000000000000024: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [String], shim_idx: 14876, ret: Boolean, inner_ret: Some(Boolean) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___alloc_42d2b33bd937efdb___string__String__bool__true_);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [String, String], shim_idx: 16166, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___alloc_42d2b33bd937efdb___string__String__alloc_42d2b33bd937efdb___string__String______true_);
             return ret;
         },
         __wbindgen_generic_0000000000000025: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [U32, U32, NamedExternref("Uint8Array")], shim_idx: 302, ret: Externref, inner_ret: Some(Externref) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___u32__u32__js_sys_b361a1f2d6e75530___Uint8Array__wasm_bindgen_5bf6194647cb5d76___JsValue__true_);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [String], shim_idx: 16164, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___alloc_42d2b33bd937efdb___string__String______true_);
             return ret;
         },
         __wbindgen_generic_0000000000000026: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [U32, U32, U32, U32, U32], shim_idx: 13324, ret: U32, inner_ret: Some(U32) }, mutable: false }) -> Externref`.
-            const ret = makeClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___u32__u32__u32__u32__u32__u32__true_);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [String], shim_idx: 17550, ret: Boolean, inner_ret: Some(Boolean) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___alloc_42d2b33bd937efdb___string__String__bool__true_);
             return ret;
         },
         __wbindgen_generic_0000000000000027: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [U32, U32, U32, U32, U32], shim_idx: 13325, ret: U64, inner_ret: Some(U64) }, mutable: false }) -> Externref`.
-            const ret = makeClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___u32__u32__u32__u32__u32__u64__true_);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [U32, U32, NamedExternref("Uint8Array")], shim_idx: 340, ret: Externref, inner_ret: Some(Externref) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___u32__u32__js_sys_b361a1f2d6e75530___Uint8Array__wasm_bindgen_5bf6194647cb5d76___JsValue__true_);
             return ret;
         },
         __wbindgen_generic_0000000000000028: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [U8, U32, F32, F32], shim_idx: 13583, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___u8__u32__f32__f32______true_);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [U32, U32, U32, U32, U32], shim_idx: 15642, ret: U32, inner_ret: Some(U32) }, mutable: false }) -> Externref`.
+            const ret = makeClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___u32__u32__u32__u32__u32__u32__true_);
             return ret;
         },
         __wbindgen_generic_0000000000000029: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [], shim_idx: 17969, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [U32, U32, U32, U32, U32], shim_idx: 15643, ret: U64, inner_ret: Some(U64) }, mutable: false }) -> Externref`.
+            const ret = makeClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___u32__u32__u32__u32__u32__u64__true_);
+            return ret;
+        },
+        __wbindgen_generic_000000000000002a: function(arg0, arg1) {
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [U8, U32, F32, F32], shim_idx: 16169, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___u8__u32__f32__f32______true_);
+            return ret;
+        },
+        __wbindgen_generic_000000000000002b: function(arg0, arg1) {
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [], shim_idx: 20918, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke_______true_);
             return ret;
         },
-        __wbindgen_generic_000000000000002a: function(arg0) {
-            // Cast intrinsic for `Externref -> Externref`.
-            const ret = arg0;
-            return ret;
-        },
-        __wbindgen_generic_000000000000002b: function(arg0) {
+        __wbindgen_generic_000000000000002c: function(arg0) {
             // Cast intrinsic for `F64 -> Externref`.
             const ret = arg0;
             return ret;
         },
-        __wbindgen_generic_000000000000002c: function(arg0, arg1) {
+        __wbindgen_generic_000000000000002d: function(arg0, arg1) {
+            // Cast intrinsic for `Ref(Slice(U32)) -> NamedExternref("Uint32Array")`.
+            const ret = getArrayU32FromWasm0(arg0, arg1);
+            return ret;
+        },
+        __wbindgen_generic_000000000000002e: function(arg0, arg1) {
             // Cast intrinsic for `Ref(Slice(U8)) -> NamedExternref("Uint8Array")`.
             const ret = getArrayU8FromWasm0(arg0, arg1);
             return ret;
         },
-        __wbindgen_generic_000000000000002d: function(arg0, arg1) {
+        __wbindgen_generic_000000000000002f: function(arg0, arg1) {
             // Cast intrinsic for `Ref(String) -> Externref`.
             const ret = getStringFromWasm0(arg0, arg1);
             return ret;
@@ -3097,99 +3257,107 @@ function __wbg_get_imports() {
             table.set(offset + 2, true);
             table.set(offset + 3, false);
         },
-        __wbindgen_jstag: WebAssembly.JSTag,
     };
     return {
         __proto__: null,
         "./app_bg.js": import0,
         "./snippets/opencode-storage-379e7731394b2659/inline0.js": import1,
         "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import2,
-        "./snippets/opencode-desktop-ad7dd083478b0aa3/inline1.js": import3,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js": import4,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import5,
-        "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js": import6,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import7,
-        "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js": import8,
-        "./snippets/rune-spell-b55301a9d71ab36f/src/web.js": import9,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import10,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js": import11,
-        "./snippets/rune-image-290a1f3643548f35/src/from_url.js": import12,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js": import13,
-        "./snippets/rune-gpu-4303e599f0048915/src/webgpu/hot.js": import14,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/cpu_canvas_gl.js": import3,
+        "./snippets/opencode-desktop-ad7dd083478b0aa3/inline1.js": import4,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js": import5,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import6,
+        "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js": import7,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import8,
+        "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js": import9,
+        "./snippets/rune-spell-b55301a9d71ab36f/src/web.js": import10,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import11,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js": import12,
+        "./snippets/rune-image-290a1f3643548f35/src/from_url.js": import13,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js": import14,
         "./snippets/rune-gpu-4303e599f0048915/src/webgpu/hot.js": import15,
         "./snippets/rune-gpu-4303e599f0048915/src/webgpu/hot.js": import16,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import17,
+        "./snippets/rune-gpu-4303e599f0048915/src/webgpu/hot.js": import17,
         "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import18,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js": import19,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js": import20,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js": import21,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import19,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js": import20,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js": import21,
         "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js": import22,
         "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js": import23,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js": import24,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js": import25,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js": import26,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/cpu_canvas_gl.js": import24,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js": import25,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js": import26,
         "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js": import27,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import28,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js": import28,
         "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js": import29,
         "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import30,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js": import31,
-        "./snippets/rune-text-3b942e9dab7e9790/src/segmenter/web.js": import32,
-        "./snippets/opencode-storage-379e7731394b2659/inline0.js": import33,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import34,
-        "./snippets/opencode-web-394183289b1a235e/inline0.js": import35,
-        "./snippets/opencode-web-394183289b1a235e/inline0.js": import36,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js": import31,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import32,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js": import33,
+        "./snippets/rune-text-3b942e9dab7e9790/src/segmenter/web.js": import34,
+        "./snippets/opencode-storage-379e7731394b2659/inline0.js": import35,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import36,
         "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js": import37,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js": import38,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import39,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js": import40,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import41,
-        "./snippets/opencode-storage-379e7731394b2659/inline0.js": import42,
-        "./snippets/rune-image-290a1f3643548f35/src/from_url.js": import43,
-        "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js": import44,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js": import45,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import46,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js": import47,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js": import48,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import49,
-        "./snippets/opencode-desktop-ad7dd083478b0aa3/inline1.js": import50,
+        "./snippets/opencode-web-394183289b1a235e/inline0.js": import38,
+        "./snippets/opencode-web-394183289b1a235e/inline0.js": import39,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js": import40,
+        "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js": import41,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js": import42,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/cpu_canvas_gl.js": import43,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import44,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/cpu_canvas.js": import45,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js": import46,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import47,
+        "./snippets/opencode-storage-379e7731394b2659/inline0.js": import48,
+        "./snippets/rune-image-290a1f3643548f35/src/from_url.js": import49,
+        "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js": import50,
         "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js": import51,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js": import52,
-        "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js": import53,
-        "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js": import54,
-        "./snippets/rune-spell-b55301a9d71ab36f/src/web.js": import55,
-        "./snippets/rune-image-290a1f3643548f35/src/from_url.js": import56,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import52,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js": import53,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js": import54,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import55,
+        "./snippets/opencode-desktop-ad7dd083478b0aa3/inline1.js": import56,
         "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js": import57,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import58,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js": import59,
-        "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js": import60,
-        "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js": import61,
-        "./snippets/rune-spell-b55301a9d71ab36f/src/web.js": import62,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js": import63,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js": import58,
+        "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js": import59,
+        "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js": import60,
+        "./snippets/rune-spell-b55301a9d71ab36f/src/web.js": import61,
+        "./snippets/rune-image-290a1f3643548f35/src/from_url.js": import62,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/islands/js_bridge.js": import63,
         "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js": import64,
-        "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js": import65,
-        "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js": import66,
-        "./snippets/rune-spell-b55301a9d71ab36f/src/web.js": import67,
-        "./snippets/opencode-desktop-ad7dd083478b0aa3/inline1.js": import68,
-        "./snippets/opencode-desktop-ad7dd083478b0aa3/inline1.js": import69,
-        "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js": import70,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import71,
-        "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js": import72,
-        "./snippets/rune-spell-b55301a9d71ab36f/src/web.js": import73,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import74,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import75,
-        "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js": import76,
-        "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js": import77,
-        "./snippets/rune-spell-b55301a9d71ab36f/src/web.js": import78,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import79,
-        "./snippets/rune-text-raster-d0ea3afe13fe1fbc/src/raster/browser_platform.js": import80,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js": import81,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js": import82,
-        "./snippets/opencode-web-394183289b1a235e/inline0.js": import83,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js": import84,
-        "./snippets/opencode-web-394183289b1a235e/inline0.js": import85,
-        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js": import86,
-        "./snippets/opencode-web-394183289b1a235e/inline0.js": import87,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import65,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js": import66,
+        "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js": import67,
+        "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js": import68,
+        "./snippets/rune-spell-b55301a9d71ab36f/src/web.js": import69,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js": import70,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/pipelines.js": import71,
+        "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js": import72,
+        "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js": import73,
+        "./snippets/rune-spell-b55301a9d71ab36f/src/web.js": import74,
+        "./snippets/opencode-desktop-ad7dd083478b0aa3/inline1.js": import75,
+        "./snippets/opencode-desktop-ad7dd083478b0aa3/inline1.js": import76,
+        "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js": import77,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import78,
+        "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js": import79,
+        "./snippets/rune-spell-b55301a9d71ab36f/src/web.js": import80,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import81,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import82,
+        "./snippets/rune-highlights-131a16d28ed8fb0b/src/web.js": import83,
+        "./snippets/rune-mermaid-7c17b9aac6b8729d/src/web.js": import84,
+        "./snippets/rune-spell-b55301a9d71ab36f/src/web.js": import85,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import86,
+        "./snippets/rune-text-raster-d0ea3afe13fe1fbc/src/raster/browser_platform.js": import87,
         "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js": import88,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js": import89,
+        "./snippets/opencode-web-394183289b1a235e/inline0.js": import90,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js": import91,
+        "./snippets/opencode-web-394183289b1a235e/inline0.js": import92,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/platform.js": import93,
+        "./snippets/opencode-web-394183289b1a235e/inline0.js": import94,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/service_worker.js": import95,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/health.js": import96,
+        "./snippets/rune-bcdf3621eaa7cec8/src/platform/web/bridge.js": import97,
     };
 }
 
@@ -3197,72 +3365,76 @@ function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke_______true
     wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke_______true_(arg0, arg1);
 }
 
-function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___wasm_bindgen_5bf6194647cb5d76___JsValue______true__1_(arg0, arg1, arg2) {
-    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___wasm_bindgen_5bf6194647cb5d76___JsValue______true__1_(arg0, arg1, arg2);
-}
-
 function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___wasm_bindgen_5bf6194647cb5d76___JsValue______true_(arg0, arg1, arg2) {
     wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___wasm_bindgen_5bf6194647cb5d76___JsValue______true_(arg0, arg1, arg2);
 }
 
-function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___rune_gpu_91ccf0aaf816cd00___webgpu__bindings__GpuUncapturedErrorEvent______true_(arg0, arg1, arg2) {
-    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___rune_gpu_91ccf0aaf816cd00___webgpu__bindings__GpuUncapturedErrorEvent______true_(arg0, arg1, arg2);
+function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___wasm_bindgen_5bf6194647cb5d76___JsValue______true__1_(arg0, arg1, arg2) {
+    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___wasm_bindgen_5bf6194647cb5d76___JsValue______true__1_(arg0, arg1, arg2);
+}
+
+function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___wasm_bindgen_5bf6194647cb5d76___JsValue______true__2_(arg0, arg1, arg2) {
+    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___wasm_bindgen_5bf6194647cb5d76___JsValue______true__2_(arg0, arg1, arg2);
+}
+
+function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___rune_gpu_c42de100bd88a894___webgpu__bindings__GpuUncapturedErrorEvent______true_(arg0, arg1, arg2) {
+    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___rune_gpu_c42de100bd88a894___webgpu__bindings__GpuUncapturedErrorEvent______true_(arg0, arg1, arg2);
 }
 
 function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true_(arg0, arg1, arg2) {
     wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true_(arg0, arg1, arg2);
 }
 
-function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_1fd2c12a3416783d___features__gen_ErrorEvent__ErrorEvent______true_(arg0, arg1, arg2) {
-    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_1fd2c12a3416783d___features__gen_ErrorEvent__ErrorEvent______true_(arg0, arg1, arg2);
+function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_211625d2821c64d4___features__gen_ErrorEvent__ErrorEvent______true_(arg0, arg1, arg2) {
+    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_211625d2821c64d4___features__gen_ErrorEvent__ErrorEvent______true_(arg0, arg1, arg2);
 }
 
-function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___wasm_bindgen_5bf6194647cb5d76___JsValue______true__22(arg0, arg1, arg2) {
-    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___wasm_bindgen_5bf6194647cb5d76___JsValue______true__22(arg0, arg1, arg2);
+function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_211625d2821c64d4___features__gen_Event__Event______true_(arg0, arg1, arg2) {
+    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_211625d2821c64d4___features__gen_Event__Event______true_(arg0, arg1, arg2);
 }
 
-function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__23(arg0, arg1, arg2) {
-    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__23(arg0, arg1, arg2);
+function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___wasm_bindgen_5bf6194647cb5d76___JsValue______true__2__29(arg0, arg1, arg2) {
+    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___wasm_bindgen_5bf6194647cb5d76___JsValue______true__2__29(arg0, arg1, arg2);
 }
 
-function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_1fd2c12a3416783d___features__gen_Event__Event______true_(arg0, arg1, arg2) {
-    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_1fd2c12a3416783d___features__gen_Event__Event______true_(arg0, arg1, arg2);
-}
-
-function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__25(arg0, arg1, arg2) {
-    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__25(arg0, arg1, arg2);
-}
-
-function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__26(arg0, arg1, arg2) {
-    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__26(arg0, arg1, arg2);
-}
-
-function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_1fd2c12a3416783d___features__gen_ErrorEvent__ErrorEvent______true__27(arg0, arg1, arg2) {
-    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_1fd2c12a3416783d___features__gen_ErrorEvent__ErrorEvent______true__27(arg0, arg1, arg2);
-}
-
-function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_1fd2c12a3416783d___features__gen_MessageEvent__MessageEvent______true_(arg0, arg1, arg2) {
-    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_1fd2c12a3416783d___features__gen_MessageEvent__MessageEvent______true_(arg0, arg1, arg2);
-}
-
-function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__29(arg0, arg1, arg2) {
-    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__29(arg0, arg1, arg2);
-}
-
-function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_1fd2c12a3416783d___features__gen_MessageEvent__MessageEvent______true__30(arg0, arg1, arg2) {
-    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_1fd2c12a3416783d___features__gen_MessageEvent__MessageEvent______true__30(arg0, arg1, arg2);
+function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__30(arg0, arg1, arg2) {
+    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__30(arg0, arg1, arg2);
 }
 
 function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__31(arg0, arg1, arg2) {
     wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__31(arg0, arg1, arg2);
 }
 
-function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_1fd2c12a3416783d___features__gen_PopStateEvent__PopStateEvent______true_(arg0, arg1, arg2) {
-    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_1fd2c12a3416783d___features__gen_PopStateEvent__PopStateEvent______true_(arg0, arg1, arg2);
+function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__32(arg0, arg1, arg2) {
+    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__32(arg0, arg1, arg2);
+}
+
+function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_211625d2821c64d4___features__gen_ErrorEvent__ErrorEvent______true__33(arg0, arg1, arg2) {
+    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_211625d2821c64d4___features__gen_ErrorEvent__ErrorEvent______true__33(arg0, arg1, arg2);
+}
+
+function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_211625d2821c64d4___features__gen_MessageEvent__MessageEvent______true_(arg0, arg1, arg2) {
+    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_211625d2821c64d4___features__gen_MessageEvent__MessageEvent______true_(arg0, arg1, arg2);
 }
 
 function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__35(arg0, arg1, arg2) {
     wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__35(arg0, arg1, arg2);
+}
+
+function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_211625d2821c64d4___features__gen_MessageEvent__MessageEvent______true__36(arg0, arg1, arg2) {
+    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_211625d2821c64d4___features__gen_MessageEvent__MessageEvent______true__36(arg0, arg1, arg2);
+}
+
+function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__37(arg0, arg1, arg2) {
+    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__37(arg0, arg1, arg2);
+}
+
+function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_211625d2821c64d4___features__gen_PopStateEvent__PopStateEvent______true_(arg0, arg1, arg2) {
+    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___web_sys_211625d2821c64d4___features__gen_PopStateEvent__PopStateEvent______true_(arg0, arg1, arg2);
+}
+
+function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__41(arg0, arg1, arg2) {
+    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array______true__41(arg0, arg1, arg2);
 }
 
 function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___wasm_bindgen_5bf6194647cb5d76___JsValue__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_5bf6194647cb5d76___JsError___true_(arg0, arg1, arg2) {
@@ -3276,16 +3448,16 @@ function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b
     wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined_______true_(arg0, arg1, arg2, arg3);
 }
 
-function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined_______true__2(arg0, arg1, arg2, arg3) {
-    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined_______true__2(arg0, arg1, arg2, arg3);
+function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined_______true__7(arg0, arg1, arg2, arg3) {
+    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined_______true__7(arg0, arg1, arg2, arg3);
 }
 
-function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined_______true__3(arg0, arg1, arg2, arg3) {
-    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined_______true__3(arg0, arg1, arg2, arg3);
+function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined_______true__8(arg0, arg1, arg2, arg3) {
+    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined___js_sys_b361a1f2d6e75530___Function_fn_wasm_bindgen_5bf6194647cb5d76___JsValue_____wasm_bindgen_5bf6194647cb5d76___sys__Undefined_______true__8(arg0, arg1, arg2, arg3);
 }
 
-function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array__web_sys_1fd2c12a3416783d___features__gen_ResizeObserver__ResizeObserver______true_(arg0, arg1, arg2, arg3) {
-    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array__web_sys_1fd2c12a3416783d___features__gen_ResizeObserver__ResizeObserver______true_(arg0, arg1, arg2, arg3);
+function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array__web_sys_211625d2821c64d4___features__gen_ResizeObserver__ResizeObserver______true_(arg0, arg1, arg2, arg3) {
+    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Array__web_sys_211625d2821c64d4___features__gen_ResizeObserver__ResizeObserver______true_(arg0, arg1, arg2, arg3);
 }
 
 function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___js_sys_b361a1f2d6e75530___Uint8Array__bool______true_(arg0, arg1, arg2, arg3) {
@@ -3344,6 +3516,12 @@ function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___bool__al
     const ptr0 = passStringToWasm0(arg3, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
     wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___bool__alloc_42d2b33bd937efdb___string__String______true_(arg0, arg1, arg2, ptr0, len0);
+}
+
+function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___alloc_42d2b33bd937efdb___string__String__bool______true_(arg0, arg1, arg2, arg3) {
+    const ptr0 = passStringToWasm0(arg2, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    wasm.wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___alloc_42d2b33bd937efdb___string__String__bool______true_(arg0, arg1, ptr0, len0, arg3);
 }
 
 function wasm_bindgen_5bf6194647cb5d76___convert__closures_____invoke___alloc_42d2b33bd937efdb___string__String__alloc_42d2b33bd937efdb___string__String______true_(arg0, arg1, arg2, arg3) {
@@ -3424,10 +3602,9 @@ const __wbindgen_enum_ResponseType = ["basic", "cors", "default", "error", "opaq
 
 
 const __wbindgen_enum_VisibilityState = ["hidden", "visible"];
-
-let __wbg_jspi_start;
-
-let __wbg_jspi_task_poll_promising;
+const JsIslandHandleFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_jsislandhandle_free(ptr, 1));
 
 function addToExternrefTable0(obj) {
     const idx = wasm.__externref_table_alloc();

@@ -1,6 +1,6 @@
 diff --git a/apps/android/Cargo.toml b/apps/android/Cargo.toml
 new file mode 100644
-index 0000000000..37e310fc4c
+index 0000000000000000000000000000000000000000..0d6b248a7e95ade41e891fc3bb947832d1bff9c8
 --- /dev/null
 +++ b/apps/android/Cargo.toml
 @@ -0,0 +1,30 @@
@@ -21,7 +21,7 @@ index 0000000000..37e310fc4c
 +
 +[target.'cfg(target_os = "android")'.dependencies]
 +jni-sys = "0.3"
-+opencode-desktop = { path = "../desktop", default-features = false }
++opencode-desktop = { path = "../desktop", default-features = false, features = ["embed-plugins"] }
 +opencode-kit = { path = "../../crates/opencode-kit" }
 +opencode-plugin-runtime = { path = "../../crates/opencode-plugin-runtime" }
 +opencode-storage = { path = "../../crates/opencode-storage" }
@@ -36,7 +36,7 @@ index 0000000000..37e310fc4c
 +workspace = true
 diff --git a/apps/android/build.rs b/apps/android/build.rs
 new file mode 100644
-index 0000000000..09ad66b3fb
+index 0000000000000000000000000000000000000000..09ad66b3fb2d8e9a054d4a5b6f4c3e531acb5a90
 --- /dev/null
 +++ b/apps/android/build.rs
 @@ -0,0 +1,26 @@
@@ -68,7 +68,7 @@ index 0000000000..09ad66b3fb
 +}
 diff --git a/apps/android/src/lib.rs b/apps/android/src/lib.rs
 new file mode 100644
-index 0000000000..03adb904f4
+index 0000000000000000000000000000000000000000..03adb904f499e74ccea146582bb61b3f141e656c
 --- /dev/null
 +++ b/apps/android/src/lib.rs
 @@ -0,0 +1,1466 @@
@@ -1540,7 +1540,7 @@ index 0000000000..03adb904f4
 +rune::android_main!(android::start);
 diff --git a/apps/android/src/tls_mux.c b/apps/android/src/tls_mux.c
 new file mode 100644
-index 0000000000..5820a0094a
+index 0000000000000000000000000000000000000000..5820a0094af191a4a438b63dde316b8a9eccb004
 --- /dev/null
 +++ b/apps/android/src/tls_mux.c
 @@ -0,0 +1,255 @@

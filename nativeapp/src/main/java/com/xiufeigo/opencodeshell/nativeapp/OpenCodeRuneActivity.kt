@@ -79,9 +79,8 @@ class OpenCodeRuneActivity : RuneActivity() {
         handleActionExtras(intent)
     }
 
-    override fun onNewIntent(intent: Intent?) {
+    override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent == null) return
         setIntent(intent)
         val newServersJson = intent.getStringExtra(EXTRA_SERVERS_JSON)?.trim()
         val switchSelected = intent.getBooleanExtra(EXTRA_SWITCH_SELECTED, false)
