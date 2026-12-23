@@ -1,14 +1,38 @@
 diff --git a/apps/web/pwa/manifest.webmanifest b/apps/web/pwa/manifest.webmanifest
-index 823c9fe17177833e0ca2c5dcfd79d6d8b299ffc4..433b2c47e45f040725495f459986101c7e4f3d55 100644
+index 14f60a983a..433b2c47e4 100644
 --- a/apps/web/pwa/manifest.webmanifest
 +++ b/apps/web/pwa/manifest.webmanifest
-@@ -1,7 +1,7 @@
- {
-   "id": "./",
--  "name": "OpenCode",
--  "short_name": "OpenCode",
+@@ -1 +1,32 @@
+-{"id":"./","name":"OpenCode","short_name":"OpenCode","start_url":"./","scope":"./","display":"standalone","display_override":["standalone","minimal-ui"],"orientation":"any","background_color":"#fafafa","theme_color":"#fafafa","user_preferences":{"color_scheme_dark":{"background_color":"#080808","theme_color":"#080808"}},"shortcuts":[{"name":"New session","short_name":"New","url":"./"}],"icons":[{"src":"icons/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},{"src":"icons/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},{"src":"icons/maskable-192.png","sizes":"192x192","type":"image/png","purpose":"maskable"},{"src":"icons/maskable-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"},{"src":"icons/apple-touch-icon.png","sizes":"180x180","type":"image/png"}]}
++{
++  "id": "./",
 +  "name": "OpenCode Dev",
 +  "short_name": "OpenCode Dev",
-   "start_url": "./",
-   "scope": "./",
-   "display": "standalone",
++  "start_url": "./",
++  "scope": "./",
++  "display": "standalone",
++  "display_override": ["standalone", "minimal-ui"],
++  "orientation": "any",
++  "background_color": "#fafafa",
++  "theme_color": "#fafafa",
++  "user_preferences": {
++    "color_scheme_dark": {
++      "background_color": "#080808",
++      "theme_color": "#080808"
++    }
++  },
++  "shortcuts": [
++    {
++      "name": "New session",
++      "short_name": "New",
++      "url": "./"
++    }
++  ],
++  "icons": [
++    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
++    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
++    { "src": "icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
++    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
++    { "src": "icons/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
++  ]
++}

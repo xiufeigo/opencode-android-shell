@@ -1,0 +1,12 @@
+diff --git a/apps/desktop/src/lib.rs b/apps/desktop/src/lib.rs
+index eb7f824710..6c461d6843 100644
+--- a/apps/desktop/src/lib.rs
++++ b/apps/desktop/src/lib.rs
+@@ -261,6 +261,7 @@ pub(crate) use app::{FIXTURE, arg, attended, auto_focus_composer, flag, harness_
+ #[cfg(feature = "frame-profile")]
+ pub(crate) use shell::diag::tab_profile;
+ pub use shell::nav::route::Route;
++pub use shell::narrow;
+ pub use shell::panels;
+ pub use surfaces::automations;
+ pub use surfaces::code_view;

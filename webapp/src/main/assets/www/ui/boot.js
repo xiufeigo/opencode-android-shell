@@ -3,8 +3,8 @@ import {
   createOfflineController,
   createStatusController,
   installPanicRecovery,
-} from './boot-ui.js?v=383c37a1345d';
-import { createSwController, isWasmMismatchError } from './boot-sw.js?v=383c37a1345d';
+} from './boot-ui.js?v=f81ad3e8773d';
+import { createSwController, isWasmMismatchError } from './boot-sw.js?v=f81ad3e8773d';
 import {
   authOf,
   decodeAuthToken,
@@ -15,7 +15,7 @@ import {
   isSameOrigin,
   normalizeServerBase,
   serverKey,
-} from './boot-pairing.js?v=383c37a1345d';
+} from './boot-pairing.js?v=f81ad3e8773d';
 import {
   DECLINED_KEY,
   NOTICE_KEY,
@@ -32,7 +32,7 @@ import {
   revokeRejectedCredential,
   signInKind,
   writeJson,
-} from './boot-auth.js?v=383c37a1345d';
+} from './boot-auth.js?v=f81ad3e8773d';
 
 // Every URL in the page is relative to the page, so it runs wherever it's mounted (`/rune/` behind
 // a proxy that strips it). Normalize bare mount paths (`/rune` -> `/rune/`) and legacy slashless
@@ -167,7 +167,8 @@ function dispatchLocale(event) {
       document.documentElement.dir = meta?.[2] ? 'rtl' : 'ltr';
     } else if (effect.type === 'installCatalog') {
       window.opencodeInitialLocale = [effect.id, effect.raw];
-      messages = effect.parsed;
+      const bootMessages = Array.isArray(effect.parsed) ? effect.parsed[1] : effect.parsed;
+      messages = bootMessages && typeof bootMessages === 'object' && !Array.isArray(bootMessages) ? bootMessages : {};
     } else if (effect.type === 'applyMessages') {
       for (const el of document.querySelectorAll('[data-placeholder]')) el.placeholder = say(el.dataset.placeholder);
       for (const el of document.querySelectorAll('[data-say]')) el.textContent = say(el.dataset.say);
@@ -176,7 +177,8 @@ function dispatchLocale(event) {
     } else if (effect.type === 'resolveWaiter') {
       effect.resolve?.();
     } else if (effect.type === 'fetchCatalog') {
-      fetch(`i18n/${effect.id}.json`, { credentials: 'same-origin', redirect: 'manual' })
+      const localeUrl = PAGE.build ? `i18n/${effect.id}.json?b=${encodeURIComponent(PAGE.build)}` : `i18n/${effect.id}.json`;
+      fetch(localeUrl, { credentials: 'same-origin', redirect: 'manual' })
         .then(async response => {
           if (!response.ok) { dispatchLocale({ type: 'fetchFailed' }); return; }
           const raw = await response.text();
@@ -494,18 +496,65 @@ function startWasmPromises(attemptId, cachedAppModule) {
   appModule.catch(() => {
     dispatchWasmLoad({ type: 'moduleImportFailed', attemptId, online: navigator.onLine });
   });
-  const splitLoader = PAGE.split === true
-    ? import(new URL(`chunk-loader.js${buildSuffix}`, import.meta.url).href).then(({ createSplitLoader }) => {
-        const loader = createSplitLoader({
-          baseUrl: new URL('.', import.meta.url).href,
-          manifestUrl: new URL(`split-manifest.json${buildSuffix}`, import.meta.url).href,
-          mainWasmUrl: wasmUrl.href,
+  // Defer `chunk-loader.js` and `split-manifest.json` past Frame 0; a thin proxy matching
+  // `web-chunk-loader.mjs`'s window globals queues any early split load until it resolves.
+  // (Upstream v2.6.7 pattern; the rune runtime calls window.__runeSplitLoad from wasm.)
+  const isSplit = PAGE.split === true;
+  let splitLoader = null;
+  let splitLoaderPromise = null;
+  let resolveSplitMain;
+  let rejectSplitMain;
+  const splitMainPromise = new Promise((resolve, reject) => {
+    resolveSplitMain = resolve;
+    rejectSplitMain = reject;
+  });
+  splitMainPromise.catch(() => {});
+  const installSplitProxy = () => {
+    if (!isSplit || splitLoader) return;
+    window.__runeSplitLoad = (chunkName, loadOptions) =>
+      ensureSplitLoader().then(loader => loader.load(chunkName, loadOptions));
+    window.__runeSplitPrefetch = (chunkName, loadOptions) => {
+      if (typeof chunkName !== 'string' || !chunkName) return Promise.resolve(null);
+      return ensureSplitLoader().then(
+        loader => loader.prefetch(chunkName, loadOptions),
+        () => null,
+      );
+    };
+    window.__runeSplitChunks = () => (splitLoader ? splitLoader.chunks() : []);
+  };
+  const ensureSplitLoader = () => {
+    if (splitLoader) return Promise.resolve(splitLoader);
+    if (!splitLoaderPromise) {
+      const pending = Promise.all([
+        import(new URL(`chunk-loader.js${buildSuffix}`, import.meta.url).href),
+        splitMainPromise,
+      ])
+        .then(([{ createSplitLoader }, main]) => {
+          let loader = null;
+          try {
+            loader = createSplitLoader({
+              baseUrl: new URL('.', import.meta.url).href,
+              manifestUrl: new URL(`split-manifest.json${buildSuffix}`, import.meta.url).href,
+              mainWasmUrl: wasmUrl.href,
+            });
+            loader.bindMain(main.wasm, { mainModule: main.mainModule });
+            loader.getManifest().catch(() => {});
+            splitLoader = loader;
+            return loader;
+          } catch (error) {
+            loader?.destroy?.();
+            installSplitProxy();
+            throw error;
+          }
+        })
+        .catch(error => {
+          if (splitLoaderPromise === pending) splitLoaderPromise = null;
+          throw error;
         });
-        loader.getManifest().catch(() => {});
-        return loader;
-      })
-    : Promise.resolve(null);
-  splitLoader.catch(() => {});
+      splitLoaderPromise = pending;
+    }
+    return splitLoaderPromise;
+  };
   const compiled = (typeof WebAssembly.compileStreaming === 'function'
     ? WebAssembly.compileStreaming(fetched).catch(error => {
         if (!navigator.onLine) throw { stage: 'wasm', online: false, error };
@@ -516,14 +565,19 @@ function startWasmPromises(attemptId, cachedAppModule) {
     if (error && typeof error === 'object' && 'stage' in error) throw error;
     throw { stage: 'wasm', online: navigator.onLine, error };
   });
-  const ready = Promise.all([appModule, compiled, splitLoader])
-    .then(async ([app, mod, loader]) => {
+  const ready = Promise.all([appModule, compiled])
+    .then(async ([app, mod]) => {
+      installSplitProxy();
       const wasm = await app.default({ module_or_path: mod });
-      if (loader) loader.bindMain(wasm, { mainModule: mod });
+      if (isSplit) {
+        resolveSplitMain({ wasm, mainModule: mod });
+        ensureSplitLoader().catch(() => {});
+      }
       globalThis.__runeWasm = wasm;
       return { app, wasm };
     })
     .catch(caught => {
+      if (isSplit) rejectSplitMain(caught);
       if (caught && typeof caught === 'object' && 'stage' in caught) throw caught;
       throw { stage: 'init', online: navigator.onLine, error: caught };
     });

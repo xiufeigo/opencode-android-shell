@@ -1,52 +1,6 @@
-// Dedicated off-thread Web Worker host for zero-import `mermaid.wasm` using the `RW01`
-// transferable `ArrayBuffer` framing protocol (matching `crates/rune-spell/src/web.js` and
-// `crates/rune/src/platform/web/wasm_worker.js`).
-
-export const MERMAID_MAX_INPUT_BYTES = 256 * 1024;
-export const MERMAID_MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
-export const MERMAID_REQUEST_DEADLINE_MS = 500;
-
-export const RW01_HEADER_BYTES = 16;
-export const RW01_KIND_REQUEST = 1;
-export const RW01_KIND_REPLY_OK = 2;
-export const RW01_KIND_REPLY_ERR = 3;
-export const WORKER_ERR_REJECTED = 1;
-export const WORKER_ERR_TRAPPED = 2;
-
-let pageHideCallback = null;
-let pageShowCallback = null;
-let pageLifecycleInstalled = false;
-
-// Registers Rust lifecycle callbacks invoked synchronously on browser `pagehide` and `pageshow`
-// so Rust's `MermaidWorkerMachine` terminates the Worker, revokes any Blob URL, and cleanly
-// respawns lazily after BFCache restore.
-export function registerMermaidPageLifecycle(onPageHide, onPageShow) {
-    pageHideCallback = typeof onPageHide === 'function' ? onPageHide : null;
-    pageShowCallback = typeof onPageShow === 'function' ? onPageShow : null;
-    if (pageLifecycleInstalled || typeof globalThis.addEventListener !== 'function') return;
-    pageLifecycleInstalled = true;
-    globalThis.addEventListener('pagehide', () => {
-        if (typeof pageHideCallback === 'function') {
-            try { pageHideCallback(); } catch {}
-        }
-    });
-    globalThis.addEventListener('pageshow', () => {
-        if (typeof pageShowCallback === 'function') {
-            try { pageShowCallback(); } catch {}
-        }
-    });
-}
-
-export function supportsMermaidWorker() {
-    return (
-        typeof globalThis.Worker === 'function' &&
-        typeof globalThis.Blob === 'function' &&
-        typeof globalThis.URL?.createObjectURL === 'function'
-    );
-}
-
-export function buildMermaidWorkerScript() {
-    return `
+export const MERMAID_MAX_INPUT_BYTES=256*1024;export const MERMAID_MAX_OUTPUT_BYTES=2*1024*1024;export const MERMAID_REQUEST_DEADLINE_MS=500;export const RW01_HEADER_BYTES=16;export const RW01_KIND_REQUEST=1;export const RW01_KIND_REPLY_OK=2;export const RW01_KIND_REPLY_ERR=3;export const WORKER_ERR_REJECTED=1;export const WORKER_ERR_TRAPPED=2;let pageHideCallback=null;let pageShowCallback=null;let pageLifecycleInstalled=false;export function registerMermaidPageLifecycle(onPageHide,onPageShow){pageHideCallback=typeof onPageHide==='function'?onPageHide:null;pageShowCallback=typeof onPageShow==='function'?onPageShow:null;if(pageLifecycleInstalled||typeof globalThis.addEventListener!=='function')return;pageLifecycleInstalled=true;globalThis.addEventListener('pagehide',()=>{if(typeof pageHideCallback==='function'){try{pageHideCallback();}catch{}}});globalThis.addEventListener('pageshow',()=>{if(typeof pageShowCallback==='function'){try{pageShowCallback();}catch{}}});}
+export function supportsMermaidWorker(){return(typeof globalThis.Worker==='function'&&typeof globalThis.Blob==='function'&&typeof globalThis.URL?.createObjectURL==='function');}
+export function buildMermaidWorkerScript(){return`
 const MAX_IN = ${MERMAID_MAX_INPUT_BYTES};
 const MAX_OUT = ${MERMAID_MAX_OUTPUT_BYTES};
 const ERR_REJECTED = ${WORKER_ERR_REJECTED};
@@ -189,153 +143,31 @@ self.onmessage = async (ev) => {
     }
   }
 };
-`;
-}
-
-function revokeWorkerUrl(handle) {
-    if (!handle || handle.revoked || !handle.url) return;
-    handle.revoked = true;
-    try {
-        if (typeof globalThis.URL?.revokeObjectURL === 'function') {
-            globalThis.URL.revokeObjectURL(handle.url);
-        }
-    } catch {}
-    handle.url = null;
-}
-
-export function spawnMermaidWorker(module, onReady, onInitErr, onReply, onError) {
-    if (!supportsMermaidWorker() || !module) {
-        try { if (typeof onInitErr === 'function') onInitErr(); } catch {}
-        return null;
-    }
-    let url = null;
-    try {
-        const blob = new Blob([buildMermaidWorkerScript()], { type: 'application/javascript' });
-        url = URL.createObjectURL(blob);
-    } catch {
-        try { if (typeof onInitErr === 'function') onInitErr(); } catch {}
-        return null;
-    }
-
-    let worker = null;
-    try {
-        worker = new Worker(url);
-    } catch {
-        try { URL.revokeObjectURL(url); } catch {}
-        try { if (typeof onInitErr === 'function') onInitErr(); } catch {}
-        return null;
-    }
-
-    const maxTransportBytes = RW01_HEADER_BYTES + MERMAID_MAX_OUTPUT_BYTES;
-    const handle = { worker, url, revoked: false, terminated: false };
-
-    worker.onmessage = (ev) => {
-        if (handle.terminated) return;
-        const msg = ev && ev.data;
-        if (!msg || typeof msg !== 'object') return;
-        if (msg.kind === 'ready') {
-            revokeWorkerUrl(handle);
-            if (typeof onReady === 'function') onReady();
-            return;
-        }
-        if (msg.kind === 'init_err') {
-            terminateMermaidWorker(handle);
-            if (typeof onInitErr === 'function') onInitErr();
-            return;
-        }
-        if (msg.kind === 'res' && msg.frame instanceof ArrayBuffer) {
-            if (msg.frame.byteLength > maxTransportBytes) {
-                terminateMermaidWorker(handle);
-                if (typeof onError === 'function') onError();
-                return;
-            }
-            if (typeof onReply === 'function') onReply(new Uint8Array(msg.frame), !!msg.fatal);
-        }
-    };
-
-    worker.onerror = () => {
-        if (handle.terminated) return;
-        terminateMermaidWorker(handle);
-        if (typeof onError === 'function') onError();
-    };
-
-    worker.onmessageerror = () => {
-        if (handle.terminated) return;
-        terminateMermaidWorker(handle);
-        if (typeof onError === 'function') onError();
-    };
-
-    try {
-        worker.postMessage({ kind: 'init', module });
-    } catch {
-        terminateMermaidWorker(handle);
-        try { if (typeof onInitErr === 'function') onInitErr(); } catch {}
-        return null;
-    }
-
-    return handle;
-}
-
-export function postMermaidWorkerRequest(handle, frame) {
-    if (!handle || handle.terminated || !handle.worker) return false;
-    try {
-        const view = frame instanceof Uint8Array
-            ? frame
-            : ArrayBuffer.isView(frame)
-                ? new Uint8Array(frame.buffer, frame.byteOffset, frame.byteLength)
-                : new Uint8Array(frame);
-        const copy = new Uint8Array(view.byteLength);
-        copy.set(view);
-        handle.worker.postMessage({ kind: 'req', frame: copy.buffer }, [copy.buffer]);
-        return true;
-    } catch {
-        return false;
-    }
-}
-
-export function terminateMermaidWorker(handle) {
-    if (!handle || handle.terminated) return;
-    handle.terminated = true;
-    if (handle.worker) {
-        try { handle.worker.onmessage = null; } catch {}
-        try { handle.worker.onerror = null; } catch {}
-        try { handle.worker.onmessageerror = null; } catch {}
-        try { handle.worker.terminate(); } catch {}
-        handle.worker = null;
-    }
-    revokeWorkerUrl(handle);
-}
-
-const activeTimers = new Map();
-let nextTimerToken = 1;
-
-export function scheduleMermaidTimer(ms, callback) {
-    try {
-        if (typeof globalThis.setTimeout !== 'function') return -1;
-        const delay = Math.max(0, Math.min(2147483647, Math.ceil(Number(ms) || 0)));
-        const token = nextTimerToken;
-        nextTimerToken = nextTimerToken >= 0x7ffffffe ? 1 : nextTimerToken + 1;
-        const raw = globalThis.setTimeout(() => {
-            activeTimers.delete(token);
-            if (typeof callback === 'function') callback();
-        }, delay);
-        activeTimers.set(token, raw);
-        return token;
-    } catch {
-        return -1;
-    }
-}
-
-export function cancelMermaidTimer(token) {
-    if (typeof token !== 'number' || token < 0) return;
-    const raw = activeTimers.get(token);
-    if (raw === undefined) return;
-    activeTimers.delete(token);
-    if (typeof globalThis.clearTimeout === 'function') {
-        try { globalThis.clearTimeout(raw); } catch {}
-    }
-}
-
-export function nowMermaidMs() {
-    return Date.now();
-}
+`;}
+function revokeWorkerUrl(handle){if(!handle||handle.revoked||!handle.url)return;handle.revoked=true;try{if(typeof globalThis.URL?.revokeObjectURL==='function'){globalThis.URL.revokeObjectURL(handle.url);}}catch{}
+handle.url=null;}
+export function spawnMermaidWorker(module,onReady,onInitErr,onReply,onError){if(!supportsMermaidWorker()||!module){try{if(typeof onInitErr==='function')onInitErr();}catch{}
+return null;}
+let url=null;try{const blob=new Blob([buildMermaidWorkerScript()],{type:'application/javascript'});url=URL.createObjectURL(blob);}catch{try{if(typeof onInitErr==='function')onInitErr();}catch{}
+return null;}
+let worker=null;try{worker=new Worker(url);}catch{try{URL.revokeObjectURL(url);}catch{}
+try{if(typeof onInitErr==='function')onInitErr();}catch{}
+return null;}
+const maxTransportBytes=RW01_HEADER_BYTES+MERMAID_MAX_OUTPUT_BYTES;const handle={worker,url,revoked:false,terminated:false};worker.onmessage=(ev)=>{if(handle.terminated)return;const msg=ev&&ev.data;if(!msg||typeof msg!=='object')return;if(msg.kind==='ready'){revokeWorkerUrl(handle);if(typeof onReady==='function')onReady();return;}
+if(msg.kind==='init_err'){terminateMermaidWorker(handle);if(typeof onInitErr==='function')onInitErr();return;}
+if(msg.kind==='res'&&msg.frame instanceof ArrayBuffer){if(msg.frame.byteLength>maxTransportBytes){terminateMermaidWorker(handle);if(typeof onError==='function')onError();return;}
+if(typeof onReply==='function')onReply(new Uint8Array(msg.frame),!!msg.fatal);}};worker.onerror=()=>{if(handle.terminated)return;terminateMermaidWorker(handle);if(typeof onError==='function')onError();};worker.onmessageerror=()=>{if(handle.terminated)return;terminateMermaidWorker(handle);if(typeof onError==='function')onError();};try{worker.postMessage({kind:'init',module});}catch{terminateMermaidWorker(handle);try{if(typeof onInitErr==='function')onInitErr();}catch{}
+return null;}
+return handle;}
+export function postMermaidWorkerRequest(handle,frame){if(!handle||handle.terminated||!handle.worker)return false;try{const view=frame instanceof Uint8Array
+?frame:ArrayBuffer.isView(frame)
+?new Uint8Array(frame.buffer,frame.byteOffset,frame.byteLength):new Uint8Array(frame);const copy=new Uint8Array(view.byteLength);copy.set(view);handle.worker.postMessage({kind:'req',frame:copy.buffer},[copy.buffer]);return true;}catch{return false;}}
+export function terminateMermaidWorker(handle){if(!handle||handle.terminated)return;handle.terminated=true;if(handle.worker){try{handle.worker.onmessage=null;}catch{}
+try{handle.worker.onerror=null;}catch{}
+try{handle.worker.onmessageerror=null;}catch{}
+try{handle.worker.terminate();}catch{}
+handle.worker=null;}
+revokeWorkerUrl(handle);}
+const activeTimers=new Map();let nextTimerToken=1;export function scheduleMermaidTimer(ms,callback){try{if(typeof globalThis.setTimeout!=='function')return-1;const delay=Math.max(0,Math.min(2147483647,Math.ceil(Number(ms)||0)));const token=nextTimerToken;nextTimerToken=nextTimerToken>=0x7ffffffe?1:nextTimerToken+1;const raw=globalThis.setTimeout(()=>{activeTimers.delete(token);if(typeof callback==='function')callback();},delay);activeTimers.set(token,raw);return token;}catch{return-1;}}
+export function cancelMermaidTimer(token){if(typeof token!=='number'||token<0)return;const raw=activeTimers.get(token);if(raw===undefined)return;activeTimers.delete(token);if(typeof globalThis.clearTimeout==='function'){try{globalThis.clearTimeout(raw);}catch{}}}
+export function nowMermaidMs(){return Date.now();}

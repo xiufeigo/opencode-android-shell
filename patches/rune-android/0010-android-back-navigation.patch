@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/surfaces/terminal/mod.rs b/apps/desktop/src/surfaces/terminal/mod.rs
-index 9eb1f6bb100e297d8d3b315cdd6a049474f0e108..b25f38791b202e9b4b4702b3179a32b366e42098 100644
+index 9eb1f6bb10..b25f38791b 100644
 --- a/apps/desktop/src/surfaces/terminal/mod.rs
 +++ b/apps/desktop/src/surfaces/terminal/mod.rs
 @@ -223,6 +223,17 @@ impl TerminalSurfaceHost for App {
@@ -21,10 +21,10 @@ index 9eb1f6bb100e297d8d3b315cdd6a049474f0e108..b25f38791b202e9b4b4702b3179a32b3
      }
  
 diff --git a/features/narrow/src/lib.rs b/features/narrow/src/lib.rs
-index a5159705cd122cb5b03af19a73d34979a1b936cf..f8cc7c3e3cd5bde81a05af63446309ef35e21868 100644
+index 6f91f2dae2..286d5bb034 100644
 --- a/features/narrow/src/lib.rs
 +++ b/features/narrow/src/lib.rs
-@@ -22,9 +22,9 @@ use rune::{Key, KeyEvent, Tx};
+@@ -22,9 +22,9 @@ use rune::{Key, KeyEvent, Tx, WakeKey};
  
  pub use host::{NarrowChrome, NarrowHost, NarrowTab, NarrowTabStatus, TabStatus};
  pub use machine::{
@@ -37,16 +37,16 @@ index a5159705cd122cb5b03af19a73d34979a1b936cf..f8cc7c3e3cd5bde81a05af63446309ef
  };
  pub use session::{Kind, MORE_SHEET, NarrowView};
  pub use tabs::SHEET as TABS_SHEET;
-@@ -57,6 +57,8 @@ pub struct Narrow {
+@@ -84,6 +84,8 @@ pub struct Narrow {
      pub tabs_presence: Presence,
      pub more: MoreDrawer,
      pub more_presence: Presence,
 +    /// One active edge-swipe recognizer. Drawer/panel visibility stays in their own machines.
 +    pub edge: EdgeSwipe,
      pub(crate) pull: sheet::Pull,
+     wakes: WakeKeys,
  }
- 
-@@ -107,9 +109,18 @@ pub fn narrow(host: &dyn NarrowHost) -> bool {
+@@ -135,9 +137,18 @@ pub fn narrow(host: &dyn NarrowHost) -> bool {
      host.narrow_state().is_narrow() && !host.stage_active()
  }
  
@@ -66,8 +66,8 @@ index a5159705cd122cb5b03af19a73d34979a1b936cf..f8cc7c3e3cd5bde81a05af63446309ef
 +    host.layout_has_sidebar()
  }
  
- fn schedule_wake(tx: &mut Tx, at: f64, now: f64) {
-@@ -151,6 +162,58 @@ pub fn select_narrow_view(host: &mut dyn NarrowHost, session: &str, view: &str,
+ fn schedule_wake(tx: &mut Tx, key: WakeKey, at: f64) {
+@@ -186,6 +197,58 @@ pub fn select_narrow_view(host: &mut dyn NarrowHost, session: &str, view: &str,
      }
  }
  
@@ -126,22 +126,24 @@ index a5159705cd122cb5b03af19a73d34979a1b936cf..f8cc7c3e3cd5bde81a05af63446309ef
  /// An open of tab `key` in `session` while the window is narrow (`host-apis.tsx` `place`):
  /// picks its panel's narrow view instead of opening the side region or bottom pane.
  /// Returns `true` when the window is narrow (so the caller restores the side/bottom pane
-@@ -185,11 +248,12 @@ pub fn place_narrow(host: &mut dyn NarrowHost, session: &str, key: &str) -> bool
+@@ -220,13 +283,14 @@ pub fn place_narrow(host: &mut dyn NarrowHost, session: &str, key: &str) -> bool
  
  /// The tabs drawer hears `event`.
  pub fn tabs_drawer(host: &mut dyn NarrowHost, event: TabsEvent, tx: &mut Tx) {
--    let effect = {
-+    let (was_open, effect) = {
+-    let (was_closing, effect, is_closing, tabs_key) = {
++    let (was_open, was_closing, effect, is_closing, tabs_key) = {
          let narrow = host.narrow_state_mut();
 +        let was_open = narrow.tabs.is_open();
+         let was_closing = matches!(narrow.tabs, TabsDrawer::ClosingToSettings { .. });
          let (next, effect) = narrow.tabs.step(event, &mut narrow.tab_attempts);
+         let is_closing = matches!(next, TabsDrawer::ClosingToSettings { .. });
          narrow.tabs = next;
--        effect
-+        (was_open, effect)
+-        (was_closing, effect, is_closing, narrow.wakes.tabs())
++        (was_open, was_closing, effect, is_closing, narrow.wakes.tabs())
      };
      let now = host.clock();
      match effect {
-@@ -199,6 +263,9 @@ pub fn tabs_drawer(host: &mut dyn NarrowHost, event: TabsEvent, tx: &mut Tx) {
+@@ -242,6 +306,9 @@ pub fn tabs_drawer(host: &mut dyn NarrowHost, event: TabsEvent, tx: &mut Tx) {
      }
      let narrow = host.narrow_state_mut();
      let open = narrow.tabs.is_open();
@@ -151,7 +153,7 @@ index a5159705cd122cb5b03af19a73d34979a1b936cf..f8cc7c3e3cd5bde81a05af63446309ef
      if !open {
          narrow.pull.clear(tabs::SHEET);
      }
-@@ -212,8 +279,12 @@ pub fn more_drawer(host: &mut dyn NarrowHost, event: MoreEvent, tx: &mut Tx) {
+@@ -256,8 +323,12 @@ pub fn more_drawer(host: &mut dyn NarrowHost, event: MoreEvent, tx: &mut Tx) {
      }
      let now = host.clock();
      let narrow = host.narrow_state_mut();
@@ -164,7 +166,7 @@ index a5159705cd122cb5b03af19a73d34979a1b936cf..f8cc7c3e3cd5bde81a05af63446309ef
      if !open {
          narrow.pull.clear(session::MORE_SHEET);
      }
-@@ -242,6 +313,8 @@ pub fn settle(host: &mut dyn NarrowHost, tx: &mut Tx) -> bool {
+@@ -290,6 +361,8 @@ pub fn settle(host: &mut dyn NarrowHost, tx: &mut Tx) -> bool {
          } else {
              more_drawer(host, MoreEvent::Close, tx);
          }
@@ -173,7 +175,7 @@ index a5159705cd122cb5b03af19a73d34979a1b936cf..f8cc7c3e3cd5bde81a05af63446309ef
      }
      !crossed.is_empty()
  }
-@@ -307,6 +380,7 @@ pub fn follow_route(host: &mut dyn NarrowHost, tx: &mut Tx) -> bool {
+@@ -364,6 +437,7 @@ pub fn follow_route(host: &mut dyn NarrowHost, tx: &mut Tx) -> bool {
      if more {
          more_drawer(host, MoreEvent::Close, tx);
      }
@@ -181,7 +183,7 @@ index a5159705cd122cb5b03af19a73d34979a1b936cf..f8cc7c3e3cd5bde81a05af63446309ef
      narrow(host) && (view || tabs || more)
  }
  
-@@ -360,6 +434,10 @@ pub fn key(host: &mut dyn NarrowHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
+@@ -425,6 +499,10 @@ pub fn key(host: &mut dyn NarrowHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
      if ev.key != Key::Escape || !narrow(host) {
          return false;
      }
@@ -192,7 +194,7 @@ index a5159705cd122cb5b03af19a73d34979a1b936cf..f8cc7c3e3cd5bde81a05af63446309ef
      if host.narrow_state().tabs.is_open() {
          tabs_drawer(host, TabsEvent::Changed { open: false }, tx);
          return true;
-@@ -368,6 +446,14 @@ pub fn key(host: &mut dyn NarrowHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
+@@ -433,6 +511,14 @@ pub fn key(host: &mut dyn NarrowHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
          more_drawer(host, MoreEvent::Close, tx);
          return true;
      }

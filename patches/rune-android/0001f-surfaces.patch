@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/surfaces/egg.rs b/apps/desktop/src/surfaces/egg.rs
-index 9f6289a49d73765caaaf1dc24abf40fccc4a2424..09a824bc61d2cd780e29bb960831ffa47c420011 100644
+index cffee326a4..ccd29f0740 100644
 --- a/apps/desktop/src/surfaces/egg.rs
 +++ b/apps/desktop/src/surfaces/egg.rs
 @@ -8,7 +8,7 @@ use opencode_kernel::Slot;
@@ -11,7 +11,7 @@ index 9f6289a49d73765caaaf1dc24abf40fccc4a2424..09a824bc61d2cd780e29bb960831ffa4
  mod native {
      pub use opencode_feature_egg::*;
  
-@@ -68,10 +68,10 @@ mod native {
+@@ -72,10 +72,10 @@ mod native {
      }
  }
  
@@ -24,7 +24,7 @@ index 9f6289a49d73765caaaf1dc24abf40fccc4a2424..09a824bc61d2cd780e29bb960831ffa4
  mod web {
      use opencode_kernel::{Feature, KernelBuilder};
  
-@@ -154,5 +154,5 @@ mod web {
+@@ -158,5 +158,5 @@ mod web {
      }
  }
  
@@ -32,10 +32,10 @@ index 9f6289a49d73765caaaf1dc24abf40fccc4a2424..09a824bc61d2cd780e29bb960831ffa4
 +#[cfg(not(desktop_host))]
  pub use web::*;
 diff --git a/apps/desktop/src/surfaces/files/mod.rs b/apps/desktop/src/surfaces/files/mod.rs
-index d6df8d8a11378da918b9e756121b32aee348bde6..046e5fd4ac4346034fbcddf95588136e1aae521b 100644
+index e13a1975ab..abc079a0c2 100644
 --- a/apps/desktop/src/surfaces/files/mod.rs
 +++ b/apps/desktop/src/surfaces/files/mod.rs
-@@ -11,11 +11,11 @@ pub(crate) use self::pose::{
+@@ -12,11 +12,11 @@ pub(crate) use self::pose::{
      code_pose_stamp, html_pose_doc_stamp, narrow_owns_pose, pane_pose_bottom_corners,
      pose_chrome_stamp,
  };
@@ -50,7 +50,7 @@ index d6df8d8a11378da918b9e756121b32aee348bde6..046e5fd4ac4346034fbcddf95588136e
  mod stories;
  mod workspace;
  
-@@ -27,7 +27,13 @@ use serde_json::Value;
+@@ -28,7 +28,13 @@ use serde_json::Value;
  use session_view::palette::Pal;
  
  use crate::panels::SessionPane;
@@ -64,7 +64,7 @@ index d6df8d8a11378da918b9e756121b32aee348bde6..046e5fd4ac4346034fbcddf95588136e
  
  pub(crate) static FILES: Slot<FilesPane> = Slot::new();
  
-@@ -63,7 +69,6 @@ impl FilesHost for App {
+@@ -64,7 +70,6 @@ impl FilesHost for App {
      );
      crate::kernel::forward_self_to!(crate::plugin_host =>
          fn plugin_open_link(&mut self, href: &str, tx: &mut Tx) -> bool = open_link;
@@ -72,7 +72,7 @@ index d6df8d8a11378da918b9e756121b32aee348bde6..046e5fd4ac4346034fbcddf95588136e
      );
      crate::kernel::forward_self_to!(pdf =>
          fn sync_pdf_preview(&mut self, sid: &str, path: &str, bytes: std::sync::Arc<[u8]>) = sync_preview;
-@@ -230,6 +235,13 @@ impl FilesHost for App {
+@@ -234,6 +239,13 @@ impl FilesHost for App {
              .filter(|v| !v.is_null())
      }
  
@@ -86,7 +86,7 @@ index d6df8d8a11378da918b9e756121b32aee348bde6..046e5fd4ac4346034fbcddf95588136e
      fn web_link_menu(&mut self, url: &str, press: rune::PointerPress, tx: &mut Tx) -> bool {
          reply::web_menu(self, url, crate::surfaces::browser::links::LinkSource::FileViewer, press, tx)
      }
-@@ -249,7 +261,7 @@ impl FilesHost for App {
+@@ -253,7 +265,7 @@ impl FilesHost for App {
      }
  
      fn open_in_menu_options(&self, with_current: bool) -> Vec<OpenInMenuOption> {
@@ -95,7 +95,7 @@ index d6df8d8a11378da918b9e756121b32aee348bde6..046e5fd4ac4346034fbcddf95588136e
          {
              crate::open_in::menu_options(self, with_current)
                  .into_iter()
-@@ -261,7 +273,7 @@ impl FilesHost for App {
+@@ -265,7 +277,7 @@ impl FilesHost for App {
                  })
                  .collect()
          }
@@ -104,8 +104,8 @@ index d6df8d8a11378da918b9e756121b32aee348bde6..046e5fd4ac4346034fbcddf95588136e
          {
              let _ = with_current;
              Vec::new()
-@@ -510,6 +522,20 @@ impl FilesHost for App {
-         pose::code_pose_layer_id(self, p, sid, path)
+@@ -494,6 +506,20 @@ impl FilesHost for App {
+         pose::html_owns_pose(self, sid, path)
      }
  
 +    fn plugin_file_viewer(&self, p: &Pal, sid: &str, directory: &str, path: &str) -> Option<El> {
@@ -125,7 +125,7 @@ index d6df8d8a11378da918b9e756121b32aee348bde6..046e5fd4ac4346034fbcddf95588136e
      fn pdf_file_viewer(
          &self,
          p: &Pal,
-@@ -525,7 +551,7 @@ impl FilesHost for App {
+@@ -509,7 +535,7 @@ impl FilesHost for App {
          !data::is_outside(path) && App::opens_as_page_for_session(self, self.active_session_id(), path)
      }
  
@@ -134,7 +134,7 @@ index d6df8d8a11378da918b9e756121b32aee348bde6..046e5fd4ac4346034fbcddf95588136e
      fn try_open_outside_html(&mut self, sid: &str, path: &str, tx: &mut Tx) -> bool {
          let Some((url, spec)) = self.outside_html_preview(sid, path) else { return false };
          self.show_pane_tab(tx, |s| {
-@@ -556,7 +582,6 @@ impl FilesHost for App {
+@@ -540,7 +566,6 @@ impl FilesHost for App {
          });
      }
  
@@ -142,7 +142,7 @@ index d6df8d8a11378da918b9e756121b32aee348bde6..046e5fd4ac4346034fbcddf95588136e
      fn review_file_status(&self, sid: &str, path: &str) -> Option<FileStatus> {
          let live_base = self.live_server_ref().map(|s| s.base.as_str());
          self.kernel
-@@ -595,6 +620,61 @@ impl FilesHost for App {
+@@ -579,6 +604,61 @@ impl FilesHost for App {
              crate::quote::quote_selected_from(self, selected, crate::quote::file_source(path), false, None, tx);
          }
      }
@@ -203,8 +203,8 @@ index d6df8d8a11378da918b9e756121b32aee348bde6..046e5fd4ac4346034fbcddf95588136e
 +    }
  }
  
- /// Kernel feature registration for the Files panel engine.
-@@ -646,3 +726,719 @@ impl Feature<App> for FilesFeature {
+ fn dep_files_tree_sid(dep: &crate::plugin_host::cx::Dep) -> Option<&str> {
+@@ -787,3 +867,719 @@ impl Feature<App> for FilesFeature {
              .after("review.poll");
      }
  }
@@ -925,7 +925,7 @@ index d6df8d8a11378da918b9e756121b32aee348bde6..046e5fd4ac4346034fbcddf95588136e
 +    )
 +}
 diff --git a/apps/desktop/src/surfaces/files/pdf/view.rs b/apps/desktop/src/surfaces/files/pdf/view.rs
-index ac578c52a33baa0a9f58a7632d5a79ba51cb1a16..4bc7f23b2aaa640aaf8c2d6232d1fe3d8630a1fc 100644
+index ac578c52a3..4bc7f23b2a 100644
 --- a/apps/desktop/src/surfaces/files/pdf/view.rs
 +++ b/apps/desktop/src/surfaces/files/pdf/view.rs
 @@ -10,20 +10,20 @@ use rune::{Align, El, Tx, col, el, icon, row, text};
@@ -984,7 +984,7 @@ index ac578c52a33baa0a9f58a7632d5a79ba51cb1a16..4bc7f23b2aaa640aaf8c2d6232d1fe3d
      s.composer.focused = false;
      s.kernel.slots.get_mut(&crate::panels::SIDE).focus.focus();
 diff --git a/apps/desktop/src/surfaces/files/reply.rs b/apps/desktop/src/surfaces/files/reply.rs
-index 00dc90cb107ae61cb79509d7aa0707bfc482cc74..0959e5ffe3a904e877a20e7d7fdb143a727e2704 100644
+index 00dc90cb10..0959e5ffe3 100644
 --- a/apps/desktop/src/surfaces/files/reply.rs
 +++ b/apps/desktop/src/surfaces/files/reply.rs
 @@ -161,13 +161,10 @@ fn web_url(href: &str) -> bool {
@@ -1101,7 +1101,7 @@ index 00dc90cb107ae61cb79509d7aa0707bfc482cc74..0959e5ffe3a904e877a20e7d7fdb143a
          spawn_auth_media_load(
              app,
 diff --git a/apps/desktop/src/surfaces/files/reply/visibility.rs b/apps/desktop/src/surfaces/files/reply/visibility.rs
-index 70bc542ab2c968ff65b6a447151efebe05dcb9ea..678815ed9412c54eca9c081df887f8f0e820777e 100644
+index 89bcb4374d..831bbcffc2 100644
 --- a/apps/desktop/src/surfaces/files/reply/visibility.rs
 +++ b/apps/desktop/src/surfaces/files/reply/visibility.rs
 @@ -9,7 +9,7 @@ enum VisibilitySurfaces {
@@ -1122,7 +1122,7 @@ index 70bc542ab2c968ff65b6a447151efebe05dcb9ea..678815ed9412c54eca9c081df887f8f0
      if other.half.is_builtin(crate::surfaces::browser::PLUGIN)
          && plugins.mcp_calls.borrow().is_empty()
          && other.adopted_script().is_some()
-@@ -136,7 +136,7 @@ pub(crate) fn visibility_stamp(app: &App) -> Option<u64> {
+@@ -141,7 +141,7 @@ pub(crate) fn visibility_stamp(app: &App) -> Option<u64> {
      let (browser_ver, mcp_len, surfaces_ver) = match mode {
          VisibilitySurfaces::Bypass => return None,
          VisibilitySurfaces::None => ((0, 0), 0usize, 0u64),
@@ -1131,7 +1131,7 @@ index 70bc542ab2c968ff65b6a447151efebe05dcb9ea..678815ed9412c54eca9c081df887f8f0
          VisibilitySurfaces::BrowserOnly => (
              (
                  Tracked::id(&app.workspace_panes.browser),
-@@ -216,7 +216,7 @@ pub(in super::super) fn active_non_file_tab_listed(
+@@ -234,7 +234,7 @@ pub(in super::super) fn active_non_file_tab_listed(
  ) -> bool {
      use std::hash::{Hash, Hasher};
      use crate::plugin_host::ui::{panel_cache::{ListedKeyRef, deps_may_reenter}, surfaces::stamp_surface_deps};
@@ -1141,10 +1141,10 @@ index 70bc542ab2c968ff65b6a447151efebe05dcb9ea..678815ed9412c54eca9c081df887f8f0
          && other.adopted_script().is_some()
          && let Ok(id) = tab_id.parse::<u64>()
 diff --git a/apps/desktop/src/surfaces/updater.rs b/apps/desktop/src/surfaces/updater.rs
-index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8f8dba16d 100644
+index b9c96ff191..b3dda0648a 100644
 --- a/apps/desktop/src/surfaces/updater.rs
 +++ b/apps/desktop/src/surfaces/updater.rs
-@@ -5,36 +5,234 @@
+@@ -5,7 +5,7 @@
  //! verification reads the desktop crate's own build environment. On `wasm32`, the native
  //! self-updater crate is omitted and the plugin `Updater` service reports no updater.
  
@@ -1152,27 +1152,43 @@ index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8
 +#[cfg(desktop_host)]
  pub use opencode_feature_updater::{
      BuildInfo, DiagnosticSnapshot, Polled, StateView, Updater, UpdaterConfig, UpdaterHost,
-     arm_relaunch_on_quit, diagnostic_snapshot, finish_quit, handoff_quit, installs_on_quit, poll,
-     poll_owed, read_store_diagnostic_with, shared_enabled, supports_install_on_quit,
+     arm_relaunch_on_quit, diagnostic_snapshot, finish_quit, flush_quit_timing, handoff_quit,
+@@ -13,32 +13,240 @@ pub use opencode_feature_updater::{
+     read_store_diagnostic_with, shared_enabled, supports_install_on_quit, wake_seq,
  };
  
-+#[cfg(not(desktop_host))]
-+pub fn supports_install_on_quit(_: &App) -> bool { false }
-+
- #[cfg(target_arch = "wasm32")]
- pub fn shared_enabled() -> bool {
-     false
- }
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ #[inline]
+ pub(crate) fn has_pending_wake() -> bool { opencode_feature_updater::has_pending_wake() || PENDING_DIALOG_INSTALL.load(std::sync::atomic::Ordering::Acquire) }
  
 -#[cfg(target_arch = "wasm32")]
--pub fn supports_install_on_quit(_: &App) -> bool {
--    false
+-pub fn shared_enabled() -> bool { false }
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
++#[inline]
++pub(crate) fn has_pending_wake() -> bool { false }
++
++#[cfg(not(desktop_host))]
+ pub fn supports_install_on_quit(_: &App) -> bool { false }
++
+ #[cfg(target_arch = "wasm32")]
++pub fn shared_enabled() -> bool {
++    false
++}
++
++#[cfg(not(desktop_host))]
+ pub fn wake_seq() -> u64 { 0 }
+-#[cfg(target_arch = "wasm32")]
++#[cfg(not(desktop_host))]
+ pub fn handoff_quit() -> bool { false }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(target_os = "android")]
 +pub fn shared_enabled() -> bool {
 +    true
- }
- 
--#[cfg(not(target_arch = "wasm32"))]
++}
++
 +#[cfg(target_os = "android")]
 +mod android_updater {
 +    use std::sync::{LazyLock, Mutex};
@@ -1387,7 +1403,7 @@ index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8
  #[path = "updater_progress.rs"]
  mod progress;
  
-@@ -54,6 +252,27 @@ pub(crate) struct WebUpdatePill {
+@@ -58,6 +266,27 @@ pub(crate) struct WebUpdatePill {
      pub busy: bool,
  }
  
@@ -1415,7 +1431,7 @@ index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8
  /// A button of the toast a check someone asked for ends in (`updater_progress.rs`).
  #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
  #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-@@ -90,9 +309,13 @@ pub(crate) fn msg(key: &str, fallback: &str) -> String {
+@@ -94,9 +323,13 @@ pub(crate) fn msg(key: &str, fallback: &str) -> String {
      crate::plugin_host::sources::builtin_message("updater", lang, key).unwrap_or(fallback).to_owned()
  }
  
@@ -1430,7 +1446,7 @@ index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8
          phase: UpdaterPhase::parse(view.phase).unwrap_or(UpdaterPhase::Error),
          version: view.version,
          progress: view.progress,
-@@ -109,7 +332,20 @@ fn state_from_view(view: StateView) -> UpdaterState {
+@@ -113,7 +346,20 @@ fn state_from_view(view: StateView) -> UpdaterState {
  /// Where the updater stands, as a typed contract `UpdaterState` (`None` when unavailable).
  #[cfg(not(target_arch = "wasm32"))]
  pub fn state_record(s: &App) -> Option<UpdaterState> {
@@ -1452,7 +1468,7 @@ index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8
  }
  
  /// Where the updater stands, as the `UpdaterState` plugin record (`Data::Nil` when unavailable).
-@@ -121,31 +357,61 @@ pub fn state_data(s: &App) -> Data {
+@@ -125,31 +371,61 @@ pub fn state_data(s: &App) -> Data {
  /// `Updater:CheckAsync()`: checks now and completes `done` with the `UpdaterState` record.
  #[cfg(not(target_arch = "wasm32"))]
  pub fn check_async(s: &App, done: TypedCompleter<UpdaterState>) {
@@ -1517,7 +1533,7 @@ index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8
  impl Drop for DialogGuard {
      fn drop(&mut self) {
          CHECK_DIALOG_ACTIVE.store(false, std::sync::atomic::Ordering::Release);
-@@ -158,7 +424,7 @@ impl Drop for DialogGuard {
+@@ -162,7 +438,7 @@ impl Drop for DialogGuard {
  /// window showing (macOS keeps running after the last one closes), the outcome is a native OS
  /// dialog, as official reports it (`packages/gui-plugins/src/updater/main.ts:69-128`).
  pub fn check_with_dialog(s: &mut App) {
@@ -1526,7 +1542,7 @@ index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8
      {
          use std::sync::atomic::Ordering;
          use opencode_feature_updater::dialog;
-@@ -243,17 +509,17 @@ pub fn check_with_dialog(s: &mut App) {
+@@ -249,17 +525,17 @@ pub fn check_with_dialog(s: &mut App) {
              }
          });
      }
@@ -1548,7 +1564,7 @@ index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8
  thread_local! {
      static AUTO_CHECK_STORE_VER: std::cell::Cell<u64> = const { std::cell::Cell::new(u64::MAX) };
      static INSTALL_ON_QUIT_STORE_VER: std::cell::Cell<u64> = const { std::cell::Cell::new(u64::MAX) };
-@@ -273,7 +539,7 @@ fn parse_bool_pref(raw: &str) -> Option<bool> {
+@@ -279,7 +555,7 @@ fn parse_bool_pref(raw: &str) -> Option<bool> {
  /// Syncs `plugin.updater` / `autoCheck` (`{"enabled": bool}` or bool, default `true`) into
  /// `opencode_feature_updater::set_auto_check` whenever the store version changes
  /// (`packages/gui-plugins/src/updater/main.ts:33-40`, `opencode#68277`).
@@ -1557,7 +1573,7 @@ index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8
  pub(crate) fn sync_auto_check_pref() {
      let ver = crate::plugin_host::services::store::store_version("updater", "autoCheck");
      let changed = AUTO_CHECK_STORE_VER.with(|v| {
-@@ -296,7 +562,7 @@ pub(crate) fn sync_auto_check_pref() {
+@@ -302,7 +578,7 @@ pub(crate) fn sync_auto_check_pref() {
  /// Syncs `plugin.updater` / `installOnQuit` (`{"enabled": bool}` or bool, default `false`) into
  /// `opencode_feature_updater::set_install_on_quit` whenever the store version changes
  /// (`packages/gui-plugins/src/updater/main.ts:33-68`, `opencode#66501`).
@@ -1566,7 +1582,7 @@ index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8
  pub(crate) fn sync_install_on_quit_pref() {
      let ver = crate::plugin_host::services::store::store_version("updater", "installOnQuit");
      let changed = INSTALL_ON_QUIT_STORE_VER.with(|v| {
-@@ -319,20 +585,29 @@ pub(crate) fn sync_install_on_quit_pref() {
+@@ -325,20 +601,29 @@ pub(crate) fn sync_install_on_quit_pref() {
  /// Starts the update service after the first frame when this build updates itself.
  #[cfg(not(target_arch = "wasm32"))]
  pub fn start_if_packaged(s: &mut App) {
@@ -1601,7 +1617,7 @@ index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8
      {
          let _ = s;
          0
-@@ -341,11 +616,16 @@ pub(crate) fn revision(s: &App) -> u64 {
+@@ -347,11 +632,16 @@ pub(crate) fn revision(s: &App) -> u64 {
  
  /// Untracked revision of the updater service for stamp hashing (`0` on `wasm32`).
  pub(crate) fn revision_untracked(s: &App) -> u64 {
@@ -1620,7 +1636,7 @@ index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8
      {
          let _ = s;
          0
-@@ -355,11 +635,11 @@ pub(crate) fn revision_untracked(s: &App) -> u64 {
+@@ -361,11 +651,11 @@ pub(crate) fn revision_untracked(s: &App) -> u64 {
  /// Moves as a check someone waits on stages its release (`0` on `wasm32`): only Settings ›
  /// Updates redraws on it; the progress toast and pill follow the updater's poll themselves.
  pub(crate) fn progress_revision_untracked(s: &App) -> u64 {
@@ -1634,7 +1650,7 @@ index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8
      {
          let _ = s;
          0
-@@ -368,45 +648,24 @@ pub(crate) fn progress_revision_untracked(s: &App) -> u64 {
+@@ -374,45 +664,24 @@ pub(crate) fn progress_revision_untracked(s: &App) -> u64 {
  
  /// The titlebar pill's words while a check someone asked for runs on behind its closed toast.
  pub(crate) fn progress_pill(app: &App) -> Option<String> {
@@ -1685,7 +1701,7 @@ index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8
      {
          let _ = app;
          None
-@@ -415,35 +674,35 @@ pub(crate) fn progress_summary(app: &App) -> Option<String> {
+@@ -421,35 +690,35 @@ pub(crate) fn progress_summary(app: &App) -> Option<String> {
  
  /// The progress pill was pressed: the check's toast shows again.
  pub(crate) fn progress_pill_pressed(s: &mut App, tx: &mut Tx) {
@@ -1731,7 +1747,7 @@ index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8
      {
          MenuItem::Check
      }
-@@ -469,7 +728,7 @@ fn sanitize_label(raw: &str) -> String {
+@@ -475,7 +744,7 @@ fn sanitize_label(raw: &str) -> String {
  /// Update opens the download, and the rest checks or brings the check's toast back.
  pub(crate) fn run_menu(s: &mut App) {
      match menu_item() {
@@ -1740,7 +1756,7 @@ index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8
          MenuItem::Restart(_) | MenuItem::Download(_) if !opencode_feature_updater::is_suppressed() => progress::install(s),
          _ => check_with_dialog(s),
      }
-@@ -477,7 +736,7 @@ pub(crate) fn run_menu(s: &mut App) {
+@@ -483,7 +752,7 @@ pub(crate) fn run_menu(s: &mut App) {
  
  /// Staged or required update version string while an update pill is shown (`None` otherwise or on `wasm32`).
  pub(crate) fn pending_version_untracked(s: &App) -> Option<String> {
@@ -1749,7 +1765,7 @@ index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8
      {
          s.kernel.slots.untracked(&UPDATER).service().and_then(|svc| match &svc.borrow().snapshot().state {
              opencode_feature_updater::machine::View::Ready(v)
-@@ -486,7 +745,14 @@ pub(crate) fn pending_version_untracked(s: &App) -> Option<String> {
+@@ -492,7 +761,14 @@ pub(crate) fn pending_version_untracked(s: &App) -> Option<String> {
              _ => None,
          })
      }
@@ -1765,7 +1781,7 @@ index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8
      {
          let _ = s;
          None
-@@ -557,7 +823,7 @@ pub(crate) fn settle_whats_new() -> bool { whats_new_needed(true) }
+@@ -563,7 +839,7 @@ pub(crate) fn settle_whats_new() -> bool { whats_new_needed(true) }
  
  /// Running version shown in Settings › About (bundle version once reported, else build version).
  pub(crate) fn display_version(s: &App) -> String {
@@ -1774,7 +1790,7 @@ index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8
      {
          let updater = s.kernel.slots.get(&UPDATER);
          if updater.version.is_empty() {
-@@ -566,7 +832,7 @@ pub(crate) fn display_version(s: &App) -> String {
+@@ -572,7 +848,7 @@ pub(crate) fn display_version(s: &App) -> String {
              updater.version.clone()
          }
      }
@@ -1783,7 +1799,7 @@ index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8
      {
          let _ = s;
          build_version().to_owned()
-@@ -628,7 +894,7 @@ fn request_update_quit(on_decision: Box<dyn FnOnce(bool) + Send>) -> bool {
+@@ -631,7 +907,7 @@ fn request_update_quit(on_decision: Box<dyn FnOnce(bool) + Send>) -> bool {
  
  /// Configures the extracted updater crate with desktop's provenance and updates path.
  pub fn init() {
@@ -1792,7 +1808,7 @@ index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8
      opencode_feature_updater::configure(UpdaterConfig {
          build: BuildInfo {
              channel: build_channel(),
-@@ -646,11 +912,7 @@ pub fn init() {
+@@ -649,11 +925,7 @@ pub fn init() {
      });
  }
  
@@ -1805,7 +1821,7 @@ index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8
  #[derive(Clone, Debug, Default, PartialEq, Eq)]
  enum InstalledNoticeState {
      #[default]
-@@ -658,19 +920,19 @@ enum InstalledNoticeState {
+@@ -661,19 +933,19 @@ enum InstalledNoticeState {
      Announced { version: String },
  }
  
@@ -1828,7 +1844,7 @@ index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8
  fn step_installed_notice(
      state: &mut InstalledNoticeState,
      event: InstalledNoticeEvent<'_>,
-@@ -705,13 +967,13 @@ fn step_installed_notice(
+@@ -708,13 +980,13 @@ fn step_installed_notice(
      }
  }
  
@@ -1845,7 +1861,7 @@ index 77960c41f07292e194d4fa9003a29b9427dfe6bd..f72d6955a4e38c89fbd689cd310e59a8
  impl UpdaterHost for App {
      fn updater(&self) -> &Updater {
          self.kernel.slots.get(&UPDATER)
-@@ -727,10 +989,10 @@ impl UpdaterHost for App {
+@@ -730,10 +1002,10 @@ impl UpdaterHost for App {
  }
  
  /// Kernel feature registration for the self-updater.

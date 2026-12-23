@@ -1,8 +1,8 @@
 diff --git a/crates/opencode-ui/src/dialog.rs b/crates/opencode-ui/src/dialog.rs
-index 9f14faacff1b4bfc01d4ef99c4999683c06b95f8..f6c838f2d6efc8f099bcaf15d23dd789110d0ce0 100644
+index 4bfb2736e1..e8aaf0f362 100644
 --- a/crates/opencode-ui/src/dialog.rs
 +++ b/crates/opencode-ui/src/dialog.rs
-@@ -307,3 +307,18 @@ pub fn compact_modal_layer(scrim_key: &'static str, p: &Pal, size: DialogSize, w
+@@ -342,3 +342,18 @@ pub fn compact_modal_layer(scrim_key: &'static str, p: &Pal, size: DialogSize, w
          ),
      ]
  }
@@ -22,10 +22,10 @@ index 9f14faacff1b4bfc01d4ef99c4999683c06b95f8..f6c838f2d6efc8f099bcaf15d23dd789
 +    }
 +}
 diff --git a/features/switcher/src/view.rs b/features/switcher/src/view.rs
-index b04c020e7ce125c29636ecb46282daeef1bdb3a9..8ee335fc5af66f9ff5ee48b838fa10b2d21df65b 100644
+index 37fffd30d4..34aeff800a 100644
 --- a/features/switcher/src/view.rs
 +++ b/features/switcher/src/view.rs
-@@ -69,7 +69,7 @@ pub fn view<H: SwitcherPalette>(s: &H, p: &Pal, cx: &Cx<H>) -> [El; 2] {
+@@ -89,7 +89,7 @@ pub fn view<H: SwitcherPalette>(s: &H, p: &Pal, cx: &Cx<H>) -> [El; 2] {
      let win = cx.layout_size("window").or_else(|| cx.layout_size("zoomed")).unwrap_or([1280.0, 820.0]);
      let size = DialogSize::Large;
      let w = size.width(win[0]);
@@ -33,27 +33,5 @@ index b04c020e7ce125c29636ecb46282daeef1bdb3a9..8ee335fc5af66f9ff5ee48b838fa10b2
 +    dlg::compact_modal_layer("switcher-scrim", p, size, win, dialog(s, p, w, size.height(dlg::compact_window_height(win[1]))))
  }
  
- /// The dialog itself, `w` wide and as tall as its rows up to `max_h`.
-@@ -117,7 +117,7 @@ pub fn dialog<H: SwitcherPalette>(s: &H, p: &Pal, w: f32, max_h: f32) -> El {
-         let group = rows[i].group;
-         let end = rows[i..].iter().position(|e| e.group != group).map_or(rows.len(), |n| i + n);
-         let last = end == rows.len();
--        let bare = i == 0 && last && matches!(mode, SwitcherMode::Commands | SwitcherMode::Sessions | SwitcherMode::Archived);
-+        let bare = i == 0 && bare_first_group(last, mode, max_h);
-         // Keep sticky section headings outside `RetainedRegion` so Rune's retained splicer never
-         // rejects section row splices with `UnsupportedSubtree`.
-         let mut section = section_shell(p, group, bare, last);
-@@ -226,6 +226,13 @@ fn dialog_placeholder(s: &dyn SwitcherHost) -> &'static str {
-     }
- }
- 
-+// On a short display the first heading would push the first result under the IME.
-+// Use the same origin in the retained row builder and in the scroll layout.
-+fn bare_first_group(last: bool, mode: SwitcherMode, max_h: f32) -> bool {
-+    (last || (max_h < 150.0 && opencode_ui::style::keyboard_inset() > 0.0))
-+        && matches!(mode, SwitcherMode::Commands | SwitcherMode::Sessions | SwitcherMode::Archived)
-+}
-+
- fn section_shell(p: &Pal, group: &'static str, bare: bool, last: bool) -> El {
-     // Space inside the section, so the next header meets this one and pushes it up. For a
-     // reader the section is a group named by its header, and the header only a picture.
+ #[derive(Clone, Copy)]
+

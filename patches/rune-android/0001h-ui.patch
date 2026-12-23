@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/dialogs/connect/mod.rs b/apps/desktop/src/dialogs/connect/mod.rs
-index 5b2fcff4498244e161f80c94e131998d930dfc06..976f110811dd14c228febbd170b3473ae1d10ea3 100644
+index d9b186f40e..ae4df8049f 100644
 --- a/apps/desktop/src/dialogs/connect/mod.rs
 +++ b/apps/desktop/src/dialogs/connect/mod.rs
 @@ -7,7 +7,7 @@ mod jobs;
@@ -34,7 +34,7 @@ index 5b2fcff4498244e161f80c94e131998d930dfc06..976f110811dd14c228febbd170b3473a
          if self.window.is_settings() {
              let dir = crate::servers::runtime::with_server_no_snap(self, &target, connected_start_dir).flatten();
              let key = key.to_owned();
-@@ -486,7 +486,7 @@ impl App {
+@@ -481,7 +481,7 @@ impl App {
          if self.kernel.slots.try_untracked(&crate::session::meta::flags::FLAGS).is_some() {
              crate::session::meta::flags::connection_replaced(self, key);
          }
@@ -44,10 +44,10 @@ index 5b2fcff4498244e161f80c94e131998d930dfc06..976f110811dd14c228febbd170b3473a
      }
  }
 diff --git a/apps/desktop/src/dialogs/settings/feature.rs b/apps/desktop/src/dialogs/settings/feature.rs
-index f466816b890126799da09e4926423ab63affc9dd..9b39177ad6086d2335b76b1ca47dab38bad97e1e 100644
+index 947a0d731a..7937543822 100644
 --- a/apps/desktop/src/dialogs/settings/feature.rs
 +++ b/apps/desktop/src/dialogs/settings/feature.rs
-@@ -103,7 +103,7 @@ impl App {
+@@ -126,7 +126,7 @@ impl App {
      pub(crate) fn apply_local_server_disabled(&mut self, disabled: bool, tx: &mut Tx) {
          crate::servers::sync_local_server_disabled(disabled, self.persists());
          if crate::servers::local_server_disabled() {
@@ -56,7 +56,7 @@ index f466816b890126799da09e4926423ab63affc9dd..9b39177ad6086d2335b76b1ca47dab38
              crate::servers::sidecar::disable();
              crate::servers::runtime::clear_sidecar();
              crate::launch::clear_sidecar(self);
-@@ -117,7 +117,7 @@ impl App {
+@@ -140,7 +140,7 @@ impl App {
              if crate::servers::runtime::own_server().is_none() {
                  crate::servers::runtime::set_sidecar(&crate::launch::initial_server());
              }
@@ -66,10 +66,10 @@ index f466816b890126799da09e4926423ab63affc9dd..9b39177ad6086d2335b76b1ca47dab38
                  crate::servers::sidecar::start();
                  if let Some(wake) = (*self.waker).clone() {
 diff --git a/apps/desktop/src/dialogs/settings/mod.rs b/apps/desktop/src/dialogs/settings/mod.rs
-index 5ce701fd768f1d16ce9f6279e5c3c7c0de0c33c3..8241c25c4e409575a8056d11e3f4ef1ec0f01654 100644
+index 068236a242..13b935b128 100644
 --- a/apps/desktop/src/dialogs/settings/mod.rs
 +++ b/apps/desktop/src/dialogs/settings/mod.rs
-@@ -213,6 +213,7 @@ impl SettingsHost for App {
+@@ -210,6 +210,7 @@ impl SettingsHost for App {
              if let Some(on) = enabled {
                  crate::session::meta::flags::set_cached_server_flag(self, server, "mcp_apps", on);
                  if !on {
@@ -77,7 +77,7 @@ index 5ce701fd768f1d16ce9f6279e5c3c7c0de0c33c3..8241c25c4e409575a8056d11e3f4ef1e
                      crate::surfaces::mcp_apps::on_flag_disabled(self, server, tx);
                  }
              }
-@@ -527,6 +528,10 @@ impl SettingsHost for App {
+@@ -525,6 +526,10 @@ impl SettingsHost for App {
      }
  
      fn open_server_dialog(&mut self, edit_url: Option<&str>, tx: &mut Tx) {
@@ -89,7 +89,7 @@ index 5ce701fd768f1d16ce9f6279e5c3c7c0de0c33c3..8241c25c4e409575a8056d11e3f4ef1e
      }
  
 diff --git a/apps/desktop/src/dialogs/settings/updater_fallback.rs b/apps/desktop/src/dialogs/settings/updater_fallback.rs
-index f30ec45eb736e09fe2b69250d0e1ea3f2ab2ca05..1045d01b97d5f23cafb994c3f59b9e2e09d0f1be 100644
+index f30ec45eb7..1045d01b97 100644
 --- a/apps/desktop/src/dialogs/settings/updater_fallback.rs
 +++ b/apps/desktop/src/dialogs/settings/updater_fallback.rs
 @@ -34,11 +34,16 @@ pub(super) fn maybe_push(app: &App, p: &Pal, sections: &mut Vec<El>) {
@@ -223,7 +223,7 @@ index f30ec45eb736e09fe2b69250d0e1ea3f2ab2ca05..1045d01b97d5f23cafb994c3f59b9e2e
      tx.animated();
  }
 diff --git a/apps/desktop/src/session/composer/dictation.rs b/apps/desktop/src/session/composer/dictation.rs
-index 0f1d9481cc92877e1c5b2210e41657ad224d8147..b5a378ee057bc2dfff2e014c98f1c885bc3ce7c5 100644
+index 3e816a2ea0..c6f76bbb6e 100644
 --- a/apps/desktop/src/session/composer/dictation.rs
 +++ b/apps/desktop/src/session/composer/dictation.rs
 @@ -4,29 +4,33 @@
@@ -729,7 +729,7 @@ index 0f1d9481cc92877e1c5b2210e41657ad224d8147..b5a378ee057bc2dfff2e014c98f1c885
  impl Feature<App> for DictationFeature {
      fn id(&self) -> &'static str {
          "feature.dictation"
-@@ -328,7 +667,7 @@ impl Feature<App> for DictationFeature {
+@@ -332,7 +671,7 @@ impl Feature<App> for DictationFeature {
      }
  }
  
@@ -738,7 +738,7 @@ index 0f1d9481cc92877e1c5b2210e41657ad224d8147..b5a378ee057bc2dfff2e014c98f1c885
  mod stories {
      //! The storybook's "Composer › Dictation", on the fake Hex.
  
-@@ -453,3 +792,6 @@ mod stories {
+@@ -457,3 +796,6 @@ mod stories {
          Story::composer("Composer/Dictation", STORY_KEYS),
      ]);
  }
@@ -746,10 +746,10 @@ index 0f1d9481cc92877e1c5b2210e41657ad224d8147..b5a378ee057bc2dfff2e014c98f1c885
 +#[cfg(target_os = "android")]
 +pub(crate) fn preview(_: &App, _: &crate::palette::Pal) -> Option<rune::El> { None }
 diff --git a/apps/desktop/src/session/composer/dropzone.rs b/apps/desktop/src/session/composer/dropzone.rs
-index b773a9a53811019fcfdc1bb1cd2560ff3ade5433..19421ef2ce8ff967be5efa797eb25c4eb9dffee5 100644
+index ec929979c3..ca073650cb 100644
 --- a/apps/desktop/src/session/composer/dropzone.rs
 +++ b/apps/desktop/src/session/composer/dropzone.rs
-@@ -59,7 +59,7 @@ fn accepts_drop(s: &App) -> bool {
+@@ -68,7 +68,7 @@ fn accepts_drop(s: &App) -> bool {
  
  /// Only the page takes workspace tree drags, so starting a drag in Files or Review
  /// doesn't immediately offer to mention the file in its own pane.
@@ -758,7 +758,7 @@ index b773a9a53811019fcfdc1bb1cd2560ff3ade5433..19421ef2ce8ff967be5efa797eb25c4e
  fn tree_drag(s: &App, paths: &[PathBuf]) -> bool {
      paths.len() == 1 && s.kernel.slots.untracked(&crate::open_in::OPEN_IN).is_dragged_path(&paths[0])
  }
-@@ -100,14 +100,17 @@ fn drop_handles(s: &mut App, handles: &[rune::FileHandle], tx: &mut Tx, covered:
+@@ -109,14 +109,17 @@ fn drop_handles(s: &mut App, handles: &[rune::FileHandle], tx: &mut Tx, covered:
  pub(crate) fn screen(el: El, covered: bool) -> El {
      el.on_drop_files(drop)
          .accepts_files(|path| !session_view::images::drag::is_own(path))
@@ -784,14 +784,17 @@ index b773a9a53811019fcfdc1bb1cd2560ff3ade5433..19421ef2ce8ff967be5efa797eb25c4e
              }
              !covered && accepts_drop(s)
          })
-@@ -122,19 +125,24 @@ pub(crate) fn composer(el: El) -> El {
+@@ -131,7 +134,7 @@ pub(crate) fn composer(el: El) -> El {
  }
  
  pub fn hover(s: &mut App, over: bool, tx: &mut Tx) {
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
      let over = over && !tx.drag_paths().is_some_and(|paths| crate::diag_viewer::is_single_external_runecap_for(s, paths));
-     opencode_feature_composer_input::dropzone::hover(s, over, tx);
+     #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
+     (crate::attachments::split::eager_module().dropzone_hover)(s, over, tx);
+@@ -143,14 +146,19 @@ pub fn hover(s: &mut App, over: bool, tx: &mut Tx) {
+     }
  }
  
 -#[cfg(not(target_arch = "wasm32"))]
@@ -816,7 +819,7 @@ index b773a9a53811019fcfdc1bb1cd2560ff3ade5433..19421ef2ce8ff967be5efa797eb25c4e
  fn mention(s: &mut App, paths: &[PathBuf], tx: &mut Tx) {
      if let Some(rel) = s.kernel.slots.get(&crate::open_in::OPEN_IN).take_dragged_rel(&paths[0]) {
          opencode_feature_composer_input::dropzone::drop(s, &[], tx);
-@@ -151,7 +159,7 @@ fn mention(s: &mut App, paths: &[PathBuf], tx: &mut Tx) {
+@@ -167,7 +175,7 @@ fn mention(s: &mut App, paths: &[PathBuf], tx: &mut Tx) {
  }
  
  pub fn drop(s: &mut App, paths: &[PathBuf], tx: &mut Tx) {
@@ -826,10 +829,10 @@ index b773a9a53811019fcfdc1bb1cd2560ff3ade5433..19421ef2ce8ff967be5efa797eb25c4e
          return;
      }
 diff --git a/apps/desktop/src/session/composer/quote/mod.rs b/apps/desktop/src/session/composer/quote/mod.rs
-index 24249caa4f9e3b7a5b445a4d364b3a2883ebe858..9524ed5d73de0c578bb7befbc8f92fb0ab64979e 100644
+index 4a8822a82a..c6ae9005b4 100644
 --- a/apps/desktop/src/session/composer/quote/mod.rs
 +++ b/apps/desktop/src/session/composer/quote/mod.rs
-@@ -187,7 +187,7 @@ impl QuoteHost for App {
+@@ -246,7 +246,7 @@ impl QuoteHost for App {
      }
  
      fn open_note_card(&mut self, origin: &str, href: &str, tx: &mut Tx) {
@@ -839,7 +842,7 @@ index 24249caa4f9e3b7a5b445a4d364b3a2883ebe858..9524ed5d73de0c578bb7befbc8f92fb0
              self.reveal_browser_note_href(href, tx);
          }
 diff --git a/apps/desktop/src/session/events/incoming.rs b/apps/desktop/src/session/events/incoming.rs
-index d29d7b9625ec396e19083ae6424b7bf39b134ca6..7396cfcc1feb4a96325bce9afc3fd6fb8c7efdae 100644
+index fa043f68a0..8e0585de68 100644
 --- a/apps/desktop/src/session/events/incoming.rs
 +++ b/apps/desktop/src/session/events/incoming.rs
 @@ -220,7 +220,7 @@ fn message(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
@@ -851,16 +854,16 @@ index d29d7b9625ec396e19083ae6424b7bf39b134ca6..7396cfcc1feb4a96325bce9afc3fd6fb
              crate::surfaces::browser::rpc::on_sse_connected(s, &active_server);
              crate::plugin_host::on_sidecar_plugins_updated(s, &active_server);
              // A restarted server forgets its file watches (`server.connected` in Desktop), and a
-@@ -237,7 +237,7 @@ fn message(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
+@@ -238,7 +238,7 @@ fn message(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
              crate::start_location::ask_on_connect(s);
              s.reconnected_starts(tx);
              if let Some(m) = crate::files::split::ready_module(s) { (m.watch_connected)(s, false); }
 -            #[cfg(not(target_arch = "wasm32"))]
 +            #[cfg(desktop_host)]
-             crate::surfaces::browser::rpc::on_sse_connected(s, &active_server);
-             crate::plugin_host::on_sidecar_plugins_updated(s, &active_server);
-         }
-@@ -246,7 +246,7 @@ fn message(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
+             {
+                 crate::surfaces::browser::rpc::on_sse_connected(s, &active_server);
+                 if crate::servers::sidecar::managed() && crate::servers::runtime::is_local_sidecar(&active_server) { crate::plugin_host::on_sidecar_plugins_updated(s, &active_server); }
+@@ -249,7 +249,7 @@ fn message(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
          Incoming::ActiveFailed(e) => reconnect::active_failed(s, &e, tx),
          Incoming::StreamDown(e) => {
              let active_server = crate::servers::runtime::active(s).clone();
@@ -869,7 +872,7 @@ index d29d7b9625ec396e19083ae6424b7bf39b134ca6..7396cfcc1feb4a96325bce9afc3fd6fb
              crate::surfaces::browser::rpc::on_sse_disconnected(s, &active_server);
              crate::plugin_host::bridge::servers::on_stream_down(s, &active_server, tx);
              reconnect::stream_down(s, e, tx);
-@@ -720,11 +720,16 @@ pub(crate) fn reply(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
+@@ -732,11 +732,16 @@ pub(crate) fn reply(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
              failed(s, error, tx);
          }
          Incoming::Settled { ticket, result } => settled(s, ticket, result, tx),
@@ -888,10 +891,10 @@ index d29d7b9625ec396e19083ae6424b7bf39b134ca6..7396cfcc1feb4a96325bce9afc3fd6fb
              if let Some(changed) = s.created_ack(&mut info, tx) { return changed; }
              let id = info.id.clone();
 diff --git a/apps/desktop/src/session/events/mod.rs b/apps/desktop/src/session/events/mod.rs
-index b97a4ecd7ae3d3744d60b557352a070b61faf156..2d6cf6d38350599c8900882a1ca846c177a93677 100644
+index ffdb351308..f1d4562c8a 100644
 --- a/apps/desktop/src/session/events/mod.rs
 +++ b/apps/desktop/src/session/events/mod.rs
-@@ -79,7 +79,7 @@ pub struct StreamEvent {
+@@ -80,7 +80,7 @@ pub struct StreamEvent {
      pub raw_usage: Option<Box<StreamUsageUpdated>>,
      pub done: Done,
      /// The notification and the sound the event calls for, which one window posts or plays.
@@ -901,10 +904,10 @@ index b97a4ecd7ae3d3744d60b557352a070b61faf156..2d6cf6d38350599c8900882a1ca846c1
      pub sound: Cell<Claim>,
  }
 diff --git a/apps/desktop/src/session/events/react.rs b/apps/desktop/src/session/events/react.rs
-index 7a931df6e37066d0578e0170ec75da15f80a2aaa..5fc3d27a5b306ce8f3aded70d77cb9bfae565add 100644
+index 47f565a871..08ae61a2de 100644
 --- a/apps/desktop/src/session/events/react.rs
 +++ b/apps/desktop/src/session/events/react.rs
-@@ -488,7 +488,7 @@ impl App {
+@@ -490,7 +490,7 @@ impl App {
              let srv = servers::runtime::active(self).clone();
              crate::plugin_host::on_sidecar_plugins_updated(self, &srv);
          }
@@ -914,7 +917,7 @@ index 7a931df6e37066d0578e0170ec75da15f80a2aaa..5fc3d27a5b306ce8f3aded70d77cb9bf
              "plugin.updated" => {
                  let srv = servers::runtime::active(self).clone();
 diff --git a/apps/desktop/src/session/inbox/send.rs b/apps/desktop/src/session/inbox/send.rs
-index 74e418af040a41b4c8f4fed62911439fc43d7e6a..88cc1fea14959955c4be4c94cc57ff73c760dd33 100644
+index dd2ae958d4..741fe50ad6 100644
 --- a/apps/desktop/src/session/inbox/send.rs
 +++ b/apps/desktop/src/session/inbox/send.rs
 @@ -404,7 +404,7 @@ impl App {
@@ -927,25 +930,25 @@ index 74e418af040a41b4c8f4fed62911439fc43d7e6a..88cc1fea14959955c4be4c94cc57ff73
              crate::surfaces::browser::rpc::person_came(self, &id);
          }
 diff --git a/apps/desktop/src/session/inbox/send_failed/mod.rs b/apps/desktop/src/session/inbox/send_failed/mod.rs
-index 7f5d066cd215323eb0c5f09e56ba21d805e7fbb9..5af1966f6596880ab203ca475bbf0692573ebb3e 100644
+index 2f5edb485c..695422f107 100644
 --- a/apps/desktop/src/session/inbox/send_failed/mod.rs
 +++ b/apps/desktop/src/session/inbox/send_failed/mod.rs
-@@ -174,7 +174,7 @@ impl SendFailedHost for App {
-         for recorded in recorded_sidecar_urls() {
-             push(&recorded);
-         }
+@@ -185,7 +185,7 @@ impl SendFailedHost for App {
+         };
+         push(&server.base);
+         for recorded in recorded_sidecar_urls() { push(&recorded); }
 -        #[cfg(not(target_arch = "wasm32"))]
 +        #[cfg(desktop_host)]
          {
-             if let Some(actual) = crate::servers::sidecar::current() && actual.is_local() {
-                 push(&actual.base);
+             if let Some(actual) = crate::servers::sidecar::current() && actual.is_local() { push(&actual.base); }
+             if let Some(svc) = opencode_kit::local_service::read_local_service() { push(&svc.base); }
 diff --git a/apps/desktop/src/session/menu.rs b/apps/desktop/src/session/menu.rs
-index 854b7e05b0d7a72e24f808c10f7145a5db637f86..6079645a3190be708c10598e0bd8f228193df69d 100644
+index 9b15effb5e..7edd13d1f0 100644
 --- a/apps/desktop/src/session/menu.rs
 +++ b/apps/desktop/src/session/menu.rs
-@@ -296,6 +296,37 @@ impl SessionMenuHost for App {
+@@ -383,6 +383,37 @@ impl SessionMenuHost for App {
          #[cfg(target_arch = "wasm32")]
-         let _ = (options, tx, on_done);
+         drop((options, tx, on_done));
      }
 +
 +    #[cfg(target_os = "android")]
@@ -982,7 +985,7 @@ index 854b7e05b0d7a72e24f808c10f7145a5db637f86..6079645a3190be708c10598e0bd8f228
  
  impl App {
 diff --git a/apps/desktop/src/session/pages/early.rs b/apps/desktop/src/session/pages/early.rs
-index 23eb13a9eca564faeba0f50551c4e3f30d3a0e56..83832bf368683542b6e0d7b33c534cc6ad3c6b00 100644
+index 23eb13a9ec..83832bf368 100644
 --- a/apps/desktop/src/session/pages/early.rs
 +++ b/apps/desktop/src/session/pages/early.rs
 @@ -67,6 +67,7 @@ impl Early {
@@ -994,7 +997,7 @@ index 23eb13a9eca564faeba0f50551c4e3f30d3a0e56..83832bf368683542b6e0d7b33c534cc6
                  let _worker_guard = EarlyWorkerGuard(worker_ref);
                  let answer = opencode_kit::async_task::block_on_fast(server.read_early_message_page(&asked_path)).ok();
 diff --git a/apps/desktop/src/session/pages/worker/pool.rs b/apps/desktop/src/session/pages/worker/pool.rs
-index d84441c246a560b746bebc2f08afcedf3d30417b..bdd1c6aac7b47fc25350c7de43d8ca044d4513ae 100644
+index d84441c246..bdd1c6aac7 100644
 --- a/apps/desktop/src/session/pages/worker/pool.rs
 +++ b/apps/desktop/src/session/pages/worker/pool.rs
 @@ -326,6 +326,7 @@ fn take_next(state: &mut PoolState, foreground: bool, at: Instant) -> (NextWork,
@@ -1006,22 +1009,22 @@ index d84441c246a560b746bebc2f08afcedf3d30417b..bdd1c6aac7b47fc25350c7de43d8ca04
      let pool = global();
      let mut exit_guard = WorkerGuard { foreground, armed: true };
 diff --git a/apps/desktop/src/shell/chrome/compositor.rs b/apps/desktop/src/shell/chrome/compositor.rs
-index f21360635b8b4f0ac94ab95f6cdb280bca58d877..58a9695fa482ce018f3cdec66f2a51be07977464 100644
+index 6644c90864..3927882e65 100644
 --- a/apps/desktop/src/shell/chrome/compositor.rs
 +++ b/apps/desktop/src/shell/chrome/compositor.rs
-@@ -31,9 +31,9 @@ pub struct AppCompositor {
+@@ -60,9 +60,9 @@ pub struct AppCompositor {
      office_marks: Vec<OfficeMarkStamp>,
      #[cfg(feature = "office")]
-     office_env: Option<OfficeEnvStamp>,
+     office_env: Option<OfficePassEnv>,
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
      egg: crate::egg::gpu::EggGpu,
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
      had_egg: bool,
- }
- 
-@@ -101,7 +101,7 @@ impl rune::Compositor<App> for AppCompositor {
+     #[cfg(all(feature = "office", not(target_arch = "wasm32")))]
+     egg_yield: std::sync::atomic::AtomicU8,
+@@ -187,7 +187,7 @@ impl rune::Compositor<App> for AppCompositor {
          if self.office.draws_own() {
              return true;
          }
@@ -1030,16 +1033,16 @@ index f21360635b8b4f0ac94ab95f6cdb280bca58d877..58a9695fa482ce018f3cdec66f2a51be
          if self.egg.draws_own() {
              return true;
          }
-@@ -117,7 +117,7 @@ impl rune::Compositor<App> for AppCompositor {
-     }
- 
-     fn render(&mut self, f: &mut Frame<'_, App>) {
+@@ -299,7 +299,7 @@ impl rune::Compositor<App> for AppCompositor {
+                 self.egg_yield.store(EGG_YIELD_IDLE, std::sync::atomic::Ordering::Release);
+             }
+         }
 -        #[cfg(any(feature = "office", not(target_arch = "wasm32")))]
 +        #[cfg(any(feature = "office", desktop_host))]
          {
              #[cfg(feature = "office")]
              let office = self.office.prepare(f);
-@@ -128,7 +128,7 @@ impl rune::Compositor<App> for AppCompositor {
+@@ -310,7 +310,7 @@ impl rune::Compositor<App> for AppCompositor {
              #[cfg(not(feature = "office"))]
              let office_clean = false;
  
@@ -1048,7 +1051,7 @@ index f21360635b8b4f0ac94ab95f6cdb280bca58d877..58a9695fa482ce018f3cdec66f2a51be
              let (egg, egg_blocking) = {
                  use crate::egg::EggHost as _;
                  let drew = self.egg.prepare(f);
-@@ -137,7 +137,7 @@ impl rune::Compositor<App> for AppCompositor {
+@@ -319,7 +319,7 @@ impl rune::Compositor<App> for AppCompositor {
                  self.had_egg = live_active;
                  (drew, blocking)
              };
@@ -1057,7 +1060,7 @@ index f21360635b8b4f0ac94ab95f6cdb280bca58d877..58a9695fa482ce018f3cdec66f2a51be
              let (egg, egg_blocking) = (false, false);
  
              if !office && !egg {
-@@ -155,10 +155,10 @@ impl rune::Compositor<App> for AppCompositor {
+@@ -337,10 +337,10 @@ impl rune::Compositor<App> for AppCompositor {
              let (queue, device) = (f.queue, f.device);
              #[cfg(feature = "office")]
              let pages = &mut self.office;
@@ -1070,7 +1073,7 @@ index f21360635b8b4f0ac94ab95f6cdb280bca58d877..58a9695fa482ce018f3cdec66f2a51be
                  if crate::egg::gpu::is_mark(site.mark) {
                      egg.draw(pass, site, queue, device);
                      #[cfg(feature = "office")]
-@@ -168,7 +168,7 @@ impl rune::Compositor<App> for AppCompositor {
+@@ -350,7 +350,7 @@ impl rune::Compositor<App> for AppCompositor {
                  pages.draw(pass, site, queue, device);
              });
          }
@@ -1079,7 +1082,7 @@ index f21360635b8b4f0ac94ab95f6cdb280bca58d877..58a9695fa482ce018f3cdec66f2a51be
          f.draw_ui();
      }
  
-@@ -177,7 +177,7 @@ impl rune::Compositor<App> for AppCompositor {
+@@ -359,7 +359,7 @@ impl rune::Compositor<App> for AppCompositor {
          if self.office.animating() {
              return true;
          }
@@ -1089,7 +1092,7 @@ index f21360635b8b4f0ac94ab95f6cdb280bca58d877..58a9695fa482ce018f3cdec66f2a51be
              return true;
          }
 diff --git a/apps/desktop/src/shell/chrome/status_toast.rs b/apps/desktop/src/shell/chrome/status_toast.rs
-index 9d12405e487580fc4006e3b7d630f91761f2a6df..269acc6745292ca4ef923ecc51f1d0eae22275f4 100644
+index fa035abebf..43a0a6bb52 100644
 --- a/apps/desktop/src/shell/chrome/status_toast.rs
 +++ b/apps/desktop/src/shell/chrome/status_toast.rs
 @@ -12,7 +12,7 @@ pub use opencode_ui::toast::{
@@ -1101,7 +1104,7 @@ index 9d12405e487580fc4006e3b7d630f91761f2a6df..269acc6745292ca4ef923ecc51f1d0ea
  use std::path::PathBuf;
  
  use rune::{El, LiveRegion, Tx};
-@@ -64,10 +64,10 @@ pub enum DesktopToastAction {
+@@ -66,10 +66,10 @@ pub enum DesktopToastAction {
      /// A button of the toast a check for updates ends in (`crate::updater`).
      Updater(crate::updater::UpdateButton),
      /// Stops an adopted mismatched local background service and starts the bundled CLI.
@@ -1114,7 +1117,7 @@ index 9d12405e487580fc4006e3b7d630f91761f2a6df..269acc6745292ca4ef923ecc51f1d0ea
      CopyFile(PathBuf),
      /// Plugin toast button.
      Plugin(PluginButton),
-@@ -155,13 +155,13 @@ impl ToastHost for App {
+@@ -157,13 +157,13 @@ impl ToastHost for App {
              DesktopToastAction::Native(_) | DesktopToastAction::Plugin(_) | DesktopToastAction::Updater(_) => {
                  ActionMeta { key: "toast-action", label: String::new(), dedup: String::new() }
              }
@@ -1130,7 +1133,7 @@ index 9d12405e487580fc4006e3b7d630f91761f2a6df..269acc6745292ca4ef923ecc51f1d0ea
              DesktopToastAction::CopyFile(_) => ActionMeta {
                  key: "toast-copy-file",
                  label: "Copy file".to_owned(),
-@@ -195,9 +195,9 @@ impl ToastHost for App {
+@@ -197,9 +197,9 @@ impl ToastHost for App {
                  NativeButton::ExportLogs => self.export_logs(),
              },
              DesktopToastAction::Updater(button) => crate::updater::toast_pressed(self, id, button, tx),
@@ -1142,7 +1145,7 @@ index 9d12405e487580fc4006e3b7d630f91761f2a6df..269acc6745292ca4ef923ecc51f1d0ea
              DesktopToastAction::CopyFile(path) => {
                  dismiss_id(self, id);
                  tx.copy_formats(rune::ClipboardOffer::new().files([path]));
-@@ -234,7 +234,7 @@ impl ToastHost for App {
+@@ -236,7 +236,7 @@ impl ToastHost for App {
          crate::undo::toast_closed(self, id);
          crate::crash_notice::toast_closed(self, id);
          crate::updater::toast_closed(self, id);
@@ -1151,7 +1154,7 @@ index 9d12405e487580fc4006e3b7d630f91761f2a6df..269acc6745292ca4ef923ecc51f1d0ea
          crate::servers::sidecar::toast_closed(self, id);
      }
  
-@@ -302,7 +302,7 @@ pub fn crash_notice(
+@@ -305,7 +305,7 @@ pub fn crash_notice(
  
  /// Shows `title` for [`DURATION`] s with a "Copy file" button that copies `path` to the OS
  /// clipboard when clicked.
@@ -1161,10 +1164,10 @@ index 9d12405e487580fc4006e3b7d630f91761f2a6df..269acc6745292ca4ef923ecc51f1d0ea
      let (title, description) = noted(s, title.into(), String::new());
      let e = Entry {
 diff --git a/apps/desktop/src/shell/commands/type_to_compose.rs b/apps/desktop/src/shell/commands/type_to_compose.rs
-index 277ff2cfec196fe9ef14986f5df33641d12a2e37..72482a3f401870083bde3e74c0d5eb00ba7bc813 100644
+index 9dac8bdc5e..8d7020a0cd 100644
 --- a/apps/desktop/src/shell/commands/type_to_compose.rs
 +++ b/apps/desktop/src/shell/commands/type_to_compose.rs
-@@ -154,7 +154,7 @@ fn modal_or_narrow_blocks_composer(s: &App) -> bool {
+@@ -143,7 +143,7 @@ fn modal_or_narrow_blocks_composer(s: &App) -> bool {
      {
          return true;
      }
@@ -1174,23 +1177,31 @@ index 277ff2cfec196fe9ef14986f5df33641d12a2e37..72482a3f401870083bde3e74c0d5eb00
          .slots
          .try_untracked(&crate::surfaces::browser::prompts::BROWSER_PROMPTS)
 diff --git a/apps/desktop/src/shell/input/escape.rs b/apps/desktop/src/shell/input/escape.rs
-index 459f65f0ea606b7280484e35078b423caabf6635..8a1a32ca572127c839f0979210d99f3f8f9794c0 100644
+index e573da2f27..39ff5a76c3 100644
 --- a/apps/desktop/src/shell/input/escape.rs
 +++ b/apps/desktop/src/shell/input/escape.rs
-@@ -48,7 +48,7 @@ pub(crate) fn key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
+@@ -20,6 +20,7 @@ pub(crate) fn permission_waiting(s: &App) -> bool {
+     session_view::dock::permission::rendered_id(s).is_some()
+ }
+ 
++
+ /// Escape in the window: true when an overlay or registered page layer took it.
+ pub(crate) fn key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
+     if s.kernel.overlays.top().is_some_and(|top| top.dismiss_on_escape) {
+@@ -35,7 +36,7 @@ pub(crate) fn key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
+         return true;
      }
      if crate::files::split::cancel_on_escape(s) || crate::terminal::split::cancel_on_escape(s) { return true; }
-     if secret(s, ev, tx) { return true; }
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
      if !(ev.mods.ctrl || ev.mods.cmd || ev.mods.alt || ev.mods.shift) {
          if s.workspace_panes.browser.host.popup_tab_id().is_some() {
              crate::surfaces::browser::extensions::dismiss_popup_preserving_focus(s, tx.focused());
 diff --git a/apps/desktop/src/shell/memory_reclaim/maintenance/media.rs b/apps/desktop/src/shell/memory_reclaim/maintenance/media.rs
-index b425d8f394e696f3eeeb3209d6f1cabca2af4d06..31697645f92500bfedb7ddf06584c6bc704b83a3 100644
+index 6ec721df25..6a64edc175 100644
 --- a/apps/desktop/src/shell/memory_reclaim/maintenance/media.rs
 +++ b/apps/desktop/src/shell/memory_reclaim/maintenance/media.rs
-@@ -84,7 +84,7 @@ pub(in super::super) fn drop_transcripts_off_ui(mut transcripts: Vec<opencode_ki
+@@ -94,7 +94,7 @@ pub(in super::super) fn drop_transcripts_off_ui(mut transcripts: Vec<opencode_ki
  
  /// Synchronous drop variant used on `wasm32` tab hide so hibernated transcripts and attachment
  /// buffers free Wasm linear memory immediately before iOS Safari suspends the event loop.
@@ -1199,7 +1210,7 @@ index b425d8f394e696f3eeeb3209d6f1cabca2af4d06..31697645f92500bfedb7ddf06584c6bc
  pub(in super::super) fn drop_transcripts_now(mut transcripts: Vec<opencode_kit::model::Transcript>) {
      let bg_files = prepare_transcripts_for_drop(&mut transcripts);
      drop((transcripts, bg_files));
-@@ -167,7 +167,7 @@ fn collect_inbox_media(
+@@ -177,7 +177,7 @@ fn collect_inbox_media(
  pub(in super::super) fn on_tab_switched(s: &mut App, incoming_session: Option<&str>) {
      // Native keeps the open viewer pinned through the handoff; release the
      // full-resolution handle immediately after trimming the thumbnail cache.
@@ -1208,7 +1219,7 @@ index b425d8f394e696f3eeeb3209d6f1cabca2af4d06..31697645f92500bfedb7ddf06584c6bc
      if Tracked::untracked(&s.composer_ext.attach.store).viewing.is_some() {
          s.composer_ext.attach.store.clear_viewing();
      }
-@@ -179,12 +179,12 @@ pub(in super::super) fn on_tab_switched(s: &mut App, incoming_session: Option<&s
+@@ -200,12 +200,12 @@ pub(super) fn trim_after_tab_switch(s: &App, incoming_session: Option<&str>) {
          if let Some(t) = Tracked::untracked(&s.transcripts).get(sid) {
              // Match transcript_ready's opening window. Older inline bytes live on their
              // attachments; demoted refs stay encoded or refetch on scroll-back.
@@ -1223,17 +1234,8 @@ index b425d8f394e696f3eeeb3209d6f1cabca2af4d06..31697645f92500bfedb7ddf06584c6bc
              collect_transcript_media(t, &mut ref_hashes, Some(&mut inline_keys));
          }
          if let Some(inbox) = Tracked::untracked(&s.inboxes).get(sid) {
-@@ -202,7 +202,7 @@ pub(in super::super) fn on_tab_switched(s: &mut App, incoming_session: Option<&s
-             None::<&FxHashSet<(usize, usize)>>,
-         );
-     }
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     if store.viewing.is_some() {
-         s.composer_ext.attach.store.clear_viewing();
-     }
 diff --git a/apps/desktop/src/shell/memory_reclaim/slice.rs b/apps/desktop/src/shell/memory_reclaim/slice.rs
-index 84c98e36c81ac535e5237df142db068873b5886a..05fe983190217e3f00ddaddce0054440c5eb3f0e 100644
+index 96d626f658..8298a1b754 100644
 --- a/apps/desktop/src/shell/memory_reclaim/slice.rs
 +++ b/apps/desktop/src/shell/memory_reclaim/slice.rs
 @@ -109,7 +109,7 @@ type MaintenanceSlice =
@@ -1271,10 +1273,10 @@ index 84c98e36c81ac535e5237df142db068873b5886a..05fe983190217e3f00ddaddce0054440
                  ))]
                  SliceKind::ActiveFastDrop => {
 diff --git a/apps/desktop/src/shell/memory_reclaim/soak.rs b/apps/desktop/src/shell/memory_reclaim/soak.rs
-index bb9a975399626a7c107d4fc84fa886e91987fb73..c319a0fa32360a7f5a62b94ad9a0f031603d1484 100644
+index 36a17e7127..b1c745a3f0 100644
 --- a/apps/desktop/src/shell/memory_reclaim/soak.rs
 +++ b/apps/desktop/src/shell/memory_reclaim/soak.rs
-@@ -584,6 +584,6 @@ pub(super) fn prune_maintenance_maps(
+@@ -607,6 +607,6 @@ pub(super) fn prune_maintenance_maps(
          &|srv| keep_servers.contains(srv),
          &|id| kept_ids.contains(id),
      );
@@ -1283,7 +1285,7 @@ index bb9a975399626a7c107d4fc84fa886e91987fb73..c319a0fa32360a7f5a62b94ad9a0f031
      crate::plugin_host::native::browser::github_pr::prune_expired();
  }
 diff --git a/apps/desktop/src/shell/memory_reclaim/trim.rs b/apps/desktop/src/shell/memory_reclaim/trim.rs
-index c943f00ad968feceb4e34a8635745e85602f59cc..149b76b0fe3ab33a26e3c5f5ddadefaf06153e12 100644
+index 96870e017a..ff841551f4 100644
 --- a/apps/desktop/src/shell/memory_reclaim/trim.rs
 +++ b/apps/desktop/src/shell/memory_reclaim/trim.rs
 @@ -45,7 +45,7 @@ fn step_closed_review(state: &mut ClosedReviewState, event: ClosedReviewEvent) -
@@ -1314,7 +1316,7 @@ index c943f00ad968feceb4e34a8635745e85602f59cc..149b76b0fe3ab33a26e3c5f5ddadefaf
      };
      let should_sweep = match s.kernel.slots.try_untracked(&crate::files::FILES) {
 diff --git a/apps/desktop/src/shell/menus/app_menu.rs b/apps/desktop/src/shell/menus/app_menu.rs
-index 5a68db81eb06f87216e05e7eb1211424727d2474..9ae92bbf2aa55b2fe508f559a5d594479aa3afbc 100644
+index 5a68db81eb..9ae92bbf2a 100644
 --- a/apps/desktop/src/shell/menus/app_menu.rs
 +++ b/apps/desktop/src/shell/menus/app_menu.rs
 @@ -155,6 +155,11 @@ pub fn button(s: &App, p: &Pal) -> El {
@@ -1347,7 +1349,7 @@ index 5a68db81eb06f87216e05e7eb1211424727d2474..9ae92bbf2aa55b2fe508f559a5d59447
      }
  }
 diff --git a/apps/desktop/src/shell/nav/route.rs b/apps/desktop/src/shell/nav/route.rs
-index b11621bb94638ff817db0789b2b0075ea71638a6..09a34771d3ab9a9b8efe14d2a79a2072b847825e 100644
+index b11621bb94..09a34771d3 100644
 --- a/apps/desktop/src/shell/nav/route.rs
 +++ b/apps/desktop/src/shell/nav/route.rs
 @@ -44,6 +44,12 @@ impl crate::App {
@@ -1364,7 +1366,7 @@ index b11621bb94638ff817db0789b2b0075ea71638a6..09a34771d3ab9a9b8efe14d2a79a2072
              return false;
          }
 diff --git a/apps/desktop/src/shell/panels.rs b/apps/desktop/src/shell/panels.rs
-index 730bab72b9690177604ffe50361046e1c9236b98..d15aa9ef6e246693ab29fa00037e6504145ef70c 100644
+index 730bab72b9..d15aa9ef6e 100644
 --- a/apps/desktop/src/shell/panels.rs
 +++ b/apps/desktop/src/shell/panels.rs
 @@ -268,7 +268,7 @@ impl PanelsHost for App {
@@ -1386,44 +1388,46 @@ index 730bab72b9690177604ffe50361046e1c9236b98..d15aa9ef6e246693ab29fa00037e6504
              crate::surfaces::browser::rpc::on_user_selected_tab(self, tid);
          }
 diff --git a/apps/desktop/src/shell/panels/dispatch.rs b/apps/desktop/src/shell/panels/dispatch.rs
-index cbf78c83f96a3948f2384574fc1dca1e382f4ef2..fab140b5033f735bb12cb9a0c7fc0039a7e71a58 100644
+index e797c63f01..7e6b2aeca2 100644
 --- a/apps/desktop/src/shell/panels/dispatch.rs
 +++ b/apps/desktop/src/shell/panels/dispatch.rs
-@@ -13,13 +13,13 @@ use crate::App;
+@@ -13,7 +13,7 @@ use crate::App;
  pub(super) fn providers(app: &App) -> Vec<PanelRegistration> {
      #[allow(unused_mut)]
      let mut out = crate::plugin_host::panels::providers(app);
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
-     out.push(crate::surfaces::mcp_apps::panel_registration());
-     out
+     {
+         if app.browser_panel_fallback_active()
+             && !out.iter().any(|r| r.plugin == crate::surfaces::browser::PLUGIN)
+@@ -31,7 +31,7 @@ pub(super) fn providers(app: &App) -> Vec<PanelRegistration> {
  }
  
  pub(super) fn list(app: &App, ctx: &PanelSessionCtx<'_>) -> Vec<PanelTabDesc> {
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
-     if ctx.plugin == crate::surfaces::mcp_apps::PLUGIN {
-         return crate::surfaces::mcp_apps::panel_list(app, ctx);
-     }
-@@ -27,7 +27,7 @@ pub(super) fn list(app: &App, ctx: &PanelSessionCtx<'_>) -> Vec<PanelTabDesc> {
+     {
+         if ctx.plugin == crate::surfaces::mcp_apps::PLUGIN {
+             return crate::surfaces::mcp_apps::panel_list(app, ctx);
+@@ -44,7 +44,7 @@ pub(super) fn list(app: &App, ctx: &PanelSessionCtx<'_>) -> Vec<PanelTabDesc> {
  }
  
  pub(super) fn render(app: &App, p: &Pal, ctx: &PanelViewCtx<'_>) -> El {
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
-     if ctx.plugin == crate::surfaces::mcp_apps::PLUGIN {
-         return crate::surfaces::mcp_apps::panel_render(app, p, ctx);
-     }
-@@ -35,7 +35,7 @@ pub(super) fn render(app: &App, p: &Pal, ctx: &PanelViewCtx<'_>) -> El {
+     {
+         if ctx.plugin == crate::surfaces::mcp_apps::PLUGIN {
+             return crate::surfaces::mcp_apps::panel_render(app, p, ctx);
+@@ -57,7 +57,7 @@ pub(super) fn render(app: &App, p: &Pal, ctx: &PanelViewCtx<'_>) -> El {
  }
  
  pub(super) fn wide(app: &App, plugin: &str) -> bool {
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
-     if plugin == crate::surfaces::mcp_apps::PLUGIN {
-         return true;
-     }
-@@ -43,7 +43,7 @@ pub(super) fn wide(app: &App, plugin: &str) -> bool {
+     {
+         if plugin == crate::surfaces::mcp_apps::PLUGIN {
+             return true;
+@@ -70,7 +70,7 @@ pub(super) fn wide(app: &App, plugin: &str) -> bool {
  }
  
  pub(super) fn launchers(app: &App, ctx: &PanelSessionCtx<'_>) -> Vec<PanelLauncherDesc> {
@@ -1432,25 +1436,25 @@ index cbf78c83f96a3948f2384574fc1dca1e382f4ef2..fab140b5033f735bb12cb9a0c7fc0039
      if ctx.plugin == crate::surfaces::mcp_apps::PLUGIN {
          return Vec::new();
      }
-@@ -51,7 +51,7 @@ pub(super) fn launchers(app: &App, ctx: &PanelSessionCtx<'_>) -> Vec<PanelLaunch
+@@ -78,7 +78,7 @@ pub(super) fn launchers(app: &App, ctx: &PanelSessionCtx<'_>) -> Vec<PanelLaunch
  }
  
  pub(super) fn closed(app: &mut App, plugin: &str, session: &str, tab: &str, tx: &mut Tx) {
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
-     if plugin == crate::surfaces::mcp_apps::PLUGIN {
-         crate::surfaces::mcp_apps::panel_closed(app, session, tab, tx);
-         return;
-@@ -60,7 +60,7 @@ pub(super) fn closed(app: &mut App, plugin: &str, session: &str, tab: &str, tx:
+     {
+         if plugin == crate::surfaces::mcp_apps::PLUGIN {
+             crate::surfaces::mcp_apps::panel_closed(app, session, tab, tx);
+@@ -97,7 +97,7 @@ pub(super) fn closed(app: &mut App, plugin: &str, session: &str, tab: &str, tx:
  }
  
  pub(super) fn closed_info(app: &App, plugin: &str, session: &str, tab: &PanelTabDesc) -> ClosedTabInfo {
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
-     if plugin == crate::surfaces::mcp_apps::PLUGIN {
-         return ClosedTabInfo::Deny;
-     }
-@@ -75,7 +75,7 @@ pub(super) fn restore(
+     {
+         if plugin == crate::surfaces::mcp_apps::PLUGIN {
+             return ClosedTabInfo::Deny;
+@@ -117,7 +117,7 @@ pub(super) fn restore(
      data: Option<&str>,
      tx: &mut Tx,
  ) -> bool {
@@ -1459,17 +1463,17 @@ index cbf78c83f96a3948f2384574fc1dca1e382f4ef2..fab140b5033f735bb12cb9a0c7fc0039
      if plugin == crate::surfaces::mcp_apps::PLUGIN {
          return false;
      }
-@@ -83,7 +83,7 @@ pub(super) fn restore(
+@@ -125,7 +125,7 @@ pub(super) fn restore(
  }
  
  pub(super) fn home_pane(app: &App, plugin: &str) -> Option<SessionPane> {
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
-     if plugin == crate::surfaces::mcp_apps::PLUGIN {
-         return Some(SessionPane::Side);
-     }
+     {
+         if plugin == crate::surfaces::mcp_apps::PLUGIN {
+             return Some(SessionPane::Side);
 diff --git a/apps/desktop/src/shell/panels/fast_keys.rs b/apps/desktop/src/shell/panels/fast_keys.rs
-index e882d6be4c72a841bde6de60c39fd8eea7eb8767..2d87a741f1f25af7cfc8f1fffc66aaf2111244a9 100644
+index 1d78d1d91c..2da70a9514 100644
 --- a/apps/desktop/src/shell/panels/fast_keys.rs
 +++ b/apps/desktop/src/shell/panels/fast_keys.rs
 @@ -21,9 +21,9 @@ fn mix_u64(acc: u64, v: u64) -> u64 {
@@ -1484,7 +1488,7 @@ index e882d6be4c72a841bde6de60c39fd8eea7eb8767..2d87a741f1f25af7cfc8f1fffc66aaf2
  type BrowserDepStamp = Option<()>;
  
  /// Zero-borrow guard key covering every input hashed by `App::panel_tabs_stamp` when no
-@@ -284,14 +284,14 @@ fn slot_stamp<T: 'static>(app: &App, slot: &'static Slot<T>) -> (u64, u64) {
+@@ -285,14 +285,14 @@ fn slot_stamp<T: 'static>(app: &App, slot: &'static Slot<T>) -> (u64, u64) {
  
  #[inline]
  fn embeds_stamp(app: &App) -> (u64, u64) {
@@ -1501,7 +1505,7 @@ index e882d6be4c72a841bde6de60c39fd8eea7eb8767..2d87a741f1f25af7cfc8f1fffc66aaf2
      {
          let _ = app;
          (0, 0)
-@@ -300,14 +300,14 @@ fn embeds_stamp(app: &App) -> (u64, u64) {
+@@ -301,14 +301,14 @@ fn embeds_stamp(app: &App) -> (u64, u64) {
  
  #[inline]
  fn pdf_previews_stamp(app: &App) -> (u64, u64) {
@@ -1519,7 +1523,7 @@ index e882d6be4c72a841bde6de60c39fd8eea7eb8767..2d87a741f1f25af7cfc8f1fffc66aaf2
          let _ = app;
          (0, 0)
 diff --git a/apps/desktop/src/shell/tab_hibernate/sweep.rs b/apps/desktop/src/shell/tab_hibernate/sweep.rs
-index d14db551498d5ce77682a75554739fdb66c5e839..04464f713d77912450d10bcda89e48600986b3af 100644
+index d14db55149..04464f713d 100644
 --- a/apps/desktop/src/shell/tab_hibernate/sweep.rs
 +++ b/apps/desktop/src/shell/tab_hibernate/sweep.rs
 @@ -204,7 +204,7 @@ pub(super) fn run_all_servers(
@@ -1532,10 +1536,10 @@ index d14db551498d5ce77682a75554739fdb66c5e839..04464f713d77912450d10bcda89e4860
      earliest
  }
 diff --git a/apps/desktop/src/shell/view/composer/dock.rs b/apps/desktop/src/shell/view/composer/dock.rs
-index 864461fb346f268a5d19a96e0d7f6831e961695c..3fa69164639b214d641dfa65186db9a5510f00e6 100644
+index cc61aeb5dd..7bb6275f0d 100644
 --- a/apps/desktop/src/shell/view/composer/dock.rs
 +++ b/apps/desktop/src/shell/view/composer/dock.rs
-@@ -290,11 +290,11 @@ fn composer_attachments_stamp(s: &App, session_id: Option<&str>) -> u64 {
+@@ -283,11 +283,11 @@ fn composer_attachments_stamp(s: &App) -> u64 {
  }
  
  pub(super) fn dictation_stamp(s: &App) -> u64 {
@@ -1550,7 +1554,7 @@ index 864461fb346f268a5d19a96e0d7f6831e961695c..3fa69164639b214d641dfa65186db9a5
          let _ = s;
          0
 diff --git a/apps/desktop/src/shell/view/home/fold.rs b/apps/desktop/src/shell/view/home/fold.rs
-index 175fca67d2e3d4f51b54d219a5f36c9e049f6077..2eea8b206ca88f90347a2ba609610a02ef273d67 100644
+index 175fca67d2..2eea8b206c 100644
 --- a/apps/desktop/src/shell/view/home/fold.rs
 +++ b/apps/desktop/src/shell/view/home/fold.rs
 @@ -68,7 +68,7 @@ pub(super) fn view(p: &Pal, day: &str, f: &Fold<'_>, open: bool, rows: Vec<El>,
@@ -1573,7 +1577,7 @@ index 175fca67d2e3d4f51b54d219a5f36c9e049f6077..2eea8b206ca88f90347a2ba609610a02
  
 diff --git a/apps/desktop/src/shell/view/server_status.rs b/apps/desktop/src/shell/view/server_status.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..cd1a63641912960c2e4482cb5fb5338e07f66d4f
+index 0000000000..cd1a636419
 --- /dev/null
 +++ b/apps/desktop/src/shell/view/server_status.rs
 @@ -0,0 +1,500 @@
@@ -2078,7 +2082,7 @@ index 0000000000000000000000000000000000000000..cd1a63641912960c2e4482cb5fb5338e
 +    out
 +}
 diff --git a/apps/desktop/src/shell/view/server_unavailable.rs b/apps/desktop/src/shell/view/server_unavailable.rs
-index 1d4cc58420dd3521e0efb02efa6b2b2a9ead017d..63ca3372a740941f29b1e6f183d1a2764fcf543f 100644
+index 1d4cc58420..63ca3372a7 100644
 --- a/apps/desktop/src/shell/view/server_unavailable.rs
 +++ b/apps/desktop/src/shell/view/server_unavailable.rs
 @@ -293,9 +293,9 @@ pub fn recover_signed_out(s: &mut App, server: &ServerKey, tx: &mut Tx) {
@@ -2094,10 +2098,10 @@ index 1d4cc58420dd3521e0efb02efa6b2b2a9ead017d..63ca3372a740941f29b1e6f183d1a276
  
  fn is_plugin_server(key: &ServerKey) -> bool {
 diff --git a/apps/desktop/src/shell/view/session/host.rs b/apps/desktop/src/shell/view/session/host.rs
-index c6e13dca4252bef3119cab63c423a7325f2da053..18f9832d8a0a3a48ccb3aa5bcb372072846f01f4 100644
+index 00b6fc6996..b7271e284d 100644
 --- a/apps/desktop/src/shell/view/session/host.rs
 +++ b/apps/desktop/src/shell/view/session/host.rs
-@@ -152,20 +152,20 @@ impl session_view::TimelineHost for App {
+@@ -168,20 +168,20 @@ impl session_view::TimelineHost for App {
          let _paused = rune::tracked::Paused::new();
          crate::session::meta::flags::full_codemode(self, session)
      }
@@ -2123,10 +2127,10 @@ index c6e13dca4252bef3119cab63c423a7325f2da053..18f9832d8a0a3a48ccb3aa5bcb372072
          crate::surfaces::mcp_apps::height(self, session, call)
      }
 diff --git a/features/composer-input/src/attachments/mod.rs b/features/composer-input/src/attachments/mod.rs
-index a4689a03f9a58fece7863c9fcdbc54d227bb4aa8..3c03969f67d7ce81c1665ba1594266cd30fd1a2b 100644
+index 3cef3a522e..b04221552b 100644
 --- a/features/composer-input/src/attachments/mod.rs
 +++ b/features/composer-input/src/attachments/mod.rs
-@@ -491,6 +491,37 @@ pub fn handle_picked_attachment(host: &mut dyn AttachmentsHost, result: Result<O
+@@ -496,6 +496,37 @@ pub fn handle_picked_attachment(host: &mut dyn AttachmentsHost, result: Result<O
      handle_picked_attachments(host, result.map(|opt| opt.map(|p| vec![p])), tx);
  }
  
@@ -2164,7 +2168,7 @@ index a4689a03f9a58fece7863c9fcdbc54d227bb4aa8..3c03969f67d7ce81c1665ba1594266cd
  /// Handles the multi-select handle result of the system file picker opened by [`pick_attachment`].
  pub fn handle_picked_file_handles(
      host: &mut dyn AttachmentsHost,
-@@ -519,6 +550,22 @@ pub fn handle_picked_file_handles(
+@@ -524,6 +555,22 @@ pub fn handle_picked_file_handles(
  /// ⌘U and the + menu's first item: the system's multi-select file picker, then the chosen files.
  pub fn pick_attachment<H: AttachmentsHost + 'static>(host: &mut H, tx: &mut Tx) {
      let options = pick_attachment_options(host);
@@ -2188,7 +2192,7 @@ index a4689a03f9a58fece7863c9fcdbc54d227bb4aa8..3c03969f67d7ce81c1665ba1594266cd
          handle_picked_file_handles(s, result.map_err(|e| e.to_string()), tx);
      });
 diff --git a/features/files/src/host.rs b/features/files/src/host.rs
-index 21a1f4538d373293aa2dc692e1aaa09192ec0744..ce91878ccbff2671486aec756e544d581f59f3b8 100644
+index 9635a70047..aa3a1ac014 100644
 --- a/features/files/src/host.rs
 +++ b/features/files/src/host.rs
 @@ -254,6 +254,10 @@ pub trait FilesHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback {
@@ -2202,7 +2206,7 @@ index 21a1f4538d373293aa2dc692e1aaa09192ec0744..ce91878ccbff2671486aec756e544d58
      /// Opens an external web or app URL (`https:`, `mailto:`, etc.).
      fn open_external(&mut self, url: &str, tx: &mut Tx) {
          harness_log::open_url(tx, url);
-@@ -524,4 +528,16 @@ pub trait FilesHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback {
+@@ -531,4 +535,16 @@ pub trait FilesHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback {
      fn can_quote_markdown_selection(&self, _sid: &str, _path: &str, _selected: &str) -> bool { false }
      /// Quotes `selected` prose from rendered Markdown file `(sid, path)` into the composer.
      fn quote_markdown_selection(&mut self, _sid: &str, _path: &str, _selected: &str, _tx: &mut Tx) {}
@@ -2220,10 +2224,10 @@ index 21a1f4538d373293aa2dc692e1aaa09192ec0744..ce91878ccbff2671486aec756e544d58
 +    }
  }
 diff --git a/features/files/src/ops.rs b/features/files/src/ops.rs
-index b667664de3bb04d72624634e961c265e1460a046..fe75426e6189d131ba4d285925bef2cbf54f7be2 100644
+index 834c1c2d33..418ec6df9b 100644
 --- a/features/files/src/ops.rs
 +++ b/features/files/src/ops.rs
-@@ -310,6 +310,14 @@ pub fn toggle_workspace_dir(host: &mut dyn FilesHost, dir_path: &str) {
+@@ -313,6 +313,14 @@ pub fn toggle_workspace_dir_in(host: &mut dyn FilesHost, sid: &str, dir_path: &s
  
  pub fn ensure_file_loaded(host: &mut dyn FilesHost, session_id: &str, path: &str) {
      ensure_workspace_files(host, session_id);
@@ -2239,28 +2243,29 @@ index b667664de3bb04d72624634e961c265e1460a046..fe75426e6189d131ba4d285925bef2cb
      let already = host.files().sessions.get(session_id).is_some_and(|w| {
          script_binding_matches(w, host.live_server().map(|s| s.base.as_str()), host.session_directory(session_id))
 diff --git a/features/session-menu/src/export.rs b/features/session-menu/src/export.rs
-index 33f7a517998771ef0d6501a350109a3abdd867ec..a8832ef920f44d7dcf45711548f0d7e97e996b59 100644
+index 5a861dc4ba..46f21fc8f1 100644
 --- a/features/session-menu/src/export.rs
 +++ b/features/session-menu/src/export.rs
-@@ -113,7 +113,7 @@ fn saved(host: &mut dyn SessionMenuHost, target: &ExportTarget, name: &str) {
+@@ -178,7 +178,7 @@ fn saved(host: &mut dyn SessionMenuHost, target: &ExportTarget, name: &str) {
      }
  }
  
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
- fn save(host: &mut dyn SessionMenuHost, tx: &mut Tx, target: ExportTarget, name: String, json: String) {
+ fn save(host: &mut dyn SessionMenuHost, tx: &mut Tx, target: ExportTarget, name: String, text: String, format: ExportFormat) {
      let opts = rune::FileDialogOptions { title: t!("desktop.dialog.saveFile").into(), file_name: Some(name.clone()), ..Default::default() }
-         .filter("JSON", &["json"]);
-@@ -149,6 +149,23 @@ fn save(host: &mut dyn SessionMenuHost, tx: &mut Tx, target: ExportTarget, name:
+         .filter(format.filter_name(), &[format.ext()]);
+@@ -214,6 +214,24 @@ fn save(host: &mut dyn SessionMenuHost, tx: &mut Tx, target: ExportTarget, name:
      );
  }
  
 +#[cfg(target_os = "android")]
-+fn save(host: &mut dyn SessionMenuHost, tx: &mut Tx, target: ExportTarget, name: String, json: String) {
-+    let opts = rune::FileDialogOptions { title: t!("desktop.dialog.saveFile").into(), file_name: Some(name.clone()), ..Default::default() };
++fn save(host: &mut dyn SessionMenuHost, tx: &mut Tx, target: ExportTarget, name: String, text: String, format: ExportFormat) {
++    let opts = rune::FileDialogOptions { title: t!("desktop.dialog.saveFile").into(), file_name: Some(name.clone()), ..Default::default() }
++        .filter(format.filter_name(), &[format.ext()]);
 +    host.save_file_bytes(
 +        opts,
-+        json.into_bytes(),
++        text.into_bytes(),
 +        tx,
 +        Box::new(move |h, answer, _| match answer {
 +            Ok(None) => {
@@ -2273,10 +2278,10 @@ index 33f7a517998771ef0d6501a350109a3abdd867ec..a8832ef920f44d7dcf45711548f0d7e9
 +}
 +
  #[cfg(target_arch = "wasm32")]
- fn save(host: &mut dyn SessionMenuHost, _: &mut Tx, target: ExportTarget, name: String, json: String) {
-     match opencode_kit::client::save_download(&name, &json) {
+ fn save(host: &mut dyn SessionMenuHost, _: &mut Tx, target: ExportTarget, name: String, text: String, format: ExportFormat) {
+     match opencode_kit::client::save_download_text(&name, &text, format.mime()) {
 diff --git a/features/session-menu/src/host.rs b/features/session-menu/src/host.rs
-index 3f657595f5ba3d3cca373ceaef019ab3c4367713..e12f72fce8a2b45aecda708a3cc0bfb0749f7ab2 100644
+index 3f657595f5..e12f72fce8 100644
 --- a/features/session-menu/src/host.rs
 +++ b/features/session-menu/src/host.rs
 @@ -54,6 +54,9 @@ pub type HostDeliverer = Box<dyn Fn(HostAction) + Send + 'static>;
@@ -2301,10 +2306,10 @@ index 3f657595f5ba3d3cca373ceaef019ab3c4367713..e12f72fce8a2b45aecda708a3cc0bfb0
  
  /// Runs `f` checked out on `server`, returning `None` if `host` has no half of `server`.
 diff --git a/features/session-menu/src/lib.rs b/features/session-menu/src/lib.rs
-index a0497bae588131e256bb17071062774211bfcdb4..a4663ed6c0039a192d7f510b7c3ad39d85568764 100644
+index 181c99368a..2eed8ab4b4 100644
 --- a/features/session-menu/src/lib.rs
 +++ b/features/session-menu/src/lib.rs
-@@ -39,7 +39,10 @@ use rune::{El, Key, KeyEvent, PointerPress, PopupAnchor, TextEdit, Tx};
+@@ -40,7 +40,10 @@ use rune::{El, Key, KeyEvent, PointerPress, PopupAnchor, TextEdit, Tx};
  
  pub use delete::{ask_delete, ask_delete_on, cancel_delete, delete_session, poll_delete, send_delete, send_deletes, undelete};
  pub use export::{export_session_on, exporting};
