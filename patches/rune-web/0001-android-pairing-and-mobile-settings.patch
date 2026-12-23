@@ -6505,7 +6505,7 @@ index e7d80ce5aa..e083703b6f 100644
 +    bar.child(if show_back { mobile_back_button::<H>(p, is_project, false) } else { el().size(36.0, 36.0) }).child(actions)
  }
 diff --git a/scripts/web-page.mjs b/scripts/web-page.mjs
-index f8285ef784..88eef165c2 100644
+index f8285ef784..6b4feacd9b 100644
 --- a/scripts/web-page.mjs
 +++ b/scripts/web-page.mjs
 @@ -1,11 +1,11 @@
@@ -6565,10 +6565,6 @@ index f8285ef784..88eef165c2 100644
 +
 +const wasm = readFileSync(join(out, "app_bg.wasm"))
 +let htmlTemplate = readFileSync(join(root, "apps", "web", "index.html"), "utf8")
-+for (const [marker, name] of BOOT_MODULE_PRELOAD_MARKERS.map((marker, index) => [marker, BOOT_MODULE_NAMES[index]])) {
-+  const stamped = `<link rel="modulepreload" href="${name}?v=__BUILD__">`
-+  htmlTemplate = htmlTemplate.replace(marker, () => stamped)
-+}
 +if (!htmlTemplate.includes(PAGE_MARKER)) {
 +  throw new Error("apps/web/index.html is missing the page JSON placeholder")
 +}
@@ -6591,6 +6587,10 @@ index f8285ef784..88eef165c2 100644
 -    throw new Error(`apps/web/index.html is missing the ${label}`)
 -  }
 +  if (!htmlTemplate.includes(marker)) throw new Error(`apps/web/index.html is missing the ${label}`)
++}
++for (const [marker, name] of BOOT_MODULE_PRELOAD_MARKERS.map((marker, index) => [marker, BOOT_MODULE_NAMES[index]])) {
++  const stamped = `<link rel="modulepreload" href="${name}?v=__BUILD__">`
++  htmlTemplate = htmlTemplate.replace(marker, () => stamped)
  }
  const warmJs = minifyJs(readFileSync(join(root, "apps", "web", "warm.js"), "utf8"))
  const swTemplate = minifyJs(readFileSync(join(root, "apps", "web", "sw.js"), "utf8"))
