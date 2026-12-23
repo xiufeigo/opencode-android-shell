@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/plugin_host/aux_windows/host.rs b/apps/desktop/src/plugin_host/aux_windows/host.rs
-index 68fefdc5a2a810f6c76788b6b6b609c5fa3eea5a..175a64ba8a87e25bcbd643112919cdc394ad82e3 100644
+index 68fefdc5a2..175a64ba8a 100644
 --- a/apps/desktop/src/plugin_host/aux_windows/host.rs
 +++ b/apps/desktop/src/plugin_host/aux_windows/host.rs
 @@ -5,17 +5,17 @@
@@ -199,10 +199,10 @@ index 68fefdc5a2a810f6c76788b6b6b609c5fa3eea5a..175a64ba8a87e25bcbd643112919cdc3
      let SpawnParams {
          mailbox_key,
 diff --git a/apps/desktop/src/plugin_host/bridge/requests/dispatch.rs b/apps/desktop/src/plugin_host/bridge/requests/dispatch.rs
-index 17b0f3c339cda61dc535fa22b94ebdaed5c4d73e..ca465b456a9adcc11a4fe2e9eea35ce34af31b18 100644
+index e8436015fc..3bafef3e5c 100644
 --- a/apps/desktop/src/plugin_host/bridge/requests/dispatch.rs
 +++ b/apps/desktop/src/plugin_host/bridge/requests/dispatch.rs
-@@ -445,23 +445,65 @@ pub(super) fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request,
+@@ -447,23 +447,65 @@ pub(super) fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request,
              });
          }
          Request::PickFile { options, multiple, done } => {
@@ -285,7 +285,7 @@ index 17b0f3c339cda61dc535fa22b94ebdaed5c4d73e..ca465b456a9adcc11a4fe2e9eea35ce3
              }
          }
          Request::PickDirectory { options, done } => {
-@@ -471,25 +513,44 @@ pub(super) fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request,
+@@ -473,25 +515,44 @@ pub(super) fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request,
              });
          }
          Request::SaveFileAs { options, bytes, done } => {
@@ -348,10 +348,10 @@ index 17b0f3c339cda61dc535fa22b94ebdaed5c4d73e..ca465b456a9adcc11a4fe2e9eea35ce3
          Request::EditorChanged(index) => crate::plugin_host::input_changed(app, plugin, index, tx),
          Request::Dev { name, value } => services::diag::apply(app, &name, value, tx),
 diff --git a/apps/desktop/src/plugin_host/bridge/servers.rs b/apps/desktop/src/plugin_host/bridge/servers.rs
-index c37f3718eec1ced26bd9c4112fedb306d42b56c6..3439c50b5a0feea7989b099c103fb93156f30231 100644
+index 91e23d1581..a8498cb88c 100644
 --- a/apps/desktop/src/plugin_host/bridge/servers.rs
 +++ b/apps/desktop/src/plugin_host/bridge/servers.rs
-@@ -113,6 +113,7 @@ pub fn read_own_version(app: &mut App) {
+@@ -114,6 +114,7 @@ pub fn read_own_version(app: &mut App) {
          return;
      }
      let crate::Source::Live { server, .. } = &*app.source else { return };
@@ -359,7 +359,7 @@ index c37f3718eec1ced26bd9c4112fedb306d42b56c6..3439c50b5a0feea7989b099c103fb931
      let server = if crate::servers::sidecar::managed() {
          // Deferred windowed launches hold the undiscovered default-port placeholder at boot;
          // let `servers::health` probe the published sidecar rather than an unauthenticated port.
-@@ -121,6 +122,8 @@ pub fn read_own_version(app: &mut App) {
+@@ -122,6 +123,8 @@ pub fn read_own_version(app: &mut App) {
      } else {
          server.clone()
      };
@@ -369,7 +369,7 @@ index c37f3718eec1ced26bd9c4112fedb306d42b56c6..3439c50b5a0feea7989b099c103fb931
      crate::plugin_host::tasks::run_health_async(async move {
          let version = server.get_json_with("/api/info", parse_info_version_bytes).await.ok().flatten();
 diff --git a/apps/desktop/src/plugin_host/native/browser.rs b/apps/desktop/src/plugin_host/native/browser.rs
-index 626b5a731d618f784d2eb8f3719f51bbdd1f78b3..e012e41206414146ca731a44c1eb64f843018934 100644
+index bc8147cf0a..1fbba8a96b 100644
 --- a/apps/desktop/src/plugin_host/native/browser.rs
 +++ b/apps/desktop/src/plugin_host/native/browser.rs
 @@ -4,7 +4,7 @@
@@ -404,7 +404,7 @@ index 626b5a731d618f784d2eb8f3719f51bbdd1f78b3..e012e41206414146ca731a44c1eb64f8
  pub(crate) mod github_pr;
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
- mod history;
+ pub(crate) mod history;
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
  mod scope;
@@ -607,7 +607,7 @@ index 626b5a731d618f784d2eb8f3719f51bbdd1f78b3..e012e41206414146ca731a44c1eb64f8
  fn browser_cursor_tab_visible(
      app: &App,
      browser: &crate::surfaces::browser::BrowserPane,
-@@ -692,7 +696,7 @@ fn browser_cursor_tab_visible(
+@@ -688,7 +692,7 @@ fn browser_cursor_tab_visible(
  
  /// Untracked check for whether the hovered browser, embed, or PDF cursor override must be updated
  /// or cleared, matching `sync_browser_hovered_cursor`'s occlusion and visibility rules.
@@ -616,7 +616,7 @@ index 626b5a731d618f784d2eb8f3719f51bbdd1f78b3..e012e41206414146ca731a44c1eb64f8
  pub(crate) fn has_pending_cursor_update(app: &App) -> bool {
      let browser = rune::Tracked::untracked(&app.workspace_panes.browser);
      browser.host.has_pending_hovered_cursor_update_with(browser_cursor_occluded(browser), |tid| {
-@@ -700,7 +704,7 @@ pub(crate) fn has_pending_cursor_update(app: &App) -> bool {
+@@ -696,7 +700,7 @@ pub(crate) fn has_pending_cursor_update(app: &App) -> bool {
      })
  }
  
@@ -625,16 +625,16 @@ index 626b5a731d618f784d2eb8f3719f51bbdd1f78b3..e012e41206414146ca731a44c1eb64f8
  fn sync_browser_hovered_cursor(app: &App, tx: &mut Tx) {
      let browser = rune::Tracked::untracked(&app.workspace_panes.browser);
      if browser.host.tabs().is_empty() && !has_pending_cursor_update(app) {
-@@ -712,7 +716,7 @@ fn sync_browser_hovered_cursor(app: &App, tx: &mut Tx) {
+@@ -708,7 +712,7 @@ fn sync_browser_hovered_cursor(app: &App, tx: &mut Tx) {
  }
  
  /// The engine's messages, DevTools answers and picks.
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
  pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
+     use crate::surfaces::browser::poll::BrowserPollWakeEffect as Wake;
      let now = Instant::now();
-     let now_clock = tx.clock();
-@@ -773,7 +777,7 @@ pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
+@@ -761,7 +765,7 @@ pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
  }
  
  /// IME for the page that has the keyboard.
@@ -645,7 +645,7 @@ index 626b5a731d618f784d2eb8f3719f51bbdd1f78b3..e012e41206414146ca731a44c1eb64f8
          .workspace_panes
 diff --git a/apps/desktop/src/plugin_host/native/browser/android.rs b/apps/desktop/src/plugin_host/native/browser/android.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..d5d4a9a9909ad2187b6f9bcd083d348870046ea3
+index 0000000000..d5d4a9a990
 --- /dev/null
 +++ b/apps/desktop/src/plugin_host/native/browser/android.rs
 @@ -0,0 +1,958 @@
@@ -1608,7 +1608,7 @@ index 0000000000000000000000000000000000000000..d5d4a9a9909ad2187b6f9bcd083d3488
 +    crate::surfaces::browser::remote::remote_ime(app, ime)
 +}
 diff --git a/apps/desktop/src/plugin_host/native/browser/scope.rs b/apps/desktop/src/plugin_host/native/browser/scope.rs
-index 78ac4bb2f9be6cc3d7526d1920985f780387dd5f..6a960e91b4f3e91e3207aacea60300a316559e97 100644
+index 78ac4bb2f9..6a960e91b4 100644
 --- a/apps/desktop/src/plugin_host/native/browser/scope.rs
 +++ b/apps/desktop/src/plugin_host/native/browser/scope.rs
 @@ -110,7 +110,7 @@ impl TabScope {
@@ -1621,10 +1621,10 @@ index 78ac4bb2f9be6cc3d7526d1920985f780387dd5f..6a960e91b4f3e91e3207aacea60300a3
              let suppressed = match &self.tool_caller {
                  Some(caller_opt) => crate::surfaces::browser::rpc::is_mcp_browser_suppressed(
 diff --git a/apps/desktop/src/plugin_host/native/files.rs b/apps/desktop/src/plugin_host/native/files.rs
-index 4d4be0c73ce6c92ccbd26bfb68b76fd4209b822a..053f35bf88d4af44eca02c6f05f99fcc1e5093fb 100644
+index a6d6952e60..f8fbef23d3 100644
 --- a/apps/desktop/src/plugin_host/native/files.rs
 +++ b/apps/desktop/src/plugin_host/native/files.rs
-@@ -59,11 +59,11 @@ pub(crate) fn on_open_picker_impl(app: &mut App, sid: &str, query: String, focus
+@@ -60,11 +60,11 @@ pub(crate) fn on_open_picker_impl(app: &mut App, sid: &str, query: String, focus
  }
  
  fn capture_tool_scope(ctx: &HostCtx<'_>) -> ToolScopeSnapshot {
@@ -1638,7 +1638,7 @@ index 4d4be0c73ce6c92ccbd26bfb68b76fd4209b822a..053f35bf88d4af44eca02c6f05f99fcc
      {
          let _ = ctx;
          ToolScopeSnapshot::default()
-@@ -100,7 +100,7 @@ fn resolve_confined_session_path(
+@@ -101,7 +101,7 @@ fn resolve_confined_session_path(
      let Some(path) = crate::tool_open::relative(raw_path, &dir) else {
          return Err(JsError::runtime(format!("{what}: path '{raw_path}' is outside the session folder")));
      };
@@ -1647,7 +1647,7 @@ index 4d4be0c73ce6c92ccbd26bfb68b76fd4209b822a..053f35bf88d4af44eca02c6f05f99fcc
      if app.can_reveal_outside() && app.live() && !dir.is_empty() {
          let abs = opencode_kit::path::absolute(&dir, &path);
          if browser_policy::verify_within_root(&abs, &dir, false).is_none() {
-@@ -136,7 +136,7 @@ pub(crate) fn open_file_spec(
+@@ -137,7 +137,7 @@ pub(crate) fn open_file_spec(
          // marked `agent_driven` (`notes/review-rd281.md` PR 2 2nd read #2). When the session
          // folder is too broad for browser previews (e.g. `$HOME`), non-hidden HTML files fall
          // back to the Files source viewer instead of falsely claiming the file is hidden/secret.
@@ -1657,7 +1657,7 @@ index 4d4be0c73ce6c92ccbd26bfb68b76fd4209b822a..053f35bf88d4af44eca02c6f05f99fcc
              let win_rules = browser_policy::preview::root_is_windows(&dir);
              if browser_policy::preview::is_hidden_or_secret_path(&path, win_rules) {
 diff --git a/apps/desktop/src/plugin_host/native/open_in.rs b/apps/desktop/src/plugin_host/native/open_in.rs
-index 37e35a8646ef740ff68e708cdff88e3948f53d74..665a9ad5322b09579111f779cf137cf93e750090 100644
+index 37e35a8646..665a9ad532 100644
 --- a/apps/desktop/src/plugin_host/native/open_in.rs
 +++ b/apps/desktop/src/plugin_host/native/open_in.rs
 @@ -5,17 +5,17 @@
@@ -1683,10 +1683,10 @@ index 37e35a8646ef740ff68e708cdff88e3948f53d74..665a9ad5322b09579111f779cf137cf9
      let key = intern(a.string("key").unwrap_or("open-in"));
      let path = a.string("path").unwrap_or_default().to_owned();
 diff --git a/apps/desktop/src/plugin_host/native/tree.rs b/apps/desktop/src/plugin_host/native/tree.rs
-index e498c1e48f757399a6633395a09510922379be30..2dd95baab6d4936c641a35c7d11e3781f3d1969e 100644
+index 0c93fef66c..9eef35576a 100644
 --- a/apps/desktop/src/plugin_host/native/tree.rs
 +++ b/apps/desktop/src/plugin_host/native/tree.rs
-@@ -542,7 +542,7 @@ fn workspace(app: &App, p: &Pal, sid: &str, narrow: bool, width: f32, kinds: Rc<
+@@ -544,7 +544,7 @@ fn workspace(app: &App, p: &Pal, sid: &str, narrow: bool, width: f32, kinds: Rc<
          // Probe installed external apps off-thread as soon as the tree mounts, matching
          // Desktop's `PierreFileTree` (`pierre-tree.tsx:162` -> `open-in-app.tsx:86-89`), so
          // the first right-click already lists VS Code, PowerShell, etc.
@@ -1705,7 +1705,7 @@ index e498c1e48f757399a6633395a09510922379be30..2dd95baab6d4936c641a35c7d11e3781
          let _ = app.kernel.slots.get(&crate::open_in::OPEN_IN).options();
      }
 diff --git a/apps/desktop/src/plugin_host/runtime/app_half.rs b/apps/desktop/src/plugin_host/runtime/app_half.rs
-index 13d8ec0633d40fd56e6950346d236506241614e2..3007cc2410447354ae46c14f7278ad780b0d9498 100644
+index f92fb12757..4f375fe068 100644
 --- a/apps/desktop/src/plugin_host/runtime/app_half.rs
 +++ b/apps/desktop/src/plugin_host/runtime/app_half.rs
 @@ -7,7 +7,7 @@ use std::cell::{Cell, RefCell};
@@ -1811,16 +1811,19 @@ index 13d8ec0633d40fd56e6950346d236506241614e2..3007cc2410447354ae46c14f7278ad78
  fn run_dispose_all(app: Option<&App>) {
      let halves = HALVES.with_borrow_mut(std::mem::take);
      if !halves.is_empty() {
-@@ -461,7 +461,7 @@ pub(super) fn probe_idle(
-         };
-         let mut clean = menubar_clean
-             && APP_HALF_WAKE_SEQ.load(Ordering::Acquire) == LAST_POLLED_WAKE_SEQ.get();
--        #[cfg(not(target_arch = "wasm32"))]
-+        #[cfg(desktop_host)]
-         {
-             clean &= !services::askpass::has_listeners();
-         }
-@@ -474,9 +474,9 @@ pub(super) fn probe_idle(
+@@ -442,9 +442,9 @@ pub(super) fn probe_idle(
+     entry_store_gen: u64,
+ ) -> (bool, Option<f64>) {
+     let menubar_active = crate::menubar::is_active();
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     let askpass_clean = !services::askpass::has_listeners();
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     let askpass_clean = true;
+     HALVES.with_borrow(|halves| {
+         if halves.is_empty() {
+@@ -473,9 +473,9 @@ pub(super) fn probe_idle(
                  clean &= app_now + 1e-6 < t;
              }
              if clean {
@@ -1832,7 +1835,7 @@ index 13d8ec0633d40fd56e6950346d236506241614e2..3007cc2410447354ae46c14f7278ad78
                  let procs_clean = true;
                  clean = a.updater_rev.get() == updater_rev
                      && a.half.host_window_closed_seq.get() == cur_closed_seq
-@@ -500,7 +500,7 @@ pub(super) fn poll_impl(app: &App, window_now: f64, tx: &mut Tx) -> bool {
+@@ -499,7 +499,7 @@ pub(super) fn poll_impl(app: &App, window_now: f64, tx: &mut Tx) -> bool {
      }
      POLLED.set(app_now);
      let updater_rev = crate::updater::revision_untracked(app);
@@ -1841,7 +1844,7 @@ index 13d8ec0633d40fd56e6950346d236506241614e2..3007cc2410447354ae46c14f7278ad78
      let any_askpass = services::askpass::has_listeners();
      let cur_closed_seq = services::app_meta::host_window_closed_seq();
      let cur_removed_seq = services::app_meta::workspace_removed_seq();
-@@ -508,13 +508,13 @@ pub(super) fn poll_impl(app: &App, window_now: f64, tx: &mut Tx) -> bool {
+@@ -507,13 +507,13 @@ pub(super) fn poll_impl(app: &App, window_now: f64, tx: &mut Tx) -> bool {
          halves.iter().fold(false, |changed, a| {
              let before = a.half.epoch.get();
              let vm = a.script.vm_id().unwrap_or(0);
@@ -1857,7 +1860,7 @@ index 13d8ec0633d40fd56e6950346d236506241614e2..3007cc2410447354ae46c14f7278ad78
              let mut fired = Vec::new();
              let watch_more = if a.half.watchers.has_pending() {
                  let (watches, more) = services::workspace::drain(&a.half, vm);
-@@ -523,7 +523,7 @@ pub(super) fn poll_impl(app: &App, window_now: f64, tx: &mut Tx) -> bool {
+@@ -522,7 +522,7 @@ pub(super) fn poll_impl(app: &App, window_now: f64, tx: &mut Tx) -> bool {
              } else {
                  false
              };
@@ -1866,7 +1869,7 @@ index 13d8ec0633d40fd56e6950346d236506241614e2..3007cc2410447354ae46c14f7278ad78
              if any_askpass {
                  for (name, args) in services::askpass::drain(&a.half, vm) {
                      if let Some(sig) = a.half.signal(vm, &name) {
-@@ -531,7 +531,7 @@ pub(super) fn poll_impl(app: &App, window_now: f64, tx: &mut Tx) -> bool {
+@@ -530,7 +530,7 @@ pub(super) fn poll_impl(app: &App, window_now: f64, tx: &mut Tx) -> bool {
                      }
                  }
              }
@@ -1876,7 +1879,7 @@ index 13d8ec0633d40fd56e6950346d236506241614e2..3007cc2410447354ae46c14f7278ad78
                  a.updater_rev.set(updater_rev);
                  if let Some(sig) = a.half.signal(vm, "Updater.StateChanged") {
 diff --git a/apps/desktop/src/plugin_host/runtime/lifecycle/signals.rs b/apps/desktop/src/plugin_host/runtime/lifecycle/signals.rs
-index e11e547bdf5c05af8798916a502ab6e31e59b9cb..1357e7d19c390e4cc6d19c5547d9ddda15416897 100644
+index e11e547bdf..1357e7d19c 100644
 --- a/apps/desktop/src/plugin_host/runtime/lifecycle/signals.rs
 +++ b/apps/desktop/src/plugin_host/runtime/lifecycle/signals.rs
 @@ -129,7 +129,7 @@ fn build_event_val(hctx: &mut HostCtx<'_>, srv: &str, ty: &str, data: &Value) ->
@@ -1913,7 +1916,7 @@ index e11e547bdf5c05af8798916a502ab6e31e59b9cb..1357e7d19c390e4cc6d19c5547d9ddda
              tx.wake_after(std::time::Duration::ZERO);
          }
 diff --git a/apps/desktop/src/plugin_host/runtime/memory/mod.rs b/apps/desktop/src/plugin_host/runtime/memory/mod.rs
-index e6dd0ed0b62b14d4dc3477b4f3152fec12ab1e70..bac0231b0f0cb846e3190d613d3e3ff2c84039a0 100644
+index e6dd0ed0b6..bac0231b0f 100644
 --- a/apps/desktop/src/plugin_host/runtime/memory/mod.rs
 +++ b/apps/desktop/src/plugin_host/runtime/memory/mod.rs
 @@ -15,7 +15,7 @@ use gc_state::{
@@ -1969,7 +1972,7 @@ index e6dd0ed0b62b14d4dc3477b4f3152fec12ab1e70..bac0231b0f0cb846e3190d613d3e3ff2
      opencode_storage::count_sqlite_memory();
      procwatch::alloc::sites::contribute("plugin-vms", || {
 diff --git a/apps/desktop/src/plugin_host/runtime/plugin.rs b/apps/desktop/src/plugin_host/runtime/plugin.rs
-index 935304da0ec2f88b207a40d2fbb833bbe2628f0b..5771d9f53cc728f31a7b955ecdfc3fc162538326 100644
+index b9ed91f4b0..8bfc72855e 100644
 --- a/apps/desktop/src/plugin_host/runtime/plugin.rs
 +++ b/apps/desktop/src/plugin_host/runtime/plugin.rs
 @@ -79,7 +79,7 @@ pub struct Half {
@@ -1990,7 +1993,7 @@ index 935304da0ec2f88b207a40d2fbb833bbe2628f0b..5771d9f53cc728f31a7b955ecdfc3fc1
      pub held: RefCell<Vec<(u64, crate::plugin_host::services::Held)>>,
      /// Bumped when anything a surface may read from this half changes outside a render.
      pub epoch: Cell<u64>,
-@@ -315,13 +315,13 @@ impl Half {
+@@ -317,13 +317,13 @@ impl Half {
              resource_generation: Cell::new(0),
              reads: RefCell::default(),
              catalogs: Rc::default(),
@@ -2008,7 +2011,7 @@ index 935304da0ec2f88b207a40d2fbb833bbe2628f0b..5771d9f53cc728f31a7b955ecdfc3fc1
              seen: RefCell::default(),
 diff --git a/apps/desktop/src/plugin_host/runtime/poll_state/quiescence.rs b/apps/desktop/src/plugin_host/runtime/poll_state/quiescence.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..f1795d4e9296720ff05b38876daf87daad422e91
+index 0000000000..f1795d4e92
 --- /dev/null
 +++ b/apps/desktop/src/plugin_host/runtime/poll_state/quiescence.rs
 @@ -0,0 +1,765 @@
@@ -2778,10 +2781,10 @@ index 0000000000000000000000000000000000000000..f1795d4e9296720ff05b38876daf87da
 +    slot.clean_cert.set(None);
 +}
 diff --git a/apps/desktop/src/plugin_host/runtime/sources.rs b/apps/desktop/src/plugin_host/runtime/sources.rs
-index ca1b1e28e30cb1e97e4156dfad9f3c6157b1518e..847a5f819771bd65464ec6b2d56cb222bd791ccc 100644
+index e889422318..fac36bd6b1 100644
 --- a/apps/desktop/src/plugin_host/runtime/sources.rs
 +++ b/apps/desktop/src/plugin_host/runtime/sources.rs
-@@ -228,16 +228,31 @@ fn embedded_builtins() -> &'static [EmbeddedBuiltin] {
+@@ -416,16 +416,31 @@ fn embedded_builtins() -> &'static [EmbeddedBuiltin] {
      })
  }
  
@@ -2814,7 +2817,7 @@ index ca1b1e28e30cb1e97e4156dfad9f3c6157b1518e..847a5f819771bd65464ec6b2d56cb222
          {
              let mut out = opencode_plugin_runtime::sources::scan(Tier::Bundled, repo_root());
              let embedded: Vec<Found> = {
-@@ -251,9 +266,13 @@ pub fn builtins() -> Vec<Found> {
+@@ -439,9 +454,13 @@ pub fn builtins() -> Vec<Found> {
              out.extend(embedded);
              out
          }
@@ -2830,7 +2833,7 @@ index ca1b1e28e30cb1e97e4156dfad9f3c6157b1518e..847a5f819771bd65464ec6b2d56cb222
          }
      }
  }
-@@ -261,6 +280,9 @@ pub fn builtins() -> Vec<Found> {
+@@ -449,6 +468,9 @@ pub fn builtins() -> Vec<Found> {
  /// Looks up a single built-in plugin by manifest `id`, preferring the repository folder in debug
  /// builds and cloning only the matched cached embedded manifest otherwise.
  pub fn builtin_by_id(id: &str) -> Option<Found> {
@@ -2840,7 +2843,7 @@ index ca1b1e28e30cb1e97e4156dfad9f3c6157b1518e..847a5f819771bd65464ec6b2d56cb222
      #[cfg(disk_builtins)]
      {
          read_dir_builtin(disk::root(), id).or_else(|| {
-@@ -271,7 +293,7 @@ pub fn builtin_by_id(id: &str) -> Option<Found> {
+@@ -459,7 +481,7 @@ pub fn builtin_by_id(id: &str) -> Option<Found> {
      }
      #[cfg(not(disk_builtins))]
      {
@@ -2850,7 +2853,7 @@ index ca1b1e28e30cb1e97e4156dfad9f3c6157b1518e..847a5f819771bd65464ec6b2d56cb222
              return Some(found);
          }
 diff --git a/apps/desktop/src/plugin_host/runtime/sync.rs b/apps/desktop/src/plugin_host/runtime/sync.rs
-index 82a33d0999e469a6c6f5a6af58fb725094354ca5..ab477c87b2b10eb1cc64fc6e692896b45d9bf9cc 100644
+index aea022bcc3..6050c1b9a4 100644
 --- a/apps/desktop/src/plugin_host/runtime/sync.rs
 +++ b/apps/desktop/src/plugin_host/runtime/sync.rs
 @@ -22,7 +22,7 @@
@@ -2860,12 +2863,31 @@ index 82a33d0999e469a6c6f5a6af58fb725094354ca5..ab477c87b2b10eb1cc64fc6e692896b4
 -#[cfg(target_arch = "wasm32")]
 +#[cfg(not(desktop_host))]
  mod imp {
-     use std::path::{Path, PathBuf};
- 
-@@ -47,9 +47,17 @@ mod imp {
-     #[inline] pub(in crate::plugin_host::runtime) fn broadcast_trust_deferred(_sender: &dyn PluginLifecycleHost, _id: &str, _hash: Option<String>, _tier: Tier, _dir: Option<PathBuf>) {}
-     #[inline] pub(in crate::plugin_host::runtime) fn is_trust_deferred(_id: &str, _tier: Tier, _dir: Option<&Path>, _hash: &str) -> bool { false }
-     #[inline] pub(in crate::plugin_host::runtime) fn broadcast_trust_invalidated(sender: &dyn PluginLifecycleHost, id: &str, _hash: String, _files: Option<DirFiles>) { sender.run_ro(R::StopAppHalf(id)); }
+     use std::cell::RefCell;
+     use std::collections::BTreeMap;
+@@ -51,23 +51,22 @@ mod imp {
+         sender.run_ro(R::StopAppHalf(id));
+         sender.run_ro(R::ForgetServerSources(id));
+     }
+-    #[inline] pub(in crate::plugin_host::runtime) fn broadcast_enable(_sender: &dyn PluginLifecycleHost, id: &str) -> bool { clear_deferred(id); true }
+-    #[inline] pub(in crate::plugin_host::runtime) fn broadcast_trust_granted(_sender: &dyn PluginLifecycleHost, id: &str, _hash: String, _durable: bool, _files: Option<DirFiles>) -> bool { clear_deferred(id); true }
+-    #[inline] pub(in crate::plugin_host::runtime) fn broadcast_trust_deferred(_sender: &dyn PluginLifecycleHost, id: &str, hash: Option<String>, tier: Tier, dir: Option<PathBuf>) {
+-        DEFERRED.with_borrow_mut(|m| { m.insert((id.to_owned(), tier, dir), hash); });
+-    }
+-    #[inline] pub(in crate::plugin_host::runtime) fn is_trust_deferred(id: &str, tier: Tier, dir: Option<&Path>, hash: &str) -> bool {
+-        DEFERRED.with_borrow(|m| {
+-            m.iter().any(|((k, t, d), h)| k == id && *t == tier && d.as_deref() == dir && h.as_deref().is_none_or(|x| x == hash))
+-        })
+-    }
+-    #[inline] pub(in crate::plugin_host::runtime) fn broadcast_trust_invalidated(sender: &dyn PluginLifecycleHost, id: &str, _hash: String, _files: Option<DirFiles>) {
+-        clear_deferred(id);
+-        sender.run_ro(R::StopAppHalf(id));
+-    }
++    #[inline] pub(in crate::plugin_host::runtime) fn broadcast_enable(_sender: &dyn PluginLifecycleHost, _id: &str) -> bool { true }
++    #[inline] pub(in crate::plugin_host::runtime) fn broadcast_trust_granted(_sender: &dyn PluginLifecycleHost, _id: &str, _hash: String, _durable: bool, _files: Option<DirFiles>) -> bool { true }
++    #[inline] pub(in crate::plugin_host::runtime) fn broadcast_trust_deferred(_sender: &dyn PluginLifecycleHost, _id: &str, _hash: Option<String>, _tier: Tier, _dir: Option<PathBuf>) {}
++    #[inline] pub(in crate::plugin_host::runtime) fn is_trust_deferred(_id: &str, _tier: Tier, _dir: Option<&Path>, _hash: &str) -> bool { false }
++    #[inline] pub(in crate::plugin_host::runtime) fn broadcast_trust_invalidated(sender: &dyn PluginLifecycleHost, id: &str, _hash: String, _files: Option<DirFiles>) { sender.run_ro(R::StopAppHalf(id)); }
 +
 +    /// Single-window hosts never carry cross-window plugin authority state.
 +    #[derive(Clone, Debug, Default)]
@@ -2882,19 +2904,19 @@ index 82a33d0999e469a6c6f5a6af58fb725094354ca5..ab477c87b2b10eb1cc64fc6e692896b4
  mod imp {
      use std::cell::RefCell;
 diff --git a/apps/desktop/src/plugin_host/services/app.rs b/apps/desktop/src/plugin_host/services/app.rs
-index be7daf90876f68eb59735022f0f3de4a9e329617..46dafb053c66dee1d0a6ed0dbeff52b55c9668af 100644
+index d537a4f80e..a001c1a317 100644
 --- a/apps/desktop/src/plugin_host/services/app.rs
 +++ b/apps/desktop/src/plugin_host/services/app.rs
-@@ -193,7 +193,7 @@ impl app_binding::Service for AppHost {
-     }
+@@ -217,7 +217,7 @@ impl app_binding::Service for AppHost {
  
      fn cli_command(&self, _ctx: &mut HostCtx<'_>) -> JsResult<Encoded<Option<spec::CliCommand>>> {
+         if self.vmx.half.server.is_some() { return Ok(Encoded::Value(None)); }
 -        #[cfg(not(target_arch = "wasm32"))]
 +        #[cfg(desktop_host)]
          {
              let Some(mut argv) = crate::servers::sidecar::cached_cli_command() else {
                  return Ok(Encoded::Value(None));
-@@ -204,7 +204,7 @@ impl app_binding::Service for AppHost {
+@@ -228,7 +228,7 @@ impl app_binding::Service for AppHost {
              let program = argv.remove(0);
              Ok(Encoded::Value(Some(spec::CliCommand { program, args: argv })))
          }
@@ -2903,7 +2925,7 @@ index be7daf90876f68eb59735022f0f3de4a9e329617..46dafb053c66dee1d0a6ed0dbeff52b5
          {
              Ok(Encoded::Value(None))
          }
-@@ -291,7 +291,9 @@ pub fn build(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str, obj: Val) -> JsRe
+@@ -324,7 +324,9 @@ pub fn build(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str, obj: Val) -> JsRe
          ctx.obj_set(obj, app_binding::KEY_COMMIT, v_commit);
          ctx.obj_set(obj, app_binding::KEY_BETA_NOTES, Val::NULL);
  
@@ -2915,7 +2937,7 @@ index be7daf90876f68eb59735022f0f3de4a9e329617..46dafb053c66dee1d0a6ed0dbeff52b5
          } else if cfg!(target_os = "windows") {
              "windows"
 diff --git a/apps/desktop/src/plugin_host/services/browser_contract.rs b/apps/desktop/src/plugin_host/services/browser_contract.rs
-index a5829a8a94a26d7c45db345433bd1922d7635b01..c34b0ed94afccb6fcf6553790307fd58fe8599a1 100644
+index a5829a8a94..c34b0ed94a 100644
 --- a/apps/desktop/src/plugin_host/services/browser_contract.rs
 +++ b/apps/desktop/src/plugin_host/services/browser_contract.rs
 @@ -29,7 +29,7 @@ use super::super::cx::{self, Dep};
@@ -2977,7 +2999,7 @@ index a5829a8a94a26d7c45db345433bd1922d7635b01..c34b0ed94afccb6fcf6553790307fd58
              let _ = (&ctx, &v_get);
              Ok(Val::NULL)
 diff --git a/apps/desktop/src/plugin_host/services/mod.rs b/apps/desktop/src/plugin_host/services/mod.rs
-index e49ae3e446ad8582a654238ac01e3182e7b4156f..c812e65c584e2bcac2a4c001d4e97ed4320effd8 100644
+index 1fc5bf3add..494f5fe0b1 100644
 --- a/apps/desktop/src/plugin_host/services/mod.rs
 +++ b/apps/desktop/src/plugin_host/services/mod.rs
 @@ -7,7 +7,7 @@
@@ -3021,10 +3043,10 @@ index e49ae3e446ad8582a654238ac01e3182e7b4156f..c812e65c584e2bcac2a4c001d4e97ed4
  pub use opencode_plugin_runtime::contribs::Held;
  
  /// Per-VM cache of built host service objects, stored in `Session` user data. Keyed by host
-@@ -81,14 +82,14 @@ struct ServiceCache(FxHashMap<String, JsObj>);
- /// Lets go of what a half's VMs other than `keep_vm` started or hold: processes, display locks
+@@ -82,14 +83,14 @@ struct ServiceCache(FxHashMap<String, JsObj>);
  /// and prompt endpoints (the half turned off, failed or reloaded).
  pub fn reap(half: &Half, keep_vm: Option<u64>) {
+     half.retain_store_defaults(keep_vm);
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
      process::reap(half, keep_vm);
@@ -3038,7 +3060,7 @@ index e49ae3e446ad8582a654238ac01e3182e7b4156f..c812e65c584e2bcac2a4c001d4e97ed4
      {
          let gone: Vec<Held> = {
              let mut held = half.held.borrow_mut();
-@@ -155,21 +156,22 @@ pub fn get_service(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str) -> JsResult
+@@ -156,21 +157,22 @@ pub fn get_service(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str) -> JsResult
          "Secrets" => secrets::build(ctx, vmx, obj)?,
          "WebSocket" => websocket::build(ctx, vmx, obj)?,
          "Plugins" => plugins::build(ctx, vmx, obj)?,
@@ -3065,7 +3087,7 @@ index e49ae3e446ad8582a654238ac01e3182e7b4156f..c812e65c584e2bcac2a4c001d4e97ed4
          "Updater" => updater::build(ctx, vmx, obj)?,
          "Images" => images::build(ctx, vmx, obj)?,
          "Video" => video::build(ctx, vmx, obj)?,
-@@ -177,9 +179,9 @@ pub fn get_service(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str) -> JsResult
+@@ -178,9 +180,9 @@ pub fn get_service(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str) -> JsResult
          #[cfg(all(feature = "office", not(target_arch = "wasm32")))]
          "Office" => office::build(ctx, vmx, obj)?,
          "Diff" | "Terminal" | "Composer" => super::native::build(ctx, vmx, name, obj)?,
@@ -3078,7 +3100,7 @@ index e49ae3e446ad8582a654238ac01e3182e7b4156f..c812e65c584e2bcac2a4c001d4e97ed4
          "Timeline" => timeline::build(ctx, vmx, obj)?,
          "Comments" => comments::build(ctx, vmx, obj)?,
 diff --git a/apps/desktop/src/plugin_host/services/process.rs b/apps/desktop/src/plugin_host/services/process.rs
-index 54204a72b7d02e08a634b3bdc9852891f9b3ada1..9cca4d98275adde2b5bc35f7869edddd4524d10c 100644
+index 4acaf90c9b..673b6186f9 100644
 --- a/apps/desktop/src/plugin_host/services/process.rs
 +++ b/apps/desktop/src/plugin_host/services/process.rs
 @@ -10,15 +10,15 @@ use crate::plugin_host::vm::Vmx;
@@ -3100,7 +3122,7 @@ index 54204a72b7d02e08a634b3bdc9852891f9b3ada1..9cca4d98275adde2b5bc35f7869edddd
  fn resolve_program(program: &str) -> Option<opencode_plugin_runtime::process::Resolved> {
      if is_bare_opencode(program) {
          let (command, env) = crate::servers::sidecar::resolve_cli_command();
-@@ -75,6 +75,7 @@ fn resolve_ssh(program: &str) -> Option<String> {
+@@ -234,6 +234,7 @@ fn read_scoop_shim_target(exe: &std::path::Path) -> Option<std::path::PathBuf> {
  }
  
  #[cfg(not(target_arch = "wasm32"))]
@@ -3109,10 +3131,10 @@ index 54204a72b7d02e08a634b3bdc9852891f9b3ada1..9cca4d98275adde2b5bc35f7869edddd
      #[cfg(windows)]
      {
 diff --git a/apps/desktop/src/plugin_host/services/session.rs b/apps/desktop/src/plugin_host/services/session.rs
-index a661c1b16482b22232525b181c906183f634857e..284d8ada39bdaf15c2a17aa09d9aed351516920c 100644
+index c73d7f4e56..2d94c42517 100644
 --- a/apps/desktop/src/plugin_host/services/session.rs
 +++ b/apps/desktop/src/plugin_host/services/session.rs
-@@ -737,7 +737,7 @@ fn own_server_version(app: &App) -> Option<String> {
+@@ -721,7 +721,7 @@ fn own_server_version(app: &App) -> Option<String> {
      if let Some(ver) = app.plugins.shared.facts.server_version.as_deref().and_then(non_empty) {
          return Some(ver);
      }
@@ -3122,19 +3144,19 @@ index a661c1b16482b22232525b181c906183f634857e..284d8ada39bdaf15c2a17aa09d9aed35
          return crate::servers::sidecar::cached_cli_version();
      }
 diff --git a/apps/desktop/src/plugin_host/services/watch/dispatch.rs b/apps/desktop/src/plugin_host/services/watch/dispatch.rs
-index b67224ee8c396589581ca32ac5582f49429b0f12..b1c524d6877c795eae96fd510fa8162873e74fdd 100644
+index 6ff00a16b0..3101467a33 100644
 --- a/apps/desktop/src/plugin_host/services/watch/dispatch.rs
 +++ b/apps/desktop/src/plugin_host/services/watch/dispatch.rs
-@@ -6,7 +6,7 @@ use super::{SessionInputs, observe_payload, observe_version, session_data, with_
+@@ -10,7 +10,7 @@ use super::{
  use crate::App;
  use crate::plugin_host::fire_named;
- use crate::plugin_host::services::{app_meta, map, session};
+ use crate::plugin_host::services::{self, app_meta, map, session};
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
  use crate::plugin_host::{aux_windows, native};
  
  /// Updates `seen[name]` in place without cloning `name` when already present.
-@@ -27,7 +27,7 @@ fn update_seen(seen: &mut HashMap<String, u64>, name: &str, v: u64) -> bool {
+@@ -31,7 +31,7 @@ fn update_seen(seen: &mut HashMap<String, u64>, name: &str, v: u64) -> bool {
  
  /// Reconciles `prefix + id` keys in `seen` against live `items`, pushing `(signal, id)` into
  /// `to_fire` (closed entries first, then new or changed entries) while reusing `key_buf`.
@@ -3143,25 +3165,25 @@ index b67224ee8c396589581ca32ac5582f49429b0f12..b1c524d6877c795eae96fd510fa81628
  fn diff_prefixed(
      seen: &mut HashMap<String, u64>,
      signal: &str,
-@@ -134,7 +134,7 @@ pub fn fire_watched(app: &App, i: usize, vm: u64) -> bool {
-                 continue;
-             }
-             // Each page whose address, title or loading moved, or that closed, by its id.
--            #[cfg(not(target_arch = "wasm32"))]
-+            #[cfg(desktop_host)]
-             if name == "Browser.Changed" {
-                 const PREFIX: &str = "Browser.Changed:";
-                 let include_find = half.is_builtin("browser");
-@@ -188,7 +188,7 @@ pub fn fire_watched(app: &App, i: usize, vm: u64) -> bool {
+@@ -167,7 +167,7 @@ pub fn fire_watched(app: &App, i: usize, vm: u64) -> bool {
+                     continue;
                  }
-                 continue;
-             }
--            #[cfg(not(target_arch = "wasm32"))]
-+            #[cfg(desktop_host)]
-             if name == "Embeds.Changed" || name == "Windows.Changed" {
-                 let is_embeds = name == "Embeds.Changed";
-                 let prefix = if is_embeds { "Embeds.Changed:" } else { "Windows.Changed:" };
-@@ -246,7 +246,7 @@ pub fn sync_editor_watches(app: &App, p: &crate::plugin_host::Plugin, index: usi
+                 // Each page whose address, title or loading moved, or that closed, by its id.
+-                #[cfg(not(target_arch = "wasm32"))]
++                #[cfg(desktop_host)]
+                 if name == "Browser.Changed" {
+                     const PREFIX: &str = "Browser.Changed:";
+                     let include_find = half.is_builtin("browser");
+@@ -222,7 +222,7 @@ pub fn fire_watched(app: &App, i: usize, vm: u64) -> bool {
+                     }
+                     continue;
+                 }
+-                #[cfg(not(target_arch = "wasm32"))]
++                #[cfg(desktop_host)]
+                 if name == "Embeds.Changed" || name == "Windows.Changed" {
+                     let is_embeds = name == "Embeds.Changed";
+                     let prefix = if is_embeds { "Embeds.Changed:" } else { "Windows.Changed:" };
+@@ -296,7 +296,7 @@ pub fn sync_editor_watches(app: &App, p: &crate::plugin_host::Plugin, index: usi
      if let Some(v) = observe_version(app, &p.half.id, &changed) {
          update_seen(&mut seen, &changed, v);
      }
@@ -3170,7 +3192,7 @@ index b67224ee8c396589581ca32ac5582f49429b0f12..b1c524d6877c795eae96fd510fa81628
      if p.half.is_builtin("browser")
          && index == 0
          && let Some(v) = observe_version(app, &p.half.id, "Browser.AddressSelectionChanged")
-@@ -271,14 +271,14 @@ pub fn baseline(app: &App, half: &crate::plugin_host::Half, name: &str) {
+@@ -321,14 +321,14 @@ pub fn baseline(app: &App, half: &crate::plugin_host::Half, name: &str) {
          return;
      }
      let mut seen = half.seen.borrow_mut();
@@ -3188,7 +3210,7 @@ index b67224ee8c396589581ca32ac5582f49429b0f12..b1c524d6877c795eae96fd510fa81628
          for (id, v) in aux_windows::changes(app, &half.id) {
              seen.entry(format!("Windows.Changed:{id}")).or_insert(v);
 diff --git a/apps/desktop/src/plugin_host/ui/nodes/field.rs b/apps/desktop/src/plugin_host/ui/nodes/field.rs
-index 8b3b87461d3ff6a798035523a8d51d9cb6291eb1..d73355418310ea605acfcb2a89e097f497a834cf 100644
+index 6f77d5f7c0..a0747711e9 100644
 --- a/apps/desktop/src/plugin_host/ui/nodes/field.rs
 +++ b/apps/desktop/src/plugin_host/ui/nodes/field.rs
 @@ -159,7 +159,7 @@ pub(in crate::plugin_host::ui) fn edit_target<'a>(
@@ -3239,49 +3261,49 @@ index 8b3b87461d3ff6a798035523a8d51d9cb6291eb1..d73355418310ea605acfcb2a89e097f4
      cx::with_app(|app| {
          let editors = rune::Tracked::untracked(&app.plugins).editors.borrow();
 diff --git a/apps/desktop/src/plugin_host/ui/panels.rs b/apps/desktop/src/plugin_host/ui/panels.rs
-index c5db50764914e1bec00b8a9e68e704b7792b138f..ae17f06eb05e623ecbd4e309b32a5172c7038112 100644
+index 5fc85a6e94..168c2529d8 100644
 --- a/apps/desktop/src/plugin_host/ui/panels.rs
 +++ b/apps/desktop/src/plugin_host/ui/panels.rs
-@@ -473,9 +473,9 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
-     if let Some(nd) = nested_data {
-         hash_json(nd, &mut ph);
-     }
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     let _panel_slot = crate::surfaces::browser::view::begin_panel_render(crate::surfaces::browser::pane_target(ctx.pane), ctx.mobile);
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     let track_surface = (ctx.visible && !ctx.mobile)
-         .then(|| (plugins.renders.get(), crate::surfaces::browser::poll::begin_panel_surface_render()));
-     let body = render_lazy(app, p, i, &surface, &f, ph.finish(), || {
-@@ -498,7 +498,7 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
+@@ -441,9 +441,9 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
+         if let Some(nd) = nested_data {
+             hash_json(nd, &mut ph);
          }
-         data
-     });
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     if let Some((renders_before, guard)) = track_surface {
-         guard.finish(
-             app,
-@@ -508,7 +508,7 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
-         );
-     }
-     let key = if instance.is_empty() || shared_file { format!("plugin-{}-{spec_id}", ctx.plugin) } else { format!("plugin-{}-{spec_id}-{instance}", ctx.plugin) };
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     let review_bar = if ctx.plugin == crate::surfaces::browser::PLUGIN
-         && plugins.is_builtin_plugin(ctx.plugin)
-         && ctx.visible
-@@ -520,7 +520,7 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
-     } else {
-         None
-     };
--    #[cfg(target_arch = "wasm32")]
-+    #[cfg(not(desktop_host))]
-     let review_bar: Option<El> = None;
-     // Keep layout/clip modifiers off `body`'s `memo_with_hash` placeholder so Rune's
-     // `same_root_el` flattened-node reuse succeeds on hits. The `"panel-body"` `col()` wrapper
-@@ -660,7 +660,7 @@ pub fn focused(app: &mut App, plugin: &str, session: &str, tab: &str, restored:
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         let _panel_slot = crate::surfaces::browser::view::begin_panel_render(crate::surfaces::browser::pane_target(ctx.pane), ctx.mobile);
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         let track_surface = (ctx.visible && !ctx.mobile)
+             .then(|| (plugins.renders.get(), crate::surfaces::browser::poll::begin_panel_surface_render()));
+         let body = render_lazy(app, p, i, surface, &f, ph.finish(), || {
+@@ -466,7 +466,7 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
+             }
+             data
+         });
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         if let Some((renders_before, guard)) = track_surface {
+             if plugins.renders.get() != renders_before {
+                 guard.finish(
+@@ -484,7 +484,7 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
+         } else {
+             ["plugin-", ctx.plugin, "-", &spec_id, "-", instance]
+         };
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         let review_bar = if ctx.plugin == crate::surfaces::browser::PLUGIN
+             && plugins.is_builtin_plugin(ctx.plugin)
+             && ctx.visible
+@@ -496,7 +496,7 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
+         } else {
+             None
+         };
+-        #[cfg(target_arch = "wasm32")]
++        #[cfg(not(desktop_host))]
+         let review_bar: Option<El> = None;
+         // Keep layout/clip modifiers off `body`'s `memo_with_hash` placeholder so Rune's
+         // `same_root_el` flattened-node reuse succeeds on hits. The `"panel-body"` `col()` wrapper
+@@ -633,7 +633,7 @@ pub fn focused(app: &mut App, plugin: &str, session: &str, tab: &str, restored:
  
  /// Tab `tab` left `session`'s strip: its panel's `onClose` runs.
  pub fn closed(app: &mut App, plugin: &str, session: &str, tab: &str, tx: &mut Tx) {
@@ -3291,7 +3313,7 @@ index c5db50764914e1bec00b8a9e68e704b7792b138f..ae17f06eb05e623ecbd4e309b32a5172
          && let Ok(id) = tab.parse::<u64>()
      {
 diff --git a/apps/desktop/src/plugin_host/ui/slots/pills.rs b/apps/desktop/src/plugin_host/ui/slots/pills.rs
-index 2189ca990937d5b003669103fc669256215eb3e0..bd3238161ef90b8fdc2e4d7ea02f557695960946 100644
+index a66d572bac..d643439bc2 100644
 --- a/apps/desktop/src/plugin_host/ui/slots/pills.rs
 +++ b/apps/desktop/src/plugin_host/ui/slots/pills.rs
 @@ -103,6 +103,7 @@ fn titlebar_pills(app: &App, p: &Pal, vertical: bool, always_only: bool) -> Vec<
@@ -3303,10 +3325,10 @@ index 2189ca990937d5b003669103fc669256215eb3e0..bd3238161ef90b8fdc2e4d7ea02f5576
          let icon = (&titlebar_pill::DOWNLOAD).into();
          let pill = titlebar_pill::Pill {
 diff --git a/apps/desktop/src/plugin_host/ui/surfaces.rs b/apps/desktop/src/plugin_host/ui/surfaces.rs
-index 674b1ded2cccc37b76371b2598c6510f1a624c17..7831c3a09ccd74cc4cb7b46afeb03562bf97616d 100644
+index 412a6e8ede..787172afe6 100644
 --- a/apps/desktop/src/plugin_host/ui/surfaces.rs
 +++ b/apps/desktop/src/plugin_host/ui/surfaces.rs
-@@ -120,7 +120,7 @@ pub(in crate::plugin_host) fn render_opt_lazy_impl(app: &App, p: &Pal, i: usize,
+@@ -128,7 +128,7 @@ pub(in crate::plugin_host) fn render_opt_lazy_impl(app: &App, p: &Pal, i: usize,
          let embed_guard = crate::plugin_host::native::embeds::begin_surface_render();
          let dnd_guard = super::dnd::begin_surface_render(surface);
          let _split_guard = super::split_pane::begin_surface_render();

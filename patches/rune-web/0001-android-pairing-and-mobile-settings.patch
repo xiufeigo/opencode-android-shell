@@ -1,8 +1,17 @@
 diff --git a/apps/desktop/src/shell/narrow.rs b/apps/desktop/src/shell/narrow.rs
-index 6a76643bcbafa969ec101e3566904bbf58c2d02b..697e7ffce053a35dc7841fd038711b912caaba38 100644
+index cb90b95027..6d57a8a6b8 100644
 --- a/apps/desktop/src/shell/narrow.rs
 +++ b/apps/desktop/src/shell/narrow.rs
-@@ -108,6 +108,8 @@ impl NarrowHost for App {
+@@ -15,7 +15,7 @@ mod split;
+ 
+ use std::fmt::Write;
+ 
+-pub use opencode_feature_narrow::{CONVERSATION, MoreEvent, Narrow, NarrowHost, TabsEvent, machine};
++pub use opencode_feature_narrow::*;
+ use opencode_feature_narrow::{Kind, NarrowChrome, NarrowTab, NarrowTabStatus, NarrowView};
+ use opencode_kernel::{Feature, KernelBuilder};
+ use opencode_kit::servers::ServerKey;
+@@ -121,6 +121,8 @@ impl NarrowHost for App {
      }
  
      fn layout_has_sidebar(&self) -> bool {
@@ -11,7 +20,7 @@ index 6a76643bcbafa969ec101e3566904bbf58c2d02b..697e7ffce053a35dc7841fd038711b91
          self.tab_layout().has_sidebar()
      }
  
-@@ -315,6 +317,9 @@ impl NarrowHost for App {
+@@ -328,6 +330,9 @@ impl NarrowHost for App {
          view_title: Option<&str>,
          size: (f32, f32),
      ) -> El {
@@ -21,19 +30,17 @@ index 6a76643bcbafa969ec101e3566904bbf58c2d02b..697e7ffce053a35dc7841fd038711b91
          let Some(reg) = self.resolve_side_region() else { return rune::el() };
          let fallback;
          let plugin_tab = crate::panels::split_panel_key(view).and_then(|(plugin, tab)| {
-@@ -366,7 +371,10 @@ impl NarrowHost for App {
-             tx.blur();
+@@ -380,6 +385,9 @@ impl NarrowHost for App {
          }
          if let Some((plugin, _)) = crate::panels::split_panel_key(view) {
--            let _ = crate::plugin_host::ensure_plugin_running(self, plugin);
-+            crate::plugin_host::ensure_plugin_running(self, plugin);
+             let _running = crate::plugin_host::ensure_plugin_running(self, plugin);
 +            if plugin == "file" {
-+                crate::plugin_host::ensure_plugin_running(self, "review");
++                let _running = crate::plugin_host::ensure_plugin_running(self, "review");
 +            }
          }
          if view == "terminal:main" && self.active_session_id() == Some(session_id) {
              self.first_terminal(tx);
-@@ -381,6 +389,27 @@ impl NarrowHost for App {
+@@ -394,6 +402,27 @@ impl NarrowHost for App {
          }
      }
  
@@ -61,7 +68,7 @@ index 6a76643bcbafa969ec101e3566904bbf58c2d02b..697e7ffce053a35dc7841fd038711b91
      fn open_settings(&mut self) {
          App::open_settings(self);
      }
-@@ -433,6 +462,12 @@ impl App {
+@@ -633,6 +662,12 @@ impl App {
          narrow(self)
      }
  
@@ -74,7 +81,7 @@ index 6a76643bcbafa969ec101e3566904bbf58c2d02b..697e7ffce053a35dc7841fd038711b91
      pub fn shows_sidebar(&self) -> bool {
          shows_sidebar(self)
      }
-@@ -441,6 +476,38 @@ impl App {
+@@ -641,6 +676,38 @@ impl App {
          narrow_view(self)
      }
  
@@ -113,7 +120,7 @@ index 6a76643bcbafa969ec101e3566904bbf58c2d02b..697e7ffce053a35dc7841fd038711b91
      pub fn select_narrow_view(&mut self, session: &str, view: &str, tx: &mut Tx) {
          if view != CONVERSATION && self.kernel.slots.untracked(&crate::find::FIND).input.focused {
              self.kernel.slots.get_mut(&crate::find::FIND).input.focused = false;
-@@ -468,6 +535,11 @@ impl App {
+@@ -694,6 +761,11 @@ impl App {
      }
  
      pub fn more_drawer(&mut self, event: MoreEvent, tx: &mut Tx) {
@@ -122,11 +129,11 @@ index 6a76643bcbafa969ec101e3566904bbf58c2d02b..697e7ffce053a35dc7841fd038711b91
 +        {
 +            crate::plugin_host::ensure_plugin_running(self, plugin);
 +        }
-         more_drawer(self, event, tx);
-     }
- }
+         #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
+         more_drawer_impl(self, event, tx);
+         #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 diff --git a/apps/desktop/src/shell/nav/layout_state.rs b/apps/desktop/src/shell/nav/layout_state.rs
-index 0d770f0b54f5881905c7fd7f31ee874f07fe462b..a4a46c3d91c2b35db119284ce2b981368b9bfe26 100644
+index 0d770f0b54..a4a46c3d91 100644
 --- a/apps/desktop/src/shell/nav/layout_state.rs
 +++ b/apps/desktop/src/shell/nav/layout_state.rs
 @@ -156,6 +156,10 @@ pub enum PeekEvent {
@@ -163,7 +170,7 @@ index 0d770f0b54f5881905c7fd7f31ee874f07fe462b..a4a46c3d91c2b35db119284ce2b98136
              (Self::HandingOff { .. }, E::DockClosed) => leaving(false),
 diff --git a/apps/desktop/src/shell/view/mobile_edges.rs b/apps/desktop/src/shell/view/mobile_edges.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..1aff625c0f7df34742fe2a08acbffd946f10b6d9
+index 0000000000..1aff625c0f
 --- /dev/null
 +++ b/apps/desktop/src/shell/view/mobile_edges.rs
 @@ -0,0 +1,99 @@
@@ -267,26 +274,23 @@ index 0000000000000000000000000000000000000000..1aff625c0f7df34742fe2a08acbffd94
 +        })
 +}
 diff --git a/apps/desktop/src/workspace/servers/registry.rs b/apps/desktop/src/workspace/servers/registry.rs
-index 33059728b53bb218cacafa08bc14c43aee6f6333..e261f63a4a93acbe5eecf16bf57990bb956a46c7 100644
+index ef0d3e8620..ec3182dd55 100644
 --- a/apps/desktop/src/workspace/servers/registry.rs
 +++ b/apps/desktop/src/workspace/servers/registry.rs
-@@ -74,15 +74,30 @@ pub(super) fn list_host(host: &dyn ServerRuntimeHost) -> Vec<Entry> {
-     } else {
-         !super::local_server_disabled()
-     };
--    if has_sidecar {
-+    let own_base = if has_sidecar {
-         let own_base = own.as_ref().map(|o| o.base.clone()).unwrap_or_else(|| host.server_base().to_owned());
-         let mut own_http = HttpBase::new(&own_base);
-         if let Some(auth) = own.as_ref().and_then(|o| o.auth_header()) {
+@@ -221,8 +221,9 @@ fn build_full_entries(
+     has_sidecar: bool,
+ ) -> (Vec<Entry>, u64, u64) {
+     let mut out = Vec::new();
++    let own_base = has_sidecar.then(|| own.map_or_else(|| host.server_base(), |o| o.base.as_str()).to_owned());
+     if has_sidecar {
+-        let own_base = own.map_or_else(|| host.server_base(), |o| o.base.as_str());
++        let own_base = own_base.as_deref().unwrap_or_default();
+         let mut own_http = HttpBase::new(own_base);
+         if let Some(auth) = own.and_then(|o| o.auth_header()) {
              own_http = own_http.with_password(auth);
-         }
-         out.push(Entry { conn: ServerConn::Sidecar { http: own_http, display_name: None, label: None }, name: String::new() });
--    }
-+        Some(own_base)
-+    } else {
-+        None
-+    };
+@@ -230,6 +231,18 @@ fn build_full_entries(
+         out.push(sidecar_entry(own_http));
+     }
      for x in super::list() {
 +        if let Some(base) = own_base.as_deref()
 +            && !out.is_empty()
@@ -304,7 +308,7 @@ index 33059728b53bb218cacafa08bc14c43aee6f6333..e261f63a4a93acbe5eecf16bf57990bb
          out.push(Entry { conn: x.into_conn(), name });
      }
 diff --git a/apps/web/src/web.rs b/apps/web/src/web.rs
-index aff1bd68aff0d9a6c0d2eec84e307906b40eb6a3..6a380ac698820958a8df1ff5e00f5db3011ae0ed 100644
+index aff1bd68af..6a380ac698 100644
 --- a/apps/web/src/web.rs
 +++ b/apps/web/src/web.rs
 @@ -11,7 +11,7 @@ use wasm_bindgen::{JsCast, closure::Closure, prelude::wasm_bindgen};
@@ -317,15 +321,15 @@ index aff1bd68aff0d9a6c0d2eec84e307906b40eb6a3..6a380ac698820958a8df1ff5e00f5db3
      #[wasm_bindgen(js_name = initialPointer)]
      fn initial_pointer() -> u32;
 diff --git a/crates/opencode-i18n/locales/rune/am.json b/crates/opencode-i18n/locales/rune/am.json
-index 8185666de68308972097b4296d64e9e5cf503a9d..0d13b72dba2572088a380c727deb7ed8658bc978 100644
+index 73997f78ca..149fc6d5de 100644
 --- a/crates/opencode-i18n/locales/rune/am.json
 +++ b/crates/opencode-i18n/locales/rune/am.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "ራስ-ሰር ተግባርን አርትዕ",
-   "rune.automations.edit.tooOften": "ቢበዛ በደቂቃ አንድ ጊዜ እንዲሠራ ያድርጉት",
-   "rune.automations.edit.tooOftenCode": "ቢበዛ በየ15 ሰከንዱ እንዲሠራ ያድርጉት",
--  "rune.automations.edit.yourZone": "የእርስዎ የሰዓት ሰቅ ({{zone}})"
-+  "rune.automations.edit.yourZone": "የእርስዎ የሰዓት ሰቅ ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "ወደ ክፍል ጨምር",
+   "rune.sidebar.unsentDraft": "ያልተላከ ረቂቅ",
+   "rune.settings.appearance.row.screenReader.title": "ስክሪን አንባቢ",
+-  "rune.settings.appearance.row.screenReader.description": "የውይይት ሁኔታን ያሳውቁ እና የስክሪን አንባቢ ድጋፍን ያንቁ፣ ወይም በራስ-ሰር ይለዩ"
++  "rune.settings.appearance.row.screenReader.description": "የውይይት ሁኔታን ያሳውቁ እና የስክሪን አንባቢ ድጋፍን ያንቁ፣ ወይም በራስ-ሰር ይለዩ",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -402,15 +406,15 @@ index 8185666de68308972097b4296d64e9e5cf503a9d..0d13b72dba2572088a380c727deb7ed8
 +  "rune.web.stay.yes": "እንደገቡ ይቆዩ"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ar.json b/crates/opencode-i18n/locales/rune/ar.json
-index 2e3e3bf2e8f9e34d8c92a0fb8d516e7531689b57..a73aa44d55966c5010338012460f91887766bc82 100644
+index 9db9c39d20..829e621421 100644
 --- a/crates/opencode-i18n/locales/rune/ar.json
 +++ b/crates/opencode-i18n/locales/rune/ar.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "تحرير الأتمتة",
-   "rune.automations.edit.tooOften": "شغّلها مرة واحدة في الدقيقة كحد أقصى",
-   "rune.automations.edit.tooOftenCode": "شغّلها مرة كل 15 ثانية كحد أقصى",
--  "rune.automations.edit.yourZone": "منطقتك الزمنية ({{zone}})"
-+  "rune.automations.edit.yourZone": "منطقتك الزمنية ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "إضافة إلى قسم",
+   "rune.sidebar.unsentDraft": "مسودة غير مرسلة",
+   "rune.settings.appearance.row.screenReader.title": "قارئ الشاشة",
+-  "rune.settings.appearance.row.screenReader.description": "الإعلان عن حالة المحادثة وتفعيل دعم قارئ الشاشة، أو الاكتشاف تلقائيًا"
++  "rune.settings.appearance.row.screenReader.description": "الإعلان عن حالة المحادثة وتفعيل دعم قارئ الشاشة، أو الاكتشاف تلقائيًا",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -487,15 +491,15 @@ index 2e3e3bf2e8f9e34d8c92a0fb8d516e7531689b57..a73aa44d55966c5010338012460f9188
 +  "rune.web.stay.yes": "البقاء مسجّلاً"
  }
 diff --git a/crates/opencode-i18n/locales/rune/az.json b/crates/opencode-i18n/locales/rune/az.json
-index df471619756c77595652bb859bde7c4550e4c1d6..9f35e7920e82bd3c7c639efc681419ddaa2c94ed 100644
+index 413a790e3b..856636d547 100644
 --- a/crates/opencode-i18n/locales/rune/az.json
 +++ b/crates/opencode-i18n/locales/rune/az.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Avtomatlaşdırmanı redaktə et",
-   "rune.automations.edit.tooOften": "Ən çoxu dəqiqədə bir dəfə işə salın",
-   "rune.automations.edit.tooOftenCode": "Ən çoxu 15 saniyədə bir dəfə işə salın",
--  "rune.automations.edit.yourZone": "sizin saat qurşağınız ({{zone}})"
-+  "rune.automations.edit.yourZone": "sizin saat qurşağınız ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Bölməyə əlavə et",
+   "rune.sidebar.unsentDraft": "Göndərilməmiş qaralama",
+   "rune.settings.appearance.row.screenReader.title": "Ekran oxuyucusu",
+-  "rune.settings.appearance.row.screenReader.description": "Söhbət statusunu elan edin və ekran oxuyucusu dəstəyini aktivləşdirin, ya da avtomatik aşkarlayın"
++  "rune.settings.appearance.row.screenReader.description": "Söhbət statusunu elan edin və ekran oxuyucusu dəstəyini aktivləşdirin, ya da avtomatik aşkarlayın",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -572,15 +576,15 @@ index df471619756c77595652bb859bde7c4550e4c1d6..9f35e7920e82bd3c7c639efc681419dd
 +  "rune.web.stay.yes": "Daxil olmuş qal"
  }
 diff --git a/crates/opencode-i18n/locales/rune/bg.json b/crates/opencode-i18n/locales/rune/bg.json
-index 021bb3f9db81ddfa211ccaa5b33326e17e8dc714..291e2a56ee4bde0e3187cb2d32e6fdb20eabe0f8 100644
+index 15e17e2630..6b8b697b82 100644
 --- a/crates/opencode-i18n/locales/rune/bg.json
 +++ b/crates/opencode-i18n/locales/rune/bg.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Редактиране на автоматизация",
-   "rune.automations.edit.tooOften": "Задайте изпълнение не по-често от веднъж в минута",
-   "rune.automations.edit.tooOftenCode": "Задайте изпълнение не по-често от веднъж на 15 секунди",
--  "rune.automations.edit.yourZone": "вашата часова зона ({{zone}})"
-+  "rune.automations.edit.yourZone": "вашата часова зона ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Добавяне към секция",
+   "rune.sidebar.unsentDraft": "Неизпратена чернова",
+   "rune.settings.appearance.row.screenReader.title": "Екранен четец",
+-  "rune.settings.appearance.row.screenReader.description": "Обявяване на състоянието на чата и включване на поддръжка за екранен четец или автоматично разпознаване"
++  "rune.settings.appearance.row.screenReader.description": "Обявяване на състоянието на чата и включване на поддръжка за екранен четец или автоматично разпознаване",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -657,15 +661,15 @@ index 021bb3f9db81ddfa211ccaa5b33326e17e8dc714..291e2a56ee4bde0e3187cb2d32e6fdb2
 +  "rune.web.stay.yes": "Остани влязъл"
  }
 diff --git a/crates/opencode-i18n/locales/rune/bn.json b/crates/opencode-i18n/locales/rune/bn.json
-index b65eaf819cf0b900d60f2c75533fd82fdb7c0b46..efed12023a601745808b1babf42e451d3fc7f7bd 100644
+index 841d7beb4c..7c14f214b2 100644
 --- a/crates/opencode-i18n/locales/rune/bn.json
 +++ b/crates/opencode-i18n/locales/rune/bn.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "অটোমেশন সম্পাদনা করুন",
-   "rune.automations.edit.tooOften": "মিনিটে সর্বোচ্চ একবার চালান",
-   "rune.automations.edit.tooOftenCode": "সর্বোচ্চ প্রতি 15 সেকেন্ডে একবার চালান",
--  "rune.automations.edit.yourZone": "আপনার টাইম জোন ({{zone}})"
-+  "rune.automations.edit.yourZone": "আপনার টাইম জোন ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "সেকশনে যোগ করুন",
+   "rune.sidebar.unsentDraft": "অপ্রেরিত খসড়া",
+   "rune.settings.appearance.row.screenReader.title": "স্ক্রিন রিডার",
+-  "rune.settings.appearance.row.screenReader.description": "চ্যাটের অবস্থা ঘোষণা করুন এবং স্ক্রিন রিডার সমর্থন চালু করুন, অথবা স্বয়ংক্রিয়ভাবে শনাক্ত করুন"
++  "rune.settings.appearance.row.screenReader.description": "চ্যাটের অবস্থা ঘোষণা করুন এবং স্ক্রিন রিডার সমর্থন চালু করুন, অথবা স্বয়ংক্রিয়ভাবে শনাক্ত করুন",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -742,15 +746,15 @@ index b65eaf819cf0b900d60f2c75533fd82fdb7c0b46..efed12023a601745808b1babf42e451d
 +  "rune.web.stay.yes": "সাইন ইন থাকুন"
  }
 diff --git a/crates/opencode-i18n/locales/rune/br.json b/crates/opencode-i18n/locales/rune/br.json
-index 773af3b56ec65311368205bbaa8a4a316039d74c..e066eae7986bc790692b71e9ecc2fcf3ce48f737 100644
+index 4cf0837530..96cefa1a9c 100644
 --- a/crates/opencode-i18n/locales/rune/br.json
 +++ b/crates/opencode-i18n/locales/rune/br.json
-@@ -748,5 +748,79 @@
-   "session.markRead": "Marcar como lida",
-   "session.markUnread": "Marcar como não lida",
-   "rune.settings.shortcuts.recordKeys": "Gravar teclas",
--  "rune.settings.shortcuts.stopRecording": "Parar gravação"
-+  "rune.settings.shortcuts.stopRecording": "Parar gravação",
+@@ -797,5 +797,79 @@
+   "rune.sections.addTo": "Adicionar à seção",
+   "rune.sidebar.unsentDraft": "Rascunho não enviado",
+   "rune.settings.appearance.row.screenReader.title": "Leitor de tela",
+-  "rune.settings.appearance.row.screenReader.description": "Anunciar o status do chat e ativar o suporte a leitor de tela, ou detectar automaticamente"
++  "rune.settings.appearance.row.screenReader.description": "Anunciar o status do chat e ativar o suporte a leitor de tela, ou detectar automaticamente",
 +  "rune.web.check.code": "Ho kod: {{code}}",
 +  "rune.web.check.failed": "C'hwitet",
 +  "rune.web.check.field": "Stokit amañ",
@@ -827,15 +831,15 @@ index 773af3b56ec65311368205bbaa8a4a316039d74c..e066eae7986bc790692b71e9ecc2fcf3
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/bs.json b/crates/opencode-i18n/locales/rune/bs.json
-index 5127cf2694ca50530d521d8e8456542b2b2e2fc6..864fc3d4c5af3d3449fd8ce8ec88849f0596f20e 100644
+index 78796c7f68..7c6cfee02d 100644
 --- a/crates/opencode-i18n/locales/rune/bs.json
 +++ b/crates/opencode-i18n/locales/rune/bs.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Uredi automatizaciju",
-   "rune.automations.edit.tooOften": "Može se pokretati najviše jednom u minuti",
-   "rune.automations.edit.tooOftenCode": "Može se pokretati najviše svakih 15 sekundi",
--  "rune.automations.edit.yourZone": "vaša vremenska zona ({{zone}})"
-+  "rune.automations.edit.yourZone": "vaša vremenska zona ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Dodaj u sekciju",
+   "rune.sidebar.unsentDraft": "Neposlana skica",
+   "rune.settings.appearance.row.screenReader.title": "Čitač ekrana",
+-  "rune.settings.appearance.row.screenReader.description": "Najavi status razgovora i uključi podršku za čitač ekrana ili otkrij automatski"
++  "rune.settings.appearance.row.screenReader.description": "Najavi status razgovora i uključi podršku za čitač ekrana ili otkrij automatski",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -912,15 +916,15 @@ index 5127cf2694ca50530d521d8e8456542b2b2e2fc6..864fc3d4c5af3d3449fd8ce8ec88849f
 +  "rune.web.stay.yes": "Ostani prijavljen"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ca.json b/crates/opencode-i18n/locales/rune/ca.json
-index 61ce8487ed5efbc4c00969f21002009300f5af9d..0c777a5996e815a99dd61de2c9ca8c7218a4c8f4 100644
+index 393d461462..71a7b0952a 100644
 --- a/crates/opencode-i18n/locales/rune/ca.json
 +++ b/crates/opencode-i18n/locales/rune/ca.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Edita l'automatització",
-   "rune.automations.edit.tooOften": "Executeu-la com a màxim un cop per minut",
-   "rune.automations.edit.tooOftenCode": "Executeu-la com a màxim cada 15 segons",
--  "rune.automations.edit.yourZone": "el vostre fus horari ({{zone}})"
-+  "rune.automations.edit.yourZone": "el vostre fus horari ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Afegeix a una secció",
+   "rune.sidebar.unsentDraft": "Esborrany no enviat",
+   "rune.settings.appearance.row.screenReader.title": "Lector de pantalla",
+-  "rune.settings.appearance.row.screenReader.description": "Anuncia l’estat del xat i activa la compatibilitat amb lectors de pantalla, o detecta-ho automàticament"
++  "rune.settings.appearance.row.screenReader.description": "Anuncia l’estat del xat i activa la compatibilitat amb lectors de pantalla, o detecta-ho automàticament",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -997,15 +1001,15 @@ index 61ce8487ed5efbc4c00969f21002009300f5af9d..0c777a5996e815a99dd61de2c9ca8c72
 +  "rune.web.stay.yes": "Mantén la sessió"
  }
 diff --git a/crates/opencode-i18n/locales/rune/cs.json b/crates/opencode-i18n/locales/rune/cs.json
-index 5c8c6cee756064d60f2be686ca37bead63d91f53..9612686bb4bf7512b727bee71dd93299f85a3562 100644
+index a178366f14..d5f853f849 100644
 --- a/crates/opencode-i18n/locales/rune/cs.json
 +++ b/crates/opencode-i18n/locales/rune/cs.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Upravit automatizaci",
-   "rune.automations.edit.tooOften": "Spouštějte ji nejvýše jednou za minutu",
-   "rune.automations.edit.tooOftenCode": "Spouštějte ji nejvýše jednou za 15 sekund",
--  "rune.automations.edit.yourZone": "vaše časové pásmo ({{zone}})"
-+  "rune.automations.edit.yourZone": "vaše časové pásmo ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Přidat do sekce",
+   "rune.sidebar.unsentDraft": "Neodeslaný koncept",
+   "rune.settings.appearance.row.screenReader.title": "Čtečka obrazovky",
+-  "rune.settings.appearance.row.screenReader.description": "Oznamovat stav chatu a zapnout podporu čtečky obrazovky, nebo rozpoznávat automaticky"
++  "rune.settings.appearance.row.screenReader.description": "Oznamovat stav chatu a zapnout podporu čtečky obrazovky, nebo rozpoznávat automaticky",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -1082,15 +1086,15 @@ index 5c8c6cee756064d60f2be686ca37bead63d91f53..9612686bb4bf7512b727bee71dd93299
 +  "rune.web.stay.yes": "Zůstat přihlášen"
  }
 diff --git a/crates/opencode-i18n/locales/rune/da.json b/crates/opencode-i18n/locales/rune/da.json
-index f05e58b1c7b1bd4c0d8c9758067f01a1cea8b1aa..1694df21856953967c78c4ad99c47b7974b53e7e 100644
+index 7a39f978cf..f57c1d9bf9 100644
 --- a/crates/opencode-i18n/locales/rune/da.json
 +++ b/crates/opencode-i18n/locales/rune/da.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Rediger automatisering",
-   "rune.automations.edit.tooOften": "Kør den højst én gang i minuttet",
-   "rune.automations.edit.tooOftenCode": "Kør den højst hvert 15. sekund",
--  "rune.automations.edit.yourZone": "din tidszone ({{zone}})"
-+  "rune.automations.edit.yourZone": "din tidszone ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Føj til sektion",
+   "rune.sidebar.unsentDraft": "Ikke-sendt kladde",
+   "rune.settings.appearance.row.screenReader.title": "Skærmlæser",
+-  "rune.settings.appearance.row.screenReader.description": "Annoncer chatstatus og aktiver understøttelse af skærmlæser, eller registrer automatisk"
++  "rune.settings.appearance.row.screenReader.description": "Annoncer chatstatus og aktiver understøttelse af skærmlæser, eller registrer automatisk",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -1167,15 +1171,15 @@ index f05e58b1c7b1bd4c0d8c9758067f01a1cea8b1aa..1694df21856953967c78c4ad99c47b79
 +  "rune.web.stay.yes": "Forbliv logget ind"
  }
 diff --git a/crates/opencode-i18n/locales/rune/de.json b/crates/opencode-i18n/locales/rune/de.json
-index bb10b5c0dc649d37af80c0f9e1b1f2fc4f4d883a..109601482952c8e1fe491bd0c423797ca837c7cc 100644
+index 4de52fdcc0..ad25b82fb9 100644
 --- a/crates/opencode-i18n/locales/rune/de.json
 +++ b/crates/opencode-i18n/locales/rune/de.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Automatisierung bearbeiten",
-   "rune.automations.edit.tooOften": "Höchstens einmal pro Minute ausführen",
-   "rune.automations.edit.tooOftenCode": "Höchstens alle 15 Sekunden ausführen",
--  "rune.automations.edit.yourZone": "lokale Zeitzone ({{zone}})"
-+  "rune.automations.edit.yourZone": "lokale Zeitzone ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Zu Abschnitt hinzufügen",
+   "rune.sidebar.unsentDraft": "Nicht gesendeter Entwurf",
+   "rune.settings.appearance.row.screenReader.title": "Screenreader",
+-  "rune.settings.appearance.row.screenReader.description": "Chat-Status ansagen und Screenreader-Unterstützung aktivieren oder automatisch erkennen"
++  "rune.settings.appearance.row.screenReader.description": "Chat-Status ansagen und Screenreader-Unterstützung aktivieren oder automatisch erkennen",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -1252,15 +1256,15 @@ index bb10b5c0dc649d37af80c0f9e1b1f2fc4f4d883a..109601482952c8e1fe491bd0c423797c
 +  "rune.web.stay.yes": "Angemeldet bleiben"
  }
 diff --git a/crates/opencode-i18n/locales/rune/dv.json b/crates/opencode-i18n/locales/rune/dv.json
-index c967aabbdbf43b0a90092249951e8a5f6d64b508..a3a0f6fe5ec422e4937bb72f831072e99929edc6 100644
+index a7ce50cd9e..96ee614df7 100644
 --- a/crates/opencode-i18n/locales/rune/dv.json
 +++ b/crates/opencode-i18n/locales/rune/dv.json
-@@ -224,5 +224,68 @@
-   "rune.automations.edit.title": "އޮޓޮމޭޝަނަށް ބަދަލު ގެނައުން",
-   "rune.automations.edit.tooOften": "އެންމެ ގިނަވެގެން މިނެޓަކަށް އެއްފަހަރު ހިންގާ",
-   "rune.automations.edit.tooOftenCode": "އެންމެ ގިނަވެގެން 15 ސިކުންތަށް އެއްފަހަރު ހިންގާ",
--  "rune.automations.edit.yourZone": "ތިބާގެ ޓައިމްޒޯން ({{zone}})"
-+  "rune.automations.edit.yourZone": "ތިބާގެ ޓައިމްޒޯން ({{zone}})",
+@@ -275,5 +275,68 @@
+   "rune.sections.addTo": "ސެކްޝަނަށް އިތުރުކުރޭ",
+   "rune.sidebar.unsentDraft": "ނުފޮނުވި ޑްރާފްޓް",
+   "rune.settings.appearance.row.screenReader.title": "ސްކްރީން ރީޑަރ",
+-  "rune.settings.appearance.row.screenReader.description": "ޗެޓްގެ ހާލަތު އިއުލާނުކޮށް ސްކްރީން ރީޑަރ ސަޕޯޓް ހުޅުވާލާ، ނުވަތަ އޮޓޮމެޓިކުން ދެނެގަނޭ"
++  "rune.settings.appearance.row.screenReader.description": "ޗެޓްގެ ހާލަތު އިއުލާނުކޮށް ސްކްރީން ރީޑަރ ސަޕޯޓް ހުޅުވާލާ، ނުވަތަ އޮޓޮމެޓިކުން ދެނެގަނޭ",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -1326,15 +1330,15 @@ index c967aabbdbf43b0a90092249951e8a5f6d64b508..a3a0f6fe5ec422e4937bb72f831072e9
 +  "rune.web.connect.server": "ސަރވަރ އެޑްރެސް"
  }
 diff --git a/crates/opencode-i18n/locales/rune/dz.json b/crates/opencode-i18n/locales/rune/dz.json
-index b3e969837c5ccb6ebd605248ca281f7a021f9880..4d3c145f5e017c5063a026c407ae93cadd742194 100644
+index 08535a2921..48514194ab 100644
 --- a/crates/opencode-i18n/locales/rune/dz.json
 +++ b/crates/opencode-i18n/locales/rune/dz.json
-@@ -189,5 +189,68 @@
-   "rune.automations.edit.title": "རང༌འགུལ༌ལཱ༌ ཞུན༌དག",
-   "rune.automations.edit.tooOften": "སྐར༌མ༌གཅིག༌ནང༌ ཚར༌གཅིག༌ལས༌ མ༌ལྷག༌པར༌ གཡོག༌བཀོལ",
-   "rune.automations.edit.tooOftenCode": "སྐར༌ཆ༌ 15 ནང༌ ཚར༌གཅིག༌ལས༌ མ༌ལྷག༌པར༌ གཡོག༌བཀོལ",
--  "rune.automations.edit.yourZone": "ཁྱོད༌ཀྱི༌ཆུ༌ཚོད༌ས༌ཁོངས༌ ({{zone}})"
-+  "rune.automations.edit.yourZone": "ཁྱོད༌ཀྱི༌ཆུ༌ཚོད༌ས༌ཁོངས༌ ({{zone}})",
+@@ -240,5 +240,68 @@
+   "rune.sections.addTo": "དབྱེ་ཚན་ནང་ཁ་སྐོང་འབད",
+   "rune.sidebar.unsentDraft": "མ་གཏང་བའི་ཟིན་བྲིས།",
+   "rune.settings.appearance.row.screenReader.title": "གསལ་གཞི་ལྷག་བྱེད།",
+-  "rune.settings.appearance.row.screenReader.description": "ཁ་ལབ་གནས་སྟངས་གསལ་བསྒྲགས་འབད་དེ་ གསལ་གཞི་ལྷག་བྱེད་རྒྱབ་སྐྱོར་ལྕོགས་ཅན་བཟོ། ཡང་ན་ རང་བཞིན་གྱིས་ངོས་འཛིན་འབད།"
++  "rune.settings.appearance.row.screenReader.description": "ཁ་ལབ་གནས་སྟངས་གསལ་བསྒྲགས་འབད་དེ་ གསལ་གཞི་ལྷག་བྱེད་རྒྱབ་སྐྱོར་ལྕོགས་ཅན་བཟོ། ཡང་ན་ རང་བཞིན་གྱིས་ངོས་འཛིན་འབད།",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -1400,15 +1404,15 @@ index b3e969837c5ccb6ebd605248ca281f7a021f9880..4d3c145f5e017c5063a026c407ae93ca
 +  "rune.web.connect.server": "སར་བར་ཁ་བྱང་།"
  }
 diff --git a/crates/opencode-i18n/locales/rune/el.json b/crates/opencode-i18n/locales/rune/el.json
-index 83356b409cbd997972975db368de47b426529861..e35b9f32882caab33ea70ee5e43b3628cede1c54 100644
+index 996d9bef11..431ea9918f 100644
 --- a/crates/opencode-i18n/locales/rune/el.json
 +++ b/crates/opencode-i18n/locales/rune/el.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Επεξεργασία αυτοματισμού",
-   "rune.automations.edit.tooOften": "Ορίστε εκτέλεση το πολύ μία φορά ανά λεπτό",
-   "rune.automations.edit.tooOftenCode": "Ορίστε εκτέλεση το πολύ κάθε 15 δευτερόλεπτα",
--  "rune.automations.edit.yourZone": "η ζώνη ώρας σας ({{zone}})"
-+  "rune.automations.edit.yourZone": "η ζώνη ώρας σας ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Προσθήκη σε ενότητα",
+   "rune.sidebar.unsentDraft": "Μη απεσταλμένο πρόχειρο",
+   "rune.settings.appearance.row.screenReader.title": "Αναγνώστης οθόνης",
+-  "rune.settings.appearance.row.screenReader.description": "Ανακοίνωση κατάστασης συνομιλίας και ενεργοποίηση υποστήριξης αναγνώστη οθόνης, ή αυτόματος εντοπισμός"
++  "rune.settings.appearance.row.screenReader.description": "Ανακοίνωση κατάστασης συνομιλίας και ενεργοποίηση υποστήριξης αναγνώστη οθόνης, ή αυτόματος εντοπισμός",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -1485,15 +1489,15 @@ index 83356b409cbd997972975db368de47b426529861..e35b9f32882caab33ea70ee5e43b3628
 +  "rune.web.stay.yes": "Παραμονή σύνδεσης"
  }
 diff --git a/crates/opencode-i18n/locales/rune/en.json b/crates/opencode-i18n/locales/rune/en.json
-index 27163b579e9fd01b359ed35553a059b5f803c60f..da60ff3625fa50207ef705ce32fc653033d040d2 100644
+index 2da0f4a7af..2402dc0fb0 100644
 --- a/crates/opencode-i18n/locales/rune/en.json
 +++ b/crates/opencode-i18n/locales/rune/en.json
-@@ -867,5 +867,83 @@
-   "rune.command.prompt.newline": "Insert newline",
-   "rune.command.prompt.submit": "Send prompt",
+@@ -885,5 +885,83 @@
    "rune.settings.followUp.unbound": "Choose whether to queue follow-ups or steer the current turn.",
--  "rune.settings.shortcuts.promptNeedsModifier": "Use a modifier key, Enter, or a function key for prompt shortcuts."
-+  "rune.settings.shortcuts.promptNeedsModifier": "Use a modifier key, Enter, or a function key for prompt shortcuts.",
+   "rune.settings.shortcuts.promptNeedsModifier": "Use a modifier key, Enter, or a function key for prompt shortcuts.",
+   "rune.settings.appearance.row.screenReader.title": "Screen reader",
+-  "rune.settings.appearance.row.screenReader.description": "Announce chat status and enable screen reader support, or detect automatically"
++  "rune.settings.appearance.row.screenReader.description": "Announce chat status and enable screen reader support, or detect automatically",
 +  "rune.settings.shortcuts.stopRecording": "Stop recording",
 +  "rune.web.check.code": "Your code: {{code}}",
 +  "rune.web.check.failed": "Failed",
@@ -1574,15 +1578,15 @@ index 27163b579e9fd01b359ed35553a059b5f803c60f..da60ff3625fa50207ef705ce32fc6530
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/es.json b/crates/opencode-i18n/locales/rune/es.json
-index da9de91326443646331101a049cbb5c33b19a2df..2b4a879e1f14dd9456f88e8cf80ff9d48eb262be 100644
+index aae29fc370..32e93e34fe 100644
 --- a/crates/opencode-i18n/locales/rune/es.json
 +++ b/crates/opencode-i18n/locales/rune/es.json
-@@ -512,5 +512,79 @@
-   "rune.sidecar.competing": "Es posible que otra instancia de OpenCode esté compitiendo por el servicio local en segundo plano.",
-   "rune.sidecar.retrying": "Reintentando iniciar el servicio local en segundo plano (intento n.º {{attempt}}). Es posible que otra instancia de OpenCode lo esté reemplazando.",
-   "rune.settings.shortcuts.recordKeys": "Grabar teclas",
--  "rune.settings.shortcuts.stopRecording": "Detener grabación"
-+  "rune.settings.shortcuts.stopRecording": "Detener grabación",
+@@ -561,5 +561,79 @@
+   "rune.sections.addTo": "Añadir a sección",
+   "rune.sidebar.unsentDraft": "Borrador sin enviar",
+   "rune.settings.appearance.row.screenReader.title": "Lector de pantalla",
+-  "rune.settings.appearance.row.screenReader.description": "Anuncia el estado del chat y activa la compatibilidad con lectores de pantalla, o detéctalo automáticamente"
++  "rune.settings.appearance.row.screenReader.description": "Anuncia el estado del chat y activa la compatibilidad con lectores de pantalla, o detéctalo automáticamente",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -1659,15 +1663,15 @@ index da9de91326443646331101a049cbb5c33b19a2df..2b4a879e1f14dd9456f88e8cf80ff9d4
 +  "rune.web.stay.yes": "Mantener sesión"
  }
 diff --git a/crates/opencode-i18n/locales/rune/et.json b/crates/opencode-i18n/locales/rune/et.json
-index 0c2594fd2b5bae5664e02a2b33b28d258d2c93cf..c670aef6d70ade131e1c1720a42888e43d7b7b0d 100644
+index d04eab0adc..b51ab5b6d8 100644
 --- a/crates/opencode-i18n/locales/rune/et.json
 +++ b/crates/opencode-i18n/locales/rune/et.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Muuda automatiseeringut",
-   "rune.automations.edit.tooOften": "Käivita seda kõige rohkem kord minutis",
-   "rune.automations.edit.tooOftenCode": "Käivita seda kõige rohkem iga 15 sekundi järel",
--  "rune.automations.edit.yourZone": "sinu ajavöönd ({{zone}})"
-+  "rune.automations.edit.yourZone": "sinu ajavöönd ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Lisa jaotisesse",
+   "rune.sidebar.unsentDraft": "Saatmata mustand",
+   "rune.settings.appearance.row.screenReader.title": "Ekraanilugeja",
+-  "rune.settings.appearance.row.screenReader.description": "Teata vestluse olekust ja luba ekraanilugeja tugi või tuvasta automaatselt"
++  "rune.settings.appearance.row.screenReader.description": "Teata vestluse olekust ja luba ekraanilugeja tugi või tuvasta automaatselt",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -1744,15 +1748,15 @@ index 0c2594fd2b5bae5664e02a2b33b28d258d2c93cf..c670aef6d70ade131e1c1720a42888e4
 +  "rune.web.stay.yes": "Jää sisselogituks"
  }
 diff --git a/crates/opencode-i18n/locales/rune/fa.json b/crates/opencode-i18n/locales/rune/fa.json
-index bed716796fecfc99316f9158b6c34af52b08a8bc..df431ce47405a709c190ba0fbe5eeef871999a27 100644
+index 49afdf35a5..b22ca617ce 100644
 --- a/crates/opencode-i18n/locales/rune/fa.json
 +++ b/crates/opencode-i18n/locales/rune/fa.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "ویرایش خودکارسازی",
-   "rune.automations.edit.tooOften": "حداکثر هر دقیقه یک‌بار اجرا کنید",
-   "rune.automations.edit.tooOftenCode": "حداکثر هر 15 ثانیه یک‌بار اجرا کنید",
--  "rune.automations.edit.yourZone": "منطقه زمانی شما ({{zone}})"
-+  "rune.automations.edit.yourZone": "منطقه زمانی شما ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "افزودن به بخش",
+   "rune.sidebar.unsentDraft": "پیش‌نویس فرستاده‌نشده",
+   "rune.settings.appearance.row.screenReader.title": "صفحه‌خوان",
+-  "rune.settings.appearance.row.screenReader.description": "اعلام وضعیت گفتگو و فعال‌سازی پشتیبانی از صفحه‌خوان، یا تشخیص خودکار"
++  "rune.settings.appearance.row.screenReader.description": "اعلام وضعیت گفتگو و فعال‌سازی پشتیبانی از صفحه‌خوان، یا تشخیص خودکار",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -1829,15 +1833,15 @@ index bed716796fecfc99316f9158b6c34af52b08a8bc..df431ce47405a709c190ba0fbe5eeef8
 +  "rune.web.stay.yes": "وارد بمانید"
  }
 diff --git a/crates/opencode-i18n/locales/rune/fi.json b/crates/opencode-i18n/locales/rune/fi.json
-index aadb03e424911fdf60921f1432a38fb3444e7a3c..72f3df1606a921ecd44ac4c61c3fb6bac65c6d27 100644
+index ae1ec6caf2..436146ed01 100644
 --- a/crates/opencode-i18n/locales/rune/fi.json
 +++ b/crates/opencode-i18n/locales/rune/fi.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Muokkaa automaatiota",
-   "rune.automations.edit.tooOften": "Suorita enintään kerran minuutissa",
-   "rune.automations.edit.tooOftenCode": "Suorita enintään 15 sekunnin välein",
--  "rune.automations.edit.yourZone": "aikavyöhykkeesi ({{zone}})"
-+  "rune.automations.edit.yourZone": "aikavyöhykkeesi ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Lisää osioon",
+   "rune.sidebar.unsentDraft": "Lähettämätön luonnos",
+   "rune.settings.appearance.row.screenReader.title": "Näytönlukija",
+-  "rune.settings.appearance.row.screenReader.description": "Ilmoita chatin tila ja ota näytönlukijan tuki käyttöön tai tunnista automaattisesti"
++  "rune.settings.appearance.row.screenReader.description": "Ilmoita chatin tila ja ota näytönlukijan tuki käyttöön tai tunnista automaattisesti",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -1914,15 +1918,15 @@ index aadb03e424911fdf60921f1432a38fb3444e7a3c..72f3df1606a921ecd44ac4c61c3fb6ba
 +  "rune.web.stay.yes": "Pysy kirjautuneena"
  }
 diff --git a/crates/opencode-i18n/locales/rune/fo.json b/crates/opencode-i18n/locales/rune/fo.json
-index 176f3def973c571d18164dcfb8b0ff2224ab098d..6397c9589b48c3384a81c355a11a833d17255f95 100644
+index 630aa69d28..2fb8c2a2da 100644
 --- a/crates/opencode-i18n/locales/rune/fo.json
 +++ b/crates/opencode-i18n/locales/rune/fo.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Rætta sjálvvirkni",
-   "rune.automations.edit.tooOften": "Koyr hana í mesta lagi eina ferð um minuttin",
-   "rune.automations.edit.tooOftenCode": "Koyr hana í mesta lagi 15. hvørt sekund",
--  "rune.automations.edit.yourZone": "títt tíðarøki ({{zone}})"
-+  "rune.automations.edit.yourZone": "títt tíðarøki ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Legg í part",
+   "rune.sidebar.unsentDraft": "Ósent uppskot",
+   "rune.settings.appearance.row.screenReader.title": "Skíggjalesari",
+-  "rune.settings.appearance.row.screenReader.description": "Boða frá kjattstøðu og virkja stuðul til skíggjalesara, ella finn sjálvvirkandi"
++  "rune.settings.appearance.row.screenReader.description": "Boða frá kjattstøðu og virkja stuðul til skíggjalesara, ella finn sjálvvirkandi",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -1999,15 +2003,15 @@ index 176f3def973c571d18164dcfb8b0ff2224ab098d..6397c9589b48c3384a81c355a11a833d
 +  "rune.web.stay.yes": "Verða verandi innritaður"
  }
 diff --git a/crates/opencode-i18n/locales/rune/fr.json b/crates/opencode-i18n/locales/rune/fr.json
-index 93350e8b4cb6d5c30888525ef5fc15166cdf03cc..3eab28b34139365e719b67cc74e670df9ac930f3 100644
+index 477aab3c15..6a465253ab 100644
 --- a/crates/opencode-i18n/locales/rune/fr.json
 +++ b/crates/opencode-i18n/locales/rune/fr.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Modifier l’automatisation",
-   "rune.automations.edit.tooOften": "Exécutez-la au plus une fois par minute",
-   "rune.automations.edit.tooOftenCode": "Exécutez-la au plus toutes les 15 secondes",
--  "rune.automations.edit.yourZone": "votre fuseau horaire ({{zone}})"
-+  "rune.automations.edit.yourZone": "votre fuseau horaire ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Ajouter à une section",
+   "rune.sidebar.unsentDraft": "Brouillon non envoyé",
+   "rune.settings.appearance.row.screenReader.title": "Lecteur d’écran",
+-  "rune.settings.appearance.row.screenReader.description": "Annoncer l’état du chat et activer la prise en charge du lecteur d’écran, ou détecter automatiquement"
++  "rune.settings.appearance.row.screenReader.description": "Annoncer l’état du chat et activer la prise en charge du lecteur d’écran, ou détecter automatiquement",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -2084,15 +2088,15 @@ index 93350e8b4cb6d5c30888525ef5fc15166cdf03cc..3eab28b34139365e719b67cc74e670df
 +  "rune.web.stay.yes": "Rester connecté"
  }
 diff --git a/crates/opencode-i18n/locales/rune/he.json b/crates/opencode-i18n/locales/rune/he.json
-index 7cc56ec9295a7ebc18ed522f675d0d47391f9543..7eeb8c43a2ac743e47d7a49f7431ca4ff2d31b38 100644
+index 441441f0c7..8871484036 100644
 --- a/crates/opencode-i18n/locales/rune/he.json
 +++ b/crates/opencode-i18n/locales/rune/he.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "ערוך אוטומציה",
-   "rune.automations.edit.tooOften": "הפעל לכל היותר פעם בדקה",
-   "rune.automations.edit.tooOftenCode": "הפעל לכל היותר פעם ב-15 שניות",
--  "rune.automations.edit.yourZone": "אזור הזמן שלך ({{zone}})"
-+  "rune.automations.edit.yourZone": "אזור הזמן שלך ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "הוספה למקטע",
+   "rune.sidebar.unsentDraft": "טיוטה שלא נשלחה",
+   "rune.settings.appearance.row.screenReader.title": "קורא מסך",
+-  "rune.settings.appearance.row.screenReader.description": "הכרזת מצב הצ׳אט והפעלת תמיכה בקורא מסך, או זיהוי אוטומטי"
++  "rune.settings.appearance.row.screenReader.description": "הכרזת מצב הצ׳אט והפעלת תמיכה בקורא מסך, או זיהוי אוטומטי",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -2169,15 +2173,15 @@ index 7cc56ec9295a7ebc18ed522f675d0d47391f9543..7eeb8c43a2ac743e47d7a49f7431ca4f
 +  "rune.web.stay.yes": "להישאר מחוברים"
  }
 diff --git a/crates/opencode-i18n/locales/rune/hi.json b/crates/opencode-i18n/locales/rune/hi.json
-index 291270c79b8790d1c0af4b51644cb4bc2c7c753e..6df4aacfcf91b243f31f68e9f7295d7990f52ca0 100644
+index 69913b4c4e..fab5f516e6 100644
 --- a/crates/opencode-i18n/locales/rune/hi.json
 +++ b/crates/opencode-i18n/locales/rune/hi.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "ऑटोमेशन संपादित करें",
-   "rune.automations.edit.tooOften": "इसे एक मिनट में अधिकतम एक बार चलाएं",
-   "rune.automations.edit.tooOftenCode": "इसे 15 सेकंड में अधिकतम एक बार चलाएं",
--  "rune.automations.edit.yourZone": "आपका समय क्षेत्र ({{zone}})"
-+  "rune.automations.edit.yourZone": "आपका समय क्षेत्र ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "अनुभाग में जोड़ें",
+   "rune.sidebar.unsentDraft": "बिना भेजा गया ड्राफ़्ट",
+   "rune.settings.appearance.row.screenReader.title": "स्क्रीन रीडर",
+-  "rune.settings.appearance.row.screenReader.description": "चैट स्थिति की घोषणा करें और स्क्रीन रीडर समर्थन चालू करें, या स्वचालित रूप से पहचानें"
++  "rune.settings.appearance.row.screenReader.description": "चैट स्थिति की घोषणा करें और स्क्रीन रीडर समर्थन चालू करें, या स्वचालित रूप से पहचानें",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -2254,15 +2258,15 @@ index 291270c79b8790d1c0af4b51644cb4bc2c7c753e..6df4aacfcf91b243f31f68e9f7295d79
 +  "rune.web.stay.yes": "साइन इन रहें"
  }
 diff --git a/crates/opencode-i18n/locales/rune/hr.json b/crates/opencode-i18n/locales/rune/hr.json
-index 058570896e12e41a2413fd29eb0617ce3793e281..dc09bbe20b1d88cd8342a0ca9c8e46091b5243f9 100644
+index ac64403fd9..d34ef4444e 100644
 --- a/crates/opencode-i18n/locales/rune/hr.json
 +++ b/crates/opencode-i18n/locales/rune/hr.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Uredi automatizaciju",
-   "rune.automations.edit.tooOften": "Može se izvoditi najviše jednom u minuti",
-   "rune.automations.edit.tooOftenCode": "Može se izvoditi najviše svakih 15 sekundi",
--  "rune.automations.edit.yourZone": "vaša vremenska zona ({{zone}})"
-+  "rune.automations.edit.yourZone": "vaša vremenska zona ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Dodaj u odjeljak",
+   "rune.sidebar.unsentDraft": "Neposlana skica",
+   "rune.settings.appearance.row.screenReader.title": "Čitač zaslona",
+-  "rune.settings.appearance.row.screenReader.description": "Najavi status razgovora i uključi podršku za čitač zaslona ili otkrij automatski"
++  "rune.settings.appearance.row.screenReader.description": "Najavi status razgovora i uključi podršku za čitač zaslona ili otkrij automatski",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -2339,15 +2343,15 @@ index 058570896e12e41a2413fd29eb0617ce3793e281..dc09bbe20b1d88cd8342a0ca9c8e4609
 +  "rune.web.stay.yes": "Ostani prijavljen"
  }
 diff --git a/crates/opencode-i18n/locales/rune/hu.json b/crates/opencode-i18n/locales/rune/hu.json
-index 5d558c29b50f4f7619d907b85e8bb0eb3a603800..af10c6e42a3be73e2381b1477f15ed23b82392f3 100644
+index 91a5b691ab..947e562dfe 100644
 --- a/crates/opencode-i18n/locales/rune/hu.json
 +++ b/crates/opencode-i18n/locales/rune/hu.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Automatizálás szerkesztése",
-   "rune.automations.edit.tooOften": "Legfeljebb percenként egyszer futhat",
-   "rune.automations.edit.tooOftenCode": "Legfeljebb 15 másodpercenként futhat",
--  "rune.automations.edit.yourZone": "az Ön időzónája ({{zone}})"
-+  "rune.automations.edit.yourZone": "az Ön időzónája ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Hozzáadás szakaszhoz",
+   "rune.sidebar.unsentDraft": "Elküldetlen piszkozat",
+   "rune.settings.appearance.row.screenReader.title": "Képernyőolvasó",
+-  "rune.settings.appearance.row.screenReader.description": "A csevegés állapotának felolvasása és a képernyőolvasó támogatásának bekapcsolása, vagy automatikus felismerés"
++  "rune.settings.appearance.row.screenReader.description": "A csevegés állapotának felolvasása és a képernyőolvasó támogatásának bekapcsolása, vagy automatikus felismerés",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -2424,15 +2428,15 @@ index 5d558c29b50f4f7619d907b85e8bb0eb3a603800..af10c6e42a3be73e2381b1477f15ed23
 +  "rune.web.stay.yes": "Bejelentkezve marad"
  }
 diff --git a/crates/opencode-i18n/locales/rune/hy.json b/crates/opencode-i18n/locales/rune/hy.json
-index dc5290f62de726712110e22bb46b49fc0239f2fd..30680e391469ce44e387f011c5004bf26dd7cac3 100644
+index 0ca5991f11..a753659ec5 100644
 --- a/crates/opencode-i18n/locales/rune/hy.json
 +++ b/crates/opencode-i18n/locales/rune/hy.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Խմբագրել ավտոմատացումը",
-   "rune.automations.edit.tooOften": "Գործարկեք այն առավելագույնը րոպեն մեկ անգամ",
-   "rune.automations.edit.tooOftenCode": "Գործարկեք այն առավելագույնը 15 վայրկյանը մեկ անգամ",
--  "rune.automations.edit.yourZone": "ձեր ժամային գոտին ({{zone}})"
-+  "rune.automations.edit.yourZone": "ձեր ժամային գոտին ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Ավելացնել բաժին",
+   "rune.sidebar.unsentDraft": "Չուղարկված սևագիր",
+   "rune.settings.appearance.row.screenReader.title": "Էկրան ընթերցող",
+-  "rune.settings.appearance.row.screenReader.description": "Հայտնել զրույցի կարգավիճակը և միացնել էկրան ընթերցողի աջակցությունը, կամ հայտնաբերել ավտոմատ"
++  "rune.settings.appearance.row.screenReader.description": "Հայտնել զրույցի կարգավիճակը և միացնել էկրան ընթերցողի աջակցությունը, կամ հայտնաբերել ավտոմատ",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -2509,15 +2513,15 @@ index dc5290f62de726712110e22bb46b49fc0239f2fd..30680e391469ce44e387f011c5004bf2
 +  "rune.web.stay.yes": "Մնալ մուտք գործած"
  }
 diff --git a/crates/opencode-i18n/locales/rune/id.json b/crates/opencode-i18n/locales/rune/id.json
-index efbc89ad9f1d6d53d335b9e29ec9ba08d5813410..db0706a1ea013cf5b0497f25d738510b29a035e4 100644
+index 60efe05340..7afba2f0b9 100644
 --- a/crates/opencode-i18n/locales/rune/id.json
 +++ b/crates/opencode-i18n/locales/rune/id.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Sunting otomatisasi",
-   "rune.automations.edit.tooOften": "Jalankan paling sering sekali per menit",
-   "rune.automations.edit.tooOftenCode": "Jalankan paling sering setiap 15 detik",
--  "rune.automations.edit.yourZone": "zona waktu Anda ({{zone}})"
-+  "rune.automations.edit.yourZone": "zona waktu Anda ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Tambahkan ke bagian",
+   "rune.sidebar.unsentDraft": "Draf belum terkirim",
+   "rune.settings.appearance.row.screenReader.title": "Pembaca layar",
+-  "rune.settings.appearance.row.screenReader.description": "Umumkan status obrolan dan aktifkan dukungan pembaca layar, atau deteksi secara otomatis"
++  "rune.settings.appearance.row.screenReader.description": "Umumkan status obrolan dan aktifkan dukungan pembaca layar, atau deteksi secara otomatis",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -2594,15 +2598,15 @@ index efbc89ad9f1d6d53d335b9e29ec9ba08d5813410..db0706a1ea013cf5b0497f25d738510b
 +  "rune.web.stay.yes": "Tetap masuk"
  }
 diff --git a/crates/opencode-i18n/locales/rune/is.json b/crates/opencode-i18n/locales/rune/is.json
-index ce7eefa32494a762fd8fb2b5f6e382a3eb88ce53..fc0f7cf04c2952bb572339e48937a014bce1a402 100644
+index bb93ceef94..c373966ef5 100644
 --- a/crates/opencode-i18n/locales/rune/is.json
 +++ b/crates/opencode-i18n/locales/rune/is.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Breyta sjálfvirkni",
-   "rune.automations.edit.tooOften": "Láttu hana keyra í mesta lagi einu sinni á mínútu",
-   "rune.automations.edit.tooOftenCode": "Láttu hana keyra í mesta lagi á 15 sekúndna fresti",
--  "rune.automations.edit.yourZone": "tímabeltið þitt ({{zone}})"
-+  "rune.automations.edit.yourZone": "tímabeltið þitt ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Bæta í hluta",
+   "rune.sidebar.unsentDraft": "Ósent uppkast",
+   "rune.settings.appearance.row.screenReader.title": "Skjálesari",
+-  "rune.settings.appearance.row.screenReader.description": "Tilkynna stöðu spjalls og virkja stuðning við skjálesara, eða greina sjálfkrafa"
++  "rune.settings.appearance.row.screenReader.description": "Tilkynna stöðu spjalls og virkja stuðning við skjálesara, eða greina sjálfkrafa",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -2679,15 +2683,15 @@ index ce7eefa32494a762fd8fb2b5f6e382a3eb88ce53..fc0f7cf04c2952bb572339e48937a014
 +  "rune.web.stay.yes": "Vera áfram innskráð(ur)"
  }
 diff --git a/crates/opencode-i18n/locales/rune/it.json b/crates/opencode-i18n/locales/rune/it.json
-index be899da9db2fa2938d97f7663184c8653099cbe8..c0c1efc6d0184fe1da38142d437196072ffd12b4 100644
+index d94d362618..b898d897ed 100644
 --- a/crates/opencode-i18n/locales/rune/it.json
 +++ b/crates/opencode-i18n/locales/rune/it.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Modifica automazione",
-   "rune.automations.edit.tooOften": "Eseguila al massimo una volta al minuto",
-   "rune.automations.edit.tooOftenCode": "Eseguila al massimo ogni 15 secondi",
--  "rune.automations.edit.yourZone": "il tuo fuso orario ({{zone}})"
-+  "rune.automations.edit.yourZone": "il tuo fuso orario ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Aggiungi alla sezione",
+   "rune.sidebar.unsentDraft": "Bozza non inviata",
+   "rune.settings.appearance.row.screenReader.title": "Screen reader",
+-  "rune.settings.appearance.row.screenReader.description": "Annuncia lo stato della chat e attiva il supporto per screen reader, oppure rileva automaticamente"
++  "rune.settings.appearance.row.screenReader.description": "Annuncia lo stato della chat e attiva il supporto per screen reader, oppure rileva automaticamente",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -2764,15 +2768,15 @@ index be899da9db2fa2938d97f7663184c8653099cbe8..c0c1efc6d0184fe1da38142d43719607
 +  "rune.web.stay.yes": "Resta connesso"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ja.json b/crates/opencode-i18n/locales/rune/ja.json
-index c894f3a575e8ef0a8aa6e61bae6f200f9dfa5420..ca0b5de78792baf037c28be08447968b9b855ab6 100644
+index 792b054430..64efa8315d 100644
 --- a/crates/opencode-i18n/locales/rune/ja.json
 +++ b/crates/opencode-i18n/locales/rune/ja.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "オートメーションを編集",
-   "rune.automations.edit.tooOften": "実行間隔は1分以上にしてください",
-   "rune.automations.edit.tooOftenCode": "実行間隔は15秒以上にしてください",
--  "rune.automations.edit.yourZone": "お使いのタイムゾーン（{{zone}}）"
-+  "rune.automations.edit.yourZone": "お使いのタイムゾーン（{{zone}}）",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "セクションに追加",
+   "rune.sidebar.unsentDraft": "送信されていない下書き",
+   "rune.settings.appearance.row.screenReader.title": "スクリーンリーダー",
+-  "rune.settings.appearance.row.screenReader.description": "チャットの状態を読み上げてスクリーンリーダー対応を有効にするか、自動検出します"
++  "rune.settings.appearance.row.screenReader.description": "チャットの状態を読み上げてスクリーンリーダー対応を有効にするか、自動検出します",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -2849,15 +2853,15 @@ index c894f3a575e8ef0a8aa6e61bae6f200f9dfa5420..ca0b5de78792baf037c28be08447968b
 +  "rune.web.stay.yes": "サインインしたままにする"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ka.json b/crates/opencode-i18n/locales/rune/ka.json
-index 44e8ec5268f8d3b890dbca9d22017de27817ef78..e0d4d9a9a43ac3bbddd4ecbd74ba17b1d58c643d 100644
+index 56a4498ce0..38e11836aa 100644
 --- a/crates/opencode-i18n/locales/rune/ka.json
 +++ b/crates/opencode-i18n/locales/rune/ka.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "ავტომატიზაციის რედაქტირება",
-   "rune.automations.edit.tooOften": "გაუშვით მაქსიმუმ წუთში ერთხელ",
-   "rune.automations.edit.tooOftenCode": "გაუშვით მაქსიმუმ ყოველ 15 წამში ერთხელ",
--  "rune.automations.edit.yourZone": "თქვენი სასაათო სარტყელი ({{zone}})"
-+  "rune.automations.edit.yourZone": "თქვენი სასაათო სარტყელი ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "სექციაში დამატება",
+   "rune.sidebar.unsentDraft": "გაუგზავნელი მონახაზი",
+   "rune.settings.appearance.row.screenReader.title": "ეკრანის წამკითხველი",
+-  "rune.settings.appearance.row.screenReader.description": "ჩატის სტატუსის გამოცხადება და ეკრანის წამკითხველის მხარდაჭერის ჩართვა, ან ავტომატური ამოცნობა"
++  "rune.settings.appearance.row.screenReader.description": "ჩატის სტატუსის გამოცხადება და ეკრანის წამკითხველის მხარდაჭერის ჩართვა, ან ავტომატური ამოცნობა",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -2934,15 +2938,15 @@ index 44e8ec5268f8d3b890dbca9d22017de27817ef78..e0d4d9a9a43ac3bbddd4ecbd74ba17b1
 +  "rune.web.stay.yes": "დარჩით შესული"
  }
 diff --git a/crates/opencode-i18n/locales/rune/km.json b/crates/opencode-i18n/locales/rune/km.json
-index 7df3303cf63a5fa66846e1812316348d7707ee1d..44d51d86db5e660066ff6db894d1a41437365cb1 100644
+index 7997f30f0b..350e40fddd 100644
 --- a/crates/opencode-i18n/locales/rune/km.json
 +++ b/crates/opencode-i18n/locales/rune/km.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "កែសម្រួលស្វ័យប្រវត្តិកម្ម",
-   "rune.automations.edit.tooOften": "ដំណើរការវាមិនឲ្យញឹកញាប់ជាងម្ដងក្នុងមួយនាទីទេ",
-   "rune.automations.edit.tooOftenCode": "ដំណើរការវាមិនឲ្យញឹកញាប់ជាងរៀងរាល់ 15 វិនាទីម្ដងទេ",
--  "rune.automations.edit.yourZone": "ល្វែងម៉ោងរបស់អ្នក ({{zone}})"
-+  "rune.automations.edit.yourZone": "ល្វែងម៉ោងរបស់អ្នក ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "បន្ថែមទៅផ្នែក",
+   "rune.sidebar.unsentDraft": "សេចក្តីព្រាងមិនបានផ្ញើ",
+   "rune.settings.appearance.row.screenReader.title": "កម្មវិធីអានអេក្រង់",
+-  "rune.settings.appearance.row.screenReader.description": "ប្រកាសស្ថានភាពជជែក និងបើកការគាំទ្រកម្មវិធីអានអេក្រង់ ឬរកឃើញដោយស្វ័យប្រវត្តិ"
++  "rune.settings.appearance.row.screenReader.description": "ប្រកាសស្ថានភាពជជែក និងបើកការគាំទ្រកម្មវិធីអានអេក្រង់ ឬរកឃើញដោយស្វ័យប្រវត្តិ",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -3019,15 +3023,15 @@ index 7df3303cf63a5fa66846e1812316348d7707ee1d..44d51d86db5e660066ff6db894d1a414
 +  "rune.web.stay.yes": "បន្តចូល"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ko.json b/crates/opencode-i18n/locales/rune/ko.json
-index 6f6eb8684373a82a2a78a928a1a34197dcd19fb3..d11095ccdb03fd6c5bb0e6e8b34b855e10605174 100644
+index 40630556be..195d011fcf 100644
 --- a/crates/opencode-i18n/locales/rune/ko.json
 +++ b/crates/opencode-i18n/locales/rune/ko.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "자동화 편집",
-   "rune.automations.edit.tooOften": "1분에 한 번 이하로 실행하세요",
-   "rune.automations.edit.tooOftenCode": "15초에 한 번 이하로 실행하세요",
--  "rune.automations.edit.yourZone": "내 시간대({{zone}})"
-+  "rune.automations.edit.yourZone": "내 시간대({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "섹션에 추가",
+   "rune.sidebar.unsentDraft": "전송되지 않은 초안",
+   "rune.settings.appearance.row.screenReader.title": "스크린 리더",
+-  "rune.settings.appearance.row.screenReader.description": "채팅 상태를 알리고 스크린 리더 지원을 사용하거나 자동으로 감지합니다"
++  "rune.settings.appearance.row.screenReader.description": "채팅 상태를 알리고 스크린 리더 지원을 사용하거나 자동으로 감지합니다",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -3104,15 +3108,15 @@ index 6f6eb8684373a82a2a78a928a1a34197dcd19fb3..d11095ccdb03fd6c5bb0e6e8b34b855e
 +  "rune.web.stay.yes": "로그인 유지"
  }
 diff --git a/crates/opencode-i18n/locales/rune/lo.json b/crates/opencode-i18n/locales/rune/lo.json
-index cccce13c2174d7dfb1b4029bc1e441ed948f43b1..0bc06236d99d61888914d6a3ab483316ce381458 100644
+index 17ace0e559..8aefa5bf3e 100644
 --- a/crates/opencode-i18n/locales/rune/lo.json
 +++ b/crates/opencode-i18n/locales/rune/lo.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "ແກ້ໄຂການເຮັດວຽກອັດຕະໂນມັດ",
-   "rune.automations.edit.tooOften": "ຕັ້ງໃຫ້ເຮັດວຽກບໍ່ເກີນນາທີລະຄັ້ງ",
-   "rune.automations.edit.tooOftenCode": "ຕັ້ງໃຫ້ເຮັດວຽກບໍ່ຖີ່ກວ່າທຸກໆ 15 ວິນາທີ",
--  "rune.automations.edit.yourZone": "ເຂດເວລາຂອງທ່ານ ({{zone}})"
-+  "rune.automations.edit.yourZone": "ເຂດເວລາຂອງທ່ານ ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "ເພີ່ມໃສ່ພາກສ່ວນ",
+   "rune.sidebar.unsentDraft": "ສະບັບຮ່າງທີ່ບໍ່ໄດ້ສົ່ງ",
+   "rune.settings.appearance.row.screenReader.title": "ໂປຣແກຣມອ່ານໜ້າຈໍ",
+-  "rune.settings.appearance.row.screenReader.description": "ປະກາດສະຖານະການສົນທະນາ ແລະ ເປີດໃຊ້ການຮອງຮັບໂປຣແກຣມອ່ານໜ້າຈໍ, ຫຼື ກວດຈັບອັດຕະໂນມັດ"
++  "rune.settings.appearance.row.screenReader.description": "ປະກາດສະຖານະການສົນທະນາ ແລະ ເປີດໃຊ້ການຮອງຮັບໂປຣແກຣມອ່ານໜ້າຈໍ, ຫຼື ກວດຈັບອັດຕະໂນມັດ",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -3189,15 +3193,15 @@ index cccce13c2174d7dfb1b4029bc1e441ed948f43b1..0bc06236d99d61888914d6a3ab483316
 +  "rune.web.stay.yes": "ເຂົ້າສູ່ລະບົບຄ້າງໄວ້"
  }
 diff --git a/crates/opencode-i18n/locales/rune/lt.json b/crates/opencode-i18n/locales/rune/lt.json
-index c0ee5f24047f5dfa28cdb55896f6af8ec7ea0553..fb1dc173c3a0a0a3cc1307bd6eab25f1fa0620ed 100644
+index 4c06253e7e..b4641285f2 100644
 --- a/crates/opencode-i18n/locales/rune/lt.json
 +++ b/crates/opencode-i18n/locales/rune/lt.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Redaguoti automatizavimą",
-   "rune.automations.edit.tooOften": "Leidžiama vykdyti ne dažniau kaip kartą per minutę",
-   "rune.automations.edit.tooOftenCode": "Leidžiama vykdyti ne dažniau kaip kas 15 sekundžių",
--  "rune.automations.edit.yourZone": "jūsų laiko juosta ({{zone}})"
-+  "rune.automations.edit.yourZone": "jūsų laiko juosta ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Pridėti į skiltį",
+   "rune.sidebar.unsentDraft": "Neišsiųstas juodraštis",
+   "rune.settings.appearance.row.screenReader.title": "Ekrano skaitytuvas",
+-  "rune.settings.appearance.row.screenReader.description": "Pranešti apie pokalbio būseną ir įjungti ekrano skaitytuvo palaikymą arba aptikti automatiškai"
++  "rune.settings.appearance.row.screenReader.description": "Pranešti apie pokalbio būseną ir įjungti ekrano skaitytuvo palaikymą arba aptikti automatiškai",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -3274,15 +3278,15 @@ index c0ee5f24047f5dfa28cdb55896f6af8ec7ea0553..fb1dc173c3a0a0a3cc1307bd6eab25f1
 +  "rune.web.stay.yes": "Likti prisijungus"
  }
 diff --git a/crates/opencode-i18n/locales/rune/lv.json b/crates/opencode-i18n/locales/rune/lv.json
-index d4629e803a2d53e9f8e96a45ed2abef8e12c760a..7d3d43d3ae05bbb3c90f63965f6163ebc28c66eb 100644
+index eafb4ec389..d151556f4a 100644
 --- a/crates/opencode-i18n/locales/rune/lv.json
 +++ b/crates/opencode-i18n/locales/rune/lv.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Rediģēt automatizāciju",
-   "rune.automations.edit.tooOften": "Palaidiet to ne biežāk kā reizi minūtē",
-   "rune.automations.edit.tooOftenCode": "Palaidiet to ne biežāk kā ik pēc 15 sekundēm",
--  "rune.automations.edit.yourZone": "jūsu laika josla ({{zone}})"
-+  "rune.automations.edit.yourZone": "jūsu laika josla ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Pievienot sadaļai",
+   "rune.sidebar.unsentDraft": "Nenosūtīts melnraksts",
+   "rune.settings.appearance.row.screenReader.title": "Ekrāna lasītājs",
+-  "rune.settings.appearance.row.screenReader.description": "Paziņot tērzēšanas statusu un iespējot ekrāna lasītāja atbalstu vai noteikt automātiski"
++  "rune.settings.appearance.row.screenReader.description": "Paziņot tērzēšanas statusu un iespējot ekrāna lasītāja atbalstu vai noteikt automātiski",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -3359,15 +3363,15 @@ index d4629e803a2d53e9f8e96a45ed2abef8e12c760a..7d3d43d3ae05bbb3c90f63965f6163eb
 +  "rune.web.stay.yes": "Palikt pierakstītam"
  }
 diff --git a/crates/opencode-i18n/locales/rune/mk.json b/crates/opencode-i18n/locales/rune/mk.json
-index c8ff5532f9c60cbab97ca274a6ecd9224c162370..a4c574b030ece4115181d15fdc1d3d630c6700d8 100644
+index ce1b2c6c22..6ec788fd7d 100644
 --- a/crates/opencode-i18n/locales/rune/mk.json
 +++ b/crates/opencode-i18n/locales/rune/mk.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Уреди автоматизација",
-   "rune.automations.edit.tooOften": "Извршувајте ја најмногу еднаш во минута",
-   "rune.automations.edit.tooOftenCode": "Извршувајте ја најмногу на секои 15 секунди",
--  "rune.automations.edit.yourZone": "вашата временска зона ({{zone}})"
-+  "rune.automations.edit.yourZone": "вашата временска зона ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Додај во секција",
+   "rune.sidebar.unsentDraft": "Неиспратен нацрт",
+   "rune.settings.appearance.row.screenReader.title": "Читач на екран",
+-  "rune.settings.appearance.row.screenReader.description": "Објавувај го статусот на разговорот и вклучи поддршка за читач на екран или откривај автоматски"
++  "rune.settings.appearance.row.screenReader.description": "Објавувај го статусот на разговорот и вклучи поддршка за читач на екран или откривај автоматски",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -3444,15 +3448,15 @@ index c8ff5532f9c60cbab97ca274a6ecd9224c162370..a4c574b030ece4115181d15fdc1d3d63
 +  "rune.web.stay.yes": "Останете најавени"
  }
 diff --git a/crates/opencode-i18n/locales/rune/mn.json b/crates/opencode-i18n/locales/rune/mn.json
-index 2d27f3be8d26aa0814c367436a486c1aabd2fe4f..076f9d9fcdeb667c1d9ef749dce7385429b4ff26 100644
+index fce2c593f5..64fcaeee46 100644
 --- a/crates/opencode-i18n/locales/rune/mn.json
 +++ b/crates/opencode-i18n/locales/rune/mn.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Автоматжуулалтыг засварлах",
-   "rune.automations.edit.tooOften": "Минутад нэгээс илүүгүй удаа ажиллуулна уу",
-   "rune.automations.edit.tooOftenCode": "15 секундэд нэгээс илүүгүй удаа ажиллуулна уу",
--  "rune.automations.edit.yourZone": "таны цагийн бүс ({{zone}})"
-+  "rune.automations.edit.yourZone": "таны цагийн бүс ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Хэсэгт нэмэх",
+   "rune.sidebar.unsentDraft": "Илгээгээгүй ноорог",
+   "rune.settings.appearance.row.screenReader.title": "Дэлгэц уншигч",
+-  "rune.settings.appearance.row.screenReader.description": "Чатын төлөвийг зарлаж, дэлгэц уншигчийн дэмжлэгийг идэвхжүүлэх эсвэл автоматаар таних"
++  "rune.settings.appearance.row.screenReader.description": "Чатын төлөвийг зарлаж, дэлгэц уншигчийн дэмжлэгийг идэвхжүүлэх эсвэл автоматаар таних",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -3529,15 +3533,15 @@ index 2d27f3be8d26aa0814c367436a486c1aabd2fe4f..076f9d9fcdeb667c1d9ef749dce73854
 +  "rune.web.stay.yes": "Нэвтэрсэн хэвээр байх"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ms.json b/crates/opencode-i18n/locales/rune/ms.json
-index 12cda6875d7f8f3bb115e28e32ebea91cf87e9c6..3513455e1284ef2eea65e64dd5353a8a56615dbe 100644
+index c662bf529e..dabeef3d14 100644
 --- a/crates/opencode-i18n/locales/rune/ms.json
 +++ b/crates/opencode-i18n/locales/rune/ms.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Sunting automasi",
-   "rune.automations.edit.tooOften": "Jalankan paling kerap sekali seminit",
-   "rune.automations.edit.tooOftenCode": "Jalankan paling kerap setiap 15 saat",
--  "rune.automations.edit.yourZone": "zon waktu anda ({{zone}})"
-+  "rune.automations.edit.yourZone": "zon waktu anda ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Tambah ke bahagian",
+   "rune.sidebar.unsentDraft": "Draf belum dihantar",
+   "rune.settings.appearance.row.screenReader.title": "Pembaca skrin",
+-  "rune.settings.appearance.row.screenReader.description": "Umumkan status sembang dan dayakan sokongan pembaca skrin, atau kesan secara automatik"
++  "rune.settings.appearance.row.screenReader.description": "Umumkan status sembang dan dayakan sokongan pembaca skrin, atau kesan secara automatik",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -3614,15 +3618,15 @@ index 12cda6875d7f8f3bb115e28e32ebea91cf87e9c6..3513455e1284ef2eea65e64dd5353a8a
 +  "rune.web.stay.yes": "Kekal log masuk"
  }
 diff --git a/crates/opencode-i18n/locales/rune/my.json b/crates/opencode-i18n/locales/rune/my.json
-index 0cca5d5eb20bc6c42d888d6ed088edc4859714c7..03cb6e5a05b4e5bc5c4406fb80542170434f550e 100644
+index 4d58b7fed8..e07ad1a407 100644
 --- a/crates/opencode-i18n/locales/rune/my.json
 +++ b/crates/opencode-i18n/locales/rune/my.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "အလိုအလျောက်လုပ်ဆောင်မှုကို တည်းဖြတ်ရန်",
-   "rune.automations.edit.tooOften": "အများဆုံး တစ်မိနစ်လျှင် တစ်ကြိမ်သာ လည်ပတ်စေပါ",
-   "rune.automations.edit.tooOftenCode": "အများဆုံး 15 စက္ကန့်လျှင် တစ်ကြိမ်သာ လည်ပတ်စေပါ",
--  "rune.automations.edit.yourZone": "သင့်အချိန်ဇုန် ({{zone}})"
-+  "rune.automations.edit.yourZone": "သင့်အချိန်ဇုန် ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "ကဏ္ဍသို့ ထည့်ရန်",
+   "rune.sidebar.unsentDraft": "မပို့ရသေးသော မူကြမ်း",
+   "rune.settings.appearance.row.screenReader.title": "မျက်နှာပြင်ဖတ်စက်",
+-  "rune.settings.appearance.row.screenReader.description": "ချတ်အခြေအနေကို ကြေညာပြီး မျက်နှာပြင်ဖတ်စက် ပံ့ပိုးမှုကို ဖွင့်ပါ သို့မဟုတ် အလိုအလျောက် ရှာဖွေပါ"
++  "rune.settings.appearance.row.screenReader.description": "ချတ်အခြေအနေကို ကြေညာပြီး မျက်နှာပြင်ဖတ်စက် ပံ့ပိုးမှုကို ဖွင့်ပါ သို့မဟုတ် အလိုအလျောက် ရှာဖွေပါ",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -3699,15 +3703,15 @@ index 0cca5d5eb20bc6c42d888d6ed088edc4859714c7..03cb6e5a05b4e5bc5c4406fb80542170
 +  "rune.web.stay.yes": "ဝင်ထားဆဲ ရှိမည်"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ne.json b/crates/opencode-i18n/locales/rune/ne.json
-index ed973115914be04142a397004bdc499429474611..7600a964ecccb7be883cc1048175cff861a6a6d7 100644
+index 267b0d0d1e..ba3edaa2c7 100644
 --- a/crates/opencode-i18n/locales/rune/ne.json
 +++ b/crates/opencode-i18n/locales/rune/ne.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "स्वचालन सम्पादन गर्नुहोस्",
-   "rune.automations.edit.tooOften": "यसलाई बढीमा मिनेटमा एक पटक चलाउनुहोस्",
-   "rune.automations.edit.tooOftenCode": "यसलाई बढीमा प्रत्येक 15 सेकेन्डमा एक पटक चलाउनुहोस्",
--  "rune.automations.edit.yourZone": "तपाईंको समय क्षेत्र ({{zone}})"
-+  "rune.automations.edit.yourZone": "तपाईंको समय क्षेत्र ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "खण्डमा थप्नुहोस्",
+   "rune.sidebar.unsentDraft": "नपठाइएको मस्यौदा",
+   "rune.settings.appearance.row.screenReader.title": "स्क्रिन रिडर",
+-  "rune.settings.appearance.row.screenReader.description": "च्याट स्थिति घोषणा गर्नुहोस् र स्क्रिन रिडर समर्थन सक्षम पार्नुहोस्, वा स्वतः पत्ता लगाउनुहोस्"
++  "rune.settings.appearance.row.screenReader.description": "च्याट स्थिति घोषणा गर्नुहोस् र स्क्रिन रिडर समर्थन सक्षम पार्नुहोस्, वा स्वतः पत्ता लगाउनुहोस्",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -3784,15 +3788,15 @@ index ed973115914be04142a397004bdc499429474611..7600a964ecccb7be883cc1048175cff8
 +  "rune.web.stay.yes": "साइन इन रहनुहोस्"
  }
 diff --git a/crates/opencode-i18n/locales/rune/nl.json b/crates/opencode-i18n/locales/rune/nl.json
-index 3cdb9f13ea82a71c0a4c104f2d8a288e004a0342..b8f7d68745399d3fb795ba310102f0f570a66355 100644
+index 2ff950ea46..0e6ad51ea8 100644
 --- a/crates/opencode-i18n/locales/rune/nl.json
 +++ b/crates/opencode-i18n/locales/rune/nl.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Automatisering bewerken",
-   "rune.automations.edit.tooOften": "Voer dit hoogstens één keer per minuut uit",
-   "rune.automations.edit.tooOftenCode": "Voer dit hoogstens elke 15 seconden uit",
--  "rune.automations.edit.yourZone": "jouw tijdzone ({{zone}})"
-+  "rune.automations.edit.yourZone": "jouw tijdzone ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Aan sectie toevoegen",
+   "rune.sidebar.unsentDraft": "Niet-verzonden concept",
+   "rune.settings.appearance.row.screenReader.title": "Schermlezer",
+-  "rune.settings.appearance.row.screenReader.description": "Chatstatus aankondigen en ondersteuning voor schermlezers inschakelen, of automatisch detecteren"
++  "rune.settings.appearance.row.screenReader.description": "Chatstatus aankondigen en ondersteuning voor schermlezers inschakelen, of automatisch detecteren",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -3869,15 +3873,15 @@ index 3cdb9f13ea82a71c0a4c104f2d8a288e004a0342..b8f7d68745399d3fb795ba310102f0f5
 +  "rune.web.stay.yes": "Ingelogd blijven"
  }
 diff --git a/crates/opencode-i18n/locales/rune/no.json b/crates/opencode-i18n/locales/rune/no.json
-index 1bddb5e1222cd9fc82dbab392b77b2c70e447d19..eedb32ec7625e9e843ca8f25665050ee5d3504b3 100644
+index 3ab76a6dc4..288b4e4211 100644
 --- a/crates/opencode-i18n/locales/rune/no.json
 +++ b/crates/opencode-i18n/locales/rune/no.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Rediger automatisering",
-   "rune.automations.edit.tooOften": "Kjør den maksimalt én gang i minuttet",
-   "rune.automations.edit.tooOftenCode": "Kjør den maksimalt hvert 15. sekund",
--  "rune.automations.edit.yourZone": "din tidssone ({{zone}})"
-+  "rune.automations.edit.yourZone": "din tidssone ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Legg til i seksjon",
+   "rune.sidebar.unsentDraft": "Ikke-sendt utkast",
+   "rune.settings.appearance.row.screenReader.title": "Skjermleser",
+-  "rune.settings.appearance.row.screenReader.description": "Kunngjør chatstatus og aktiver støtte for skjermleser, eller oppdag automatisk"
++  "rune.settings.appearance.row.screenReader.description": "Kunngjør chatstatus og aktiver støtte for skjermleser, eller oppdag automatisk",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -3954,7 +3958,7 @@ index 1bddb5e1222cd9fc82dbab392b77b2c70e447d19..eedb32ec7625e9e843ca8f25665050ee
 +  "rune.web.stay.yes": "Forbli pålogget"
  }
 diff --git a/crates/opencode-i18n/locales/rune/pa.json b/crates/opencode-i18n/locales/rune/pa.json
-index 9c754232f26b76ed7152ada15bc8f4a6d5054671..291c2b5ba03a5699076be6bea2304998a3a2bf36 100644
+index 7a7e2ca796..f2e803f7f4 100644
 --- a/crates/opencode-i18n/locales/rune/pa.json
 +++ b/crates/opencode-i18n/locales/rune/pa.json
 @@ -149,33 +149,33 @@
@@ -4018,7 +4022,7 @@ index 9c754232f26b76ed7152ada15bc8f4a6d5054671..291c2b5ba03a5699076be6bea2304998
    "rune.queue.changeFailed": "قطار نئیں بدلی جا سکی",
    "rune.queue.label": "قطار وچ پرامپٹ",
    "rune.review.noGit": "Git ریپوزٹری نئیں",
-@@ -287,8 +287,8 @@
+@@ -288,8 +288,8 @@
    "rune.web.loading": "لوڈ ہو رہیا اے…",
    "rune.web.needsWasm": "⁦OpenCode⁩ ورتن لئی اپنا براؤزر اپڈیٹ کرو: ⁦Chrome⁩ یا ⁦Edge 114⁩، ‏⁦Firefox 112⁩، ‏⁦Safari 17.4⁩ یا نواں۔ ⁦iPhone⁩ تے ⁦iPad⁩ اُتے ہر براؤزر لئی ⁦iOS 17.4⁩ چاہیدا اے۔",
    "rune.web.signOut": "سائن آؤٹ",
@@ -4029,12 +4033,12 @@ index 9c754232f26b76ed7152ada15bc8f4a6d5054671..291c2b5ba03a5699076be6bea2304998
    "rune.activity.read": "پڑھیا",
    "rune.outbox.retryNow": "ہن فیر کوشش کرو",
    "rune.outbox.editInComposer": "کمپوزر وچ ترمیم کرو",
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "آٹومیشن ترمیم کرو",
-   "rune.automations.edit.tooOften": "اینوں اک منٹ وچ اک واری توں ودھ نہ چلاؤ",
-   "rune.automations.edit.tooOftenCode": "اینوں گھٹ توں گھٹ 15 سیکنڈ دے وقفے نال چلاؤ",
--  "rune.automations.edit.yourZone": "تہاڈا ٹائم زون ({{zone}})"
-+  "rune.automations.edit.yourZone": "تہاڈا ٹائم زون ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "سیکشن وچ شامل کرو",
+   "rune.sidebar.unsentDraft": "نہ گھلیا مسودہ",
+   "rune.settings.appearance.row.screenReader.title": "سکرین ریڈر",
+-  "rune.settings.appearance.row.screenReader.description": "چیٹ دی حالت دا اعلان کرو تے سکرین ریڈر سپورٹ چالو کرو، یا اپنے آپ پتا لاؤ"
++  "rune.settings.appearance.row.screenReader.description": "چیٹ دی حالت دا اعلان کرو تے سکرین ریڈر سپورٹ چالو کرو، یا اپنے آپ پتا لاؤ",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -4111,15 +4115,15 @@ index 9c754232f26b76ed7152ada15bc8f4a6d5054671..291c2b5ba03a5699076be6bea2304998
 +  "rune.web.stay.yes": "سائن ان رہو"
  }
 diff --git a/crates/opencode-i18n/locales/rune/pl.json b/crates/opencode-i18n/locales/rune/pl.json
-index b093c8e9b718d9d65b2b0d3214b82d50029bc7b6..ca98bd933edd1ec3e6bb9f9d9ac561d09a31faee 100644
+index 48617af239..abd12ebdec 100644
 --- a/crates/opencode-i18n/locales/rune/pl.json
 +++ b/crates/opencode-i18n/locales/rune/pl.json
-@@ -351,5 +351,79 @@
-   "rune.automations.edit.title": "Edytuj automatyzację",
-   "rune.automations.edit.tooOften": "Uruchamiaj najwyżej raz na minutę",
-   "rune.automations.edit.tooOftenCode": "Uruchamiaj najwyżej co 15 sekund",
--  "rune.automations.edit.yourZone": "twoja strefa czasowa ({{zone}})"
-+  "rune.automations.edit.yourZone": "twoja strefa czasowa ({{zone}})",
+@@ -402,5 +402,79 @@
+   "rune.sections.addTo": "Dodaj do sekcji",
+   "rune.sidebar.unsentDraft": "Niewysłana wersja robocza",
+   "rune.settings.appearance.row.screenReader.title": "Czytnik ekranu",
+-  "rune.settings.appearance.row.screenReader.description": "Ogłaszaj stan czatu i włącz obsługę czytnika ekranu lub wykrywaj automatycznie"
++  "rune.settings.appearance.row.screenReader.description": "Ogłaszaj stan czatu i włącz obsługę czytnika ekranu lub wykrywaj automatycznie",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -4196,15 +4200,15 @@ index b093c8e9b718d9d65b2b0d3214b82d50029bc7b6..ca98bd933edd1ec3e6bb9f9d9ac561d0
 +  "rune.web.stay.yes": "Pozostań zalogowany"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ro.json b/crates/opencode-i18n/locales/rune/ro.json
-index 1516250816cb97a1d5a3cc409d6d0f78c83b8626..afeb5ac5c94dbcb6bbbf4ce7450411cf75811056 100644
+index 63de7ef9ec..80729b8a42 100644
 --- a/crates/opencode-i18n/locales/rune/ro.json
 +++ b/crates/opencode-i18n/locales/rune/ro.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Editează automatizarea",
-   "rune.automations.edit.tooOften": "Poate rula cel mult o dată pe minut",
-   "rune.automations.edit.tooOftenCode": "Poate rula cel mult o dată la 15 secunde",
--  "rune.automations.edit.yourZone": "fusul tău orar ({{zone}})"
-+  "rune.automations.edit.yourZone": "fusul tău orar ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Adaugă în secțiune",
+   "rune.sidebar.unsentDraft": "Ciornă netrimisă",
+   "rune.settings.appearance.row.screenReader.title": "Cititor de ecran",
+-  "rune.settings.appearance.row.screenReader.description": "Anunță starea conversației și activează suportul pentru cititor de ecran, sau detectează automat"
++  "rune.settings.appearance.row.screenReader.description": "Anunță starea conversației și activează suportul pentru cititor de ecran, sau detectează automat",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -4281,15 +4285,15 @@ index 1516250816cb97a1d5a3cc409d6d0f78c83b8626..afeb5ac5c94dbcb6bbbf4ce7450411cf
 +  "rune.web.stay.yes": "Rămâi conectat"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ru.json b/crates/opencode-i18n/locales/rune/ru.json
-index 0b4aefca01bc2bdd02422853522f7c8f18542a06..ee3cadb7a5c4c6fbe1c133cb16daff41af69b764 100644
+index 84dce9db37..c7e4dc8f12 100644
 --- a/crates/opencode-i18n/locales/rune/ru.json
 +++ b/crates/opencode-i18n/locales/rune/ru.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Редактировать автоматизацию",
-   "rune.automations.edit.tooOften": "Запускать можно не чаще одного раза в минуту",
-   "rune.automations.edit.tooOftenCode": "Запускать можно не чаще одного раза в 15 секунд",
--  "rune.automations.edit.yourZone": "ваш часовой пояс ({{zone}})"
-+  "rune.automations.edit.yourZone": "ваш часовой пояс ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Добавить в раздел",
+   "rune.sidebar.unsentDraft": "Неотправленный черновик",
+   "rune.settings.appearance.row.screenReader.title": "Программа чтения с экрана",
+-  "rune.settings.appearance.row.screenReader.description": "Объявлять статус чата и включать поддержку программ чтения с экрана или определять автоматически"
++  "rune.settings.appearance.row.screenReader.description": "Объявлять статус чата и включать поддержку программ чтения с экрана или определять автоматически",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -4366,15 +4370,15 @@ index 0b4aefca01bc2bdd02422853522f7c8f18542a06..ee3cadb7a5c4c6fbe1c133cb16daff41
 +  "rune.web.stay.yes": "Оставаться в системе"
  }
 diff --git a/crates/opencode-i18n/locales/rune/si.json b/crates/opencode-i18n/locales/rune/si.json
-index 6e5a18f77611a5cb04df974a14d0d96af564ff9e..773748aa23f90650aa0822af8318691357fcae54 100644
+index fa4b85f640..bcc0b45684 100644
 --- a/crates/opencode-i18n/locales/rune/si.json
 +++ b/crates/opencode-i18n/locales/rune/si.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "ස්වයංක්‍රීයකරණය සංස්කරණය කරන්න",
-   "rune.automations.edit.tooOften": "එය උපරිම වශයෙන් මිනිත්තුවකට වරක් ක්‍රියාත්මක කරන්න",
-   "rune.automations.edit.tooOftenCode": "එය උපරිම වශයෙන් තත්පර 15කට වරක් ක්‍රියාත්මක කරන්න",
--  "rune.automations.edit.yourZone": "ඔබගේ වේලා කලාපය ({{zone}})"
-+  "rune.automations.edit.yourZone": "ඔබගේ වේලා කලාපය ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "කොටසට එක් කරන්න",
+   "rune.sidebar.unsentDraft": "නොයැවූ කෙටුම්පත",
+   "rune.settings.appearance.row.screenReader.title": "තිර කියවනය",
+-  "rune.settings.appearance.row.screenReader.description": "කතාබස් තත්ත්වය නිවේදනය කර තිර කියවන සහාය සබල කරන්න, නැතහොත් ස්වයංක්‍රීයව හඳුනාගන්න"
++  "rune.settings.appearance.row.screenReader.description": "කතාබස් තත්ත්වය නිවේදනය කර තිර කියවන සහාය සබල කරන්න, නැතහොත් ස්වයංක්‍රීයව හඳුනාගන්න",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -4451,15 +4455,15 @@ index 6e5a18f77611a5cb04df974a14d0d96af564ff9e..773748aa23f90650aa0822af83186913
 +  "rune.web.stay.yes": "පුරනය වී සිටින්න"
  }
 diff --git a/crates/opencode-i18n/locales/rune/sk.json b/crates/opencode-i18n/locales/rune/sk.json
-index d3f3ae29bc940fee88e3de47b29594adf1a1a4af..9d88ff6527dd3c1a3cf803059f92dbeb3c6ba291 100644
+index f319a0e2b5..ab0a4e7e5e 100644
 --- a/crates/opencode-i18n/locales/rune/sk.json
 +++ b/crates/opencode-i18n/locales/rune/sk.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Upraviť automatizáciu",
-   "rune.automations.edit.tooOften": "Nastavte spúšťanie najviac raz za minútu",
-   "rune.automations.edit.tooOftenCode": "Nastavte spúšťanie najviac raz za 15 sekúnd",
--  "rune.automations.edit.yourZone": "vaše časové pásmo ({{zone}})"
-+  "rune.automations.edit.yourZone": "vaše časové pásmo ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Pridať do sekcie",
+   "rune.sidebar.unsentDraft": "Neodoslaný koncept",
+   "rune.settings.appearance.row.screenReader.title": "Čítačka obrazovky",
+-  "rune.settings.appearance.row.screenReader.description": "Oznamovať stav četu a zapnúť podporu čítačky obrazovky, alebo rozpoznať automaticky"
++  "rune.settings.appearance.row.screenReader.description": "Oznamovať stav četu a zapnúť podporu čítačky obrazovky, alebo rozpoznať automaticky",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -4536,15 +4540,15 @@ index d3f3ae29bc940fee88e3de47b29594adf1a1a4af..9d88ff6527dd3c1a3cf803059f92dbeb
 +  "rune.web.stay.yes": "Zostať prihlásený"
  }
 diff --git a/crates/opencode-i18n/locales/rune/sl.json b/crates/opencode-i18n/locales/rune/sl.json
-index ad32209d2bb0772c365c07b8c2317d276221d722..db5dc9c142c33db397f6023d6ba68007fa7120ef 100644
+index b0c61e4bb8..e8fb9a7623 100644
 --- a/crates/opencode-i18n/locales/rune/sl.json
 +++ b/crates/opencode-i18n/locales/rune/sl.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Uredi avtomatizacijo",
-   "rune.automations.edit.tooOften": "Izvaja se lahko največ enkrat na minuto",
-   "rune.automations.edit.tooOftenCode": "Izvaja se lahko največ vsakih 15 sekund",
--  "rune.automations.edit.yourZone": "vaš časovni pas ({{zone}})"
-+  "rune.automations.edit.yourZone": "vaš časovni pas ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Dodaj v razdelek",
+   "rune.sidebar.unsentDraft": "Neposlani osnutek",
+   "rune.settings.appearance.row.screenReader.title": "Bralnik zaslona",
+-  "rune.settings.appearance.row.screenReader.description": "Najavljaj stanje klepeta in omogoči podporo za bralnik zaslona ali zaznaj samodejno"
++  "rune.settings.appearance.row.screenReader.description": "Najavljaj stanje klepeta in omogoči podporo za bralnik zaslona ali zaznaj samodejno",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -4621,15 +4625,15 @@ index ad32209d2bb0772c365c07b8c2317d276221d722..db5dc9c142c33db397f6023d6ba68007
 +  "rune.web.stay.yes": "Ostani prijavljen"
  }
 diff --git a/crates/opencode-i18n/locales/rune/sq.json b/crates/opencode-i18n/locales/rune/sq.json
-index 62ee5f4487feefb27dc099eeb5b70f568e0d7ec6..913ef79c8cc8f33261ebdd639da6fcd91b0da53b 100644
+index a373b88b2a..3a99a784ef 100644
 --- a/crates/opencode-i18n/locales/rune/sq.json
 +++ b/crates/opencode-i18n/locales/rune/sq.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Redakto automatizimin",
-   "rune.automations.edit.tooOften": "Ekzekutojeni jo më shpesh se një herë në minutë",
-   "rune.automations.edit.tooOftenCode": "Ekzekutojeni jo më shpesh se çdo 15 sekonda",
--  "rune.automations.edit.yourZone": "zona juaj kohore ({{zone}})"
-+  "rune.automations.edit.yourZone": "zona juaj kohore ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Shto në seksion",
+   "rune.sidebar.unsentDraft": "Skicë e padërguar",
+   "rune.settings.appearance.row.screenReader.title": "Lexuesi i ekranit",
+-  "rune.settings.appearance.row.screenReader.description": "Njofto gjendjen e bisedës dhe aktivizo mbështetjen për lexuesin e ekranit, ose zbulo automatikisht"
++  "rune.settings.appearance.row.screenReader.description": "Njofto gjendjen e bisedës dhe aktivizo mbështetjen për lexuesin e ekranit, ose zbulo automatikisht",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -4706,15 +4710,15 @@ index 62ee5f4487feefb27dc099eeb5b70f568e0d7ec6..913ef79c8cc8f33261ebdd639da6fcd9
 +  "rune.web.stay.yes": "Qëndro i identifikuar"
  }
 diff --git a/crates/opencode-i18n/locales/rune/sr.json b/crates/opencode-i18n/locales/rune/sr.json
-index c8cc1c03f08eaef38e993a6034be147cf21c9a6a..ee71481acf126880cfa18d36f1f4240547ef7f09 100644
+index ee4ad102f0..24fa425941 100644
 --- a/crates/opencode-i18n/locales/rune/sr.json
 +++ b/crates/opencode-i18n/locales/rune/sr.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Уреди аутоматизацију",
-   "rune.automations.edit.tooOften": "Подесите да се покреће највише једном у минуту",
-   "rune.automations.edit.tooOftenCode": "Подесите да се покреће највише на сваких 15 секунди",
--  "rune.automations.edit.yourZone": "ваша временска зона ({{zone}})"
-+  "rune.automations.edit.yourZone": "ваша временска зона ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Додај у одељак",
+   "rune.sidebar.unsentDraft": "Непослата скица",
+   "rune.settings.appearance.row.screenReader.title": "Читач екрана",
+-  "rune.settings.appearance.row.screenReader.description": "Објављуј статус ћаскања и укључи подршку за читач екрана или откриј аутоматски"
++  "rune.settings.appearance.row.screenReader.description": "Објављуј статус ћаскања и укључи подршку за читач екрана или откриј аутоматски",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -4791,15 +4795,15 @@ index c8cc1c03f08eaef38e993a6034be147cf21c9a6a..ee71481acf126880cfa18d36f1f42405
 +  "rune.web.stay.yes": "Остани пријављен"
  }
 diff --git a/crates/opencode-i18n/locales/rune/sv.json b/crates/opencode-i18n/locales/rune/sv.json
-index 080493216fda294694ec536c0e72d48bd29fad51..978a677ad4a3b85d69992f6974842abf2fe03a5a 100644
+index 193cc35137..ef223db32d 100644
 --- a/crates/opencode-i18n/locales/rune/sv.json
 +++ b/crates/opencode-i18n/locales/rune/sv.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Redigera automatisering",
-   "rune.automations.edit.tooOften": "Kör den högst en gång i minuten",
-   "rune.automations.edit.tooOftenCode": "Kör den högst var 15:e sekund",
--  "rune.automations.edit.yourZone": "din tidszon ({{zone}})"
-+  "rune.automations.edit.yourZone": "din tidszon ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Lägg till i sektion",
+   "rune.sidebar.unsentDraft": "Ej skickat utkast",
+   "rune.settings.appearance.row.screenReader.title": "Skärmläsare",
+-  "rune.settings.appearance.row.screenReader.description": "Läs upp chattstatus och aktivera stöd för skärmläsare, eller identifiera automatiskt"
++  "rune.settings.appearance.row.screenReader.description": "Läs upp chattstatus och aktivera stöd för skärmläsare, eller identifiera automatiskt",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -4876,15 +4880,15 @@ index 080493216fda294694ec536c0e72d48bd29fad51..978a677ad4a3b85d69992f6974842abf
 +  "rune.web.stay.yes": "Förbli inloggad"
  }
 diff --git a/crates/opencode-i18n/locales/rune/tg.json b/crates/opencode-i18n/locales/rune/tg.json
-index fea9968ba8d3f931a801d93ef3d437028bafc235..2a75de7ecf6a3237492a071fccdb1df1bc2eef75 100644
+index 124e95fbaf..50c15690d6 100644
 --- a/crates/opencode-i18n/locales/rune/tg.json
 +++ b/crates/opencode-i18n/locales/rune/tg.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Таҳрири худкорсозӣ",
-   "rune.automations.edit.tooOften": "Онро на бештар аз як бор дар як дақиқа иҷро кунед",
-   "rune.automations.edit.tooOftenCode": "Онро на зудтар аз ҳар 15 сония иҷро кунед",
--  "rune.automations.edit.yourZone": "минтақаи вақти шумо ({{zone}})"
-+  "rune.automations.edit.yourZone": "минтақаи вақти шумо ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Илова кардан ба бахш",
+   "rune.sidebar.unsentDraft": "Сиёҳнависи нафиристода",
+   "rune.settings.appearance.row.screenReader.title": "Хонандаи экран",
+-  "rune.settings.appearance.row.screenReader.description": "Эълон кардани ҳолати чат ва фаъолсозии дастгирии хонандаи экран, ё муайянкунии худкор"
++  "rune.settings.appearance.row.screenReader.description": "Эълон кардани ҳолати чат ва фаъолсозии дастгирии хонандаи экран, ё муайянкунии худкор",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -4961,15 +4965,15 @@ index fea9968ba8d3f931a801d93ef3d437028bafc235..2a75de7ecf6a3237492a071fccdb1df1
 +  "rune.web.stay.yes": "Ворид монед"
  }
 diff --git a/crates/opencode-i18n/locales/rune/th.json b/crates/opencode-i18n/locales/rune/th.json
-index 3345bdfde6d0b158c0119ebe31857d6bda2a4272..19528bd36ac2485ade64c6ca86c2ecd65d9b4e4b 100644
+index 923bcb1fd7..203ee1ed88 100644
 --- a/crates/opencode-i18n/locales/rune/th.json
 +++ b/crates/opencode-i18n/locales/rune/th.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "แก้ไขการทำงานอัตโนมัติ",
-   "rune.automations.edit.tooOften": "ตั้งให้ทำงานไม่บ่อยกว่านาทีละครั้ง",
-   "rune.automations.edit.tooOftenCode": "ตั้งให้ทำงานไม่บ่อยกว่าทุก 15 วินาที",
--  "rune.automations.edit.yourZone": "เขตเวลาของคุณ ({{zone}})"
-+  "rune.automations.edit.yourZone": "เขตเวลาของคุณ ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "เพิ่มไปยังส่วน",
+   "rune.sidebar.unsentDraft": "ฉบับร่างที่ยังไม่ได้ส่ง",
+   "rune.settings.appearance.row.screenReader.title": "โปรแกรมอ่านหน้าจอ",
+-  "rune.settings.appearance.row.screenReader.description": "ประกาศสถานะแชทและเปิดใช้การรองรับโปรแกรมอ่านหน้าจอ หรือตรวจจับอัตโนมัติ"
++  "rune.settings.appearance.row.screenReader.description": "ประกาศสถานะแชทและเปิดใช้การรองรับโปรแกรมอ่านหน้าจอ หรือตรวจจับอัตโนมัติ",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -5046,15 +5050,15 @@ index 3345bdfde6d0b158c0119ebe31857d6bda2a4272..19528bd36ac2485ade64c6ca86c2ecd6
 +  "rune.web.stay.yes": "ลงชื่อเข้าใช้ค้างไว้"
  }
 diff --git a/crates/opencode-i18n/locales/rune/tk.json b/crates/opencode-i18n/locales/rune/tk.json
-index 73cd519a1c55861ce330c84728a4f1ee1f9c6c2e..f415a372dfdfd8acce87e8133057a206d541bcda 100644
+index 4e5ab1ee53..8625a08f0a 100644
 --- a/crates/opencode-i18n/locales/rune/tk.json
 +++ b/crates/opencode-i18n/locales/rune/tk.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Awtomatlaşdyrmany redaktirläň",
-   "rune.automations.edit.tooOften": "Iň köp minutda bir gezek işlediň",
-   "rune.automations.edit.tooOftenCode": "Iň köp 15 sekuntda bir gezek işlediň",
--  "rune.automations.edit.yourZone": "siziň sagat guşagyňyz ({{zone}})"
-+  "rune.automations.edit.yourZone": "siziň sagat guşagyňyz ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Bölüme goş",
+   "rune.sidebar.unsentDraft": "Iberilmedik garalama",
+   "rune.settings.appearance.row.screenReader.title": "Ekran okyjysy",
+-  "rune.settings.appearance.row.screenReader.description": "Söhbet ýagdaýyny habar beriň we ekran okyjysynyň goldawyny işjeňleşdiriň ýa-da awtomatiki anyklaň"
++  "rune.settings.appearance.row.screenReader.description": "Söhbet ýagdaýyny habar beriň we ekran okyjysynyň goldawyny işjeňleşdiriň ýa-da awtomatiki anyklaň",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -5131,15 +5135,15 @@ index 73cd519a1c55861ce330c84728a4f1ee1f9c6c2e..f415a372dfdfd8acce87e8133057a206
 +  "rune.web.stay.yes": "Girilen ýagdaýda gal"
  }
 diff --git a/crates/opencode-i18n/locales/rune/tr.json b/crates/opencode-i18n/locales/rune/tr.json
-index 8f944cb61247881c47f3ae8a00651fd590a5b472..c3ea56f7ee56818d95d4d132f450ff312889c6fb 100644
+index 554815c781..bb88f9a000 100644
 --- a/crates/opencode-i18n/locales/rune/tr.json
 +++ b/crates/opencode-i18n/locales/rune/tr.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Otomasyonu düzenle",
-   "rune.automations.edit.tooOften": "En fazla dakikada bir kez çalıştırın",
-   "rune.automations.edit.tooOftenCode": "En fazla 15 saniyede bir çalıştırın",
--  "rune.automations.edit.yourZone": "saat diliminiz ({{zone}})"
-+  "rune.automations.edit.yourZone": "saat diliminiz ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Bölüme ekle",
+   "rune.sidebar.unsentDraft": "Gönderilmemiş taslak",
+   "rune.settings.appearance.row.screenReader.title": "Ekran okuyucu",
+-  "rune.settings.appearance.row.screenReader.description": "Sohbet durumunu duyurun ve ekran okuyucu desteğini etkinleştirin veya otomatik algılayın"
++  "rune.settings.appearance.row.screenReader.description": "Sohbet durumunu duyurun ve ekran okuyucu desteğini etkinleştirin veya otomatik algılayın",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -5216,15 +5220,15 @@ index 8f944cb61247881c47f3ae8a00651fd590a5b472..c3ea56f7ee56818d95d4d132f450ff31
 +  "rune.web.stay.yes": "Oturum açık kalsın"
  }
 diff --git a/crates/opencode-i18n/locales/rune/uk.json b/crates/opencode-i18n/locales/rune/uk.json
-index 19e281ffbf7b8dc77563ca8a6ce5d15286ba2c1d..27f10a9da34fe3fae94d83430d4b03efb601c1a1 100644
+index 28d1aa3725..e33188022d 100644
 --- a/crates/opencode-i18n/locales/rune/uk.json
 +++ b/crates/opencode-i18n/locales/rune/uk.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Редагувати автоматизацію",
-   "rune.automations.edit.tooOften": "Запускайте не частіше ніж раз на хвилину",
-   "rune.automations.edit.tooOftenCode": "Запускайте не частіше ніж раз на 15 секунд",
--  "rune.automations.edit.yourZone": "ваш часовий пояс ({{zone}})"
-+  "rune.automations.edit.yourZone": "ваш часовий пояс ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Додати в розділ",
+   "rune.sidebar.unsentDraft": "Ненадіслана чернетка",
+   "rune.settings.appearance.row.screenReader.title": "Програма читання з екрана",
+-  "rune.settings.appearance.row.screenReader.description": "Оголошувати стан чату та вмикати підтримку програми читання з екрана або визначати автоматично"
++  "rune.settings.appearance.row.screenReader.description": "Оголошувати стан чату та вмикати підтримку програми читання з екрана або визначати автоматично",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -5301,15 +5305,15 @@ index 19e281ffbf7b8dc77563ca8a6ce5d15286ba2c1d..27f10a9da34fe3fae94d83430d4b03ef
 +  "rune.web.stay.yes": "Залишатися в системі"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ur.json b/crates/opencode-i18n/locales/rune/ur.json
-index 3e2860462f76104dd697f2bfcf85d5c00d410de8..fb48911d0b000588d6faf390343aa915f8561815 100644
+index fefa4d930b..2527d9b899 100644
 --- a/crates/opencode-i18n/locales/rune/ur.json
 +++ b/crates/opencode-i18n/locales/rune/ur.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "آٹومیشن میں ترمیم کریں",
-   "rune.automations.edit.tooOften": "اسے زیادہ سے زیادہ ایک منٹ میں ایک بار چلائیں",
-   "rune.automations.edit.tooOftenCode": "اسے زیادہ سے زیادہ ہر 15 سیکنڈ میں ایک بار چلائیں",
--  "rune.automations.edit.yourZone": "آپ کا ٹائم زون ({{zone}})"
-+  "rune.automations.edit.yourZone": "آپ کا ٹائم زون ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "سیکشن میں شامل کریں",
+   "rune.sidebar.unsentDraft": "نہ بھیجا گیا مسودہ",
+   "rune.settings.appearance.row.screenReader.title": "اسکرین ریڈر",
+-  "rune.settings.appearance.row.screenReader.description": "چیٹ کی حیثیت کا اعلان کریں اور اسکرین ریڈر سپورٹ فعال کریں، یا خودکار طور پر شناخت کریں"
++  "rune.settings.appearance.row.screenReader.description": "چیٹ کی حیثیت کا اعلان کریں اور اسکرین ریڈر سپورٹ فعال کریں، یا خودکار طور پر شناخت کریں",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -5386,15 +5390,15 @@ index 3e2860462f76104dd697f2bfcf85d5c00d410de8..fb48911d0b000588d6faf390343aa915
 +  "rune.web.stay.yes": "سائن ان رہیں"
  }
 diff --git a/crates/opencode-i18n/locales/rune/uz.json b/crates/opencode-i18n/locales/rune/uz.json
-index 02341c32f66e3267a2570ed382fd6b67c11898f4..12403fd06feb87dc46f9a629168efcda1de28e05 100644
+index f3166eaf1f..6bc6e2069e 100644
 --- a/crates/opencode-i18n/locales/rune/uz.json
 +++ b/crates/opencode-i18n/locales/rune/uz.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Avtomatlashtirishni tahrirlash",
-   "rune.automations.edit.tooOften": "Uni daqiqasiga koʻpi bilan bir marta ishga tushiring",
-   "rune.automations.edit.tooOftenCode": "Uni koʻpi bilan har 15 soniyada bir marta ishga tushiring",
--  "rune.automations.edit.yourZone": "vaqt mintaqangiz ({{zone}})"
-+  "rune.automations.edit.yourZone": "vaqt mintaqangiz ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Boʻlimga qoʻshish",
+   "rune.sidebar.unsentDraft": "Yuborilmagan qoralama",
+   "rune.settings.appearance.row.screenReader.title": "Ekran o‘quvchi",
+-  "rune.settings.appearance.row.screenReader.description": "Chat holatini e’lon qilish va ekran o‘quvchi qo‘llab-quvvatlashini yoqish yoki avtomatik aniqlash"
++  "rune.settings.appearance.row.screenReader.description": "Chat holatini e’lon qilish va ekran o‘quvchi qo‘llab-quvvatlashini yoqish yoki avtomatik aniqlash",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -5471,15 +5475,15 @@ index 02341c32f66e3267a2570ed382fd6b67c11898f4..12403fd06feb87dc46f9a629168efcda
 +  "rune.web.stay.yes": "Tizimda qolish"
  }
 diff --git a/crates/opencode-i18n/locales/rune/vi.json b/crates/opencode-i18n/locales/rune/vi.json
-index ba281802742170b6fbd34bd5449f995ed4a7daf6..f9c7b217298b00d2ad979bcf49fe20afb564d914 100644
+index f99b8107bf..0318429b64 100644
 --- a/crates/opencode-i18n/locales/rune/vi.json
 +++ b/crates/opencode-i18n/locales/rune/vi.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "Chỉnh sửa tự động hóa",
-   "rune.automations.edit.tooOften": "Chỉ chạy tối đa mỗi phút một lần",
-   "rune.automations.edit.tooOftenCode": "Chỉ chạy tối đa 15 giây một lần",
--  "rune.automations.edit.yourZone": "múi giờ của bạn ({{zone}})"
-+  "rune.automations.edit.yourZone": "múi giờ của bạn ({{zone}})",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "Thêm vào phần",
+   "rune.sidebar.unsentDraft": "Bản nháp chưa gửi",
+   "rune.settings.appearance.row.screenReader.title": "Trình đọc màn hình",
+-  "rune.settings.appearance.row.screenReader.description": "Thông báo trạng thái trò chuyện và bật hỗ trợ trình đọc màn hình, hoặc tự động phát hiện"
++  "rune.settings.appearance.row.screenReader.description": "Thông báo trạng thái trò chuyện và bật hỗ trợ trình đọc màn hình, hoặc tự động phát hiện",
 +  "rune.web.pair.title": "Pair with your computer",
 +  "rune.web.pair.desktop": "Desktop",
 +  "rune.web.pair.cli": "CLI",
@@ -5556,15 +5560,15 @@ index ba281802742170b6fbd34bd5449f995ed4a7daf6..f9c7b217298b00d2ad979bcf49fe20af
 +  "rune.web.stay.yes": "Duy trì đăng nhập"
  }
 diff --git a/crates/opencode-i18n/locales/rune/zh.json b/crates/opencode-i18n/locales/rune/zh.json
-index 0793d0f5b36104efd1e34843a2b0b456ef7c89f0..e8c897f30d18485a85808c02232448d0c8e79f42 100644
+index 1a233bde77..33810add6e 100644
 --- a/crates/opencode-i18n/locales/rune/zh.json
 +++ b/crates/opencode-i18n/locales/rune/zh.json
-@@ -562,5 +562,79 @@
-   "rune.sidecar.competing": "另一个 OpenCode 实例可能正在争用本地后台服务。",
-   "rune.sidecar.retrying": "正在重试启动本地后台服务（第 {{attempt}} 次尝试）。另一个 OpenCode 实例可能正在替换该服务。",
-   "rune.settings.shortcuts.recordKeys": "录制按键",
--  "rune.settings.shortcuts.stopRecording": "停止录制"
-+  "rune.settings.shortcuts.stopRecording": "停止录制",
+@@ -611,5 +611,79 @@
+   "rune.sections.addTo": "添加到分组",
+   "rune.sidebar.unsentDraft": "未发送的草稿",
+   "rune.settings.appearance.row.screenReader.title": "屏幕阅读器",
+-  "rune.settings.appearance.row.screenReader.description": "播报聊天状态并启用屏幕阅读器支持，或自动检测"
++  "rune.settings.appearance.row.screenReader.description": "播报聊天状态并启用屏幕阅读器支持，或自动检测",
 +  "rune.web.pair.title": "与电脑配对",
 +  "rune.web.pair.desktop": "桌面端",
 +  "rune.web.pair.cli": "命令行",
@@ -5641,15 +5645,15 @@ index 0793d0f5b36104efd1e34843a2b0b456ef7c89f0..e8c897f30d18485a85808c02232448d0
 +  "rune.web.stay.yes": "保持登录"
  }
 diff --git a/crates/opencode-i18n/locales/rune/zht.json b/crates/opencode-i18n/locales/rune/zht.json
-index f04c857f0db3945732913ba37b1eb9a7dcb60b97..05aad65c48f6a011f88a17f0dbab7ddc9e83a606 100644
+index e2cda7863f..eef881e2f0 100644
 --- a/crates/opencode-i18n/locales/rune/zht.json
 +++ b/crates/opencode-i18n/locales/rune/zht.json
-@@ -349,5 +349,79 @@
-   "rune.automations.edit.title": "編輯自動化",
-   "rune.automations.edit.tooOften": "最多每分鐘執行一次",
-   "rune.automations.edit.tooOftenCode": "最多每 15 秒執行一次",
--  "rune.automations.edit.yourZone": "您的時區（{{zone}}）"
-+  "rune.automations.edit.yourZone": "您的時區（{{zone}}）",
+@@ -400,5 +400,79 @@
+   "rune.sections.addTo": "新增至區段",
+   "rune.sidebar.unsentDraft": "未傳送的草稿",
+   "rune.settings.appearance.row.screenReader.title": "螢幕閱讀器",
+-  "rune.settings.appearance.row.screenReader.description": "播報聊天狀態並啟用螢幕閱讀器支援，或自動偵測"
++  "rune.settings.appearance.row.screenReader.description": "播報聊天狀態並啟用螢幕閱讀器支援，或自動偵測",
 +  "rune.web.pair.title": "與電腦配對",
 +  "rune.web.pair.desktop": "桌面版",
 +  "rune.web.pair.cli": "命令列",
@@ -5726,7 +5730,7 @@ index f04c857f0db3945732913ba37b1eb9a7dcb60b97..05aad65c48f6a011f88a17f0dbab7ddc
 +  "rune.web.stay.yes": "保持登入"
  }
 diff --git a/features/narrow/src/host.rs b/features/narrow/src/host.rs
-index acd8594093b58d7bdc0b843218ff81727f96f838..a6085b4b4be7737f77081815cea61fb3635d70e2 100644
+index acd9a4edf4..cbd12df5e7 100644
 --- a/features/narrow/src/host.rs
 +++ b/features/narrow/src/host.rs
 @@ -159,6 +159,28 @@ pub trait NarrowHost: opencode_kernel::AppEnv {
@@ -5759,10 +5763,10 @@ index acd8594093b58d7bdc0b843218ff81727f96f838..a6085b4b4be7737f77081815cea61fb3
      fn open_settings(&mut self) {}
      /// Starts a new session (from the tabs drawer).
 diff --git a/features/narrow/src/lib.rs b/features/narrow/src/lib.rs
-index a5159705cd122cb5b03af19a73d34979a1b936cf..3f0980e7a63a3d8a3cfecf720e15cf475e687131 100644
+index 6f91f2dae2..3ddd361647 100644
 --- a/features/narrow/src/lib.rs
 +++ b/features/narrow/src/lib.rs
-@@ -22,9 +22,9 @@ use rune::{Key, KeyEvent, Tx};
+@@ -22,9 +22,9 @@ use rune::{Key, KeyEvent, Tx, WakeKey};
  
  pub use host::{NarrowChrome, NarrowHost, NarrowTab, NarrowTabStatus, TabStatus};
  pub use machine::{
@@ -5775,16 +5779,16 @@ index a5159705cd122cb5b03af19a73d34979a1b936cf..3f0980e7a63a3d8a3cfecf720e15cf47
  };
  pub use session::{Kind, MORE_SHEET, NarrowView};
  pub use tabs::SHEET as TABS_SHEET;
-@@ -57,6 +57,8 @@ pub struct Narrow {
+@@ -84,6 +84,8 @@ pub struct Narrow {
      pub tabs_presence: Presence,
      pub more: MoreDrawer,
      pub more_presence: Presence,
 +    /// One active edge-swipe recognizer. Drawer/panel visibility stays in their own machines.
 +    pub edge: EdgeSwipe,
      pub(crate) pull: sheet::Pull,
+     wakes: WakeKeys,
  }
- 
-@@ -107,9 +109,10 @@ pub fn narrow(host: &dyn NarrowHost) -> bool {
+@@ -135,9 +137,10 @@ pub fn narrow(host: &dyn NarrowHost) -> bool {
      host.narrow_state().is_narrow() && !host.stage_active()
  }
  
@@ -5796,8 +5800,8 @@ index a5159705cd122cb5b03af19a73d34979a1b936cf..3f0980e7a63a3d8a3cfecf720e15cf47
 +    host.layout_has_sidebar()
  }
  
- fn schedule_wake(tx: &mut Tx, at: f64, now: f64) {
-@@ -151,6 +154,58 @@ pub fn select_narrow_view(host: &mut dyn NarrowHost, session: &str, view: &str,
+ fn schedule_wake(tx: &mut Tx, key: WakeKey, at: f64) {
+@@ -186,6 +189,58 @@ pub fn select_narrow_view(host: &mut dyn NarrowHost, session: &str, view: &str,
      }
  }
  
@@ -5856,22 +5860,24 @@ index a5159705cd122cb5b03af19a73d34979a1b936cf..3f0980e7a63a3d8a3cfecf720e15cf47
  /// An open of tab `key` in `session` while the window is narrow (`host-apis.tsx` `place`):
  /// picks its panel's narrow view instead of opening the side region or bottom pane.
  /// Returns `true` when the window is narrow (so the caller restores the side/bottom pane
-@@ -185,11 +240,12 @@ pub fn place_narrow(host: &mut dyn NarrowHost, session: &str, key: &str) -> bool
+@@ -220,13 +275,14 @@ pub fn place_narrow(host: &mut dyn NarrowHost, session: &str, key: &str) -> bool
  
  /// The tabs drawer hears `event`.
  pub fn tabs_drawer(host: &mut dyn NarrowHost, event: TabsEvent, tx: &mut Tx) {
--    let effect = {
-+    let (was_open, effect) = {
+-    let (was_closing, effect, is_closing, tabs_key) = {
++    let (was_open, was_closing, effect, is_closing, tabs_key) = {
          let narrow = host.narrow_state_mut();
 +        let was_open = narrow.tabs.is_open();
+         let was_closing = matches!(narrow.tabs, TabsDrawer::ClosingToSettings { .. });
          let (next, effect) = narrow.tabs.step(event, &mut narrow.tab_attempts);
+         let is_closing = matches!(next, TabsDrawer::ClosingToSettings { .. });
          narrow.tabs = next;
--        effect
-+        (was_open, effect)
+-        (was_closing, effect, is_closing, narrow.wakes.tabs())
++        (was_open, was_closing, effect, is_closing, narrow.wakes.tabs())
      };
      let now = host.clock();
      match effect {
-@@ -199,6 +255,9 @@ pub fn tabs_drawer(host: &mut dyn NarrowHost, event: TabsEvent, tx: &mut Tx) {
+@@ -242,6 +298,9 @@ pub fn tabs_drawer(host: &mut dyn NarrowHost, event: TabsEvent, tx: &mut Tx) {
      }
      let narrow = host.narrow_state_mut();
      let open = narrow.tabs.is_open();
@@ -5881,7 +5887,7 @@ index a5159705cd122cb5b03af19a73d34979a1b936cf..3f0980e7a63a3d8a3cfecf720e15cf47
      if !open {
          narrow.pull.clear(tabs::SHEET);
      }
-@@ -212,8 +271,12 @@ pub fn more_drawer(host: &mut dyn NarrowHost, event: MoreEvent, tx: &mut Tx) {
+@@ -256,8 +315,12 @@ pub fn more_drawer(host: &mut dyn NarrowHost, event: MoreEvent, tx: &mut Tx) {
      }
      let now = host.clock();
      let narrow = host.narrow_state_mut();
@@ -5894,7 +5900,7 @@ index a5159705cd122cb5b03af19a73d34979a1b936cf..3f0980e7a63a3d8a3cfecf720e15cf47
      if !open {
          narrow.pull.clear(session::MORE_SHEET);
      }
-@@ -242,6 +305,8 @@ pub fn settle(host: &mut dyn NarrowHost, tx: &mut Tx) -> bool {
+@@ -290,6 +353,8 @@ pub fn settle(host: &mut dyn NarrowHost, tx: &mut Tx) -> bool {
          } else {
              more_drawer(host, MoreEvent::Close, tx);
          }
@@ -5903,7 +5909,7 @@ index a5159705cd122cb5b03af19a73d34979a1b936cf..3f0980e7a63a3d8a3cfecf720e15cf47
      }
      !crossed.is_empty()
  }
-@@ -307,6 +372,7 @@ pub fn follow_route(host: &mut dyn NarrowHost, tx: &mut Tx) -> bool {
+@@ -364,6 +429,7 @@ pub fn follow_route(host: &mut dyn NarrowHost, tx: &mut Tx) -> bool {
      if more {
          more_drawer(host, MoreEvent::Close, tx);
      }
@@ -5911,7 +5917,7 @@ index a5159705cd122cb5b03af19a73d34979a1b936cf..3f0980e7a63a3d8a3cfecf720e15cf47
      narrow(host) && (view || tabs || more)
  }
  
-@@ -360,6 +426,10 @@ pub fn key(host: &mut dyn NarrowHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
+@@ -425,6 +491,10 @@ pub fn key(host: &mut dyn NarrowHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
      if ev.key != Key::Escape || !narrow(host) {
          return false;
      }
@@ -5923,7 +5929,7 @@ index a5159705cd122cb5b03af19a73d34979a1b936cf..3f0980e7a63a3d8a3cfecf720e15cf47
          tabs_drawer(host, TabsEvent::Changed { open: false }, tx);
          return true;
 diff --git a/features/narrow/src/machine.rs b/features/narrow/src/machine.rs
-index 2dd5bf4cf5b95cad0a3aa0397e92fafa9d736bce..cf7ae19efe722a60b65e29cc80dc57588d2a41c6 100644
+index 2dd5bf4cf5..cf7ae19efe 100644
 --- a/features/narrow/src/machine.rs
 +++ b/features/narrow/src/machine.rs
 @@ -314,6 +314,76 @@ impl MoreDrawer {
@@ -6004,7 +6010,7 @@ index 2dd5bf4cf5b95cad0a3aa0397e92fafa9d736bce..cf7ae19efe722a60b65e29cc80dc5758
  // Presence
  
 diff --git a/features/narrow/src/session.rs b/features/narrow/src/session.rs
-index 1585426d486730823ec9cfe35dd34d5efcef58dc..0e3b0d17693597fde6d40bc45009a2f6a2f60d21 100644
+index c0b18bfc9f..c73ac1d69e 100644
 --- a/features/narrow/src/session.rs
 +++ b/features/narrow/src/session.rs
 @@ -192,20 +192,23 @@ fn tabs<H: NarrowHost + 'static>(s: &H, p: &Pal, id: &str, shown: &str, chrome:
@@ -6067,10 +6073,10 @@ index 1585426d486730823ec9cfe35dd34d5efcef58dc..0e3b0d17693597fde6d40bc45009a2f6
  }
  
 diff --git a/features/settings/src/lib.rs b/features/settings/src/lib.rs
-index 73005df1c6e331d54cd0066bb28fc7dc2d6d5af3..291cff389a00611f8d55c061bf10f2bff7bb2346 100644
+index 8f7e77953c..f0fa8c8687 100644
 --- a/features/settings/src/lib.rs
 +++ b/features/settings/src/lib.rs
-@@ -604,6 +604,9 @@ fn open_settings_inner(
+@@ -641,6 +641,9 @@ fn open_settings_inner(
          let now = host.clock();
          host.settings_pages_mut().wordmark.activate(true, now);
      }
@@ -6080,7 +6086,7 @@ index 73005df1c6e331d54cd0066bb28fc7dc2d6d5af3..291cff389a00611f8d55c061bf10f2bf
  }
  
  /// Closes Settings, clears search / capture / focus, and notifies `OverlayStack` (no-op in a Settings window).
-@@ -700,12 +703,24 @@ pub fn settings_key(host: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) ->
+@@ -737,12 +740,24 @@ pub fn settings_key(host: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) ->
              pages::open_page(host, pages::Page::Projects, tx);
              return true;
          }
@@ -6106,10 +6112,10 @@ index 73005df1c6e331d54cd0066bb28fc7dc2d6d5af3..291cff389a00611f8d55c061bf10f2bf
  pub fn back_to_app(host: &mut dyn SettingsHost, tx: &mut Tx) {
      if host.is_settings_window() { return; }
 diff --git a/features/settings/src/pages/mod.rs b/features/settings/src/pages/mod.rs
-index 13ce027694c1b658e238b10865ef4d3b1173b15c..b78ee0f4eab0cd9da4809d9af0b168b6dd4d204e 100644
+index de2902bd94..9a96257700 100644
 --- a/features/settings/src/pages/mod.rs
 +++ b/features/settings/src/pages/mod.rs
-@@ -40,10 +40,43 @@ use crate::host::SettingsHost;
+@@ -39,10 +39,43 @@ use crate::host::SettingsHost;
  
  pub use route::{ExtensionsTab, Page};
  
@@ -6153,7 +6159,7 @@ index 13ce027694c1b658e238b10865ef4d3b1173b15c..b78ee0f4eab0cd9da4809d9af0b168b6
      /// Models' search (`settings-filter-search`).
      pub search: TextEdit,
      /// Providers folded shut on Models.
-@@ -224,6 +257,7 @@ pub fn open_page(host: &mut dyn SettingsHost, page: Page, tx: &mut Tx) {
+@@ -211,6 +244,7 @@ pub fn open_page(host: &mut dyn SettingsHost, page: Page, tx: &mut Tx) {
      tx.scroll_to_instant("settings", 0.0, 0.0);
      crate::search::leave(host);
      let about = page == Page::About;
@@ -6161,7 +6167,7 @@ index 13ce027694c1b658e238b10865ef4d3b1173b15c..b78ee0f4eab0cd9da4809d9af0b168b6
      show_page(host, page);
      if about {
          let now = host.clock();
-@@ -239,20 +273,27 @@ pub fn header(p: &Pal, title: &str, description: &str) -> El {
+@@ -226,20 +260,27 @@ pub fn header(p: &Pal, title: &str, description: &str) -> El {
  /// [`header`] with the page's actions at its end, on the title's line.
  #[inline(never)]
  pub fn header_with(p: &Pal, title: &str, description: &str, actions: Option<El>) -> El {
@@ -6199,7 +6205,7 @@ index 13ce027694c1b658e238b10865ef4d3b1173b15c..b78ee0f4eab0cd9da4809d9af0b168b6
          .children(actions.map(|a| row().key("settings-tab-header-actions").h(20.0).gap(8.0).center_y().self_start().child(a)))
  }
  
-@@ -300,10 +341,11 @@ pub fn page(p: &Pal, key: &str, header: El, body: El) -> El {
+@@ -287,10 +328,11 @@ pub fn page(p: &Pal, key: &str, header: El, body: El) -> El {
  /// [`page`]; `sectioned` gives the body Desktop's `settings-tab-body--sectioned` 32 pt top.
  #[inline(never)]
  pub fn page_with(p: &Pal, key: &str, header: El, body: El, sectioned: bool) -> El {
@@ -6213,7 +6219,7 @@ index 13ce027694c1b658e238b10865ef4d3b1173b15c..b78ee0f4eab0cd9da4809d9af0b168b6
          .gradient(p.bg_base, p.bg_base.alpha(0.0));
      col()
          .key(key.to_owned())
-@@ -314,8 +356,10 @@ pub fn page_with(p: &Pal, key: &str, header: El, body: El, sectioned: bool) -> E
+@@ -301,8 +343,10 @@ pub fn page_with(p: &Pal, key: &str, header: El, body: El, sectioned: bool) -> E
                  .key("settings-tab-header-band")
                  .w_full()
                  .pt(if crate::compact() { 12.0 } else { 48.0 })
@@ -6225,20 +6231,20 @@ index 13ce027694c1b658e238b10865ef4d3b1173b15c..b78ee0f4eab0cd9da4809d9af0b168b6
                  .child(fade),
          )
 diff --git a/features/settings/src/pages/projects.rs b/features/settings/src/pages/projects.rs
-index d8852401a2f40e119b71c9f3c1c0b880a4829e64..e6ab8cbfa2fd0920b2dabd6a0c3e0bbbe264c6dc 100644
+index bd71b5c0b0..445f0f9f3b 100644
 --- a/features/settings/src/pages/projects.rs
 +++ b/features/settings/src/pages/projects.rs
-@@ -95,7 +95,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
-     let add = (!(used.is_empty() && others.is_empty()))
-         .then(|| ghost_button::<H>(p, "settings-add-project", t!("home.project.add"), Some(&ic::PLUS), true, true, open_add_project));
-     let actions = match (add, super::servers::switcher(s, p)) {
+@@ -147,7 +147,7 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn ProjectsOps, p: &Pal) -> El {
+     let rest: Vec<&Project> = others.iter().copied().filter(hit).collect();
+     let add = (!(used.is_empty() && others.is_empty())).then(|| ops.header_add_button(p));
+     let actions = match (add, ops.switcher(p)) {
 -        (Some(a), Some(sw)) => Some(row().gap(8.0).center_y().child(a).child(sw)),
 +        (Some(a), Some(sw)) => Some(row().gap(8.0).center_y().flex_wrap().child(a).child(sw)),
          (a, sw) => a.or(sw),
      };
      let mut head = col().w_full().gap(24.0).child(header_with(p, t!("settings.projects.title"), t!("settings.projects.description"), actions));
 diff --git a/features/settings/src/shell.rs b/features/settings/src/shell.rs
-index 8e4982534fe2c2504e256dee91b8297d66a57f1d..aba2653a5d61aa0a292b9f5f5ee4ba12370a856b 100644
+index e7d80ce5aa..e083703b6f 100644
 --- a/features/settings/src/shell.rs
 +++ b/features/settings/src/shell.rs
 @@ -1,4 +1,4 @@
@@ -6247,31 +6253,43 @@ index 8e4982534fe2c2504e256dee91b8297d66a57f1d..aba2653a5d61aa0a292b9f5f5ee4ba12
  //! pages beside the open page. At 1008 pt and wider the two sit where Home's columns do, centred
  //! in 1056 with 24 pt gutters (a 256 pt rail, and a 728 pt page column 28 past it whose cards
  //! are Home's 720); from 800 the rail narrows to 240; below that the rail gives way to a bar with Back and the page menu. The
-@@ -172,7 +172,8 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
+@@ -142,6 +142,7 @@ fn glyph_with(s: &dyn SettingsHost, page: &Page, frame: &FrameData) -> rune::Ico
+ trait ShellViewOps {
+     fn content_region(&self, p: &Pal, page: &Page, frame: &FrameData) -> El;
+     fn narrow_bar(&self, p: &Pal, inset: f32, frame: &FrameData) -> El;
++    fn narrow_root_screen(&self, p: &Pal, height: f32) -> El;
+     fn search_field(&self, p: &Pal, narrow: bool) -> El;
+     fn search_results(&self, p: &Pal, snap: &search::Snapshot<'_>) -> El;
+     fn nav(&self, p: &Pal, width: f32, height: f32, frame: &FrameData) -> El;
+@@ -157,6 +158,10 @@ impl<H: SettingsHost + PopupHost + 'static> ShellViewOps for H {
+         narrow_bar(self, p, inset, frame)
+     }
+ 
++    fn narrow_root_screen(&self, p: &Pal, height: f32) -> El {
++        narrow_root(self, p, height)
++    }
++
+     fn search_field(&self, p: &Pal, narrow: bool) -> El {
+         search::field(self, p, narrow)
+     }
+@@ -209,6 +214,7 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn ShellViewOps, p: &Pal, (width, hei
      if narrow {
          // `--settings-mobile-inner-inset`: 8 in a narrow window, else 16 (`settings.css:33`).
          let inset = if s.narrow() { 8.0 } else { 16.0 };
--        let bar = narrow_bar(s, p, inset, &frame);
 +        let mobile_root = s.narrow() && s.settings_pages().mobile == pages::MobileLevel::Root;
-+        let bar = narrow_bar(s, p, inset, &frame, mobile_root);
-         let field = col().key("settings-search-list").w_full().child(search::field(s, p, true));
+         let bar = ops.narrow_bar(p, inset, &frame);
+         let field = col().key("settings-search-list").w_full().child(ops.search_field(p, true));
          let field = if search::active(s) && !s.settings_pages().find.collapsed_narrow {
-             let snap = frame.search_snapshot();
-@@ -180,6 +181,11 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
+@@ -217,12 +223,33 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn ShellViewOps, p: &Pal, (width, hei
          } else {
              field
          };
 +        let body = if mobile_root {
-+            screen(row().w_full().px(14.0).child(row().w_full().justify_center().child(narrow_root(s, p, height))))
++            screen(row().w_full().px(14.0).child(row().w_full().justify_center().child(ops.narrow_root_screen(p, height))))
 +        } else {
 +            screen(row().w_full().px(inset).child(row().w_full().child(col().key("settings-content").w_full().min_w(0.0).child(content))))
 +        };
-         return col()
-             .key("settings-page")
-             .w_full()
-@@ -188,10 +194,26 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
-             .min_h(0.0)
-             .on_key_preview(|s: &mut H, ev, tx| pages::shortcuts::preview_key(s, ev, tx))
+         return page_root()
              .child(bar)
 -            .child(col().key("settings-sidebar").w_full().px(inset).py(8.0).child(field))
 +            .children((!mobile_root).then(|| {
@@ -6298,7 +6316,7 @@ index 8e4982534fe2c2504e256dee91b8297d66a57f1d..aba2653a5d61aa0a292b9f5f5ee4ba12
      }
      // `settings.css` (opencode#65998): at 1008+ Settings lines up with Home's 1056 box centred
      // with 24 of padding each side (256 rail, content 28 past it and -4 into the end gutter so
-@@ -498,7 +520,7 @@ fn press_back(host: &mut dyn SettingsHost, project: bool, tx: &mut Tx) {
+@@ -522,7 +549,7 @@ fn press_back(host: &mut dyn SettingsHost, project: bool, tx: &mut Tx) {
      tx.instant();
      if project {
          pages::open_page(host, Page::Projects, tx);
@@ -6307,7 +6325,7 @@ index 8e4982534fe2c2504e256dee91b8297d66a57f1d..aba2653a5d61aa0a292b9f5f5ee4ba12
          crate::back_to_app(host, tx);
      }
  }
-@@ -526,6 +548,71 @@ fn back_button<H: SettingsHost + 'static>(p: &Pal, project: bool) -> El {
+@@ -550,6 +577,71 @@ fn back_button<H: SettingsHost + 'static>(p: &Pal, project: bool) -> El {
          .child(text(words).font(BACK).color(p.muted).group_color(p.text))
  }
  
@@ -6379,12 +6397,11 @@ index 8e4982534fe2c2504e256dee91b8297d66a57f1d..aba2653a5d61aa0a292b9f5f5ee4ba12
  fn build_narrow_menu(s: &dyn SettingsHost) -> Menu {
      let frame = FrameData::default();
      let groups = groups_with(s, frame.plugin_pages(s));
-@@ -547,24 +634,80 @@ fn pick_narrow_page(host: &mut dyn SettingsHost, picked: Option<&str>, tx: &mut
+@@ -571,24 +663,81 @@ fn pick_narrow_page(host: &mut dyn SettingsHost, picked: Option<&str>, tx: &mut
      }
  }
  
 -/// `.settings-mobile-nav`: Back on the bar's start, the open page's menu at its end.
--fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32, frame: &FrameData) -> El {
 +/// `.settings-mobile-nav`: Back on the bar's start and the open page's menu at its end.
 +/// On the narrow root the menu goes away and the bar is Settings' title; on a pushed page Back
 +/// returns to that root first.
@@ -6412,7 +6429,8 @@ index 8e4982534fe2c2504e256dee91b8297d66a57f1d..aba2653a5d61aa0a292b9f5f5ee4ba12
 +        .child(icon(&ic::CHEVRON_RIGHT, 18.0).rotate(std::f32::consts::PI).mirror_in_rtl().color(p.text))
 +}
 +
-+fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32, frame: &FrameData, mobile_root: bool) -> El {
+ fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32, frame: &FrameData) -> El {
++    let mobile_root = s.narrow() && s.settings_pages().mobile == pages::MobileLevel::Root;
      let is_project = matches!(s.settings_pages().page, Page::Project(..));
      let show_back = is_project || !s.is_settings_window();
 +    if mobile_root {
@@ -6468,7 +6486,7 @@ index 8e4982534fe2c2504e256dee91b8297d66a57f1d..aba2653a5d61aa0a292b9f5f5ee4ba12
          .press(p.pressed)
          .menu_button("settings-mobile-menu", |s: &mut H, tx: &mut Tx| {
              let menu = build_narrow_menu(s);
-@@ -577,16 +720,5 @@ fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32,
+@@ -601,16 +750,5 @@ fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32,
          .center_y()
          .gap(8.0)
          .child(trigger);
@@ -6487,25 +6505,37 @@ index 8e4982534fe2c2504e256dee91b8297d66a57f1d..aba2653a5d61aa0a292b9f5f5ee4ba12
 +    bar.child(if show_back { mobile_back_button::<H>(p, is_project, false) } else { el().size(36.0, 36.0) }).child(actions)
  }
 diff --git a/scripts/web-page.mjs b/scripts/web-page.mjs
-index bfe4027b1b736b7e5431fdac8b57154772a06c4b..f2bbf6fe576ed056c5790ab5d574b60b3aeae902 100644
+index f8285ef784..12b86adbc2 100644
 --- a/scripts/web-page.mjs
 +++ b/scripts/web-page.mjs
-@@ -1,10 +1,10 @@
+@@ -1,12 +1,26 @@
  // Writes the page (index.html), its external CSP scripts (boot.js, warm.js) and its
  // service worker (sw.js) into a built web folder:
  // - the page gets the build's id and the English messages it shows before the module is in
--//   (the `rune.web.*` keys), with the catalog's locales, so it picks the user's language as the
--//   app does and fetches that locale's `i18n/<id>.json` (the module reads the same file a moment
--//   later);
--// - boot.js gets the shared bounded response reader (`crates/ureq-web/src/body.js`);
++<<<<<<< /tmp/m3w/ours
+ //   (the `rune.web.*` keys), with the catalog's locales, so it picks the user's language as the
+ //   app does and fetches that locale's `i18n/<id>.json` (the module reads the same file a moment
+ //   later);
+ // - boot.js gets the shared bounded response reader (`crates/ureq-web/src/body.js`);
+ // - the worker gets the build's id and the files the first frame needs;
+ // - emitted JS, HTML/CSS, split-manifest.json, themes.json, and manifest.webmanifest are minified/compacted before hashing.
++||||||| /tmp/m3w/base
++//   (the `rune.web.*` keys), with the catalog's locales, so it picks the user's language as the
++//   app does and fetches that locale's `i18n/<id>.json` (the module reads the same file a moment
++//   later);
++// - boot.js gets the shared bounded response reader (`crates/ureq-web/src/body.js`);
++// - the worker gets the build's id and the files the first frame needs.
++=======
 +//   (the `rune.web.*` keys and the shared ones it uses), with the catalog's locales, so it picks
 +//   the user's language as the app does and fetches that locale's `i18n/<id>.json` (the module
 +//   reads the same file a moment later);
 +// - boot-pairing.js gets the shared bounded response reader (`crates/ureq-web/src/body.js`);
- // - the worker gets the build's id and the files the first frame needs.
++// - the worker gets the build's id and the files the first frame needs.
++>>>>>>> /tmp/m3w/theirs
  // Usage: node (or bun) scripts/web-page.mjs <built folder> [--playground]
  import { createHash } from "node:crypto"
-@@ -17,20 +17,16 @@ const playground = process.argv.includes("--playground")
+ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+@@ -19,13 +33,19 @@ const playground = process.argv.includes("--playground")
  if (!out) throw new Error("usage: node scripts/web-page.mjs <built folder> [--playground]")
  const root = fileURLToPath(new URL("..", import.meta.url))
  const locales = join(root, "crates", "opencode-i18n", "locales")
@@ -6514,24 +6544,45 @@ index bfe4027b1b736b7e5431fdac8b57154772a06c4b..f2bbf6fe576ed056c5790ab5d574b60b
  const PAGE_MARKER = '<script id="page" type="application/json">{}</script>'
  const PRELOAD_MARKER = "<!-- modulepreload -->"
  const WASM_PRELOAD_MARKER = "<!-- wasm-preload -->"
--const BOOT_PRELOAD_MARKER = '<link rel="modulepreload" href="boot.js">'
--const APP_PRELOAD_MARKER = '<link rel="modulepreload" href="app.js">'
--const BOOT_SCRIPT_MARKER = '<script type="module" blocking="render" src="boot.js"></script>'
++const BODY_MARKER = "/* bounded-response-reader */"
++const BOOT_MODULE_NAMES = ["boot-ui.js", "boot-sw.js", "boot-pairing.js", "boot-auth.js"]
++const BOOT_MODULE_RE = /((?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"]\.\/(?:boot-ui|boot-sw|boot-pairing|boot-auth)\.js)(?:\?v=[0-9a-f]{12})?(['"])/g
++const SNIPPET_IMPORT_RE = /((?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"]\.\/snippets\/[^'"?]+\.js)(?:\?v=[0-9a-f]{12})?(['"])/g
+ const BOOT_PRELOAD_MARKER = '<link rel="modulepreload" href="boot.js">'
++const BOOT_MODULE_PRELOAD_MARKERS = BOOT_MODULE_NAMES.map((name) => `<link rel="modulepreload" href="${name}">`)
+ const APP_PRELOAD_MARKER = '<link rel="modulepreload" href="app.js">'
+ const BOOT_SCRIPT_MARKER = '<script type="module" blocking="render" src="boot.js"></script>'
++<<<<<<< /tmp/m3w/ours
  const BODY_MARKER = "/* bounded-response-reader */"
--const SNIPPET_IMPORT_RE = /((?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"]\.\/snippets\/[^'"?]+\.js)(?:\?v=[0-9a-f]{12})?(['"])/g
+ const SNIPPET_IMPORT_RE = /((?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)['"]\.\/snippets\/[^'"?]+\.js)(?:\?v=[0-9a-f]{12})?(['"])/g
  
--// Strip any prior `?v=<build>` stamp from `app.js` snippet imports before mode checks and
--// hashing so `-SkipCargo` re-runs stay idempotent and produce the exact same build hash.
--const rawAppJs = readFileSync(join(out, "app.js"), "utf8").replace(SNIPPET_IMPORT_RE, "$1$2")
--const hasPlaygroundExport = /\bexport\s+function\s+playground_mode\s*\(/.test(rawAppJs)
-+// Verify the packaged wasm bindings match the requested mode so -SkipCargo cannot mix
-+// a production opencode_web.wasm with a playground HTML shell or vice versa.
-+const appJs = readFileSync(join(out, "app.js"), "utf8")
-+const hasPlaygroundExport = /\bexport\s+function\s+playground_mode\s*\(/.test(appJs)
+@@ -121,10 +141,25 @@ function minifyHtml(src) {
+   }
+   return out.join("")
+ }
++||||||| /tmp/m3w/base
++const BODY_MARKER = "/* bounded-response-reader */"
++const SNIPPET_IMPORT_RE = /((?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"]\.\/snippets\/[^'"?]+\.js)(?:\?v=[0-9a-f]{12})?(['"])/g
++=======
++>>>>>>> /tmp/m3w/theirs
+ 
++<<<<<<< /tmp/m3w/ours
+ // Strip any prior `?v=<build>` stamp from `app.js` snippet imports before mode checks and
+ // hashing so `-SkipCargo` re-runs stay idempotent and produce the exact same build hash.
+ const rawAppJs = minifyJs(readFileSync(join(out, "app.js"), "utf8")).replace(SNIPPET_IMPORT_RE, "$1$2")
++||||||| /tmp/m3w/base
++// Strip any prior `?v=<build>` stamp from `app.js` snippet imports before mode checks and
++// hashing so `-SkipCargo` re-runs stay idempotent and produce the exact same build hash.
++const rawAppJs = readFileSync(join(out, "app.js"), "utf8").replace(SNIPPET_IMPORT_RE, "$1$2")
++=======
++// Strip prior `?v=<build>` stamps from generated snippet imports before mode checks and hashing
++// so `-SkipCargo` re-runs stay idempotent and produce the exact same build hash.
++const rawAppJs = readFileSync(join(out, "app.js"), "utf8").replace(SNIPPET_IMPORT_RE, "$1$2")
++>>>>>>> /tmp/m3w/theirs
+ const hasPlaygroundExport = /\bexport\s+function\s+playground_mode\s*\(/.test(rawAppJs)
  if (playground && !hasPlaygroundExport) {
    throw new Error("built wasm does not include the `playground` feature; rebuild with -Playground (without -SkipCargo)")
- }
-@@ -53,8 +49,6 @@ const pluginPacks = files(join(out, "plugins"))
+@@ -149,8 +184,6 @@ const pluginPacks = files(join(out, "plugins"))
    .map(rel)
    .filter((f) => f.endsWith(".psbcpack"))
    .sort()
@@ -6540,24 +6591,13 @@ index bfe4027b1b736b7e5431fdac8b57154772a06c4b..f2bbf6fe576ed056c5790ab5d574b60b
  const SPLIT_CHUNK_RE = /^[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)?\.[0-9a-f]{12}\.wasm$/
  const splitManifestPath = join(out, "split-manifest.json")
  const chunkLoaderPath = join(out, "chunk-loader.js")
-@@ -80,40 +74,50 @@ if (hasSplit) {
+@@ -179,31 +212,64 @@ if (hasSplit) {
    for (const chunk of splitManifest.chunks ?? []) addChunk(chunk)
    splitChunks.sort()
  }
 +
 +const wasm = readFileSync(join(out, "app_bg.wasm"))
  const htmlTemplate = readFileSync(join(root, "apps", "web", "index.html"), "utf8")
--for (const [marker, label] of [
--  [PAGE_MARKER, "page JSON placeholder"],
--  [PRELOAD_MARKER, "modulepreload placeholder"],
--  [WASM_PRELOAD_MARKER, "wasm-preload placeholder"],
--  [BOOT_PRELOAD_MARKER, "boot.js modulepreload tag"],
--  [APP_PRELOAD_MARKER, "app.js modulepreload tag"],
--  [BOOT_SCRIPT_MARKER, "boot.js script tag"],
--]) {
--  if (!htmlTemplate.includes(marker)) {
--    throw new Error(`apps/web/index.html is missing the ${label}`)
--  }
 +if (!htmlTemplate.includes(PAGE_MARKER)) {
 +  throw new Error("apps/web/index.html is missing the page JSON placeholder")
 +}
@@ -6566,24 +6606,56 @@ index bfe4027b1b736b7e5431fdac8b57154772a06c4b..f2bbf6fe576ed056c5790ab5d574b60b
 +}
 +if (!htmlTemplate.includes(WASM_PRELOAD_MARKER)) {
 +  throw new Error("apps/web/index.html is missing the wasm-preload placeholder")
++}
+ for (const [marker, label] of [
+-  [PAGE_MARKER, "page JSON placeholder"],
+-  [PRELOAD_MARKER, "modulepreload placeholder"],
+-  [WASM_PRELOAD_MARKER, "wasm-preload placeholder"],
+   [BOOT_PRELOAD_MARKER, "boot.js modulepreload tag"],
++  ...BOOT_MODULE_PRELOAD_MARKERS.map((marker, index) => [marker, `${BOOT_MODULE_NAMES[index]} modulepreload tag`]),
+   [APP_PRELOAD_MARKER, "app.js modulepreload tag"],
+   [BOOT_SCRIPT_MARKER, "boot.js script tag"],
+ ]) {
+-  if (!htmlTemplate.includes(marker)) {
+-    throw new Error(`apps/web/index.html is missing the ${label}`)
+-  }
++  if (!htmlTemplate.includes(marker)) throw new Error(`apps/web/index.html is missing the ${label}`)
  }
- const warmJs = readFileSync(join(root, "apps", "web", "warm.js"), "utf8")
- const swTemplate = readFileSync(join(root, "apps", "web", "sw.js"), "utf8")
--const bootTemplate = readFileSync(join(root, "apps", "web", "boot.js"), "utf8")
--if (!bootTemplate.includes(BODY_MARKER)) {
--  throw new Error("apps/web/boot.js is missing the bounded-response-reader placeholder")
-+const bootJs = readFileSync(join(root, "apps", "web", "boot.js"), "utf8")
-+const bootUiJs = readFileSync(join(root, "apps", "web", "boot-ui.js"), "utf8")
-+const bootSwJs = readFileSync(join(root, "apps", "web", "boot-sw.js"), "utf8")
-+const bootAuthJs = readFileSync(join(root, "apps", "web", "boot-auth.js"), "utf8")
-+const bootPairingTemplate = readFileSync(join(root, "apps", "web", "boot-pairing.js"), "utf8")
++<<<<<<< /tmp/m3w/ours
+ const warmJs = minifyJs(readFileSync(join(root, "apps", "web", "warm.js"), "utf8"))
+ const swTemplate = minifyJs(readFileSync(join(root, "apps", "web", "sw.js"), "utf8"))
+ const bootTemplate = readFileSync(join(root, "apps", "web", "boot.js"), "utf8")
+ if (!bootTemplate.includes(BODY_MARKER)) {
+   throw new Error("apps/web/boot.js is missing the bounded-response-reader placeholder")
++||||||| /tmp/m3w/base
++const warmJs = readFileSync(join(root, "apps", "web", "warm.js"), "utf8")
++const swTemplate = readFileSync(join(root, "apps", "web", "sw.js"), "utf8")
++const bootTemplate = readFileSync(join(root, "apps", "web", "boot.js"), "utf8")
++if (!bootTemplate.includes(BODY_MARKER)) {
++  throw new Error("apps/web/boot.js is missing the bounded-response-reader placeholder")
++=======
++const warmJs = readFileSync(join(root, "apps", "web", "warm.js"), "utf8")
++const swTemplate = readFileSync(join(root, "apps", "web", "sw.js"), "utf8")
++const stripBootModuleStamps = (source) => source.replace(BOOT_MODULE_RE, "$1$2")
++const rawBootJs = stripBootModuleStamps(readFileSync(join(root, "apps", "web", "boot.js"), "utf8"))
++const rawBootUiJs = stripBootModuleStamps(readFileSync(join(root, "apps", "web", "boot-ui.js"), "utf8"))
++const rawBootSwJs = stripBootModuleStamps(readFileSync(join(root, "apps", "web", "boot-sw.js"), "utf8"))
++const rawBootAuthJs = stripBootModuleStamps(readFileSync(join(root, "apps", "web", "boot-auth.js"), "utf8"))
++const bootPairingTemplate = stripBootModuleStamps(readFileSync(join(root, "apps", "web", "boot-pairing.js"), "utf8"))
 +if (!bootPairingTemplate.includes(BODY_MARKER)) {
 +  throw new Error("apps/web/boot-pairing.js is missing the bounded-response-reader placeholder")
++>>>>>>> /tmp/m3w/theirs
  }
  const bodyJs = readFileSync(join(root, "crates", "ureq-web", "src", "body.js"), "utf8")
--  .replace(/\bexport\s+(?=(?:async\s+)?function\b)/g, "")
--const bootJs = bootTemplate.replace(BODY_MARKER, () => bodyJs)
-+const bootPairingJs = bootPairingTemplate.replace(BODY_MARKER, () => bodyJs)
++<<<<<<< /tmp/m3w/ours
+   .replace(/\bexport\s+(?=(?:async\s+)?function\b)/g, "")
+ const bootJs = minifyJs(bootTemplate.replace(BODY_MARKER, () => bodyJs))
++||||||| /tmp/m3w/base
++  .replace(/\bexport\s+(?=(?:async\s+)?function\b)/g, "")
++const bootJs = bootTemplate.replace(BODY_MARKER, () => bodyJs)
++=======
++const rawBootPairingJs = bootPairingTemplate.replace(BODY_MARKER, () => bodyJs)
++>>>>>>> /tmp/m3w/theirs
  
  // Hash the Wasm binary together with generated JS bindings (`app.js`, `snippets/**/*.js`),
 -// the boot module, the shell templates, WOFF2 fonts, and lazy Rune Wasm/math assets so
@@ -6591,29 +6663,33 @@ index bfe4027b1b736b7e5431fdac8b57154772a06c4b..f2bbf6fe576ed056c5790ab5d574b60b
  // service-worker cache versions stay atomic across updates.
  const hasher = createHash("sha256")
    .update(wasm)
-   .update("\0app.js\0")
--  .update(rawAppJs)
-+  .update(appJs)
+@@ -212,7 +278,15 @@ const hasher = createHash("sha256")
    .update("\0index.html\0")
-   .update(htmlTemplate)
+   .update(minifyHtml(htmlTemplate.replace(PRELOAD_MARKER, "<link>").replace(WASM_PRELOAD_MARKER, "<meta>")))
    .update("\0boot.js\0")
-   .update(bootJs)
+-  .update(bootJs)
++  .update(rawBootJs)
 +  .update("\0boot-ui.js\0")
-+  .update(bootUiJs)
++  .update(rawBootUiJs)
 +  .update("\0boot-sw.js\0")
-+  .update(bootSwJs)
++  .update(rawBootSwJs)
 +  .update("\0boot-pairing.js\0")
-+  .update(bootPairingJs)
++  .update(rawBootPairingJs)
 +  .update("\0boot-auth.js\0")
-+  .update(bootAuthJs)
++  .update(rawBootAuthJs)
    .update("\0warm.js\0")
    .update(warmJs)
    .update("\0sw.js\0")
-@@ -133,10 +137,11 @@ if (hasSplit) {
+@@ -236,11 +310,16 @@ for (const asset of ["themes.json", "manifest.webmanifest"]) {
  }
  for (const asset of [
    "manifest.webmanifest",
++<<<<<<< /tmp/m3w/ours
+   "themes.json",
++||||||| /tmp/m3w/base
++=======
 +  "check.js",
++>>>>>>> /tmp/m3w/theirs
    "highlights.wasm",
 +  "terminal.wasm",
    "mermaid.wasm",
@@ -6622,69 +6698,135 @@ index bfe4027b1b736b7e5431fdac8b57154772a06c4b..f2bbf6fe576ed056c5790ab5d574b60b
    "math/ratex-math.wasm.deflate",
    "math/katex-fonts.pack.deflate",
    "icons/provider-icons.json",
-@@ -170,64 +175,32 @@ const page = {
+@@ -276,23 +355,60 @@ const page = {
  }
  // `</` can't end the script element early: JSON never needs it raw.
  const json = JSON.stringify(page).replaceAll("</", "<\\/")
 -// Stamp `?v=${build}` on every build-coupled script, modulepreload, and wasm-bindgen snippet
 -// import so an in-process PWA reload never pairs a new Wasm binary with a stale JS module from
 -// Blink/WebKit's renderer MemoryCache or an upstream URL-keyed proxy cache.
--const stampedAppJs = rawAppJs.replace(SNIPPET_IMPORT_RE, `$1?v=${build}$2`)
++// Stamp `?v=${build}` on every build-coupled script, modulepreload, boot-module import, and
++// wasm-bindgen snippet import so an in-process PWA reload never pairs a new Wasm binary with a
++// stale JS module from Blink/WebKit's renderer MemoryCache or an upstream URL-keyed proxy cache.
+ const stampedAppJs = rawAppJs.replace(SNIPPET_IMPORT_RE, `$1?v=${build}$2`)
++const stampBootModules = (source) => source.replace(BOOT_MODULE_RE, `$1?v=${build}$2`)
++const stampedBootJs = stampBootModules(rawBootJs)
++const stampedBootUiJs = stampBootModules(rawBootUiJs)
++const stampedBootSwJs = stampBootModules(rawBootSwJs)
++const stampedBootPairingJs = stampBootModules(rawBootPairingJs)
++const stampedBootAuthJs = stampBootModules(rawBootAuthJs)
  const wasmPreload = `<link rel="preload" href="app_bg.wasm?v=${build}" as="fetch" type="application/wasm" crossorigin>`
--const preloadLinks = snippets.map(
--  (f) => `<link rel="modulepreload" href="${f.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}?v=${build}">`,
--)
--if (hasSplit) {
--  preloadLinks.push(`<link rel="modulepreload" href="chunk-loader.js?v=${build}">`)
--}
-+const preloadLinks = snippets
-+  .map((f) => `<link rel="modulepreload" href="${f.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}">`)
++<<<<<<< /tmp/m3w/ours
+ const preloads = snippets
+   .map((f) => `<link rel="modulepreload" href="${f.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}?v=${build}">`)
+   .join("\n")
+ const html = minifyHtml((preloads ? htmlTemplate.replace(PRELOAD_MARKER, () => preloads) : htmlTemplate.replace(/\r?\n<!-- modulepreload -->/, ""))
++||||||| /tmp/m3w/base
++const preloadLinks = snippets.map(
++  (f) => `<link rel="modulepreload" href="${f.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}?v=${build}">`,
++)
++if (hasSplit) {
++  preloadLinks.push(`<link rel="modulepreload" href="chunk-loader.js?v=${build}">`)
++}
++const preloads = preloadLinks.join("\n")
++const html = (preloads ? htmlTemplate.replace(PRELOAD_MARKER, () => preloads) : htmlTemplate.replace(/\r?\n<!-- modulepreload -->/, ""))
++=======
++const preloadLinks = snippets.map(
++  (f) => `<link rel="modulepreload" href="${f.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}?v=${build}">`,
++)
 +if (hasSplit) preloadLinks.push(`<link rel="modulepreload" href="chunk-loader.js?v=${build}">`)
- const preloads = preloadLinks.join("\n")
- const html = (preloads ? htmlTemplate.replace(PRELOAD_MARKER, () => preloads) : htmlTemplate.replace(/\r?\n<!-- modulepreload -->/, ""))
--  .replace(BOOT_PRELOAD_MARKER, () => `<link rel="modulepreload" href="boot.js?v=${build}">`)
--  .replace(APP_PRELOAD_MARKER, () => `<link rel="modulepreload" href="app.js?v=${build}">`)
--  .replace(BOOT_SCRIPT_MARKER, () => `<script type="module" blocking="render" src="boot.js?v=${build}"></script>`)
++const preloads = preloadLinks.join("\n")
++let html = (preloads ? htmlTemplate.replace(PRELOAD_MARKER, () => preloads) : htmlTemplate.replace(/\r?\n<!-- modulepreload -->/, ""))
++>>>>>>> /tmp/m3w/theirs
+   .replace(BOOT_PRELOAD_MARKER, () => `<link rel="modulepreload" href="boot.js?v=${build}">`)
+   .replace(APP_PRELOAD_MARKER, () => `<link rel="modulepreload" href="app.js?v=${build}">`)
+   .replace(BOOT_SCRIPT_MARKER, () => `<script type="module" blocking="render" src="boot.js?v=${build}"></script>`)
    .replace(WASM_PRELOAD_MARKER, () => wasmPreload)
-   .replace(PAGE_MARKER, () => `<script id="page" type="application/json">${json}</script>`)
--writeFileSync(join(out, "app.js"), stampedAppJs)
++<<<<<<< /tmp/m3w/ours
+   .replace(PAGE_MARKER, () => `<script id="page" type="application/json">${json}</script>`))
++||||||| /tmp/m3w/base
++  .replace(PAGE_MARKER, () => `<script id="page" type="application/json">${json}</script>`)
++=======
++  .replace(PAGE_MARKER, () => `<script id="page" type="application/json">${json}</script>`)
++for (const [marker, name] of BOOT_MODULE_PRELOAD_MARKERS.map((marker, index) => [marker, BOOT_MODULE_NAMES[index]])) {
++  html = html.replace(marker, () => `<link rel="modulepreload" href="${name}?v=${build}">`)
++}
++>>>>>>> /tmp/m3w/theirs
+ writeFileSync(join(out, "app.js"), stampedAppJs)
  writeFileSync(join(out, "index.html"), html)
- writeFileSync(join(out, "boot.js"), bootJs)
-+writeFileSync(join(out, "boot-ui.js"), bootUiJs)
-+writeFileSync(join(out, "boot-sw.js"), bootSwJs)
-+writeFileSync(join(out, "boot-pairing.js"), bootPairingJs)
-+writeFileSync(join(out, "boot-auth.js"), bootAuthJs)
+-writeFileSync(join(out, "boot.js"), bootJs)
++writeFileSync(join(out, "boot.js"), stampedBootJs)
++writeFileSync(join(out, "boot-ui.js"), stampedBootUiJs)
++writeFileSync(join(out, "boot-sw.js"), stampedBootSwJs)
++writeFileSync(join(out, "boot-pairing.js"), stampedBootPairingJs)
++writeFileSync(join(out, "boot-auth.js"), stampedBootAuthJs)
  writeFileSync(join(out, "warm.js"), warmJs)
+ for (const [snippet, content] of snippetJs) {
+   writeFileSync(join(out, snippet), content)
+@@ -300,17 +416,20 @@ for (const [snippet, content] of snippetJs) {
+ if (hasSplit) { writeFileSync(chunkLoaderPath, chunkLoaderJs); writeFileSync(splitManifestPath, splitManifestJson) }
  
--// Compute exact SHA-256 digests strictly for build-coupled JS and Wasm artifacts so `sw.js`
+ // Compute exact SHA-256 digests strictly for build-coupled JS and Wasm artifacts so `sw.js`
 -// verifies every script/Wasm response before writing it into Cache Storage (preventing
 -// mixed-version installs or pathname-routed cache-miss refills during rolling deploys) while
 -// allowing reverse proxies and CDNs to transform `index.html` (verified by build marker + `?v=`).
--const sha256Hex = (data) => createHash("sha256").update(data).digest("hex")
--const digests = {
++// verifies every script/Wasm response before writing it into Cache Storage.
+ const sha256Hex = (data) => createHash("sha256").update(data).digest("hex")
+ const digests = {
 -  "boot.js": sha256Hex(Buffer.from(bootJs, "utf8")),
--  "warm.js": sha256Hex(Buffer.from(warmJs, "utf8")),
--  "app.js": sha256Hex(Buffer.from(stampedAppJs, "utf8")),
--  "app_bg.wasm": sha256Hex(wasm),
--}
--const terminalWasm = join(out, "terminal.wasm")
--if (existsSync(terminalWasm)) {
--  digests["terminal.wasm"] = sha256Hex(readFileSync(terminalWasm))
--}
--for (const snippet of snippets) {
--  digests[snippet] = sha256Hex(readFileSync(join(out, snippet)))
--}
--for (const pack of pluginPacks) {
--  digests[pack] = sha256Hex(readFileSync(join(out, pack)))
--}
--if (hasSplit) {
--  digests["chunk-loader.js"] = sha256Hex(readFileSync(chunkLoaderPath))
--  digests["split-manifest.json"] = sha256Hex(readFileSync(splitManifestPath))
--  for (const chunk of splitChunks) {
--    digests[chunk] = sha256Hex(readFileSync(join(out, chunk)))
--  }
--}
--
++  "boot.js": sha256Hex(Buffer.from(stampedBootJs, "utf8")),
++  "boot-ui.js": sha256Hex(Buffer.from(stampedBootUiJs, "utf8")),
++  "boot-sw.js": sha256Hex(Buffer.from(stampedBootSwJs, "utf8")),
++  "boot-pairing.js": sha256Hex(Buffer.from(stampedBootPairingJs, "utf8")),
++  "boot-auth.js": sha256Hex(Buffer.from(stampedBootAuthJs, "utf8")),
+   "warm.js": sha256Hex(Buffer.from(warmJs, "utf8")),
+   "app.js": sha256Hex(Buffer.from(stampedAppJs, "utf8")),
+   "app_bg.wasm": sha256Hex(wasm),
+ }
+ const terminalWasm = join(out, "terminal.wasm")
++<<<<<<< /tmp/m3w/ours
+ if (existsSync(terminalWasm)) {
+   digests["terminal.wasm"] = sha256Hex(readFileSync(terminalWasm))
+ }
+@@ -320,20 +439,51 @@ for (const [snippet, content] of snippetJs) {
+ for (const pack of pluginPacks) {
+   digests[pack] = sha256Hex(readFileSync(join(out, pack)))
+ }
++||||||| /tmp/m3w/base
++if (existsSync(terminalWasm)) {
++  digests["terminal.wasm"] = sha256Hex(readFileSync(terminalWasm))
++}
++for (const snippet of snippets) {
++  digests[snippet] = sha256Hex(readFileSync(join(out, snippet)))
++}
++for (const pack of pluginPacks) {
++  digests[pack] = sha256Hex(readFileSync(join(out, pack)))
++}
++=======
++if (existsSync(terminalWasm)) digests["terminal.wasm"] = sha256Hex(readFileSync(terminalWasm))
++for (const snippet of snippets) digests[snippet] = sha256Hex(readFileSync(join(out, snippet)))
++for (const pack of pluginPacks) digests[pack] = sha256Hex(readFileSync(join(out, pack)))
++>>>>>>> /tmp/m3w/theirs
+ if (hasSplit) {
++<<<<<<< /tmp/m3w/ours
+   digests["chunk-loader.js"] = sha256Hex(Buffer.from(chunkLoaderJs, "utf8"))
+   digests["split-manifest.json"] = sha256Hex(Buffer.from(splitManifestJson, "utf8"))
+   for (const chunk of splitChunks) {
+     digests[chunk] = sha256Hex(readFileSync(join(out, chunk)))
+   }
++||||||| /tmp/m3w/base
++  digests["chunk-loader.js"] = sha256Hex(readFileSync(chunkLoaderPath))
++  digests["split-manifest.json"] = sha256Hex(readFileSync(splitManifestPath))
++  for (const chunk of splitChunks) {
++    digests[chunk] = sha256Hex(readFileSync(join(out, chunk)))
++  }
++=======
++  digests["chunk-loader.js"] = sha256Hex(readFileSync(chunkLoaderPath))
++  digests["split-manifest.json"] = sha256Hex(readFileSync(splitManifestPath))
++  for (const chunk of splitChunks) digests[chunk] = sha256Hex(readFileSync(join(out, chunk)))
++>>>>>>> /tmp/m3w/theirs
+ }
+ 
  // Keep SHELL minimal: `sw.js` caches `SHELL` and `app_bg.wasm?v=<build>` atomically during install
 -// (reusing the browser's byte-0 preload HTTP cache for Wasm), while heavy lazy assets (`icons/*`,
 -// `fonts/*`, `i18n/*`, `spell/*`, `sounds/*`) stay cached on demand.
@@ -6700,12 +6842,4 @@ index bfe4027b1b736b7e5431fdac8b57154772a06c4b..f2bbf6fe576ed056c5790ab5d574b60b
    "warm.js",
    "app.js",
    "manifest.webmanifest",
-@@ -237,6 +210,5 @@ const shell = [
- const worker = swTemplate
-   .replace("'__BUILD__'", () => JSON.stringify(build))
-   .replace("__SHELL__", () => JSON.stringify(shell))
--  .replace("__DIGESTS__", () => JSON.stringify(digests))
- writeFileSync(join(out, "sw.js"), worker)
--console.log(`web page: build ${build}, ${Object.keys(english).length} messages, ${snippets.length} preloaded snippets, ${shell.length} files in the shell`)
-\ No newline at end of file
-+console.log(`web page: build ${build}, ${Object.keys(english).length} messages, ${snippets.length} preloaded snippets, ${shell.length} files in the shell`)
+

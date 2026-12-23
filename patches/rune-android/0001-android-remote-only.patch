@@ -1,5 +1,5 @@
 diff --git a/Cargo.toml b/Cargo.toml
-index b5a3c5173b1343bb6d19fc82f0f48a82ffe37d57..43d1a0b5cd731df00c634a90e9ce84090adcf96b 100644
+index a96cb58ce4..66596fa5aa 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
 @@ -1,6 +1,7 @@
@@ -10,7 +10,60 @@ index b5a3c5173b1343bb6d19fc82f0f48a82ffe37d57..43d1a0b5cd731df00c634a90e9ce8409
      "apps/desktop",
      "apps/desktop-library",
      "apps/desktop-thin",
-@@ -352,6 +353,14 @@ inherits = "release"
+@@ -127,29 +128,29 @@ license = "MIT"
+ # `web-video` are enabled in `apps/web/Cargo.toml` so `opencode-web` uses browser-native SVG/Canvas 2D
+ # rasterization (with `rune-text-raster`'s `web-color-icons` feature driving Canvas 2D color SVG
+ # icons via `rune-svg/svg` after anomalyco/rune#9879, without enabling `rune-image`'s native CPU `svg` rasterizer).
+-rune = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec", default-features = false, features = ["animated", "cpu-boot", "desktop-shell", "devtools", "hunspell", "json", "layer-effects", "media", "partial-damage", "retained-paint", "text-edit", "text-full", "uber-shaders", "virtual-list"] }
+-rune-codecs = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec", default-features = false }
+-rune-core = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec", default-features = false }
+-rune-dbus = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec" }
+-rune-deflate = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec", default-features = false }
+-rune-jpeg = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec", default-features = false }
+-rune-json = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec" }
+-rune-markdown = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec" }
+-rune-text = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec", default-features = false, features = ["text-full"] }
+-rune-text-raster = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec", default-features = false }
+-rune-kit = { package = "rune-kit-core", git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec" }
+-rune-theme-opencode = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec" }
+-rune-i18n = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec" }
+-procwatch = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec" }
+-rune-knobs = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec" }
+-rune-mac = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec" }
+-rune-notify = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec" }
+-rune-perf-monitor = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec", features = ["ui"] }
+-rune-register = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec" }
+-rune-psychoscript = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec" }
+-rune-sha = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec" }
+-rune-toml = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec" }
+-rune-update = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec", default-features = false }
++rune = { git = "https://github.com/xiufeigo/rune", rev = "3f7bf80d356452f78a59a6e7e8f2f23a08ad4572", default-features = false, features = ["animated", "cpu-boot", "desktop-shell", "devtools", "hunspell", "json", "layer-effects", "media", "partial-damage", "retained-paint", "text-edit", "text-full", "uber-shaders", "virtual-list"] }
++rune-codecs = { git = "https://github.com/xiufeigo/rune", rev = "3f7bf80d356452f78a59a6e7e8f2f23a08ad4572", default-features = false }
++rune-core = { git = "https://github.com/xiufeigo/rune", rev = "3f7bf80d356452f78a59a6e7e8f2f23a08ad4572", default-features = false }
++rune-dbus = { git = "https://github.com/xiufeigo/rune", rev = "3f7bf80d356452f78a59a6e7e8f2f23a08ad4572" }
++rune-deflate = { git = "https://github.com/xiufeigo/rune", rev = "3f7bf80d356452f78a59a6e7e8f2f23a08ad4572", default-features = false }
++rune-jpeg = { git = "https://github.com/xiufeigo/rune", rev = "3f7bf80d356452f78a59a6e7e8f2f23a08ad4572", default-features = false }
++rune-json = { git = "https://github.com/xiufeigo/rune", rev = "3f7bf80d356452f78a59a6e7e8f2f23a08ad4572" }
++rune-markdown = { git = "https://github.com/xiufeigo/rune", rev = "3f7bf80d356452f78a59a6e7e8f2f23a08ad4572" }
++rune-text = { git = "https://github.com/xiufeigo/rune", rev = "3f7bf80d356452f78a59a6e7e8f2f23a08ad4572", default-features = false, features = ["text-full"] }
++rune-text-raster = { git = "https://github.com/xiufeigo/rune", rev = "3f7bf80d356452f78a59a6e7e8f2f23a08ad4572", default-features = false }
++rune-kit = { package = "rune-kit-core", git = "https://github.com/xiufeigo/rune", rev = "3f7bf80d356452f78a59a6e7e8f2f23a08ad4572" }
++rune-theme-opencode = { git = "https://github.com/xiufeigo/rune", rev = "3f7bf80d356452f78a59a6e7e8f2f23a08ad4572" }
++rune-i18n = { git = "https://github.com/xiufeigo/rune", rev = "3f7bf80d356452f78a59a6e7e8f2f23a08ad4572" }
++procwatch = { git = "https://github.com/xiufeigo/rune", rev = "3f7bf80d356452f78a59a6e7e8f2f23a08ad4572" }
++rune-knobs = { git = "https://github.com/xiufeigo/rune", rev = "3f7bf80d356452f78a59a6e7e8f2f23a08ad4572" }
++rune-mac = { git = "https://github.com/xiufeigo/rune", rev = "3f7bf80d356452f78a59a6e7e8f2f23a08ad4572" }
++rune-notify = { git = "https://github.com/xiufeigo/rune", rev = "3f7bf80d356452f78a59a6e7e8f2f23a08ad4572" }
++rune-perf-monitor = { git = "https://github.com/xiufeigo/rune", rev = "3f7bf80d356452f78a59a6e7e8f2f23a08ad4572", features = ["ui"] }
++rune-register = { git = "https://github.com/xiufeigo/rune", rev = "3f7bf80d356452f78a59a6e7e8f2f23a08ad4572" }
++rune-psychoscript = { git = "https://github.com/xiufeigo/rune", rev = "3f7bf80d356452f78a59a6e7e8f2f23a08ad4572" }
++rune-sha = { git = "https://github.com/xiufeigo/rune", rev = "3f7bf80d356452f78a59a6e7e8f2f23a08ad4572" }
++rune-toml = { git = "https://github.com/xiufeigo/rune", rev = "3f7bf80d356452f78a59a6e7e8f2f23a08ad4572" }
++rune-update = { git = "https://github.com/xiufeigo/rune", rev = "3f7bf80d356452f78a59a6e7e8f2f23a08ad4572", default-features = false }
+ base64 = "0.23"
+ polling = "3.11"
+ rustc-hash = "2"
+@@ -429,6 +430,14 @@ inherits = "release"
  lto = "thin"
  codegen-units = 16
  
@@ -26,10 +79,10 @@ index b5a3c5173b1343bb6d19fc82f0f48a82ffe37d57..43d1a0b5cd731df00c634a90e9ce8409
  inherits = "release-quick"
  incremental = false
 diff --git a/apps/desktop/build.rs b/apps/desktop/build.rs
-index 597fb184567950459155203665e4b15e13130a32..21d0d3ff4f79739506e5346d4a2b37029c6c792d 100644
+index eba95951c3..a7d524b9e5 100644
 --- a/apps/desktop/build.rs
 +++ b/apps/desktop/build.rs
-@@ -63,19 +63,23 @@ fn main() {
+@@ -67,19 +67,23 @@ fn main() {
      let track_git_head = packaged || env("OPENCODE_RUNE_TRACK_GIT_HEAD").as_deref() == Some("1");
      let release_profile = std::env::var_os("CARGO_CFG_DEBUG_ASSERTIONS").is_none();
      let wasm = env("CARGO_CFG_TARGET_ARCH").as_deref() == Some("wasm32");
@@ -46,8 +99,8 @@ index 597fb184567950459155203665e4b15e13130a32..21d0d3ff4f79739506e5346d4a2b3702
 -    if packaged || wasm || force_embed || (release_profile && !disk_builtins) {
 +    if packaged || wasm || force_embed || android || (release_profile && !disk_builtins) {
          #[cfg(feature = "embed-plugins")]
--        embed_js_plugins(manifest_path, out_path, wasm, office, rune_pin.as_deref());
-+        embed_js_plugins(manifest_path, out_path, wasm, office, android, rune_pin.as_deref());
+-        embed_js_plugins(manifest_path, out_path, wasm, office, bundle_assets, rune_pin.as_deref());
++        embed_js_plugins(manifest_path, out_path, wasm, office, android, bundle_assets, rune_pin.as_deref());
          #[cfg(not(feature = "embed-plugins"))]
          panic!(
              "opencode-desktop requires the `embed-plugins` Cargo feature for packaged, release, \
@@ -57,7 +110,7 @@ index 597fb184567950459155203665e4b15e13130a32..21d0d3ff4f79739506e5346d4a2b3702
               release/perf builds)."
          );
 diff --git a/apps/desktop/embed_plugins.rs b/apps/desktop/embed_plugins.rs
-index 7488331aab91676cd3feec2de3ade86c8bd6ae62..efc46407a8217c94f89957676c320981e92de559 100644
+index 02845d15fa..893cbb1ba7 100644
 --- a/apps/desktop/embed_plugins.rs
 +++ b/apps/desktop/embed_plugins.rs
 @@ -165,6 +165,7 @@ fn embed_js_plugins(
@@ -65,10 +118,10 @@ index 7488331aab91676cd3feec2de3ade86c8bd6ae62..efc46407a8217c94f89957676c320981
      wasm: bool,
      office: bool,
 +    android: bool,
+     bundle_assets: bool,
      rune_pin: Option<&str>,
  ) {
-     use std::fmt::Write as _;
-@@ -212,6 +213,9 @@ fn embed_js_plugins(
+@@ -232,6 +233,9 @@ fn embed_js_plugins(
              continue;
          }
          let id = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -79,7 +132,7 @@ index 7488331aab91676cd3feec2de3ade86c8bd6ae62..efc46407a8217c94f89957676c320981
              && (WASM_EXCLUDED_PLUGINS.contains(&id.as_str())
                  || (id == "microsoft-office" && !office))
 diff --git a/apps/desktop/src/app.rs b/apps/desktop/src/app.rs
-index f9e301759913cb43a77f152b8472f7f08cdb6467..7f56531bc60d0434170c75cbfd214b03b40faf67 100644
+index cb91eb71ff..de302e48a0 100644
 --- a/apps/desktop/src/app.rs
 +++ b/apps/desktop/src/app.rs
 @@ -67,7 +67,7 @@ pub(crate) static CODE_WRAP: Slot<crate::view::CodeWrapState> = Slot::new();
@@ -91,7 +144,7 @@ index f9e301759913cb43a77f152b8472f7f08cdb6467..7f56531bc60d0434170c75cbfd214b03
  pub(crate) static FRAMED: Slot<bool> = Slot::new();
  /// Monotonic fixture send counter for synthetic reply/prompt IDs.
  pub(crate) static FIXTURE_SENDS: Slot<u32> = Slot::new();
-@@ -381,7 +381,7 @@ impl App {
+@@ -383,7 +383,7 @@ impl App {
          }
          *self.diag.status = "Fixture".into();
          *self.layout = layout_state::Shell::at_rest(self.settings.effective_tab_layout());
@@ -100,7 +153,7 @@ index f9e301759913cb43a77f152b8472f7f08cdb6467..7f56531bc60d0434170c75cbfd214b03
          {
              *self.kernel.slots.get_mut(&crate::open_in::OPEN_IN) = crate::open_in::OpenIn::with(std::sync::Arc::new(crate::open_in::Fixed(vec!["vscode", "cursor", "zed", "terminal", "ghostty", "xcode", "powershell"])));
              self.kernel.slots.get_mut(&crate::open_in::OPEN_IN).detect();
-@@ -407,7 +407,7 @@ impl App {
+@@ -409,7 +409,7 @@ impl App {
          let setting_changed = servers::sync_local_server_disabled(self.settings.disable_local_server, attended());
          appearance::reconcile_settings_renderer(&mut self.settings, attended());
          let local_disabled = servers::local_server_disabled();
@@ -109,7 +162,7 @@ index f9e301759913cb43a77f152b8472f7f08cdb6467..7f56531bc60d0434170c75cbfd214b03
          if setting_changed {
              if local_disabled {
                  servers::sidecar::disable();
-@@ -415,7 +415,7 @@ impl App {
+@@ -417,7 +417,7 @@ impl App {
                  servers::sidecar::start();
              }
          }
@@ -118,7 +171,7 @@ index f9e301759913cb43a77f152b8472f7f08cdb6467..7f56531bc60d0434170c75cbfd214b03
          let _ = setting_changed;
          // A headless snapshot reads the server now; a window reads it and probes after its first frame.
          let deferred = launch::deferred();
-@@ -744,7 +744,7 @@ impl App {
+@@ -748,7 +748,7 @@ impl App {
  
      /// Records the window's latest reported display refresh rate (`FrameEncoded::refresh_hz`)
      /// without invalidating tracked view regions.

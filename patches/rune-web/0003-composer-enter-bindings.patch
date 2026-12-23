@@ -1,8 +1,8 @@
 diff --git a/apps/desktop/src/shell/view/composer/keys.rs b/apps/desktop/src/shell/view/composer/keys.rs
-index fd1260c51cd31a1c4620009b34b0c0bb20ae4747..bc8ce97db707c192fc77ce812d693598d443a5b5 100644
+index b526e654dd..ef7d873f7a 100644
 --- a/apps/desktop/src/shell/view/composer/keys.rs
 +++ b/apps/desktop/src/shell/view/composer/keys.rs
-@@ -65,15 +65,13 @@ impl App {
+@@ -69,15 +69,13 @@ impl App {
          if !fresh_return && !self.composer.is_composing() && crate::key_sequence::field_key(self, ev, tx) {
              return true;
          }

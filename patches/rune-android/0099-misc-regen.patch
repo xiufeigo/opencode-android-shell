@@ -1,0 +1,281 @@
+diff --git a/apps/desktop/src/shell/view/sidebar/sections/mod.rs b/apps/desktop/src/shell/view/sidebar/sections/mod.rs
+index 27e84fec3a..d185aeaa47 100644
+--- a/apps/desktop/src/shell/view/sidebar/sections/mod.rs
++++ b/apps/desktop/src/shell/view/sidebar/sections/mod.rs
+@@ -143,10 +143,10 @@ pub(crate) fn list(s: &App, p: &Pal, lead: Option<El>) -> El {
+     } else {
+         None
+     };
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     let torn_uid = (st.drag.is_gesture() || sec::torn_out(s)).then(|| s.window.tear.dragging_uid()).flatten();
+     let tab_hidden = |uid: &str| {
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         if torn_uid == Some(uid) {
+             return true;
+         }
+diff --git a/apps/desktop/src/surfaces/files/html_preview.rs b/apps/desktop/src/surfaces/files/html_preview.rs
+index 2849299862..91de8e9dba 100644
+--- a/apps/desktop/src/surfaces/files/html_preview.rs
++++ b/apps/desktop/src/surfaces/files/html_preview.rs
+@@ -11,15 +11,15 @@ use std::collections::HashMap;
+ use opencode_kernel::Slot;
+ use opencode_ui::palette::Pal;
+ use rune::{El, Tx};
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use rune::col;
+ 
+ use crate::App;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use crate::files::FilesHost;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use crate::surfaces::browser::preview::PreviewTarget;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ use browser_pane::EngineStatus;
+ 
+ pub(crate) static HTML_PREVIEWS: Slot<HtmlPreviews> = Slot::new();
+@@ -98,7 +98,7 @@ fn surface_key(sid: &str, path: &str) -> String {
+     ["files-html-browser-", sid, "-", path].concat()
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn can_open_preview(app: &App) -> bool {
+     if app.use_mock_browser() || !app.browser_preview_supported() {
+         return false;
+@@ -109,7 +109,7 @@ fn can_open_preview(app: &App) -> bool {
+     )
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn has_html_doc(app: &App, sid: &str, path: &str) -> bool {
+     app.files()
+         .sessions
+@@ -117,7 +117,7 @@ fn has_html_doc(app: &App, sid: &str, path: &str) -> bool {
+         .is_some_and(|ws| ws.has_html_document(path))
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn doc_rev(app: &App, sid: &str, path: &str) -> u64 {
+     app.files()
+         .sessions
+@@ -126,7 +126,7 @@ fn doc_rev(app: &App, sid: &str, path: &str) -> u64 {
+         .map_or(0, |d| d.rev)
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn is_rendered_html(app: &App, sid: &str, path: &str) -> bool {
+     app.kernel
+         .slots
+@@ -165,12 +165,12 @@ pub fn is_html_tab(app: &App, tab_id: u64) -> bool {
+ 
+ /// Browser tab IDs for inline HTML previews currently visible in an open file pane (or loading).
+ pub fn active_visible_tab_ids(app: &App) -> Vec<u64> {
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     {
+         let _ = app;
+         Vec::new()
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         let Some(previews) = app.kernel.slots.try_untracked(&HTML_PREVIEWS) else {
+             return Vec::new();
+@@ -215,12 +215,12 @@ pub fn active_visible_tab_ids(app: &App) -> Vec<u64> {
+ 
+ /// Handles an engine-initiated tab close for an inline HTML preview tab.
+ pub fn on_engine_tab_closed(app: &mut App, tab_id: u64) -> bool {
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     {
+         let _ = (app, tab_id);
+         false
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         let Some(key) = app
+             .kernel
+@@ -247,7 +247,7 @@ pub fn on_engine_tab_closed(app: &mut App, tab_id: u64) -> bool {
+ 
+ /// Closes every inline HTML browser preview (window close/quit).
+ pub fn close_all(app: &mut App) {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         if is_empty(app) {
+             return;
+@@ -268,7 +268,7 @@ pub fn close_all(app: &mut App) {
+             }
+         }
+     }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     {
+         let _ = app;
+     }
+@@ -276,12 +276,12 @@ pub fn close_all(app: &mut App) {
+ 
+ /// Forwards IME input to the currently focused inline HTML preview surface.
+ pub fn on_ime(app: &mut App, ime: &rune::Ime) -> bool {
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     {
+         let _ = (app, ime);
+         false
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         if app.composer.focused || crate::plugin_host::field_focused(app) {
+             return false;
+@@ -304,7 +304,7 @@ pub fn on_ime(app: &mut App, ime: &rune::Ime) -> bool {
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn desired_keys(app: &App) -> Vec<(String, String)> {
+     let active_sid = app.active_session_id().map(str::to_owned);
+     let mut desired: Vec<(String, String)> = app
+@@ -327,12 +327,12 @@ fn desired_keys(app: &App) -> Vec<(String, String)> {
+ 
+ /// Whether `files.poll` must keep running for inline HTML browser previews.
+ pub fn has_pending_work(app: &App) -> bool {
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     {
+         let _ = app;
+         false
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         let can_open = can_open_preview(app);
+         let Some(previews) = app.kernel.slots.try_untracked(&HTML_PREVIEWS) else {
+@@ -371,7 +371,7 @@ pub fn has_pending_work(app: &App) -> bool {
+ 
+ /// Closes the inline HTML preview for `(sid, path)` (for example when its file tab closes).
+ pub fn close_preview(app: &mut App, sid: &str, path: &str) {
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         if is_empty(app) {
+             return;
+@@ -391,13 +391,13 @@ pub fn close_preview(app: &mut App, sid: &str, path: &str) {
+         app.sync_visible_browser_tabs();
+         crate::plugin_host::bump_scope(crate::plugin_host::SurfaceScope::Panels);
+     }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     {
+         let _ = (app, sid, path);
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn cleanup_entry(app: &mut App, entry: HtmlPreviewEntry) {
+     let Some(tid) = entry.tab_id() else {
+         return;
+@@ -417,12 +417,12 @@ fn cleanup_entry(app: &mut App, entry: HtmlPreviewEntry) {
+ 
+ /// Per-frame poll keeping hidden browser preview tabs in sync with open HTML file tabs.
+ pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     {
+         let _ = (app, tx);
+         false
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         let can_open = can_open_preview(app);
+         let desired = desired_keys(app);
+@@ -558,12 +558,12 @@ pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
+ /// Version stamp mixed into `Dep::FilesDoc` so the file viewer swaps between the static fallback
+ /// and the live browser surface as the engine/tab state changes.
+ pub fn doc_version_stamp(app: &App, sid: &str, path: &str) -> u64 {
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     {
+         let _ = (app, sid, path);
+         0
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         if !is_html_path(path) {
+             return 0;
+@@ -597,12 +597,12 @@ pub fn doc_version_stamp(app: &App, sid: &str, path: &str) -> u64 {
+ 
+ /// Host-provided live browser surface for HTML file `(sid, path)`, mounted inside the Files viewer.
+ pub fn view(app: &App, p: &Pal, sid: &str, path: &str) -> Option<El> {
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     {
+         let _ = (app, p, sid, path);
+         None
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     {
+         if app.use_mock_browser() || !app.browser_preview_supported() {
+             return None;
+@@ -672,7 +672,7 @@ pub fn view(app: &App, p: &Pal, sid: &str, path: &str) -> Option<El> {
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ fn focus_html_tab(s: &mut App, tid: u64) {
+     s.composer.focused = false;
+     s.kernel.slots.get_mut(&crate::panels::SIDE).focus.focus();
+diff --git a/apps/desktop/src/workspace/lifecycle/launch/saved/list.rs b/apps/desktop/src/workspace/lifecycle/launch/saved/list.rs
+index 3f1d7c0a4f..253b8e3096 100644
+--- a/apps/desktop/src/workspace/lifecycle/launch/saved/list.rs
++++ b/apps/desktop/src/workspace/lifecycle/launch/saved/list.rs
+@@ -52,7 +52,7 @@ static PREWARMED_LIST: Mutex<Option<PrewarmedSavedList>> = Mutex::new(None);
+ 
+ /// Pure-`Send` decode of `rune.launch.list` ahead of `App::new_window` with zero global/shared
+ /// side effects until [`restore`] confirms eligibility.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(crate) fn prewarm(server_base: &str) -> Option<PrewarmedSavedList> {
+     let own = ServerKey::sidecar();
+     if !expected(&own) {
+@@ -89,9 +89,9 @@ fn expected(key: &ServerKey) -> bool {
+     if !key.is_sidecar() || super::super::boot::reached() {
+         return true;
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     { crate::servers::has_explicit_server() || crate::servers::sidecar::managed() }
+-    #[cfg(target_arch = "wasm32")]
++    #[cfg(not(desktop_host))]
+     { false }
+ }
+ 
+diff --git a/apps/desktop/src/workspace/lifecycle/rune_mcp/split.rs b/apps/desktop/src/workspace/lifecycle/rune_mcp/split.rs
+index 869f8ec3c1..e6e7a07e82 100644
+--- a/apps/desktop/src/workspace/lifecycle/rune_mcp/split.rs
++++ b/apps/desktop/src/workspace/lifecycle/rune_mcp/split.rs
+@@ -213,7 +213,7 @@ impl RuneMcpHost for App {
+         if !is_same_machine(self, server_key) {
+             return Some(REMOTE_BROWSER_MCP_ERROR);
+         }
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         if crate::surfaces::browser::rpc::is_mcp_browser_suppressed(
+             self,
+             server_key,

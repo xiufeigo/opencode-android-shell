@@ -1,6 +1,6 @@
 diff --git a/apps/web/boot-auth.js b/apps/web/boot-auth.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..92cf3ea443c42c3fa6b8685ec7b0fe006e967923
+index 0000000000..92cf3ea443
 --- /dev/null
 +++ b/apps/web/boot-auth.js
 @@ -0,0 +1,1169 @@
@@ -1176,7 +1176,7 @@ index 0000000000000000000000000000000000000000..92cf3ea443c42c3fa6b8685ec7b0fe00
 \ No newline at end of file
 diff --git a/apps/web/boot-pairing.js b/apps/web/boot-pairing.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..1e749ecf83e01d85b012d4ae019e392e89a98324
+index 0000000000..1e749ecf83
 --- /dev/null
 +++ b/apps/web/boot-pairing.js
 @@ -0,0 +1,432 @@
@@ -1615,7 +1615,7 @@ index 0000000000000000000000000000000000000000..1e749ecf83e01d85b012d4ae019e392e
 \ No newline at end of file
 diff --git a/apps/web/boot-sw.js b/apps/web/boot-sw.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..5bbb16c01c6a785038f1325dbae93b568ada8dde
+index 0000000000..5bbb16c01c
 --- /dev/null
 +++ b/apps/web/boot-sw.js
 @@ -0,0 +1,511 @@
@@ -2133,7 +2133,7 @@ index 0000000000000000000000000000000000000000..5bbb16c01c6a785038f1325dbae93b56
 \ No newline at end of file
 diff --git a/apps/web/boot-ui.js b/apps/web/boot-ui.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..c89bbb3d0b83df8ab34b88c1abc6d42ed2d737ec
+index 0000000000..c89bbb3d0b
 --- /dev/null
 +++ b/apps/web/boot-ui.js
 @@ -0,0 +1,417 @@
@@ -2556,7 +2556,7 @@ index 0000000000000000000000000000000000000000..c89bbb3d0b83df8ab34b88c1abc6d42e
 +}
 \ No newline at end of file
 diff --git a/apps/web/boot.js b/apps/web/boot.js
-index c3fc70fc1f47ff0c9c42d51c62fe75a76cb25cc2..714c7310b287bdea360659f7e44bddff0b08d84d 100644
+index 724830f631..35a74596fe 100644
 --- a/apps/web/boot.js
 +++ b/apps/web/boot.js
 @@ -1,56 +1,43 @@
@@ -2689,7 +2689,7 @@ index c3fc70fc1f47ff0c9c42d51c62fe75a76cb25cc2..714c7310b287bdea360659f7e44bddff
 -    return colon >= 0 ? decoded.slice(colon + 1) : raw;
 -  } catch { return raw; }
 -}
--
+ 
 -// Strip URL credentials FIRST — before any storage access, theme sync, or locale fetches —
 -// including in playground mode (where extracted credentials are discarded).
 -function extractUrlAuth() {
@@ -2957,7 +2957,7 @@ index c3fc70fc1f47ff0c9c42d51c62fe75a76cb25cc2..714c7310b287bdea360659f7e44bddff
 -  if (next.kind === 'loading') { statusEl.textContent = localeState.kind === 'loading' ? '' : say('rune.web.loading'); return; }
 -  statusEl.textContent = next.key ? (localeState.kind === 'loading' ? '' : say(next.key)) : (next.text ?? '');
 -}
- 
+-
 -// ── Explicit locale catalog state machine (`idle | loading | fallback | loaded`) ─────────────
 -function detectLocale() {
 +function localeId() {
@@ -2979,7 +2979,7 @@ index c3fc70fc1f47ff0c9c42d51c62fe75a76cb25cc2..714c7310b287bdea360659f7e44bddff
      const exact = tags.find(([, tag]) => tag.toLowerCase() === w);
      if (exact) return exact[0];
      if (w.startsWith('zh')) return /hant|-tw|-hk|-mo/.test(w) ? 'zht' : 'zh';
-@@ -385,412 +95,492 @@ function detectLocale() {
+@@ -385,414 +95,546 @@ function detectLocale() {
    }
    return 'en';
  }
@@ -3073,14 +3073,11 @@ index c3fc70fc1f47ff0c9c42d51c62fe75a76cb25cc2..714c7310b287bdea360659f7e44bddff
 -    } else if (fx === 'refresh') {
 -      if (statusState.kind === 'loading' || (statusState.kind === 'error' && statusState.key)) setStatus(statusState);
 -    } else if (fx === 'fetch') {
--      fetch(`i18n/${state.id}.json`, { credentials: 'same-origin', redirect: 'manual' })
--        .then(async r => {
--          if (r.type === 'opaqueredirect' || !r.ok) { dispatchLocale({ type: 'fail' }); return; }
--          const raw = await r.text();
--          dispatchLocale({ type: 'ok', raw, parsed: JSON.parse(raw) });
+-      const localeUrl = PAGE.build ? `i18n/${state.id}.json?b=${encodeURIComponent(PAGE.build)}` : `i18n/${state.id}.json`;
 +    } else if (effect.type === 'installCatalog') {
 +      window.opencodeInitialLocale = [effect.id, effect.raw];
-+      messages = effect.parsed;
++      const bootMessages = Array.isArray(effect.parsed) ? effect.parsed[1] : effect.parsed;
++      messages = bootMessages && typeof bootMessages === 'object' && !Array.isArray(bootMessages) ? bootMessages : {};
 +    } else if (effect.type === 'applyMessages') {
 +      for (const el of document.querySelectorAll('[data-placeholder]')) el.placeholder = say(el.dataset.placeholder);
 +      for (const el of document.querySelectorAll('[data-say]')) el.textContent = say(el.dataset.say);
@@ -3089,7 +3086,12 @@ index c3fc70fc1f47ff0c9c42d51c62fe75a76cb25cc2..714c7310b287bdea360659f7e44bddff
 +    } else if (effect.type === 'resolveWaiter') {
 +      effect.resolve?.();
 +    } else if (effect.type === 'fetchCatalog') {
-+      fetch(`i18n/${effect.id}.json`, { credentials: 'same-origin', redirect: 'manual' })
++      const localeUrl = PAGE.build ? `i18n/${effect.id}.json?b=${encodeURIComponent(PAGE.build)}` : `i18n/${effect.id}.json`;
+       fetch(localeUrl, { credentials: 'same-origin', redirect: 'manual' })
+-        .then(async r => {
+-          if (r.type === 'opaqueredirect' || !r.ok) { dispatchLocale({ type: 'fail' }); return; }
+-          const raw = await r.text();
+-          dispatchLocale({ type: 'ok', raw, parsed: JSON.parse(raw) });
 +        .then(async response => {
 +          if (!response.ok) { dispatchLocale({ type: 'fetchFailed' }); return; }
 +          const raw = await response.text();
@@ -3099,7 +3101,8 @@ index c3fc70fc1f47ff0c9c42d51c62fe75a76cb25cc2..714c7310b287bdea360659f7e44bddff
 -        .catch(() => dispatchLocale({ type: 'fail' }));
 -    } else if (fx.type === 'install') {
 -      window.opencodeInitialLocale = [state.id, fx.raw];
--      messages = fx.parsed;
+-      const bootMessages = Array.isArray(fx.parsed) ? fx.parsed[1] : fx.parsed;
+-      messages = bootMessages && typeof bootMessages === 'object' && !Array.isArray(bootMessages) ? bootMessages : {};
 -    } else if (fx.type === 'resolve') {
 -      fx.fn?.();
 +        .catch(() => dispatchLocale({ type: 'fetchFailed' }));
@@ -3368,11 +3371,11 @@ index c3fc70fc1f47ff0c9c42d51c62fe75a76cb25cc2..714c7310b287bdea360659f7e44bddff
 +    case 'moduleImportFailed': {
 +      if (isLoadingWasm(state) && state.attemptId === event.attemptId && !event.online) {
 +        return { state: { ...state, moduleStatus: 'offlineFailed' }, effects: [] };
-       }
--      return { state: { kind: 'candidate', server, token, authHeader }, effects: [] };
++      }
 +      if (isFailedWasm(state) && state.attemptId === event.attemptId && state.cause === 'offline' && !event.online) {
 +        return { state: { ...state, cause: 'offlinePoisoned' }, effects: [] };
-+      }
+       }
+-      return { state: { kind: 'candidate', server, token, authHeader }, effects: [] };
 +      return { state, effects: [] };
      }
 -    case 'confirmed': {
@@ -3528,50 +3531,7 @@ index c3fc70fc1f47ff0c9c42d51c62fe75a76cb25cc2..714c7310b287bdea360659f7e44bddff
 -      cache: 'no-store',
 -      redirect: 'manual',
 -      signal: ctrl.signal,
-+function startWasmPromises(attemptId, cachedAppModule) {
-+  const compileWasmBytes = response => response.arrayBuffer().then(bytes => WebAssembly.compile(bytes));
-+  const fetched = download(wasmUrl);
-+  const appModule = cachedAppModule
-+    ? Promise.resolve(cachedAppModule)
-+    : import(appUrl).catch(error => {
-+        throw { stage: 'module', online: navigator.onLine, error };
-+      });
-+  appModule.catch(() => {
-+    dispatchWasmLoad({ type: 'moduleImportFailed', attemptId, online: navigator.onLine });
-+  });
-+  const splitLoader = PAGE.split === true
-+    ? import(new URL(`chunk-loader.js${buildSuffix}`, import.meta.url).href).then(({ createSplitLoader }) => {
-+        const loader = createSplitLoader({
-+          baseUrl: new URL('.', import.meta.url).href,
-+          manifestUrl: new URL(`split-manifest.json${buildSuffix}`, import.meta.url).href,
-+          mainWasmUrl: wasmUrl.href,
-+        });
-+        loader.getManifest().catch(() => {});
-+        return loader;
-+      })
-+    : Promise.resolve(null);
-+  splitLoader.catch(() => {});
-+  const compiled = (typeof WebAssembly.compileStreaming === 'function'
-+    ? WebAssembly.compileStreaming(fetched).catch(error => {
-+        if (!navigator.onLine) throw { stage: 'wasm', online: false, error };
-+        return download(wasmUrl).then(compileWasmBytes);
-+      })
-+    : fetched.then(compileWasmBytes)
-+  ).catch(error => {
-+    if (error && typeof error === 'object' && 'stage' in error) throw error;
-+    throw { stage: 'wasm', online: navigator.onLine, error };
-+  });
-+  const ready = Promise.all([appModule, compiled, splitLoader])
-+    .then(async ([app, mod, loader]) => {
-+      const wasm = await app.default({ module_or_path: mod });
-+      if (loader) loader.bindMain(wasm, { mainModule: mod });
-+      globalThis.__runeWasm = wasm;
-+      return { app, wasm };
-+    })
-+    .catch(caught => {
-+      if (caught && typeof caught === 'object' && 'stage' in caught) throw caught;
-+      throw { stage: 'init', online: navigator.onLine, error: caught };
-     });
+-    });
 -    if (r.type === 'opaqueredirect' || (r.status >= 300 && r.status < 400)) return { kind: 'notServer' };
 -    if (r.status === 401 || r.status === 410) return { kind: 'expired' };
 -    if (r.status === 403) return { kind: 'forbidden' };
@@ -3590,26 +3550,8 @@ index c3fc70fc1f47ff0c9c42d51c62fe75a76cb25cc2..714c7310b287bdea360659f7e44bddff
 -  } finally {
 -    clearTimeout(timer);
 -  }
-+  ready.then(
-+    ({ app }) => {
-+      dispatchWasmLoad({ type: 'loadSettledOk', attemptId, appModule: app });
-+    },
-+    (caught) => {
-+      const failure = unpackWasmFailure(caught);
-+      dispatchWasmLoad({
-+        type: 'loadSettledErr',
-+        attemptId,
-+        error: failure.error,
-+        stage: failure.stage,
-+        failedOnline: failure.failedOnline,
-+        online: navigator.onLine,
-+        isMismatch: isWasmMismatchError(failure.error),
-+      });
-+    },
-+  );
-+  return { attemptId, compiled, ready };
- }
- 
+-}
+-
 -// ── Same-origin reverse-proxy re-auth reload (bounded time-only cooldown + sliding window) ───
 -let reauthTriggered = false;
 -let startupReauthDisarmed = false;
@@ -3656,26 +3598,73 @@ index c3fc70fc1f47ff0c9c42d51c62fe75a76cb25cc2..714c7310b287bdea360659f7e44bddff
 -        chunks.push(value);
 -        total += len;
 -      }
-+function dispatchWasmLoad(event) {
-+  const { state, effects } = stepWasmLoad(wasmState, event);
-+  wasmState = state;
-+  const out = [];
-+  for (const effect of effects) {
-+    if (effect.type === 'startLoad') {
-+      const { compiled, ready } = startWasmPromises(effect.attemptId, effect.appModule);
-+      dispatchWasmLoad({ type: 'attachPromises', attemptId: effect.attemptId, compiled, ready });
-+      out.push(effect);
-+    } else if (effect.type === 'writePoisonedReloadGuard') {
-+      const written = writePoisonedReloadGuard();
-+      out.push(...dispatchWasmLoad({ type: 'poisonedReloadGuardResult', written }));
-+    } else if (effect.type === 'clearOfflineReloadGuard') {
-+      clearOfflineReloadGuard();
-+      out.push(effect);
-+    } else if (effect.type === 'reloadForPoisonedModule') {
-+      performPoisonedModuleReload();
-+      out.push(effect);
-+    } else {
-+      out.push(effect);
++function startWasmPromises(attemptId, cachedAppModule) {
++  const compileWasmBytes = response => response.arrayBuffer().then(bytes => WebAssembly.compile(bytes));
++  const fetched = download(wasmUrl);
++  const appModule = cachedAppModule
++    ? Promise.resolve(cachedAppModule)
++    : import(appUrl).catch(error => {
++        throw { stage: 'module', online: navigator.onLine, error };
++      });
++  appModule.catch(() => {
++    dispatchWasmLoad({ type: 'moduleImportFailed', attemptId, online: navigator.onLine });
++  });
++  // Defer `chunk-loader.js` and `split-manifest.json` past Frame 0; a thin proxy matching
++  // `web-chunk-loader.mjs`'s window globals queues any early split load until it resolves.
++  // (Upstream v2.6.7 pattern; the rune runtime calls window.__runeSplitLoad from wasm.)
++  const isSplit = PAGE.split === true;
++  let splitLoader = null;
++  let splitLoaderPromise = null;
++  let resolveSplitMain;
++  let rejectSplitMain;
++  const splitMainPromise = new Promise((resolve, reject) => {
++    resolveSplitMain = resolve;
++    rejectSplitMain = reject;
++  });
++  splitMainPromise.catch(() => {});
++  const installSplitProxy = () => {
++    if (!isSplit || splitLoader) return;
++    window.__runeSplitLoad = (chunkName, loadOptions) =>
++      ensureSplitLoader().then(loader => loader.load(chunkName, loadOptions));
++    window.__runeSplitPrefetch = (chunkName, loadOptions) => {
++      if (typeof chunkName !== 'string' || !chunkName) return Promise.resolve(null);
++      return ensureSplitLoader().then(
++        loader => loader.prefetch(chunkName, loadOptions),
++        () => null,
++      );
++    };
++    window.__runeSplitChunks = () => (splitLoader ? splitLoader.chunks() : []);
++  };
++  const ensureSplitLoader = () => {
++    if (splitLoader) return Promise.resolve(splitLoader);
++    if (!splitLoaderPromise) {
++      const pending = Promise.all([
++        import(new URL(`chunk-loader.js${buildSuffix}`, import.meta.url).href),
++        splitMainPromise,
++      ])
++        .then(([{ createSplitLoader }, main]) => {
++          let loader = null;
++          try {
++            loader = createSplitLoader({
++              baseUrl: new URL('.', import.meta.url).href,
++              manifestUrl: new URL(`split-manifest.json${buildSuffix}`, import.meta.url).href,
++              mainWasmUrl: wasmUrl.href,
++            });
++            loader.bindMain(main.wasm, { mainModule: main.mainModule });
++            loader.getManifest().catch(() => {});
++            splitLoader = loader;
++            return loader;
++          } catch (error) {
++            loader?.destroy?.();
++            installSplitProxy();
++            throw error;
++          }
++        })
++        .catch(error => {
++          if (splitLoaderPromise === pending) splitLoaderPromise = null;
++          throw error;
++        });
++      splitLoaderPromise = pending;
      }
 -  } catch {
 -    reader.cancel().catch(() => {});
@@ -3718,7 +3707,8 @@ index c3fc70fc1f47ff0c9c42d51c62fe75a76cb25cc2..714c7310b287bdea360659f7e44bddff
 -    if (reloaded) return;
 -    reloaded = true;
 -    location.reload();
--  };
++    return splitLoaderPromise;
+   };
 -  try {
 -    const channel = new MessageChannel();
 -    channel.port1.onmessage = go;
@@ -3727,9 +3717,8 @@ index c3fc70fc1f47ff0c9c42d51c62fe75a76cb25cc2..714c7310b287bdea360659f7e44bddff
 -  } catch {
 -    try { controller.postMessage({ type: 'BYPASS_NEXT_NAV' }); } catch {}
 -    go();
-   }
-+  return out;
- }
+-  }
+-}
 -function triggerSameOriginReauth(base) {
 -  if (isPlayground || reauthTriggered || startupReauthDisarmed || !navigator.onLine || !isSameOriginPageServer(base)) return false;
 -  const elapsed = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : 0;
@@ -3741,7 +3730,49 @@ index c3fc70fc1f47ff0c9c42d51c62fe75a76cb25cc2..714c7310b287bdea360659f7e44bddff
 -  // retain timestamps within the sliding window (and briefly keep small backward clock jumps).
 -  const recent = stored.filter(
 -    t => typeof t === 'number' && Number.isFinite(t) && t > 0 && now - t < PROXY_REAUTH_WINDOW_MS && t - now <= PROXY_REAUTH_WINDOW_MS,
--  );
++  const compiled = (typeof WebAssembly.compileStreaming === 'function'
++    ? WebAssembly.compileStreaming(fetched).catch(error => {
++        if (!navigator.onLine) throw { stage: 'wasm', online: false, error };
++        return download(wasmUrl).then(compileWasmBytes);
++      })
++    : fetched.then(compileWasmBytes)
++  ).catch(error => {
++    if (error && typeof error === 'object' && 'stage' in error) throw error;
++    throw { stage: 'wasm', online: navigator.onLine, error };
++  });
++  const ready = Promise.all([appModule, compiled])
++    .then(async ([app, mod]) => {
++      installSplitProxy();
++      const wasm = await app.default({ module_or_path: mod });
++      if (isSplit) {
++        resolveSplitMain({ wasm, mainModule: mod });
++        ensureSplitLoader().catch(() => {});
++      }
++      globalThis.__runeWasm = wasm;
++      return { app, wasm };
++    })
++    .catch(caught => {
++      if (isSplit) rejectSplitMain(caught);
++      if (caught && typeof caught === 'object' && 'stage' in caught) throw caught;
++      throw { stage: 'init', online: navigator.onLine, error: caught };
++    });
++  ready.then(
++    ({ app }) => {
++      dispatchWasmLoad({ type: 'loadSettledOk', attemptId, appModule: app });
++    },
++    (caught) => {
++      const failure = unpackWasmFailure(caught);
++      dispatchWasmLoad({
++        type: 'loadSettledErr',
++        attemptId,
++        error: failure.error,
++        stage: failure.stage,
++        failedOnline: failure.failedOnline,
++        online: navigator.onLine,
++        isMismatch: isWasmMismatchError(failure.error),
++      });
++    },
+   );
 -  const last = recent.length > 0 ? Math.max(...recent) : 0;
 -  if (last > 0 && now - last < PROXY_REAUTH_COOLDOWN_MS) return false;
 -  if (recent.length >= PROXY_REAUTH_MAX_ATTEMPTS) return false;
@@ -3753,8 +3784,7 @@ index c3fc70fc1f47ff0c9c42d51c62fe75a76cb25cc2..714c7310b287bdea360659f7e44bddff
 -  stopWarming();
 -  reloadBypassingSwNav();
 -  return true;
-+if (!needsSlash && hasWasm) {
-+  dispatchWasmLoad({ type: 'startEager', attemptId: ++wasmLoadSeq });
++  return { attemptId, compiled, ready };
  }
  
 -// ── Tier-0 prefetches (`window.opencodeStarted`) ─────────────────────────────────────────────
@@ -3806,10 +3836,35 @@ index c3fc70fc1f47ff0c9c42d51c62fe75a76cb25cc2..714c7310b287bdea360659f7e44bddff
 -    });
 -    entry.promise.catch(() => { if (window.opencodeStarted === map) map.delete(url); });
 -    map.set(url, entry);
--  }
++function dispatchWasmLoad(event) {
++  const { state, effects } = stepWasmLoad(wasmState, event);
++  wasmState = state;
++  const out = [];
++  for (const effect of effects) {
++    if (effect.type === 'startLoad') {
++      const { compiled, ready } = startWasmPromises(effect.attemptId, effect.appModule);
++      dispatchWasmLoad({ type: 'attachPromises', attemptId: effect.attemptId, compiled, ready });
++      out.push(effect);
++    } else if (effect.type === 'writePoisonedReloadGuard') {
++      const written = writePoisonedReloadGuard();
++      out.push(...dispatchWasmLoad({ type: 'poisonedReloadGuardResult', written }));
++    } else if (effect.type === 'clearOfflineReloadGuard') {
++      clearOfflineReloadGuard();
++      out.push(effect);
++    } else if (effect.type === 'reloadForPoisonedModule') {
++      performPoisonedModuleReload();
++      out.push(effect);
++    } else {
++      out.push(effect);
++    }
+   }
 -  window.opencodeStarted = map;
--}
--
++  return out;
++}
++if (!needsSlash && hasWasm) {
++  dispatchWasmLoad({ type: 'startEager', attemptId: ++wasmLoadSeq });
+ }
+ 
 -// ── Streaming Wasm + desktop worker warming ──────────────────────────────────────────────────
 -const buildSuffix = PAGE.build ? `?v=${encodeURIComponent(PAGE.build)}` : '';
 -const wasmUrl = `app_bg.wasm${buildSuffix}`;
@@ -3827,7 +3882,7 @@ index c3fc70fc1f47ff0c9c42d51c62fe75a76cb25cc2..714c7310b287bdea360659f7e44bddff
    } catch {}
    return false;
  }
-@@ -799,33 +589,35 @@ function clearWarmSentinel() {
+@@ -801,33 +643,35 @@ function clearWarmSentinel() {
    const key = warmSentinelKey;
    warmSentinelKey = null;
    window.removeEventListener('pagehide', clearWarmSentinel);
@@ -3886,7 +3941,7 @@ index c3fc70fc1f47ff0c9c42d51c62fe75a76cb25cc2..714c7310b287bdea360659f7e44bddff
      if (warmState.kind !== 'active') return;
      if (!(compiled instanceof WebAssembly.Module) || !WebAssembly.Module.customSections(compiled, 'rune.warm').length) {
        stopWarming();
-@@ -834,28 +626,39 @@ function startWarming(compiledPromise) {
+@@ -836,28 +680,39 @@ function startWarming(compiledPromise) {
      if (warmPrefix) {
        if (hasWarmSentinel(warmPrefix)) { stopWarming(); return; }
        const key = warmPrefix + (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -3935,7 +3990,7 @@ index c3fc70fc1f47ff0c9c42d51c62fe75a76cb25cc2..714c7310b287bdea360659f7e44bddff
        }, 250);
        state.timers.add(watch);
        worker.onmessage = ({ data }) => {
-@@ -865,768 +668,653 @@ function startWarming(compiledPromise) {
+@@ -867,815 +722,653 @@ function startWarming(compiledPromise) {
          finish();
        };
        worker.onerror = () => finish();
@@ -5094,18 +5149,64 @@ index c3fc70fc1f47ff0c9c42d51c62fe75a76cb25cc2..714c7310b287bdea360659f7e44bddff
 -
 -    const appPromise = import(appUrl);
 -    appPromise.catch(() => {});
--    const splitLoaderPromise = PAGE.split === true
--      ? import(new URL(`chunk-loader.js${buildSuffix}`, import.meta.url).href).then(({ createSplitLoader }) => {
--          const loader = createSplitLoader({
--            baseUrl: new URL('.', import.meta.url).href,
--            manifestUrl: new URL(`split-manifest.json${buildSuffix}`, import.meta.url).href,
--            mainWasmUrl: new URL(`app_bg.wasm${buildSuffix}`, import.meta.url).href,
+-    // Defer `chunk-loader.js` and `split-manifest.json` past Frame 0; a thin proxy matching
+-    // `web-chunk-loader.mjs`'s window globals queues any early split load until it resolves.
+-    const isSplit = PAGE.split === true;
+-    let splitLoader = null;
+-    let splitLoaderPromise = null;
+-    let resolveSplitMain;
+-    let rejectSplitMain;
+-    const splitMainPromise = new Promise((resolve, reject) => {
+-      resolveSplitMain = resolve;
+-      rejectSplitMain = reject;
+-    });
+-    splitMainPromise.catch(() => {});
+-    const installSplitProxy = () => {
+-      if (!isSplit || splitLoader) return;
+-      window.__runeSplitLoad = (chunkName, loadOptions) =>
+-        ensureSplitLoader().then(loader => loader.load(chunkName, loadOptions));
+-      window.__runeSplitPrefetch = (chunkName, loadOptions) => {
+-        if (typeof chunkName !== 'string' || !chunkName) return Promise.resolve(null);
+-        return ensureSplitLoader().then(
+-          loader => loader.prefetch(chunkName, loadOptions),
+-          () => null,
+-        );
+-      };
+-      window.__runeSplitChunks = () => (splitLoader ? splitLoader.chunks() : []);
+-    };
+-    const ensureSplitLoader = () => {
+-      if (splitLoader) return Promise.resolve(splitLoader);
+-      if (!splitLoaderPromise) {
+-        const pending = Promise.all([
+-          import(new URL(`chunk-loader.js${buildSuffix}`, import.meta.url).href),
+-          splitMainPromise,
+-        ])
+-          .then(([{ createSplitLoader }, main]) => {
+-            let loader = null;
+-            try {
+-              loader = createSplitLoader({
+-                baseUrl: new URL('.', import.meta.url).href,
+-                manifestUrl: new URL(`split-manifest.json${buildSuffix}`, import.meta.url).href,
+-                mainWasmUrl: new URL(`app_bg.wasm${buildSuffix}`, import.meta.url).href,
+-              });
+-              loader.bindMain(main.wasm, { mainModule: main.mainModule });
+-              loader.getManifest().catch(() => {});
+-              splitLoader = loader;
+-              return loader;
+-            } catch (error) {
+-              loader?.destroy?.();
+-              installSplitProxy();
+-              throw error;
+-            }
+-          })
+-          .catch(error => {
+-            if (splitLoaderPromise === pending) splitLoaderPromise = null;
+-            throw error;
 -          });
--          loader.getManifest().catch(() => {});
--          return loader;
--        })
--      : Promise.resolve(null);
--    splitLoaderPromise.catch(() => {});
+-        splitLoaderPromise = pending;
+-      }
+-      return splitLoaderPromise;
+-    };
 -    const checkWasmResponse = response => {
 -      if (response.headers.get('x-opencode-build-mismatch') === '1') {
 -        const err = new Error(`Build version mismatch while fetching ${wasmUrl} (${response.status})`);
@@ -5224,12 +5325,11 @@ index c3fc70fc1f47ff0c9c42d51c62fe75a76cb25cc2..714c7310b287bdea360659f7e44bddff
 -    };
 -    let bootPhase = 'module';
 -    try {
--      const [app, mod, splitLoader] = await Promise.all([appPromise, compiledWasm, splitLoaderPromise, localeState.promise]);
+-      const [app, mod] = await Promise.all([appPromise, compiledWasm, localeState.promise]);
+-      installSplitProxy();
 -      bootPhase = 'wasm';
 -      const wasm = await app.default({ module_or_path: mod });
--      if (splitLoader) {
--        splitLoader.bindMain(wasm, { mainModule: mod });
--      }
+-      if (isSplit) resolveSplitMain({ wasm, mainModule: mod });
 -      globalThis.__runeWasm = wasm;
 -      stopWarming();
 -      document.addEventListener('runepresent', () => {
@@ -5237,10 +5337,12 @@ index c3fc70fc1f47ff0c9c42d51c62fe75a76cb25cc2..714c7310b287bdea360659f7e44bddff
 -        safeRemoveItem('sessionStorage', WASM_MISMATCH_KEY);
 -        setStatus({ kind: 'done' });
 -        registerWebSw();
+-        if (isSplit) ensureSplitLoader().catch(() => {});
 -      }, { once: true });
 -      bootPhase = 'start';
 -      await app.start(pageServer ?? undefined, token ?? undefined);
 -    } catch (error) {
+-      if (isSplit) rejectSplitMain(error);
 -      stopWarming();
 -      clearFirstReads();
 -      if (await recoverWasmMismatch(error, bootPhase, showBootError)) return;
@@ -5305,7 +5407,7 @@ index c3fc70fc1f47ff0c9c42d51c62fe75a76cb25cc2..714c7310b287bdea360659f7e44bddff
  }
 \ No newline at end of file
 diff --git a/apps/web/index.html b/apps/web/index.html
-index b0930084ec49a9823cd4ffd11a4e5de09caf2f1d..b7318f0a409f8b24d2b1134fc0436adc10337d65 100644
+index ddbbd44b33..20357ec0f6 100644
 --- a/apps/web/index.html
 +++ b/apps/web/index.html
 @@ -3,6 +3,10 @@
@@ -5317,8 +5419,8 @@ index b0930084ec49a9823cd4ffd11a4e5de09caf2f1d..b7318f0a409f8b24d2b1134fc0436adc
 +<link rel="modulepreload" href="boot-pairing.js">
 +<link rel="modulepreload" href="boot-auth.js">
  <!-- wasm-preload -->
+ <link rel="modulepreload" href="app.js">
  <link rel="preload" href="fonts/InterVariable.woff2" as="fetch" crossorigin>
- <link rel="preload" href="fonts/OpenMono-Regular.woff2" as="fetch" crossorigin>
 @@ -27,9 +31,9 @@
  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#080808">
  <meta name="mobile-web-app-capable" content="yes">
@@ -5696,7 +5798,7 @@ index b0930084ec49a9823cd4ffd11a4e5de09caf2f1d..b7318f0a409f8b24d2b1134fc0436adc
 +</html>
 diff --git a/apps/web/pwa/check.js b/apps/web/pwa/check.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..ead2f830cf3a20cc2c3aa0e243d82b455f9a1aa9
+index 0000000000..ead2f830cf
 --- /dev/null
 +++ b/apps/web/pwa/check.js
 @@ -0,0 +1,325 @@
@@ -6026,7 +6128,7 @@ index 0000000000000000000000000000000000000000..ead2f830cf3a20cc2c3aa0e243d82b45
 +  return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 +}
 diff --git a/apps/web/sw.js b/apps/web/sw.js
-index 01c51fb199fa73112e72de6be823d8873c88af7b..f2cf659a0b60699d63dc46852c9f6c3efaff1e2b 100644
+index ca525f2b13..4a64739f45 100644
 --- a/apps/web/sw.js
 +++ b/apps/web/sw.js
 @@ -15,7 +15,7 @@ const DIGESTS = __DIGESTS__;
@@ -6047,169 +6149,3 @@ index 01c51fb199fa73112e72de6be823d8873c88af7b..f2cf659a0b60699d63dc46852c9f6c3e
  
  const assetFetchUrl = (path, bust) => {
    if (path === '') return new URL(bust ? `./?v=${BUILD}` : './', scope);
-diff --git a/scripts/web-page.mjs b/scripts/web-page.mjs
-index f2bbf6fe576ed056c5790ab5d574b60b3aeae902..8e11c74a3dd4707e25d184ae7cdcc3f67ac2ee6a 100644
---- a/scripts/web-page.mjs
-+++ b/scripts/web-page.mjs
-@@ -22,11 +22,18 @@ const PAGE_MARKER = '<script id="page" type="application/json">{}</script>'
- const PRELOAD_MARKER = "<!-- modulepreload -->"
- const WASM_PRELOAD_MARKER = "<!-- wasm-preload -->"
- const BODY_MARKER = "/* bounded-response-reader */"
-+const BOOT_MODULE_NAMES = ["boot-ui.js", "boot-sw.js", "boot-pairing.js", "boot-auth.js"]
-+const BOOT_MODULE_RE = /((?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"]\.\/(?:boot-ui|boot-sw|boot-pairing|boot-auth)\.js)(?:\?v=[0-9a-f]{12})?(['"])/g
-+const SNIPPET_IMPORT_RE = /((?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"]\.\/snippets\/[^'"?]+\.js)(?:\?v=[0-9a-f]{12})?(['"])/g
-+const BOOT_PRELOAD_MARKER = '<link rel="modulepreload" href="boot.js">'
-+const BOOT_MODULE_PRELOAD_MARKERS = BOOT_MODULE_NAMES.map((name) => `<link rel="modulepreload" href="${name}">`)
-+const APP_PRELOAD_MARKER = '<link rel="modulepreload" href="app.js">'
-+const BOOT_SCRIPT_MARKER = '<script type="module" blocking="render" src="boot.js"></script>'
- 
--// Verify the packaged wasm bindings match the requested mode so -SkipCargo cannot mix
--// a production opencode_web.wasm with a playground HTML shell or vice versa.
--const appJs = readFileSync(join(out, "app.js"), "utf8")
--const hasPlaygroundExport = /\bexport\s+function\s+playground_mode\s*\(/.test(appJs)
-+// Strip prior `?v=<build>` stamps from generated snippet imports before mode checks and hashing
-+// so `-SkipCargo` re-runs stay idempotent and produce the exact same build hash.
-+const rawAppJs = readFileSync(join(out, "app.js"), "utf8").replace(SNIPPET_IMPORT_RE, "$1$2")
-+const hasPlaygroundExport = /\bexport\s+function\s+playground_mode\s*\(/.test(rawAppJs)
- if (playground && !hasPlaygroundExport) {
-   throw new Error("built wasm does not include the `playground` feature; rebuild with -Playground (without -SkipCargo)")
- }
-@@ -86,18 +93,27 @@ if (!htmlTemplate.includes(PRELOAD_MARKER)) {
- if (!htmlTemplate.includes(WASM_PRELOAD_MARKER)) {
-   throw new Error("apps/web/index.html is missing the wasm-preload placeholder")
- }
-+for (const [marker, label] of [
-+  [BOOT_PRELOAD_MARKER, "boot.js modulepreload tag"],
-+  ...BOOT_MODULE_PRELOAD_MARKERS.map((marker, index) => [marker, `${BOOT_MODULE_NAMES[index]} modulepreload tag`]),
-+  [APP_PRELOAD_MARKER, "app.js modulepreload tag"],
-+  [BOOT_SCRIPT_MARKER, "boot.js script tag"],
-+]) {
-+  if (!htmlTemplate.includes(marker)) throw new Error(`apps/web/index.html is missing the ${label}`)
-+}
- const warmJs = readFileSync(join(root, "apps", "web", "warm.js"), "utf8")
- const swTemplate = readFileSync(join(root, "apps", "web", "sw.js"), "utf8")
--const bootJs = readFileSync(join(root, "apps", "web", "boot.js"), "utf8")
--const bootUiJs = readFileSync(join(root, "apps", "web", "boot-ui.js"), "utf8")
--const bootSwJs = readFileSync(join(root, "apps", "web", "boot-sw.js"), "utf8")
--const bootAuthJs = readFileSync(join(root, "apps", "web", "boot-auth.js"), "utf8")
--const bootPairingTemplate = readFileSync(join(root, "apps", "web", "boot-pairing.js"), "utf8")
-+const stripBootModuleStamps = (source) => source.replace(BOOT_MODULE_RE, "$1$2")
-+const rawBootJs = stripBootModuleStamps(readFileSync(join(root, "apps", "web", "boot.js"), "utf8"))
-+const rawBootUiJs = stripBootModuleStamps(readFileSync(join(root, "apps", "web", "boot-ui.js"), "utf8"))
-+const rawBootSwJs = stripBootModuleStamps(readFileSync(join(root, "apps", "web", "boot-sw.js"), "utf8"))
-+const rawBootAuthJs = stripBootModuleStamps(readFileSync(join(root, "apps", "web", "boot-auth.js"), "utf8"))
-+const bootPairingTemplate = stripBootModuleStamps(readFileSync(join(root, "apps", "web", "boot-pairing.js"), "utf8"))
- if (!bootPairingTemplate.includes(BODY_MARKER)) {
-   throw new Error("apps/web/boot-pairing.js is missing the bounded-response-reader placeholder")
- }
- const bodyJs = readFileSync(join(root, "crates", "ureq-web", "src", "body.js"), "utf8")
--const bootPairingJs = bootPairingTemplate.replace(BODY_MARKER, () => bodyJs)
-+const rawBootPairingJs = bootPairingTemplate.replace(BODY_MARKER, () => bodyJs)
- 
- // Hash the Wasm binary together with generated JS bindings (`app.js`, `snippets/**/*.js`),
- // the boot modules, the shell templates, WOFF2 fonts, and lazy Rune Wasm/math assets so
-@@ -105,19 +121,19 @@ const bootPairingJs = bootPairingTemplate.replace(BODY_MARKER, () => bodyJs)
- const hasher = createHash("sha256")
-   .update(wasm)
-   .update("\0app.js\0")
--  .update(appJs)
-+  .update(rawAppJs)
-   .update("\0index.html\0")
-   .update(htmlTemplate)
-   .update("\0boot.js\0")
--  .update(bootJs)
-+  .update(rawBootJs)
-   .update("\0boot-ui.js\0")
--  .update(bootUiJs)
-+  .update(rawBootUiJs)
-   .update("\0boot-sw.js\0")
--  .update(bootSwJs)
-+  .update(rawBootSwJs)
-   .update("\0boot-pairing.js\0")
--  .update(bootPairingJs)
-+  .update(rawBootPairingJs)
-   .update("\0boot-auth.js\0")
--  .update(bootAuthJs)
-+  .update(rawBootAuthJs)
-   .update("\0warm.js\0")
-   .update(warmJs)
-   .update("\0sw.js\0")
-@@ -175,22 +191,63 @@ const page = {
- }
- // `</` can't end the script element early: JSON never needs it raw.
- const json = JSON.stringify(page).replaceAll("</", "<\\/")
-+// Stamp `?v=${build}` on every build-coupled script, modulepreload, boot-module import, and
-+// wasm-bindgen snippet import so an in-process PWA reload never pairs a new Wasm binary with a
-+// stale JS module from Blink/WebKit's renderer MemoryCache or an upstream URL-keyed proxy cache.
-+const stampedAppJs = rawAppJs.replace(SNIPPET_IMPORT_RE, `$1?v=${build}$2`)
-+const stampBootModules = (source) => source.replace(BOOT_MODULE_RE, `$1?v=${build}$2`)
-+const stampedBootJs = stampBootModules(rawBootJs)
-+const stampedBootUiJs = stampBootModules(rawBootUiJs)
-+const stampedBootSwJs = stampBootModules(rawBootSwJs)
-+const stampedBootPairingJs = stampBootModules(rawBootPairingJs)
-+const stampedBootAuthJs = stampBootModules(rawBootAuthJs)
- const wasmPreload = `<link rel="preload" href="app_bg.wasm?v=${build}" as="fetch" type="application/wasm" crossorigin>`
--const preloadLinks = snippets
--  .map((f) => `<link rel="modulepreload" href="${f.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}">`)
-+const preloadLinks = snippets.map(
-+  (f) => `<link rel="modulepreload" href="${f.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}?v=${build}">`,
-+)
- if (hasSplit) preloadLinks.push(`<link rel="modulepreload" href="chunk-loader.js?v=${build}">`)
- const preloads = preloadLinks.join("\n")
--const html = (preloads ? htmlTemplate.replace(PRELOAD_MARKER, () => preloads) : htmlTemplate.replace(/\r?\n<!-- modulepreload -->/, ""))
-+let html = (preloads ? htmlTemplate.replace(PRELOAD_MARKER, () => preloads) : htmlTemplate.replace(/\r?\n<!-- modulepreload -->/, ""))
-+  .replace(BOOT_PRELOAD_MARKER, () => `<link rel="modulepreload" href="boot.js?v=${build}">`)
-+  .replace(APP_PRELOAD_MARKER, () => `<link rel="modulepreload" href="app.js?v=${build}">`)
-+  .replace(BOOT_SCRIPT_MARKER, () => `<script type="module" blocking="render" src="boot.js?v=${build}"></script>`)
-   .replace(WASM_PRELOAD_MARKER, () => wasmPreload)
-   .replace(PAGE_MARKER, () => `<script id="page" type="application/json">${json}</script>`)
-+for (const [marker, name] of BOOT_MODULE_PRELOAD_MARKERS.map((marker, index) => [marker, BOOT_MODULE_NAMES[index]])) {
-+  html = html.replace(marker, () => `<link rel="modulepreload" href="${name}?v=${build}">`)
-+}
-+writeFileSync(join(out, "app.js"), stampedAppJs)
- writeFileSync(join(out, "index.html"), html)
--writeFileSync(join(out, "boot.js"), bootJs)
--writeFileSync(join(out, "boot-ui.js"), bootUiJs)
--writeFileSync(join(out, "boot-sw.js"), bootSwJs)
--writeFileSync(join(out, "boot-pairing.js"), bootPairingJs)
--writeFileSync(join(out, "boot-auth.js"), bootAuthJs)
-+writeFileSync(join(out, "boot.js"), stampedBootJs)
-+writeFileSync(join(out, "boot-ui.js"), stampedBootUiJs)
-+writeFileSync(join(out, "boot-sw.js"), stampedBootSwJs)
-+writeFileSync(join(out, "boot-pairing.js"), stampedBootPairingJs)
-+writeFileSync(join(out, "boot-auth.js"), stampedBootAuthJs)
- writeFileSync(join(out, "warm.js"), warmJs)
- 
-+// Compute exact SHA-256 digests strictly for build-coupled JS and Wasm artifacts so `sw.js`
-+// verifies every script/Wasm response before writing it into Cache Storage.
-+const sha256Hex = (data) => createHash("sha256").update(data).digest("hex")
-+const digests = {
-+  "boot.js": sha256Hex(Buffer.from(stampedBootJs, "utf8")),
-+  "boot-ui.js": sha256Hex(Buffer.from(stampedBootUiJs, "utf8")),
-+  "boot-sw.js": sha256Hex(Buffer.from(stampedBootSwJs, "utf8")),
-+  "boot-pairing.js": sha256Hex(Buffer.from(stampedBootPairingJs, "utf8")),
-+  "boot-auth.js": sha256Hex(Buffer.from(stampedBootAuthJs, "utf8")),
-+  "warm.js": sha256Hex(Buffer.from(warmJs, "utf8")),
-+  "app.js": sha256Hex(Buffer.from(stampedAppJs, "utf8")),
-+  "app_bg.wasm": sha256Hex(wasm),
-+}
-+const terminalWasm = join(out, "terminal.wasm")
-+if (existsSync(terminalWasm)) digests["terminal.wasm"] = sha256Hex(readFileSync(terminalWasm))
-+for (const snippet of snippets) digests[snippet] = sha256Hex(readFileSync(join(out, snippet)))
-+for (const pack of pluginPacks) digests[pack] = sha256Hex(readFileSync(join(out, pack)))
-+if (hasSplit) {
-+  digests["chunk-loader.js"] = sha256Hex(readFileSync(chunkLoaderPath))
-+  digests["split-manifest.json"] = sha256Hex(readFileSync(splitManifestPath))
-+  for (const chunk of splitChunks) digests[chunk] = sha256Hex(readFileSync(join(out, chunk)))
-+}
-+
- // Keep SHELL minimal: `sw.js` caches `SHELL` and `app_bg.wasm?v=<build>` atomically during install
- // (reusing the browser's byte-0 preload HTTP cache for Wasm), while heavy lazy assets (`check.js`,
- // `icons/*`, `fonts/*`, `i18n/*`, `spell/*`, `sounds/*`) stay cached on demand.
-@@ -210,5 +267,6 @@ const shell = [
- const worker = swTemplate
-   .replace("'__BUILD__'", () => JSON.stringify(build))
-   .replace("__SHELL__", () => JSON.stringify(shell))
-+  .replace("__DIGESTS__", () => JSON.stringify(digests))
- writeFileSync(join(out, "sw.js"), worker)
- console.log(`web page: build ${build}, ${Object.keys(english).length} messages, ${snippets.length} preloaded snippets, ${shell.length} files in the shell`)

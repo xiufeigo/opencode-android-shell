@@ -1,8 +1,8 @@
 diff --git a/features/settings/src/lib.rs b/features/settings/src/lib.rs
-index 73005df1c6e331d54cd0066bb28fc7dc2d6d5af3..633e7d21d523ab2043d1ae7717168650a188d4ed 100644
+index 8f7e77953c..5132b120da 100644
 --- a/features/settings/src/lib.rs
 +++ b/features/settings/src/lib.rs
-@@ -588,6 +588,7 @@ fn open_settings_inner(
+@@ -625,6 +625,7 @@ fn open_settings_inner(
      // Settings' per-server pages start on `server` when explicitly requested, else on the server
      // of the page it opens over (`SettingsSurface.server`'s `sourceServer`).
      let was_open = host.settings_open();
@@ -10,7 +10,7 @@ index 73005df1c6e331d54cd0066bb28fc7dc2d6d5af3..633e7d21d523ab2043d1ae7717168650
      if let Some(target) = server {
          host.settings_pages_mut().server.key = target;
      } else if !was_open {
-@@ -599,7 +600,15 @@ fn open_settings_inner(
+@@ -636,7 +637,15 @@ fn open_settings_inner(
          host.on_overlay_opened(OVERLAY_ID, return_focus);
      }
      let about = page == pages::Page::About;
@@ -26,7 +26,7 @@ index 73005df1c6e331d54cd0066bb28fc7dc2d6d5af3..633e7d21d523ab2043d1ae7717168650
      if about {
          let now = host.clock();
          host.settings_pages_mut().wordmark.activate(true, now);
-@@ -691,12 +700,13 @@ pub fn settings_key(host: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) ->
+@@ -728,12 +737,13 @@ pub fn settings_key(host: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) ->
      if !host.settings_open() {
          return false;
      }
@@ -42,7 +42,7 @@ index 73005df1c6e331d54cd0066bb28fc7dc2d6d5af3..633e7d21d523ab2043d1ae7717168650
              pages::open_page(host, pages::Page::Projects, tx);
              return true;
          }
-@@ -706,8 +716,28 @@ pub fn settings_key(host: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) ->
+@@ -743,8 +753,28 @@ pub fn settings_key(host: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) ->
      false
  }
  
@@ -72,10 +72,10 @@ index 73005df1c6e331d54cd0066bb28fc7dc2d6d5af3..633e7d21d523ab2043d1ae7717168650
      close_settings(host);
      host.restore_focus_after_settings_close(tx);
 diff --git a/features/settings/src/pages/mod.rs b/features/settings/src/pages/mod.rs
-index 13ce027694c1b658e238b10865ef4d3b1173b15c..a660adbf9242282879cf6565a47e94c99efeb7af 100644
+index de2902bd94..ed09769a81 100644
 --- a/features/settings/src/pages/mod.rs
 +++ b/features/settings/src/pages/mod.rs
-@@ -40,10 +40,43 @@ use crate::host::SettingsHost;
+@@ -39,10 +39,43 @@ use crate::host::SettingsHost;
  
  pub use route::{ExtensionsTab, Page};
  
@@ -119,7 +119,7 @@ index 13ce027694c1b658e238b10865ef4d3b1173b15c..a660adbf9242282879cf6565a47e94c9
      /// Models' search (`settings-filter-search`).
      pub search: TextEdit,
      /// Providers folded shut on Models.
-@@ -224,6 +257,8 @@ pub fn open_page(host: &mut dyn SettingsHost, page: Page, tx: &mut Tx) {
+@@ -211,6 +244,8 @@ pub fn open_page(host: &mut dyn SettingsHost, page: Page, tx: &mut Tx) {
      tx.scroll_to_instant("settings", 0.0, 0.0);
      crate::search::leave(host);
      let about = page == Page::About;
@@ -128,7 +128,7 @@ index 13ce027694c1b658e238b10865ef4d3b1173b15c..a660adbf9242282879cf6565a47e94c9
      show_page(host, page);
      if about {
          let now = host.clock();
-@@ -239,20 +274,27 @@ pub fn header(p: &Pal, title: &str, description: &str) -> El {
+@@ -226,20 +261,27 @@ pub fn header(p: &Pal, title: &str, description: &str) -> El {
  /// [`header`] with the page's actions at its end, on the title's line.
  #[inline(never)]
  pub fn header_with(p: &Pal, title: &str, description: &str, actions: Option<El>) -> El {
@@ -166,7 +166,7 @@ index 13ce027694c1b658e238b10865ef4d3b1173b15c..a660adbf9242282879cf6565a47e94c9
          .children(actions.map(|a| row().key("settings-tab-header-actions").h(20.0).gap(8.0).center_y().self_start().child(a)))
  }
  
-@@ -300,10 +342,11 @@ pub fn page(p: &Pal, key: &str, header: El, body: El) -> El {
+@@ -287,10 +329,11 @@ pub fn page(p: &Pal, key: &str, header: El, body: El) -> El {
  /// [`page`]; `sectioned` gives the body Desktop's `settings-tab-body--sectioned` 32 pt top.
  #[inline(never)]
  pub fn page_with(p: &Pal, key: &str, header: El, body: El, sectioned: bool) -> El {
@@ -180,7 +180,7 @@ index 13ce027694c1b658e238b10865ef4d3b1173b15c..a660adbf9242282879cf6565a47e94c9
          .gradient(p.bg_base, p.bg_base.alpha(0.0));
      col()
          .key(key.to_owned())
-@@ -314,8 +357,10 @@ pub fn page_with(p: &Pal, key: &str, header: El, body: El, sectioned: bool) -> E
+@@ -301,8 +344,10 @@ pub fn page_with(p: &Pal, key: &str, header: El, body: El, sectioned: bool) -> E
                  .key("settings-tab-header-band")
                  .w_full()
                  .pt(if crate::compact() { 12.0 } else { 48.0 })
@@ -192,23 +192,23 @@ index 13ce027694c1b658e238b10865ef4d3b1173b15c..a660adbf9242282879cf6565a47e94c9
                  .child(fade),
          )
 diff --git a/features/settings/src/pages/projects.rs b/features/settings/src/pages/projects.rs
-index d8852401a2f40e119b71c9f3c1c0b880a4829e64..e6ab8cbfa2fd0920b2dabd6a0c3e0bbbe264c6dc 100644
+index bd71b5c0b0..445f0f9f3b 100644
 --- a/features/settings/src/pages/projects.rs
 +++ b/features/settings/src/pages/projects.rs
-@@ -95,7 +95,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
-     let add = (!(used.is_empty() && others.is_empty()))
-         .then(|| ghost_button::<H>(p, "settings-add-project", t!("home.project.add"), Some(&ic::PLUS), true, true, open_add_project));
-     let actions = match (add, super::servers::switcher(s, p)) {
+@@ -147,7 +147,7 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn ProjectsOps, p: &Pal) -> El {
+     let rest: Vec<&Project> = others.iter().copied().filter(hit).collect();
+     let add = (!(used.is_empty() && others.is_empty())).then(|| ops.header_add_button(p));
+     let actions = match (add, ops.switcher(p)) {
 -        (Some(a), Some(sw)) => Some(row().gap(8.0).center_y().child(a).child(sw)),
 +        (Some(a), Some(sw)) => Some(row().gap(8.0).center_y().flex_wrap().child(a).child(sw)),
          (a, sw) => a.or(sw),
      };
      let mut head = col().w_full().gap(24.0).child(header_with(p, t!("settings.projects.title"), t!("settings.projects.description"), actions));
 diff --git a/features/settings/src/search/mod.rs b/features/settings/src/search/mod.rs
-index 46c6d6e14ff69d0b970ace7b466c1271744d646c..4c654fcb708c6c5380c15f62fe7d0087d9f00409 100644
+index 3c3d88956e..7c458f4c1d 100644
 --- a/features/settings/src/search/mod.rs
 +++ b/features/settings/src/search/mod.rs
-@@ -636,6 +636,9 @@ pub fn reveal(s: &mut dyn SettingsHost, e: &Entry, tx: &mut Tx) {
+@@ -635,6 +635,9 @@ pub fn reveal(s: &mut dyn SettingsHost, e: &Entry, tx: &mut Tx) {
  
  fn reveal_entry(s: &mut dyn SettingsHost, e: &Entry, tx: &mut Tx) {
      tx.instant();
@@ -218,7 +218,7 @@ index 46c6d6e14ff69d0b970ace7b466c1271744d646c..4c654fcb708c6c5380c15f62fe7d0087
      let moved = e.server.as_ref().is_some_and(|server| *server != s.settings_pages().server.key);
      if let Some(server) = &e.server {
          s.settings_pages_mut().server.key = server.clone();
-@@ -695,7 +698,8 @@ pub fn key(s: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
+@@ -694,7 +697,8 @@ pub fn key(s: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
      if focused && s.settings_pages().find.query.is_composing() {
          return false;
      }

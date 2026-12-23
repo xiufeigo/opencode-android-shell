@@ -1,5 +1,5 @@
 diff --git a/Cargo.lock b/Cargo.lock
-index a78a6011760120d6d33b169703fd9ccadbb656b6..ab7a6a03e00c3b2d76472dc6a45ecf44af70d68d 100644
+index e4c1c69f25..a726b7c6c0 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
 @@ -2,6 +2,12 @@
@@ -237,6 +237,15 @@ index a78a6011760120d6d33b169703fd9ccadbb656b6..ab7a6a03e00c3b2d76472dc6a45ecf44
  [[package]]
  name = "polling"
  version = "3.11.0"
+@@ -2296,7 +2439,7 @@ dependencies = [
+ [[package]]
+ name = "procwatch"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "libc",
+ ]
 @@ -2342,6 +2485,12 @@ dependencies = [
   "web-time",
  ]
@@ -250,7 +259,661 @@ index a78a6011760120d6d33b169703fd9ccadbb656b6..ab7a6a03e00c3b2d76472dc6a45ecf44
  [[package]]
  name = "qrcode"
  version = "0.14.1"
-@@ -3494,7 +3643,7 @@ dependencies = [
+@@ -2460,7 +2609,7 @@ dependencies = [
+ [[package]]
+ name = "rune"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "bytemuck",
+  "js-sys",
+@@ -2510,7 +2659,7 @@ dependencies = [
+ [[package]]
+ name = "rune-a11y"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "rune-core",
+  "rune-dbus",
+@@ -2522,27 +2671,27 @@ dependencies = [
+ [[package]]
+ name = "rune-alloc"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ 
+ [[package]]
+ name = "rune-audio"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ 
+ [[package]]
+ name = "rune-avif-parse"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ 
+ [[package]]
+ name = "rune-brotli"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ 
+ [[package]]
+ name = "rune-codecs"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "rune-deflate",
+ ]
+@@ -2550,7 +2699,7 @@ dependencies = [
+ [[package]]
+ name = "rune-core"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "js-sys",
+  "libc",
+@@ -2566,7 +2715,7 @@ dependencies = [
+ [[package]]
+ name = "rune-cpu-boot"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "bytemuck",
+  "procwatch",
+@@ -2579,7 +2728,7 @@ dependencies = [
+ [[package]]
+ name = "rune-dbus"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "libc",
+  "rune-core",
+@@ -2588,12 +2737,12 @@ dependencies = [
+ [[package]]
+ name = "rune-deflate"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ 
+ [[package]]
+ name = "rune-devtools"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "bytemuck",
+  "libc",
+@@ -2632,7 +2781,7 @@ dependencies = [
+ [[package]]
+ name = "rune-edit"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "js-sys",
+  "rune-core",
+@@ -2643,7 +2792,7 @@ dependencies = [
+ [[package]]
+ name = "rune-el"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "procwatch",
+  "rune-a11y",
+@@ -2665,7 +2814,7 @@ dependencies = [
+ [[package]]
+ name = "rune-font"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "rune-alloc",
+  "rune-unicode",
+@@ -2674,7 +2823,7 @@ dependencies = [
+ [[package]]
+ name = "rune-fs-watch"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "libc",
+  "rune-win32",
+@@ -2683,7 +2832,7 @@ dependencies = [
+ [[package]]
+ name = "rune-gpu"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "bytemuck",
+  "js-sys",
+@@ -2704,7 +2853,7 @@ dependencies = [
+ [[package]]
+ name = "rune-headless"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "rune",
+ ]
+@@ -2712,7 +2861,7 @@ dependencies = [
+ [[package]]
+ name = "rune-highlights"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "js-sys",
+  "procwatch",
+@@ -2725,7 +2874,7 @@ dependencies = [
+ [[package]]
+ name = "rune-host"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "bytemuck",
+  "js-sys",
+@@ -2764,12 +2913,12 @@ dependencies = [
+ [[package]]
+ name = "rune-hunspell"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ 
+ [[package]]
+ name = "rune-i18n"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "js-sys",
+  "rune-core",
+@@ -2784,7 +2933,7 @@ dependencies = [
+ [[package]]
+ name = "rune-image"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "js-sys",
+  "libc",
+@@ -2805,22 +2954,22 @@ dependencies = [
+ [[package]]
+ name = "rune-jpeg"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ 
+ [[package]]
+ name = "rune-json"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ 
+ [[package]]
+ name = "rune-justify"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ 
+ [[package]]
+ name = "rune-kit-core"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "js-sys",
+  "procwatch",
+@@ -2844,7 +2993,7 @@ dependencies = [
+ [[package]]
+ name = "rune-knobs"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "rune",
+ ]
+@@ -2852,12 +3001,12 @@ dependencies = [
+ [[package]]
+ name = "rune-layout"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ 
+ [[package]]
+ name = "rune-mac"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "rune-notify",
+  "rune-objc",
+@@ -2866,12 +3015,12 @@ dependencies = [
+ [[package]]
+ name = "rune-markdown"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ 
+ [[package]]
+ name = "rune-media-av"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "bytemuck",
+  "js-sys",
+@@ -2892,7 +3041,7 @@ dependencies = [
+ [[package]]
+ name = "rune-media-surface"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "bytemuck",
+  "js-sys",
+@@ -2911,7 +3060,7 @@ dependencies = [
+ [[package]]
+ name = "rune-mermaid"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "js-sys",
+  "procwatch",
+@@ -2924,7 +3073,7 @@ dependencies = [
+ [[package]]
+ name = "rune-motion"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "rune-alloc",
+ ]
+@@ -2932,7 +3081,7 @@ dependencies = [
+ [[package]]
+ name = "rune-notify"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "js-sys",
+  "rune-core",
+@@ -2945,12 +3094,12 @@ dependencies = [
+ [[package]]
+ name = "rune-objc"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ 
+ [[package]]
+ name = "rune-paint"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "bytemuck",
+  "rune-core",
+@@ -2967,12 +3116,12 @@ dependencies = [
+ [[package]]
+ name = "rune-patch"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ 
+ [[package]]
+ name = "rune-perf"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "procwatch",
+  "rune-json",
+@@ -2981,7 +3130,7 @@ dependencies = [
+ [[package]]
+ name = "rune-perf-monitor"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "procwatch",
+  "rune",
+@@ -2992,7 +3141,7 @@ dependencies = [
+ [[package]]
+ name = "rune-present"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "rune-core",
+  "rune-motion",
+@@ -3001,7 +3150,7 @@ dependencies = [
+ [[package]]
+ name = "rune-preview"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "libc",
+  "rune-json",
+@@ -3010,7 +3159,7 @@ dependencies = [
+ [[package]]
+ name = "rune-psychoscript"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "oxc_allocator",
+  "oxc_ast",
+@@ -3029,12 +3178,12 @@ dependencies = [
+ [[package]]
+ name = "rune-register"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ 
+ [[package]]
+ name = "rune-render-core"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "bytemuck",
+  "libc",
+@@ -3054,7 +3203,7 @@ dependencies = [
+ [[package]]
+ name = "rune-render-fx"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "bytemuck",
+  "procwatch",
+@@ -3074,7 +3223,7 @@ dependencies = [
+ [[package]]
+ name = "rune-runtime"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "bytemuck",
+  "procwatch",
+@@ -3098,7 +3247,7 @@ dependencies = [
+ [[package]]
+ name = "rune-runtime-a11y"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "procwatch",
+  "rune-a11y",
+@@ -3114,7 +3263,7 @@ dependencies = [
+ [[package]]
+ name = "rune-runtime-paint"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "bytemuck",
+  "procwatch",
+@@ -3136,12 +3285,12 @@ dependencies = [
+ [[package]]
+ name = "rune-sha"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ 
+ [[package]]
+ name = "rune-shape"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "rune-core",
+ ]
+@@ -3149,7 +3298,7 @@ dependencies = [
+ [[package]]
+ name = "rune-shell"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "js-sys",
+  "libc",
+@@ -3176,7 +3325,7 @@ dependencies = [
+ [[package]]
+ name = "rune-spell"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "js-sys",
+  "procwatch",
+@@ -3192,12 +3341,12 @@ dependencies = [
+ [[package]]
+ name = "rune-split-macro"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ 
+ [[package]]
+ name = "rune-staging"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "rune-core",
+  "rune-gpu",
+@@ -3206,7 +3355,7 @@ dependencies = [
+ [[package]]
+ name = "rune-svg"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "rune-core",
+  "rune-deflate",
+@@ -3216,7 +3365,7 @@ dependencies = [
+ [[package]]
+ name = "rune-text"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "libc",
+  "procwatch",
+@@ -3240,7 +3389,7 @@ dependencies = [
+ [[package]]
+ name = "rune-text-fonts"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "libc",
+  "procwatch",
+@@ -3257,7 +3406,7 @@ dependencies = [
+ [[package]]
+ name = "rune-text-raster"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "bytemuck",
+  "js-sys",
+@@ -3281,7 +3430,7 @@ dependencies = [
+ [[package]]
+ name = "rune-text-types"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "js-sys",
+  "rune-core",
+@@ -3294,7 +3443,7 @@ dependencies = [
+ [[package]]
+ name = "rune-theme-opencode"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "rune",
+  "rune-json",
+@@ -3304,17 +3453,17 @@ dependencies = [
+ [[package]]
+ name = "rune-time"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ 
+ [[package]]
+ name = "rune-toml"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ 
+ [[package]]
+ name = "rune-transfer"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "js-sys",
+  "libc",
+@@ -3332,12 +3481,12 @@ dependencies = [
+ [[package]]
+ name = "rune-unicode"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ 
+ [[package]]
+ name = "rune-unix"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "libc",
+ ]
+@@ -3345,7 +3494,7 @@ dependencies = [
+ [[package]]
+ name = "rune-update"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "bidiff",
+  "libc",
+@@ -3363,7 +3512,7 @@ dependencies = [
+ [[package]]
+ name = "rune-vector"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "rune-core",
+  "rune-deflate",
+@@ -3375,7 +3524,7 @@ dependencies = [
+ [[package]]
+ name = "rune-vk-ffi"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "libc",
+ ]
+@@ -3383,7 +3532,7 @@ dependencies = [
+ [[package]]
+ name = "rune-wayland"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "libc",
+ ]
+@@ -3391,17 +3540,17 @@ dependencies = [
+ [[package]]
+ name = "rune-webp"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ 
+ [[package]]
+ name = "rune-wgsl"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ 
+ [[package]]
+ name = "rune-wgsl-gpu"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "rune-gpu",
+  "rune-wgsl",
+@@ -3410,7 +3559,7 @@ dependencies = [
+ [[package]]
+ name = "rune-win-com"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "rune-core",
+  "rune-win32",
+@@ -3419,12 +3568,12 @@ dependencies = [
+ [[package]]
+ name = "rune-win32"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ 
+ [[package]]
+ name = "rune-window"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "js-sys",
+  "libc",
+@@ -3444,7 +3593,7 @@ dependencies = [
+ [[package]]
+ name = "rune-x11"
+ version = "0.0.1"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "libc",
+ ]
+@@ -3452,7 +3601,7 @@ dependencies = [
+ [[package]]
+ name = "rune-xkb"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ dependencies = [
+  "libc",
+ ]
+@@ -3460,7 +3609,7 @@ dependencies = [
+ [[package]]
+ name = "rune-zstd"
+ version = "0.1.0"
+-source = "git+https://github.com/anomalyco/rune?rev=591bc516d500b169855c176a50eab40f38c11dec#591bc516d500b169855c176a50eab40f38c11dec"
++source = "git+https://github.com/xiufeigo/rune?rev=3f7bf80d356452f78a59a6e7e8f2f23a08ad4572#3f7bf80d356452f78a59a6e7e8f2f23a08ad4572"
+ 
+ [[package]]
+ name = "rusqlite"
+@@ -3492,7 +3641,7 @@ dependencies = [
   "errno",
   "libc",
   "linux-raw-sys",
@@ -259,7 +922,7 @@ index a78a6011760120d6d33b169703fd9ccadbb656b6..ab7a6a03e00c3b2d76472dc6a45ecf44
  ]
  
  [[package]]
-@@ -3710,6 +3859,12 @@ version = "2.0.1"
+@@ -3708,6 +3857,12 @@ version = "2.0.1"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
  
@@ -272,7 +935,7 @@ index a78a6011760120d6d33b169703fd9ccadbb656b6..ab7a6a03e00c3b2d76472dc6a45ecf44
  [[package]]
  name = "siphasher"
  version = "1.0.4"
-@@ -3824,10 +3979,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -3822,10 +3977,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
  dependencies = [
   "fastrand",
@@ -285,7 +948,7 @@ index a78a6011760120d6d33b169703fd9ccadbb656b6..ab7a6a03e00c3b2d76472dc6a45ecf44
  ]
  
  [[package]]
-@@ -4253,7 +4408,7 @@ version = "0.1.11"
+@@ -4251,7 +4406,7 @@ version = "0.1.11"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
  dependencies = [
@@ -294,7 +957,7 @@ index a78a6011760120d6d33b169703fd9ccadbb656b6..ab7a6a03e00c3b2d76472dc6a45ecf44
  ]
  
  [[package]]
-@@ -4576,6 +4731,12 @@ dependencies = [
+@@ -4574,6 +4729,12 @@ dependencies = [
   "syn 3.0.9",
  ]
  
@@ -307,7 +970,7 @@ index a78a6011760120d6d33b169703fd9ccadbb656b6..ab7a6a03e00c3b2d76472dc6a45ecf44
  [[package]]
  name = "zmij"
  version = "1.0.23"
-@@ -4615,3 +4776,18 @@ dependencies = [
+@@ -4613,3 +4774,18 @@ dependencies = [
   "cc",
   "pkg-config",
  ]
@@ -327,7 +990,7 @@ index a78a6011760120d6d33b169703fd9ccadbb656b6..ab7a6a03e00c3b2d76472dc6a45ecf44
 + "zune-core",
 +]
 diff --git a/apps/desktop/Cargo.toml b/apps/desktop/Cargo.toml
-index 85d11d165258bd2d9c6b7a072ed64d4f53d5fd66..0f2834334143de8cd96014ffb8e063a48bd9e402 100644
+index 85d11d1652..0f28343341 100644
 --- a/apps/desktop/Cargo.toml
 +++ b/apps/desktop/Cargo.toml
 @@ -118,15 +118,29 @@ serde = { version = "1", features = ["derive"] }
@@ -382,7 +1045,7 @@ index 85d11d165258bd2d9c6b7a072ed64d4f53d5fd66..0f2834334143de8cd96014ffb8e063a4
  # X11 windowing, clipboard, and XWayland overlay support on Linux and the BSDs.
  rune = { workspace = true, features = ["x11"] }
 diff --git a/apps/desktop/src/exports.rs b/apps/desktop/src/exports.rs
-index 5425abacc6de5ed74b0e5c553b5df4917aaf8ac4..578c92c111b467a5f8afe9dd830dea0041cc0382 100644
+index 5425abacc6..578c92c111 100644
 --- a/apps/desktop/src/exports.rs
 +++ b/apps/desktop/src/exports.rs
 @@ -83,7 +83,7 @@ pub(crate) use crate::stories::fixture_ids;
@@ -395,7 +1058,7 @@ index 5425abacc6de5ed74b0e5c553b5df4917aaf8ac4..578c92c111b467a5f8afe9dd830dea00
  pub(crate) use crate::shell::diag::viewer as diag_viewer;
  #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
 diff --git a/apps/desktop/src/kernel.rs b/apps/desktop/src/kernel.rs
-index 809da932777bf09a821dd3f8ba1b50e5627b464d..5741da89547e0079dc29fd0a80e4b09c1ba76a5e 100644
+index db00138f4b..97a66a416e 100644
 --- a/apps/desktop/src/kernel.rs
 +++ b/apps/desktop/src/kernel.rs
 @@ -223,21 +223,22 @@ pub fn build() -> Kernel<App> {
@@ -527,7 +1190,7 @@ index 809da932777bf09a821dd3f8ba1b50e5627b464d..5741da89547e0079dc29fd0a80e4b09c
          .after_all(&["review.poll", "files.poll", "terminal.poll"]);
      // Precaution: `plugin_host.poll` and `workspace_tools.rune_mcp` (`tools::execute`) can mutate
 diff --git a/apps/desktop/src/lib.rs b/apps/desktop/src/lib.rs
-index 2628807a92bc7dbf53c5c401b5ca9369cfe6377b..cf7ad8aa870b108358cb27ffef123786ffebaaef 100644
+index eb7f824710..2ff47608fc 100644
 --- a/apps/desktop/src/lib.rs
 +++ b/apps/desktop/src/lib.rs
 @@ -2,11 +2,15 @@
@@ -575,7 +1238,15 @@ index 2628807a92bc7dbf53c5c401b5ca9369cfe6377b..cf7ad8aa870b108358cb27ffef123786
  #[allow(unsafe_code)]
  pub(crate) fn purge_free_pages_soft() {
      unsafe extern "C" {
-@@ -269,7 +281,7 @@ pub(crate) use stories::scenes::open_scene;
+@@ -261,6 +273,7 @@ pub(crate) use app::{FIXTURE, arg, attended, auto_focus_composer, flag, harness_
+ #[cfg(feature = "frame-profile")]
+ pub(crate) use shell::diag::tab_profile;
+ pub use shell::nav::route::Route;
++pub use shell::narrow;
+ pub use shell::panels;
+ pub use surfaces::automations;
+ pub use surfaces::code_view;
+@@ -269,7 +282,7 @@ pub(crate) use stories::scenes::open_scene;
  pub(crate) use tick::{poll, setup, visibility};
  #[allow(unused_imports)]
  pub(crate) use exports::*;
@@ -584,7 +1255,7 @@ index 2628807a92bc7dbf53c5c401b5ca9369cfe6377b..cf7ad8aa870b108358cb27ffef123786
  pub use workspace::lifecycle::launch::last_exit::{OomGuard, alloc_failed};
  
  /// Configures extracted feature crates once per process (native and wasm32).
-@@ -300,7 +312,7 @@ pub(crate) fn init_features() {
+@@ -300,7 +313,7 @@ pub(crate) fn init_features() {
          settings::init();
          #[cfg(feature = "office")]
          office::init();
@@ -593,7 +1264,7 @@ index 2628807a92bc7dbf53c5c401b5ca9369cfe6377b..cf7ad8aa870b108358cb27ffef123786
          servers::init_sidecar();
      });
  }
-@@ -393,7 +405,7 @@ fn view_app(s: &App, cx: &mut rune::Cx<App>) -> rune::El {
+@@ -390,7 +403,7 @@ fn view_app(s: &App, cx: &mut rune::Cx<App>) -> rune::El {
  /// The app's spec: `init` makes its state (`App::new`, or `App::empty`).
  pub(crate) fn spec(init: fn() -> App) -> AppSpec<App> {
      init_features();
@@ -602,7 +1273,7 @@ index 2628807a92bc7dbf53c5c401b5ca9369cfe6377b..cf7ad8aa870b108358cb27ffef123786
      rune::text::set_face_weights(appearance::FACE_WEIGHTS);
      // Desktop's base.css sets `text-wrap-style: pretty` on every element.
      rune::text::set_pretty_wrap(true);
-@@ -504,7 +516,12 @@ pub(crate) fn rune_app(spec: AppSpec<App>) -> rune::App<App> {
+@@ -501,7 +514,12 @@ pub(crate) fn rune_app(spec: AppSpec<App>) -> rune::App<App> {
          .lazy_pua_fonts(lazy_pua_fonts())
          .release_gpu_when_minimized(std::time::Duration::from_secs(30))
          .release_gpu_when_closed()
@@ -616,7 +1287,7 @@ index 2628807a92bc7dbf53c5c401b5ca9369cfe6377b..cf7ad8aa870b108358cb27ffef123786
      // Windows: a later launch's task flag from the Electron app's jump list (`deep_links::task`).
      #[cfg(windows)]
      let app = app.on_open_args(deep_links::open_args);
-@@ -512,7 +529,7 @@ pub(crate) fn rune_app(spec: AppSpec<App>) -> rune::App<App> {
+@@ -509,7 +527,7 @@ pub(crate) fn rune_app(spec: AppSpec<App>) -> rune::App<App> {
  }
  
  /// Runs the native desktop application entrypoint.
@@ -625,7 +1296,7 @@ index 2628807a92bc7dbf53c5c401b5ca9369cfe6377b..cf7ad8aa870b108358cb27ffef123786
  pub fn run_native() {
      // Short-lived Windows self-trampoline for detached server spawning: exits before any runtime init.
      #[cfg(windows)]
-@@ -794,6 +811,283 @@ pub fn run_native() {
+@@ -788,6 +806,283 @@ pub fn run_native() {
      launch::trace::finish(1);
  }
  
@@ -913,7 +1584,7 @@ index 2628807a92bc7dbf53c5c401b5ca9369cfe6377b..cf7ad8aa870b108358cb27ffef123786
 +    }
 +}
 diff --git a/apps/desktop/src/plugin_host/aux_windows/mod.rs b/apps/desktop/src/plugin_host/aux_windows/mod.rs
-index dda3940315a9bfbcae2d5f00f623c3c1bd0e0ca4..45a13f668bb1a6fe2a594aa32b3dac63e0475140 100644
+index dda3940315..45a13f668b 100644
 --- a/apps/desktop/src/plugin_host/aux_windows/mod.rs
 +++ b/apps/desktop/src/plugin_host/aux_windows/mod.rs
 @@ -5,23 +5,23 @@
@@ -974,7 +1645,7 @@ index dda3940315a9bfbcae2d5f00f623c3c1bd0e0ca4..45a13f668bb1a6fe2a594aa32b3dac63
 +    set_aux_focused_embed, show_all, sync_renders, version,
  };
 diff --git a/apps/desktop/src/plugin_host/aux_windows/web.rs b/apps/desktop/src/plugin_host/aux_windows/web.rs
-index 46a7d21b074741b2e6fd3cff1db34017da1a5199..f8e54cd26b8cd27110bbde005babfac89d05390d 100644
+index 46a7d21b07..f8e54cd26b 100644
 --- a/apps/desktop/src/plugin_host/aux_windows/web.rs
 +++ b/apps/desktop/src/plugin_host/aux_windows/web.rs
 @@ -110,3 +110,24 @@ pub fn version(_app: &App, _plugin: &str, _id: &str) -> u64 {
@@ -1003,7 +1674,7 @@ index 46a7d21b074741b2e6fd3cff1db34017da1a5199..f8e54cd26b8cd27110bbde005babfac8
 +
 +pub fn build(_app: &mut crate::App) {}
 diff --git a/apps/desktop/src/plugin_host/feature.rs b/apps/desktop/src/plugin_host/feature.rs
-index c4d5dc602d510b3434d04cfdd8ddbe9f23309f95..c8db193205803f1031e31b45900a669fdc0c51fe 100644
+index c4d5dc602d..c8db193205 100644
 --- a/apps/desktop/src/plugin_host/feature.rs
 +++ b/apps/desktop/src/plugin_host/feature.rs
 @@ -8,7 +8,7 @@ pub(crate) use caches::surface_key_session;
@@ -1057,7 +1728,7 @@ index c4d5dc602d510b3434d04cfdd8ddbe9f23309f95..c8db193205803f1031e31b45900a669f
          builder.register_slot(&runtime::boot::PLUGIN_ROOT_WATCHER);
          builder.register_slot(&runtime::lifecycle::BADGE_SCOPE_STAMP);
 diff --git a/apps/desktop/src/plugin_host/mod.rs b/apps/desktop/src/plugin_host/mod.rs
-index 60a515a1172347010d277e893f0e18585e91d75f..bc04b4ef6f4cd0d355ba84b94bd2ff695c742330 100644
+index 3047d694fb..f1667798a8 100644
 --- a/apps/desktop/src/plugin_host/mod.rs
 +++ b/apps/desktop/src/plugin_host/mod.rs
 @@ -32,7 +32,7 @@ pub use opencode_plugin_runtime::{catalogs, flyout, icons, images, machines, tas
@@ -1097,7 +1768,7 @@ index 60a515a1172347010d277e893f0e18585e91d75f..bc04b4ef6f4cd0d355ba84b94bd2ff69
  pub use runtime::lifecycle::{drive, fire_named, poll, reload_plugin, toggle};
  pub use servers::{
      ServerRec, all as contributed_servers, authenticating as server_authenticating, changed as servers_changed,
-@@ -793,6 +799,8 @@ pub(super) fn mark(host: &PluginHost, now: f64) {
+@@ -792,6 +798,8 @@ pub(super) fn mark(host: &PluginHost, now: f64) {
      eprintln!("plugin metrics: mark at {now:.2} s");
  }
  
@@ -1108,7 +1779,7 @@ index 60a515a1172347010d277e893f0e18585e91d75f..bc04b4ef6f4cd0d355ba84b94bd2ff69
 +pub use feature::on_host_window_closed;
  pub use feature::{PluginHostFeature, workspace_removed};
 diff --git a/apps/desktop/src/plugin_host/native/embeds/adapter.rs b/apps/desktop/src/plugin_host/native/embeds/adapter.rs
-index 8bb69e04863b09aa89db5827fd8b5fd3fac51b8d..2f78abe570c49153aba828a18274ff0d4cfca8aa 100644
+index 8bb69e0486..2f78abe570 100644
 --- a/apps/desktop/src/plugin_host/native/embeds/adapter.rs
 +++ b/apps/desktop/src/plugin_host/native/embeds/adapter.rs
 @@ -32,7 +32,14 @@ impl EmbedsHost for App {
@@ -1286,7 +1957,7 @@ index 8bb69e04863b09aa89db5827fd8b5fd3fac51b8d..2f78abe570c49153aba828a18274ff0d
      })
  }
 diff --git a/apps/desktop/src/plugin_host/native/embeds/poll.rs b/apps/desktop/src/plugin_host/native/embeds/poll.rs
-index a4ad9c9339d14b720ad01860a12ce08d2f91690b..b43f02469f535860447eec9c79a12e71380dd747 100644
+index 79a79eefa2..168e2f8b71 100644
 --- a/apps/desktop/src/plugin_host/native/embeds/poll.rs
 +++ b/apps/desktop/src/plugin_host/native/embeds/poll.rs
 @@ -1,20 +1,20 @@
@@ -1315,7 +1986,7 @@ index a4ad9c9339d14b720ad01860a12ce08d2f91690b..b43f02469f535860447eec9c79a12e71
  use super::{cancel_drain_for_tab, dispatch_html_injection, run_effects};
  use crate::App;
  
-@@ -28,7 +28,7 @@ pub fn is_embed_tab(app: &App, tab_id: u64) -> bool {
+@@ -29,7 +29,7 @@ pub fn is_embed_tab(app: &App, tab_id: u64) -> bool {
  /// Embed tab IDs currently mounted in a visible surface (panel, dialog, popover, slot, or open
  /// auxiliary window) plus embeds currently loading their initial document.
  pub fn active_mounted_tab_ids(app: &App) -> Vec<u64> {
@@ -1323,8 +1994,8 @@ index a4ad9c9339d14b720ad01860a12ce08d2f91690b..b43f02469f535860447eec9c79a12e71
 +    #[cfg(desktop_host)]
      let mut out = {
          let mut ids = crate::surfaces::files::pdf::active_visible_tab_ids(app);
-         for tid in crate::surfaces::mcp_apps::active_visible_tab_ids(app) {
-@@ -38,14 +38,14 @@ pub fn active_mounted_tab_ids(app: &App) -> Vec<u64> {
+         for tid in crate::surfaces::files::html_preview::active_visible_tab_ids(app) {
+@@ -44,14 +44,14 @@ pub fn active_mounted_tab_ids(app: &App) -> Vec<u64> {
          }
          ids
      };
@@ -1341,7 +2012,7 @@ index a4ad9c9339d14b720ad01860a12ce08d2f91690b..b43f02469f535860447eec9c79a12e71
      for entry in embeds.entries.values() {
          if let EmbedPhase::Loading { tab_id, .. } = &entry.phase
              && !out.contains(tab_id)
-@@ -151,7 +151,7 @@ pub fn reap_plugin(app: &mut App, plugin_id: &str, keep_vm: Option<u64>) {
+@@ -158,7 +158,7 @@ pub fn reap_plugin(app: &mut App, plugin_id: &str, keep_vm: Option<u64>) {
              if embeds.focused_embed_tab == Some(tid) {
                  embeds.focused_embed_tab = None;
              }
@@ -1350,7 +2021,7 @@ index a4ad9c9339d14b720ad01860a12ce08d2f91690b..b43f02469f535860447eec9c79a12e71
              if app.workspace_panes.browser.host.tab(tid).is_some() {
                  app.workspace_panes.browser.host.close_tab(tid);
              }
-@@ -163,7 +163,7 @@ pub fn reap_plugin(app: &mut App, plugin_id: &str, keep_vm: Option<u64>) {
+@@ -170,7 +170,7 @@ pub fn reap_plugin(app: &mut App, plugin_id: &str, keep_vm: Option<u64>) {
          .surface_embeds
          .borrow_mut()
          .retain(|(p, _), _| &**p != plugin_id);
@@ -1359,7 +2030,7 @@ index a4ad9c9339d14b720ad01860a12ce08d2f91690b..b43f02469f535860447eec9c79a12e71
      app.sync_visible_browser_tabs();
      crate::plugin_host::bump_scope(crate::plugin_host::SurfaceScope::Panels);
  }
-@@ -174,16 +174,16 @@ pub fn close_all(app: &mut App) {
+@@ -182,16 +182,16 @@ pub fn close_all(app: &mut App) {
      crate::surfaces::mcp_apps::close_all(app);
      let tabs: Vec<u64> = app.kernel.slots.get(&EMBEDS).tab_to_embed.keys().copied().collect();
      for _tid in tabs {
@@ -1379,7 +2050,7 @@ index a4ad9c9339d14b720ad01860a12ce08d2f91690b..b43f02469f535860447eec9c79a12e71
          let _ = req_id;
          match p.kind {
              PendingEmbedCdpKind::Eval(done) => {
-@@ -204,12 +204,12 @@ pub fn close_all(app: &mut App) {
+@@ -212,12 +212,12 @@ pub fn close_all(app: &mut App) {
  
  /// IME routing for a focused embed surface in the main window.
  pub fn on_ime(app: &mut App, ime: &rune::Ime) -> bool {
@@ -1394,7 +2065,7 @@ index a4ad9c9339d14b720ad01860a12ce08d2f91690b..b43f02469f535860447eec9c79a12e71
      {
          if app.composer.focused || crate::plugin_host::field_focused(app) {
              return false;
-@@ -229,12 +229,12 @@ pub fn on_ime(app: &mut App, ime: &rune::Ime) -> bool {
+@@ -237,12 +237,12 @@ pub fn on_ime(app: &mut App, ime: &rune::Ime) -> bool {
  
  /// Polls live embed tab state, inline HTML injection, and pending `EvalAsync` CDP replies.
  pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
@@ -1409,7 +2080,7 @@ index a4ad9c9339d14b720ad01860a12ce08d2f91690b..b43f02469f535860447eec9c79a12e71
      {
          let embeds = app.kernel.slots.untracked(&EMBEDS);
          if embeds.entries.is_empty() && embeds.pending_cdp.is_empty() {
-@@ -447,7 +447,7 @@ pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
+@@ -455,7 +455,7 @@ pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
      }
  }
  
@@ -1418,7 +2089,7 @@ index a4ad9c9339d14b720ad01860a12ce08d2f91690b..b43f02469f535860447eec9c79a12e71
  fn reset_bridge_wait(app: &mut App, embed_id: &str, sidecar_live: bool) {
      if let Some(entry) = app.kernel.slots.get_mut(&EMBEDS).entries.get_mut(embed_id) {
          let still_ready = sidecar_live
-@@ -461,7 +461,7 @@ fn reset_bridge_wait(app: &mut App, embed_id: &str, sidecar_live: bool) {
+@@ -469,7 +469,7 @@ fn reset_bridge_wait(app: &mut App, embed_id: &str, sidecar_live: bool) {
      }
  }
  
@@ -1427,7 +2098,7 @@ index a4ad9c9339d14b720ad01860a12ce08d2f91690b..b43f02469f535860447eec9c79a12e71
  fn extract_eval_error(reply: &Result<serde_json::Value, serde_json::Value>) -> Option<String> {
      match reply {
          Err(e) => Some(e["message"].as_str().map(str::to_owned).unwrap_or_else(|| e.to_string())),
-@@ -476,7 +476,7 @@ fn extract_eval_error(reply: &Result<serde_json::Value, serde_json::Value>) -> O
+@@ -484,7 +484,7 @@ fn extract_eval_error(reply: &Result<serde_json::Value, serde_json::Value>) -> O
      }
  }
  
@@ -1436,7 +2107,7 @@ index a4ad9c9339d14b720ad01860a12ce08d2f91690b..b43f02469f535860447eec9c79a12e71
  fn decode_eval_reply(reply: Result<serde_json::Value, serde_json::Value>) -> Result<Data, String> {
      if let Some(err) = extract_eval_error(&reply) {
          return Err(err);
-@@ -489,7 +489,7 @@ fn decode_eval_reply(reply: Result<serde_json::Value, serde_json::Value>) -> Res
+@@ -497,7 +497,7 @@ fn decode_eval_reply(reply: Result<serde_json::Value, serde_json::Value>) -> Res
  
  /// Version hash for `Dep::EmbedEngine` (engine availability/status only, decoupled from user tabs).
  pub fn engine_version(app: &App) -> u64 {
@@ -1445,7 +2116,7 @@ index a4ad9c9339d14b720ad01860a12ce08d2f91690b..b43f02469f535860447eec9c79a12e71
      {
          use std::hash::{Hash, Hasher};
          let mut h = std::hash::DefaultHasher::new();
-@@ -497,7 +497,7 @@ pub fn engine_version(app: &App) -> u64 {
+@@ -505,7 +505,7 @@ pub fn engine_version(app: &App) -> u64 {
          super::super::browser::hash_engine_status(&app.workspace_panes.browser.host.status(), &mut h);
          h.finish()
      }
@@ -1454,7 +2125,7 @@ index a4ad9c9339d14b720ad01860a12ce08d2f91690b..b43f02469f535860447eec9c79a12e71
      {
          let _ = app;
          0
-@@ -510,7 +510,7 @@ pub fn version(app: &App, plugin: &str, id: &str) -> u64 {
+@@ -518,7 +518,7 @@ pub fn version(app: &App, plugin: &str, id: &str) -> u64 {
          return 0;
      };
      let base = entry.phase.version_hash();
@@ -1464,7 +2135,7 @@ index a4ad9c9339d14b720ad01860a12ce08d2f91690b..b43f02469f535860447eec9c79a12e71
          use std::hash::{Hash, Hasher};
          let mut h = std::hash::DefaultHasher::new();
 diff --git a/apps/desktop/src/plugin_host/native/embeds/view.rs b/apps/desktop/src/plugin_host/native/embeds/view.rs
-index e272623deaa8674d3c1cde86d13ab87ce02966dc..d90af86234914ae4a344237ab1c8e488c3de6c86 100644
+index e272623dea..d90af86234 100644
 --- a/apps/desktop/src/plugin_host/native/embeds/view.rs
 +++ b/apps/desktop/src/plugin_host/native/embeds/view.rs
 @@ -3,14 +3,14 @@
@@ -1593,10 +2264,10 @@ index e272623deaa8674d3c1cde86d13ab87ce02966dc..d90af86234914ae4a344237ab1c8e488
      retarget_aux_slot(slot, tab_id, &parent);
      let Some(tab) = app.workspace_panes.browser.host.tab(tab_id) else {
 diff --git a/apps/desktop/src/plugin_host/runtime/boot/adapter.rs b/apps/desktop/src/plugin_host/runtime/boot/adapter.rs
-index 144e05530ef16bb00598adb2e7fe79cbadd33e60..d57115c52230f89f4b198eb43c16bde0f3c6b6d0 100644
+index df2faaf643..d88e64d613 100644
 --- a/apps/desktop/src/plugin_host/runtime/boot/adapter.rs
 +++ b/apps/desktop/src/plugin_host/runtime/boot/adapter.rs
-@@ -290,11 +290,14 @@ fn prepare_compile_job(id: &str, origin: &Origin, entry: &str) -> CompileJob {
+@@ -288,11 +288,14 @@ fn prepare_compile_job(id: &str, origin: &Origin, entry: &str) -> CompileJob {
      }
  }
  
@@ -1612,7 +2283,7 @@ index 144e05530ef16bb00598adb2e7fe79cbadd33e60..d57115c52230f89f4b198eb43c16bde0
  fn commit_adopted(app: &mut App, adopted: AdoptedPlugin) {
      let AdoptedPlugin {
          found,
-@@ -588,8 +591,10 @@ impl PluginBootHost for App {
+@@ -586,8 +589,10 @@ impl PluginBootHost for App {
              }
              BootAction::BeginStores => stores::begin(),
              BootAction::JoinStorageForHeadless => crate::storage::join_for_headless(),
@@ -1625,7 +2296,7 @@ index 144e05530ef16bb00598adb2e7fe79cbadd33e60..d57115c52230f89f4b198eb43c16bde0
              BootAction::ReadOwnVersion => servers::read_own_version(self),
              BootAction::EnsureDormantRead => self.plugins.dormant.ensure_read(),
              BootAction::BootAppHalves(app_only) => first_screen::boot_app_halves(self, app_only),
-@@ -615,8 +620,8 @@ impl PluginBootHost for App {
+@@ -613,8 +618,8 @@ impl PluginBootHost for App {
              }
              BootAction::MarkEngineExplicit => engine::mark_explicit(self),
              BootAction::MarkPollDirty => poll_state::mark_dirty(self),
@@ -1636,7 +2307,7 @@ index 144e05530ef16bb00598adb2e7fe79cbadd33e60..d57115c52230f89f4b198eb43c16bde0
              }
              #[cfg(not(target_arch = "wasm32"))]
 diff --git a/apps/desktop/src/plugin_host/runtime/dormant/adapter.rs b/apps/desktop/src/plugin_host/runtime/dormant/adapter.rs
-index 7f22cfa769995fb7516cc5291774c2f489e72d81..dedb11f58e097c590c1503c15bfc77fa87cceb7e 100644
+index 9a38b08acc..6daf8d463e 100644
 --- a/apps/desktop/src/plugin_host/runtime/dormant/adapter.rs
 +++ b/apps/desktop/src/plugin_host/runtime/dormant/adapter.rs
 @@ -33,7 +33,7 @@ use crate::plugin_host::aux_windows::{AUX_MANAGER, has_open as aux_has_open};
@@ -1660,7 +2331,7 @@ index 7f22cfa769995fb7516cc5291774c2f489e72d81..dedb11f58e097c590c1503c15bfc77fa
      let native_busy = false;
      native_busy || half.sockets.is_busy() || half.watchers.is_busy() || half.has_in_flight_async()
  }
-@@ -168,9 +168,9 @@ fn mcp_tools_busy(plugins: &PluginHost, half: &plugin::Half) -> bool {
+@@ -173,9 +173,9 @@ pub(in crate::plugin_host::runtime) fn mcp_tools_busy_at(app: &App, i: usize) ->
  }
  
  fn has_native_browser_tabs(app: &App, id: &str) -> bool {
@@ -1672,7 +2343,7 @@ index 7f22cfa769995fb7516cc5291774c2f489e72d81..dedb11f58e097c590c1503c15bfc77fa
      { let _ = (app, id); false }
  }
  
-@@ -206,9 +206,9 @@ fn has_visible_titlebar_item(app: &App, i: usize, id: &str) -> bool {
+@@ -253,9 +253,9 @@ pub(in crate::plugin_host::runtime) fn write_records(json: String, forget_old_fi
  }
  
  fn embeds_tv(app: &App) -> (u64, u64) {
@@ -1684,7 +2355,7 @@ index 7f22cfa769995fb7516cc5291774c2f489e72d81..dedb11f58e097c590c1503c15bfc77fa
      { let _ = app; (0, 0) }
  }
  
-@@ -290,9 +290,9 @@ fn scan_running_vms(app: &App) -> VmScan {
+@@ -337,9 +337,9 @@ fn scan_running_vms(app: &App) -> VmScan {
              has_running_vm = true;
              raw |= half.watches_raw_transcript();
              sess |= half.watches_session_transcript();
@@ -1696,7 +2367,7 @@ index 7f22cfa769995fb7516cc5291774c2f489e72d81..dedb11f58e097c590c1503c15bfc77fa
              let procs_clean = true;
              queues_clean &= procs_clean && !half.watchers.has_pending() && !half.sockets.has_pending()
                  && half.host_window_closed_seq.get() == cur_closed
-@@ -332,9 +332,9 @@ fn host_queues_clean(app: &App, entry_epoch: u64, entry_store_gen: u64, dormant_
+@@ -379,9 +379,9 @@ fn host_queues_clean(app: &App, entry_epoch: u64, entry_store_gen: u64, dormant_
          return false;
      }
      let slots = &app.kernel.slots;
@@ -1709,10 +2380,10 @@ index 7f22cfa769995fb7516cc5291774c2f489e72d81..dedb11f58e097c590c1503c15bfc77fa
      embeds_clean && slots.try_untracked(&services::timeline::TIMELINE_NAV).is_none_or(|t| matches!(t.state, services::timeline::TimelineNavState::Idle))
  }
 diff --git a/apps/desktop/src/plugin_host/runtime/engine.rs b/apps/desktop/src/plugin_host/runtime/engine.rs
-index f81955487a0be93c8d7d9bcc6ae217386843e4b8..313f15641d121e0adb8c24dd5a7b3eaf0818f3c3 100644
+index 461e8ac8c8..6f500e8ede 100644
 --- a/apps/desktop/src/plugin_host/runtime/engine.rs
 +++ b/apps/desktop/src/plugin_host/runtime/engine.rs
-@@ -176,9 +176,9 @@ pub(crate) struct PsychoscriptEngine {
+@@ -203,9 +203,9 @@ pub(crate) struct PsychoscriptEngine {
      #[cfg(not(target_arch = "wasm32"))]
      pub(crate) dispose_window_vm: fn(&mut App, usize, opencode_plugin_spec::DisposeReason),
      pub(crate) stop_app_half: fn(&str),
@@ -1724,7 +2395,7 @@ index f81955487a0be93c8d7d9bcc6ae217386843e4b8..313f15641d121e0adb8c24dd5a7b3eaf
      pub(crate) app_half_finish_quit: fn(),
      pub(crate) poll_app_half: fn(&App, f64, &mut Tx) -> bool,
      pub(crate) poll_window_vms: fn(&mut App, PollVmsArgs, &mut Tx) -> bool,
-@@ -240,9 +240,9 @@ pub(crate) async fn load_psychoscript_engine() -> PsychoscriptEngine {
+@@ -300,9 +300,9 @@ pub(crate) async fn load_psychoscript_engine() -> PsychoscriptEngine {
          #[cfg(not(target_arch = "wasm32"))]
          dispose_window_vm: lifecycle::dispose_window_vm_impl,
          stop_app_half: app_half::stop_impl,
@@ -1737,7 +2408,7 @@ index f81955487a0be93c8d7d9bcc6ae217386843e4b8..313f15641d121e0adb8c24dd5a7b3eaf
          poll_app_half: app_half::poll_impl,
          poll_window_vms: lifecycle::poll_window_vms_impl,
 diff --git a/apps/desktop/src/plugin_host/runtime/lifecycle.rs b/apps/desktop/src/plugin_host/runtime/lifecycle.rs
-index b0c36784a7482b82bf720f93405aa196acab70e1..702327b757ee4d53f6929f539ac16e7b6a1c9683 100644
+index b0c36784a7..702327b757 100644
 --- a/apps/desktop/src/plugin_host/runtime/lifecycle.rs
 +++ b/apps/desktop/src/plugin_host/runtime/lifecycle.rs
 @@ -609,7 +609,7 @@ fn poll_window_vms_host(host: &mut dyn PluginLifecycleVmHost, args: PollVmsInput
@@ -1750,10 +2421,10 @@ index b0c36784a7482b82bf720f93405aa196acab70e1..702327b757ee4d53f6929f539ac16e7b
                  events: &args.events,
                  video_changes: &args.video_changes,
 diff --git a/apps/desktop/src/plugin_host/runtime/lifecycle/adapter.rs b/apps/desktop/src/plugin_host/runtime/lifecycle/adapter.rs
-index 909d9d39de1ad6e20edb73029da0b54bf9afd57a..c6f9f3b8509f865fc15071b97d66e8bed84f1257 100644
+index 913e2f5b81..9908077734 100644
 --- a/apps/desktop/src/plugin_host/runtime/lifecycle/adapter.rs
 +++ b/apps/desktop/src/plugin_host/runtime/lifecycle/adapter.rs
-@@ -324,7 +324,12 @@ impl PluginLifecycleHost for App {
+@@ -396,7 +396,12 @@ impl PluginLifecycleHost for App {
              A::SetLifeAwaitingTrust(i) => self.plugins.list[i].life = Life::AwaitingTrust,
              A::CancelRestart(id) => self.plugins.restarts.due.retain(|(k, _)| k != id),
              A::RemovePlugin(i) => { self.plugins.list.remove(i); }
@@ -1767,7 +2438,24 @@ index 909d9d39de1ad6e20edb73029da0b54bf9afd57a..c6f9f3b8509f865fc15071b97d66e8be
              A::ClearPrecompiledAt(i) => { let h: &mut PluginHost = &mut self.plugins; h.list[i].precompiled = None; h.dormant.precompile.clear(&h.list[i].manifest.id); }
              A::RequestPackageReloadAt(i) => { let p = &self.plugins.list[i]; let (id, dir) = (p.manifest.id.clone(), p.origin.dir().map(Path::to_path_buf)); sidecar::request_package_reload(self, &id, dir); }
              #[cfg(target_arch = "wasm32")] A::RequestEngineLoad => engine::request_load(self, None),
-@@ -523,7 +528,7 @@ impl PluginLifecycleVmHost for App {
+@@ -505,14 +510,14 @@ impl PluginLifecycleHost for App {
+     fn check_zero_vm_quiescent(&self, now: f64, tx: &Tx) -> bool { poll_state::check_zero_vm_quiescent(self, now, tx) }
+     fn check_quiescent(&self, snap: PollSnap, tx: &mut Tx) -> bool { poll_state::check_quiescent(self, to_poll_snap(snap), tx) }
+     fn settle_poll(&self, snap: PollSnap, changed: bool, asked: bool, dormant_serviced: bool, tx: &mut Tx) {
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         if let Some(due) = services::askpass::next_retry_deadline()
+             && due <= rune::time::Instant::now()
+         {
+             services::askpass::retry_pending_wakes();
+         }
+         poll_state::settle(self, to_poll_snap(snap), changed, asked, dormant_serviced, tx);
+-        #[cfg(not(target_arch = "wasm32"))]
++        #[cfg(desktop_host)]
+         sync_askpass_retry_wake(self, services::askpass::next_retry_deadline(), tx);
+     }
+     fn poll_media_untracked(&self) -> PollMediaBatch {
+@@ -602,7 +607,7 @@ impl PluginLifecycleVmHost for App {
              VQ::WatchesTranscript(i) => self.plugins.list[i].half.watches_transcript(),
              VQ::HasPendingIo(i) => {
                  let h = &self.plugins.list[i].half;
@@ -1776,7 +2464,7 @@ index 909d9d39de1ad6e20edb73029da0b54bf9afd57a..c6f9f3b8509f865fc15071b97d66e8be
                  h.watchers.has_pending() || h.sockets.has_pending()
              }
              VQ::HasEventListeners(i) => !self.plugins.list[i].half.events.borrow().is_empty(),
-@@ -688,5 +693,6 @@ impl PluginLifecycleVmHost for App {
+@@ -769,5 +774,6 @@ impl PluginLifecycleVmHost for App {
          let (hot, effects) = std::mem::replace(&mut self.plugins.list[index].hot, Hot::Idle).step(event);
          self.plugins.list[index].hot = hot; effects
      }
@@ -1785,7 +2473,7 @@ index 909d9d39de1ad6e20edb73029da0b54bf9afd57a..c6f9f3b8509f865fc15071b97d66e8be
 +    #[cfg(not(desktop_host))] fn drain_procs(&self, _index: usize, _vm_id: u64, _limit: Option<usize>) -> (Vec<(JsVal, Data)>, bool) { (Vec::new(), false) }
  }
 diff --git a/apps/desktop/src/plugin_host/runtime/sources_host/adapter.rs b/apps/desktop/src/plugin_host/runtime/sources_host/adapter.rs
-index c1d7c0a8ac39204e096749b3045059bf12f25b95..9827e900e9d5c587deb9e2ff45660e3df3d62a60 100644
+index e4ac18bd83..fdc66fae51 100644
 --- a/apps/desktop/src/plugin_host/runtime/sources_host/adapter.rs
 +++ b/apps/desktop/src/plugin_host/runtime/sources_host/adapter.rs
 @@ -43,7 +43,7 @@ fn is_absolute_any_os(d: &str) -> bool {
@@ -1808,7 +2496,7 @@ index c1d7c0a8ac39204e096749b3045059bf12f25b95..9827e900e9d5c587deb9e2ff45660e3d
 +        #[cfg(not(desktop_host))]
          let srv = crate::servers::runtime::own_server();
          if let Some(server) = srv {
-             let stamp = endpoint_stamp(sidecar_stamp_now(), &server.base, server.auth_header().is_some());
+             let stamp = endpoint_stamp(sidecar_stamp_now(), &server.base, server.auth_header());
 @@ -88,30 +88,37 @@ fn listed_server_keys() -> BTreeSet<ServerKey> {
  pub(super) fn sources_env() -> PluginSourcesEnv {
      PluginSourcesEnv {
@@ -1868,10 +2556,10 @@ index c1d7c0a8ac39204e096749b3045059bf12f25b95..9827e900e9d5c587deb9e2ff45660e3d
      }
  
 diff --git a/apps/desktop/src/shell/commands/mod.rs b/apps/desktop/src/shell/commands/mod.rs
-index 5b75c0c45f0a096b6ed139b7f2cae3711fadff1d..de8e25498ea143075a8334410d0e5744889a9294 100644
+index d0767598ed..79c13140a6 100644
 --- a/apps/desktop/src/shell/commands/mod.rs
 +++ b/apps/desktop/src/shell/commands/mod.rs
-@@ -432,7 +432,8 @@ pub fn register_shell_commands(b: &mut KernelBuilder<App>) {
+@@ -440,7 +440,8 @@ pub fn register_shell_commands(b: &mut KernelBuilder<App>) {
          |s, _| s.export_logs(),
      ));
      // Privacy-safe `.runecap` v1 diagnostic capture (`docs/diagnostic-capture.md`).
@@ -1881,7 +2569,7 @@ index 5b75c0c45f0a096b6ed139b7f2cae3711fadff1d..de8e25498ea143075a8334410d0e5744
      b.add_command(
          CommandEntry::<App>::from_key(
              "diag.save_capture",
-@@ -442,7 +443,7 @@ pub fn register_shell_commands(b: &mut KernelBuilder<App>) {
+@@ -450,7 +451,7 @@ pub fn register_shell_commands(b: &mut KernelBuilder<App>) {
          )
          .describe(opencode_i18n::key!("rune.command.diag.saveCapture.description")),
      );
@@ -1891,7 +2579,7 @@ index 5b75c0c45f0a096b6ed139b7f2cae3711fadff1d..de8e25498ea143075a8334410d0e5744
          CommandEntry::<App>::from_key(
              "diag.inspect_capture",
 diff --git a/apps/desktop/src/shell/diag/adapter.rs b/apps/desktop/src/shell/diag/adapter.rs
-index 43a66af6c9d55628226c9e52efd5901cc2a88979..577b8040531831e7f47e0556ca238c01ef503e32 100644
+index 43a66af6c9..577b804053 100644
 --- a/apps/desktop/src/shell/diag/adapter.rs
 +++ b/apps/desktop/src/shell/diag/adapter.rs
 @@ -17,7 +17,7 @@ use opencode_feature_diag::viewer::CaptureViewerSlot;
@@ -1939,7 +2627,7 @@ index 43a66af6c9d55628226c9e52efd5901cc2a88979..577b8040531831e7f47e0556ca238c01
      fn id(&self) -> &'static str {
          "feature.diag_viewer"
 diff --git a/apps/desktop/src/shell/diag/mod.rs b/apps/desktop/src/shell/diag/mod.rs
-index 9510eac9018d9a6675e10dac66c427b9c8fc6d9c..2c3362461bdc9687606fc5d9ab16ed387b91957f 100644
+index 9510eac901..2c3362461b 100644
 --- a/apps/desktop/src/shell/diag/mod.rs
 +++ b/apps/desktop/src/shell/diag/mod.rs
 @@ -18,7 +18,7 @@ pub mod capture {
@@ -1952,10 +2640,10 @@ index 9510eac9018d9a6675e10dac66c427b9c8fc6d9c..2c3362461bdc9687606fc5d9ab16ed38
      #[cfg(feature = "perf-monitor")]
      pub(crate) use super::adapter::CAPTURE_VIEWER;
 diff --git a/apps/desktop/src/shell/memory_reclaim.rs b/apps/desktop/src/shell/memory_reclaim.rs
-index 9ecbbe4d779188a346dfdda3ceea8530dbc41b11..1f2d3e3130baa984d649066784aa6b5db91ae2d0 100644
+index 6c146852aa..06281dfb08 100644
 --- a/apps/desktop/src/shell/memory_reclaim.rs
 +++ b/apps/desktop/src/shell/memory_reclaim.rs
-@@ -39,7 +39,7 @@ use crate::{App, Route, files, windows};
+@@ -41,7 +41,7 @@ use crate::{App, Route, files, windows};
  /// (off-UI `HeapOptimizeResources + HeapCompact` gated in `maintenance::win_optimize`, plus
  /// all-windows-idle `App::on_rest`; PR #2496, #2685, #2712) and macOS relies on `libmalloc`
  /// auto-scavenging (PR #2814).
@@ -1964,7 +2652,7 @@ index 9ecbbe4d779188a346dfdda3ceea8530dbc41b11..1f2d3e3130baa984d649066784aa6b5d
  mod linux_purge;
  #[cfg(all(target_os = "linux", target_env = "gnu"))]
  pub(crate) use self::linux_purge::bound_glibc_arenas;
-@@ -109,7 +109,7 @@ pub(crate) fn active_trim(s: &mut App, tx: &mut rune::Tx) -> bool {
+@@ -111,7 +111,7 @@ pub(crate) fn active_trim(s: &mut App, tx: &mut rune::Tx) -> bool {
      let effect = step_sweep(&mut next, SweepEvent::ActiveTrim { now, last_input });
      if next != prev { commit_phase(s, prev, next, now); }
      if matches!(effect, SweepEffect::Run) {
@@ -1973,7 +2661,7 @@ index 9ecbbe4d779188a346dfdda3ceea8530dbc41b11..1f2d3e3130baa984d649066784aa6b5d
          if matches!(prev, MemorySweep::DropScheduled { .. }) { linux_purge::cancel_fast_sweep(); }
          run_periodic_sweep(s, tx, now, false);
      }
-@@ -183,7 +183,7 @@ pub(crate) fn poll(s: &mut App, tx: &mut rune::Tx, changed: bool) {
+@@ -185,7 +185,7 @@ pub(crate) fn poll(s: &mut App, tx: &mut rune::Tx, changed: bool) {
      if let Some(prev) = quiet_scheduled {
          #[cfg(target_os = "windows")]
          maintenance::poll_windows_post_boot(s, now, false);
@@ -1982,7 +2670,7 @@ index 9ecbbe4d779188a346dfdda3ceea8530dbc41b11..1f2d3e3130baa984d649066784aa6b5d
          if linux_purge::observe_live_heap()
              && matches!(prev, MemorySweep::Scheduled { due } if now + linux_purge::FAST_DROP_DELAY_SECS + 1e-6 < due)
              && let Some(epoch) = linux_purge::try_arm_fast_sweep()
-@@ -215,7 +215,7 @@ pub(crate) fn poll(s: &mut App, tx: &mut rune::Tx, changed: bool) {
+@@ -217,7 +217,7 @@ pub(crate) fn poll(s: &mut App, tx: &mut rune::Tx, changed: bool) {
          active,
          last_input,
      });
@@ -1991,7 +2679,7 @@ index 9ecbbe4d779188a346dfdda3ceea8530dbc41b11..1f2d3e3130baa984d649066784aa6b5d
      let effect = if (active || !matches!(prev, MemorySweep::Rested))
          && linux_purge::observe_live_heap()
          && matches!(effect, SweepEffect::None)
-@@ -236,16 +236,18 @@ pub(crate) fn poll(s: &mut App, tx: &mut rune::Tx, changed: bool) {
+@@ -238,16 +238,18 @@ pub(crate) fn poll(s: &mut App, tx: &mut rune::Tx, changed: bool) {
              slice::start(s, tx, now, false, slice::SliceKind::Maintenance);
          }
          SweepEffect::None => {}
@@ -2013,7 +2701,7 @@ index 9ecbbe4d779188a346dfdda3ceea8530dbc41b11..1f2d3e3130baa984d649066784aa6b5d
          SweepEffect::RunFastDrop { .. } => {}
      }
  }
-@@ -287,7 +289,7 @@ pub(crate) fn rest_all(s: &mut App, tx: &mut rune::Tx) -> bool {
+@@ -289,7 +291,7 @@ pub(crate) fn rest_all(s: &mut App, tx: &mut rune::Tx) -> bool {
      opencode_kit::servers::fs::clear_cache();
      opencode_storage::trim_cold();
      clear_server_etag_caches(s);
@@ -2022,7 +2710,7 @@ index 9ecbbe4d779188a346dfdda3ceea8530dbc41b11..1f2d3e3130baa984d649066784aa6b5d
      {
          crate::purge_free_pages();
          linux_purge::note_full_rest();
-@@ -393,7 +395,7 @@ pub(crate) fn sweep_code_view_after_close_impl(s: &App, files_vis: bool, review_
+@@ -395,7 +397,7 @@ pub(crate) fn sweep_code_view_after_close_impl(s: &App, files_vis: bool, review_
  fn reclaim_heap_on_close() {
      #[cfg(target_os = "windows")]
      maintenance::on_windows_view_closed();
@@ -2032,7 +2720,7 @@ index 9ecbbe4d779188a346dfdda3ceea8530dbc41b11..1f2d3e3130baa984d649066784aa6b5d
          crate::collect_thread_heap();
          linux_purge::note_external_purge();
 diff --git a/apps/desktop/src/shell/memory_reclaim/maintenance.rs b/apps/desktop/src/shell/memory_reclaim/maintenance.rs
-index e0cf505144cd422bdf992365429856a9c32eea05..95a27aaae4e3ae9bc80e3e5dec82ef5621542935 100644
+index 01c656dc14..1fe81322ed 100644
 --- a/apps/desktop/src/shell/memory_reclaim/maintenance.rs
 +++ b/apps/desktop/src/shell/memory_reclaim/maintenance.rs
 @@ -10,7 +10,7 @@
@@ -2044,16 +2732,16 @@ index e0cf505144cd422bdf992365429856a9c32eea05..95a27aaae4e3ae9bc80e3e5dec82ef56
  //!    in-memory browser SQLite omnibox `PageIndex` (`~2 MiB` at `10,000` hot rows; `history.sqlite`
  //!    is untouched and reloaded on demand). Guard: no visible browser tab (`visible_tabs().is_empty()`)
  //!    and no focused browser plugin editor (covering blank new-tab address bars). Never detaches
-@@ -101,7 +101,7 @@ use rune::Tracked;
+@@ -107,7 +107,7 @@ use rune::Tracked;
  
  use crate::{App, Route};
  
--#[cfg(target_arch = "wasm32")]
+-#[cfg(all(target_arch = "wasm32", not(rune_wasm_split)))]
 +#[cfg(not(desktop_host))]
  pub(super) use media::drop_transcripts_now;
+ #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
  pub(super) use media::{
-     drop_transcripts_off_ui, on_tab_switched, sweep_media_store, trim_media_after_tab_close,
-@@ -122,17 +122,17 @@ pub(crate) enum SweepMode {
+@@ -134,17 +134,17 @@ pub(crate) enum SweepMode {
      FullRest,
      /// `wasm32` tab-hide / screen-lock rest pass: `0 B` decoded thumbnail pixels, `1 MiB`
      /// active-session `ref_bytes` cap, and synchronous heap release before browser suspension.
@@ -2074,7 +2762,7 @@ index e0cf505144cd422bdf992365429856a9c32eea05..95a27aaae4e3ae9bc80e3e5dec82ef56
          {
              self == Self::FullRest
          }
-@@ -142,7 +142,7 @@ impl SweepMode {
+@@ -154,7 +154,7 @@ impl SweepMode {
          self != Self::Active
      }
  
@@ -2083,7 +2771,7 @@ index e0cf505144cd422bdf992365429856a9c32eea05..95a27aaae4e3ae9bc80e3e5dec82ef56
      pub(super) fn is_hidden_rest(self) -> bool {
          self == Self::HiddenRest
      }
-@@ -316,7 +316,7 @@ pub(super) fn run_tail_hooks(
+@@ -350,7 +350,7 @@ fn run_tail_hooks_impl(
      if mode.is_rest_or_maintenance() {
          Tracked::untracked(&s.appearance_state.icons).trim_unused();
      }
@@ -2092,7 +2780,7 @@ index e0cf505144cd422bdf992365429856a9c32eea05..95a27aaae4e3ae9bc80e3e5dec82ef56
      crate::surfaces::browser::rpc::trim_reconcile_scratch(s);
      match mode {
          SweepMode::FullRest => {
-@@ -325,7 +325,7 @@ pub(super) fn run_tail_hooks(
+@@ -360,7 +360,7 @@ fn run_tail_hooks_impl(
              rune_kit::markdown::trim_unused();
              rune_kit::syntax::trim_unused();
              let _ = crate::plugin_host::runtime::precompile::evict_unused_ready(s, true);
@@ -2101,16 +2789,16 @@ index e0cf505144cd422bdf992365429856a9c32eea05..95a27aaae4e3ae9bc80e3e5dec82ef56
              {
                  if let Ok(mut h) = Tracked::untracked(&s.workspace_panes.browser).history.try_borrow_mut()
                      && let Some(store) = h.as_mut()
-@@ -340,7 +340,7 @@ pub(super) fn run_tail_hooks(
+@@ -376,7 +376,7 @@ fn run_tail_hooks_impl(
                  scheduler.run_rest(s, &|id| kept_ids.contains(id));
              }
          }
 -        #[cfg(target_arch = "wasm32")]
 +        #[cfg(not(desktop_host))]
          SweepMode::HiddenRest => {
+             crate::plugin_host::dormant::sleep_unused(s);
              storage_cold_trim::mark_trimmed();
-             trim_session_view_tls(s, true);
-@@ -382,7 +382,7 @@ pub(super) fn run_maintenance_quiet_tail(s: &mut App, tx: &mut rune::Tx) {
+@@ -427,7 +427,7 @@ fn run_maintenance_quiet_tail_impl(s: &mut App, tx: &mut rune::Tx) {
      super::trim::trim_caches_post_sweep(s, SweepMode::Maintenance);
      crate::panels::trim_panel_root_cache(s, true);
      Tracked::untracked(&s.appearance_state.icons).trim_unused();
@@ -2119,8 +2807,8 @@ index e0cf505144cd422bdf992365429856a9c32eea05..95a27aaae4e3ae9bc80e3e5dec82ef56
      crate::surfaces::browser::rpc::trim_reconcile_scratch(s);
      run_quiet_tail_body(s);
      tx.request_cold_trim();
-@@ -407,7 +407,7 @@ fn run_active_tail_body(s: &mut App, kept_ids: &HashSet<String>, now: f64) {
- pub(super) fn run_active_tail_hooks(s: &mut App, kept_ids: &HashSet<String>, now: f64) {
+@@ -460,7 +460,7 @@ pub(super) fn run_active_tail_hooks(s: &mut App, kept_ids: &HashSet<String>, now
+ fn run_active_tail_hooks_impl(s: &mut App, kept_ids: &HashSet<String>, now: f64) {
      super::trim::trim_caches_post_sweep(s, SweepMode::Active);
      crate::panels::trim_panel_root_cache(s, false);
 -    #[cfg(not(target_arch = "wasm32"))]
@@ -2128,7 +2816,7 @@ index e0cf505144cd422bdf992365429856a9c32eea05..95a27aaae4e3ae9bc80e3e5dec82ef56
      crate::surfaces::browser::rpc::trim_reconcile_scratch(s);
      run_active_tail_body(s, kept_ids, now);
  }
-@@ -442,7 +442,7 @@ pub(super) fn run_maintenance_gc_and_heap(s: &mut App, now: f64, input_waiting:
+@@ -511,7 +511,7 @@ fn run_maintenance_gc_and_heap_impl(s: &mut App, now: f64, input_waiting: bool)
  /// via a single-flight `AtomicBool` so back-to-back sweeps never stack), and runs it inline on
  /// `wasm32` where storage lives on the single browser thread.
  pub(super) fn dispatch_storage_trim_cold() {
@@ -2137,7 +2825,7 @@ index e0cf505144cd422bdf992365429856a9c32eea05..95a27aaae4e3ae9bc80e3e5dec82ef56
      {
          use std::sync::atomic::{AtomicBool, Ordering};
          static IN_FLIGHT: AtomicBool = AtomicBool::new(false);
-@@ -465,7 +465,7 @@ pub(super) fn dispatch_storage_trim_cold() {
+@@ -534,7 +534,7 @@ pub(super) fn dispatch_storage_trim_cold() {
              opencode_storage::trim_cold();
          }
      }
@@ -2146,7 +2834,7 @@ index e0cf505144cd422bdf992365429856a9c32eea05..95a27aaae4e3ae9bc80e3e5dec82ef56
      {
          opencode_storage::trim_cold();
      }
-@@ -474,7 +474,7 @@ pub(super) fn dispatch_storage_trim_cold() {
+@@ -543,7 +543,7 @@ pub(super) fn dispatch_storage_trim_cold() {
  /// Runs window-level, strictly non-disruptive cleanups whose owning UI surface is closed/inactive.
  fn run_quiet_cleanups(s: &mut App) {
      let _ = s;
@@ -2155,7 +2843,7 @@ index e0cf505144cd422bdf992365429856a9c32eea05..95a27aaae4e3ae9bc80e3e5dec82ef56
      {
          let browser = Tracked::untracked(&s.workspace_panes.browser);
          if browser.host.visible_tabs().is_empty()
-@@ -605,7 +605,7 @@ fn trim_session_view_tls(s: &App, full_rest: bool) {
+@@ -675,7 +675,7 @@ fn trim_session_view_tls(s: &App, full_rest: bool) {
      if let Route::Session { id, .. } = Tracked::untracked(&s.route) {
          active.push(id.clone());
      }
@@ -2165,7 +2853,7 @@ index e0cf505144cd422bdf992365429856a9c32eea05..95a27aaae4e3ae9bc80e3e5dec82ef56
          // INVARIANT (Desktop open-tab residency): Retain every open non-draft session tab across
          // both active and parked servers in `session-view` TLS caches (`Projection`, `stamp_cache`,
 diff --git a/apps/desktop/src/shell/memory_reclaim/sweep.rs b/apps/desktop/src/shell/memory_reclaim/sweep.rs
-index 7cae93109d63e9abc8b797f4e21fb178f11c5350..ca0f7af3ccd43e5e4dbb3548a37da723ab8f481a 100644
+index 7cae93109d..ca0f7af3cc 100644
 --- a/apps/desktop/src/shell/memory_reclaim/sweep.rs
 +++ b/apps/desktop/src/shell/memory_reclaim/sweep.rs
 @@ -5,10 +5,7 @@ pub(crate) use opencode_runtime::machines::memory_reclaim::sweep::MemorySweep;
@@ -2181,7 +2869,7 @@ index 7cae93109d63e9abc8b797f4e21fb178f11c5350..ca0f7af3ccd43e5e4dbb3548a37da723
  
  /// Window after an `input_waiting` poll during which `InputActivity` retains its timestamp.
 diff --git a/apps/desktop/src/shell/panels/tabs_stamp.rs b/apps/desktop/src/shell/panels/tabs_stamp.rs
-index 9d07d2039af7780a1b084b31aeb1911ed1e0143c..b94e023e1a688498f5d23f2f75d7db8d6e791993 100644
+index 9d07d2039a..b94e023e1a 100644
 --- a/apps/desktop/src/shell/panels/tabs_stamp.rs
 +++ b/apps/desktop/src/shell/panels/tabs_stamp.rs
 @@ -320,9 +320,9 @@ pub(super) fn panel_tabs_stamp(app: &App) -> u64 {
@@ -2197,7 +2885,7 @@ index 9d07d2039af7780a1b084b31aeb1911ed1e0143c..b94e023e1a688498f5d23f2f75d7db8d
          },
          crate::session_cost::projects_structural_version(app),
 diff --git a/apps/desktop/src/shell/perf/breakdown/mod.rs b/apps/desktop/src/shell/perf/breakdown/mod.rs
-index 19420b0d8d14e8d8e8e0fa31d8b87bdfe6b06c05..80736de82fe6bfbc8bc7fb6e8b121f470469ef0d 100644
+index 3d95b12ee6..af92400584 100644
 --- a/apps/desktop/src/shell/perf/breakdown/mod.rs
 +++ b/apps/desktop/src/shell/perf/breakdown/mod.rs
 @@ -135,7 +135,12 @@ pub(super) fn collect(app: &App, now: Instant, has_rune_rewind: bool) -> Breakdo
@@ -2222,7 +2910,7 @@ index 19420b0d8d14e8d8e8e0fa31d8b87bdfe6b06c05..80736de82fe6bfbc8bc7fb6e8b121f47
      push("app.diag.capture_viewer", slots.try_untracked(&crate::diag_viewer::CAPTURE_VIEWER).map_or(0, |v| v.estimated_bytes()));
      push("app.tab_preview.popup_host", crate::view::tab_preview::estimated_bytes(app));
      caches::collect(app, ws_bytes.map_or((0, 0), |b| (b[6], b[7])), &mut push);
-@@ -798,3 +804,29 @@ pub(super) fn data_bytes(root: &Data) -> usize {
+@@ -792,3 +798,29 @@ pub(super) fn data_bytes(root: &Data) -> usize {
      }
      total
  }
@@ -2253,7 +2941,7 @@ index 19420b0d8d14e8d8e8e0fa31d8b87bdfe6b06c05..80736de82fe6bfbc8bc7fb6e8b121f47
 +    total
 +}
 diff --git a/apps/desktop/src/shell/tick_cadence/adapter.rs b/apps/desktop/src/shell/tick_cadence/adapter.rs
-index ea0f3b4bee025b481b7bd7c05bd3f4bbf58c5f81..24425d17e9d976836310e06ed4d7e32d191ea588 100644
+index 689f887bd9..e2142e8d0f 100644
 --- a/apps/desktop/src/shell/tick_cadence/adapter.rs
 +++ b/apps/desktop/src/shell/tick_cadence/adapter.rs
 @@ -3,8 +3,46 @@
@@ -2316,7 +3004,7 @@ index ea0f3b4bee025b481b7bd7c05bd3f4bbf58c5f81..24425d17e9d976836310e06ed4d7e32d
          egg: false,
          hover_prefetch: slot_is(sl, &crate::session::pages::HOVER_PREFETCH, |hp| {
              hp.is_pending()
-@@ -531,7 +569,7 @@ fn quiet_extra_skip_mask(s: &App, now: f64, tx: &Tx) -> u64 {
+@@ -532,7 +570,7 @@ fn quiet_extra_skip_mask(s: &App, now: f64, tx: &Tx) -> u64 {
      if layout_quiet {
          mask |= SKIP_LAYOUT_QUIET;
      }
@@ -2326,7 +3014,7 @@ index ea0f3b4bee025b481b7bd7c05bd3f4bbf58c5f81..24425d17e9d976836310e06ed4d7e32d
          mask |= SKIP_DIAG_VIEWER_QUIET;
      }
 diff --git a/apps/desktop/src/shell/tick_cadence/adapter/cert.rs b/apps/desktop/src/shell/tick_cadence/adapter/cert.rs
-index 305c6e8551fe0099b31ce9664ab7a65d11284897..9cdd89283d45b029f62db42629c8ff089a4f1604 100644
+index 80b140cd74..4af478bf44 100644
 --- a/apps/desktop/src/shell/tick_cadence/adapter/cert.rs
 +++ b/apps/desktop/src/shell/tick_cadence/adapter/cert.rs
 @@ -12,7 +12,7 @@ use opencode_feature_tick_cadence::inputs::str_hash;
@@ -2338,7 +3026,7 @@ index 305c6e8551fe0099b31ce9664ab7a65d11284897..9cdd89283d45b029f62db42629c8ff08
  use opencode_feature_tick_cadence::skip_flags::SKIP_BROWSER_RPC_QUIET;
  use opencode_feature_tick_cadence::skip_flags::{
      SKIP_FILES_QUIET, SKIP_HOME_IDLE, SKIP_LAYOUT_QUIET, SKIP_LINE_REVEAL_QUIET,
-@@ -26,7 +26,7 @@ use rune::{Tracked, Tx};
+@@ -27,7 +27,7 @@ use rune::{Tracked, Tx};
  
  use crate::App;
  
@@ -2347,7 +3035,7 @@ index 305c6e8551fe0099b31ce9664ab7a65d11284897..9cdd89283d45b029f62db42629c8ff08
  #[derive(Default)]
  struct CachedWindowHandle {
      window_ver: u64,
-@@ -40,7 +40,7 @@ struct CachedWindowHandle {
+@@ -41,7 +41,7 @@ struct CachedWindowHandle {
      handle: Option<WindowHandle>,
  }
  
@@ -2356,7 +3044,7 @@ index 305c6e8551fe0099b31ce9664ab7a65d11284897..9cdd89283d45b029f62db42629c8ff08
  static WINDOW_HANDLE_CACHE: Slot<CachedWindowHandle> = Slot::new_untracked_mut();
  
  /// Reads the live OS window scale factor, caching this window's [`WindowHandle`] and last observed
-@@ -51,7 +51,7 @@ static WINDOW_HANDLE_CACHE: Slot<CachedWindowHandle> = Slot::new_untracked_mut()
+@@ -52,7 +52,7 @@ static WINDOW_HANDLE_CACHE: Slot<CachedWindowHandle> = Slot::new_untracked_mut()
  /// `WindowHandle::is_closed()` instead of locking `NativeWindow.window` and calling Win32
  /// `IsWindow`. Re-queries `handle.scale()` on DPI, zoom, visibility, or `s.window` changes, and
  /// drops the cached handle on close or `None`.
@@ -2365,7 +3053,7 @@ index 305c6e8551fe0099b31ce9664ab7a65d11284897..9cdd89283d45b029f62db42629c8ff08
  fn live_window_scale_bits(
      slots: &mut StateSlots,
      id: &str,
-@@ -117,7 +117,21 @@ fn live_window_scale_bits(
+@@ -118,7 +118,21 @@ fn live_window_scale_bits(
  
  /// Lock-free O(1) check that the cached [`WindowHandle`] is still open and synced for
  /// `(window_ver, tx_scale_bits, zoom_bits, visible)` so `live_window_scale_bits` stays unchanged.
@@ -2388,7 +3076,7 @@ index 305c6e8551fe0099b31ce9664ab7a65d11284897..9cdd89283d45b029f62db42629c8ff08
  #[inline]
  pub(super) fn is_cached_window_scale_synced(
      slots: &StateSlots,
-@@ -163,7 +177,9 @@ pub(super) fn ensure_wrapped_waker(
+@@ -164,7 +178,9 @@ pub(super) fn ensure_wrapped_waker(
                  None => (0, launch_ver),
              }
          }
@@ -2399,7 +3087,7 @@ index 305c6e8551fe0099b31ce9664ab7a65d11284897..9cdd89283d45b029f62db42629c8ff08
          WakerTarget::Browser => {
              let browser_ver = Tracked::version(&s.workspace_panes.browser);
              if prev_ptr != 0 && prev_ver == browser_ver {
-@@ -199,9 +215,9 @@ pub(super) fn sync_preamble(
+@@ -200,9 +216,9 @@ pub(super) fn sync_preamble(
  ) -> bool {
      let zoom = s.effective_zoom_untracked();
      let window_ver = Tracked::version(&s.window);
@@ -2411,7 +3099,7 @@ index 305c6e8551fe0099b31ce9664ab7a65d11284897..9cdd89283d45b029f62db42629c8ff08
      let live_scale_bits = live_window_scale_bits(
          &mut s.kernel.slots,
          &Tracked::untracked(&s.window).id,
-@@ -281,21 +297,21 @@ pub(super) fn capture_cert_key(
+@@ -282,21 +298,21 @@ pub(super) fn capture_cert_key(
      dormancy: BrowserDormancy,
  ) -> CadenceCertKey {
      let plugins = Tracked::untracked(&s.plugins);
@@ -2441,7 +3129,7 @@ index 305c6e8551fe0099b31ce9664ab7a65d11284897..9cdd89283d45b029f62db42629c8ff08
      let browser_dormancy_sig = {
          let _ = dormancy;
          0_u64
-@@ -474,7 +490,7 @@ pub(super) fn cert_host_next_due(
+@@ -492,7 +508,7 @@ pub(super) fn cert_host_next_due(
          let p_due = s.plugin_quiescent_clean_due()?;
          next_due = next_due.min(p_due - 1e-6);
      }
@@ -2451,11 +3139,11 @@ index 305c6e8551fe0099b31ce9664ab7a65d11284897..9cdd89283d45b029f62db42629c8ff08
          let b_due = s.browser_rpc_next_due_clock(now)?;
          next_due = next_due.min(b_due - 1e-3);
 diff --git a/apps/desktop/src/shell/view/sidebar.rs b/apps/desktop/src/shell/view/sidebar.rs
-index 9b5c3247bbe2c3f10caf20a546cb5a1f9369bb65..5a854a945d73d5bead1733ff0520a8358c8f64b2 100644
+index b4e85bfa4c..c6e83184c7 100644
 --- a/apps/desktop/src/shell/view/sidebar.rs
 +++ b/apps/desktop/src/shell/view/sidebar.rs
 @@ -23,7 +23,8 @@ pub(crate) mod selection;
- pub(crate) use dock::{dock_arming, docked_flight, toggle_dock};
+ pub(crate) use dock::{dock_arming, docked_flight, end_poll, toggle_dock};
  pub use peek_chrome::{PEEK_DELAY, PEEK_IN, PEEK_OUT, PEEK_SHADOW, PEEK_SHADOW_BLUR};
  pub(crate) use peek_chrome::{collapsed_slot, peek, peek_held, track_peek};
 -pub(super) use peek_chrome::{collapsed_width, sidebar_toggle, toggle_button};
@@ -2536,7 +3224,7 @@ index 9b5c3247bbe2c3f10caf20a546cb5a1f9369bb65..5a854a945d73d5bead1733ff0520a835
              crate::servers::runtime::sidecar_stamp(),
              crate::plugin_host::server_sources::version(),
              crate::projects::home::store_version(),
-@@ -354,43 +377,95 @@ fn contents_region(s: &App, p: &Pal, top: f32, peek_shown: bool) -> El {
+@@ -354,44 +377,95 @@ fn contents_region(s: &App, p: &Pal, top: f32, peek_shown: bool) -> El {
  /// share it, navigation actions, then the tabs (or the inbox).
  fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash::Hash) -> El {
      let chrome = chrome();
@@ -2561,13 +3249,14 @@ index 9b5c3247bbe2c3f10caf20a546cb5a1f9369bb65..5a854a945d73d5bead1733ff0520a835
 -            session_view::scroller::device_scale().to_bits(),
 -            crate::keymap::overrides::version(),
 -            (home, automations_open, settings_open),
+-            s.search_label(),
 -        );
 -        rune::region_with("sidebar-actions", actions_inputs, || {
 -            col()
 -                .key("sidebar-actions")
 -                .w_full()
 -                .gap(3.0)
--                .children(actions(p, home, automations_open))
+-                .children(actions(p, home, automations_open, s.search_label()))
 -        })
 -    });
 -    let header_slots = crate::plugin_host::sidebar_header_slots(s, p);
@@ -2576,7 +3265,7 @@ index 9b5c3247bbe2c3f10caf20a546cb5a1f9369bb65..5a854a945d73d5bead1733ff0520a835
 -    let mut header_slots_iter = Some(header_slots);
 -    col()
 +        if mobile_header || compact_header {
-+            let mut rows = actions(p, home, automations_open);
++            let mut rows = actions(p, home, automations_open, s.search_label());
 +            if !rows.is_empty() {
 +                let first = rows.remove(0);
 +                let top_row = row()
@@ -2615,7 +3304,7 @@ index 9b5c3247bbe2c3f10caf20a546cb5a1f9369bb65..5a854a945d73d5bead1733ff0520a835
 +                    .key("sidebar-actions")
 +                    .w_full()
 +                    .gap(3.0)
-+                    .children(actions(p, home, automations_open))
++                    .children(actions(p, home, automations_open, s.search_label()))
 +            }))
 +        }
 +    } else {
@@ -2656,7 +3345,7 @@ index 9b5c3247bbe2c3f10caf20a546cb5a1f9369bb65..5a854a945d73d5bead1733ff0520a835
          .children(header_standalone.then(|| {
              row()
                  .key("plugin-sidebar-header")
-@@ -401,12 +476,13 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
+@@ -402,12 +476,13 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
                  .center_y()
                  .children(header_slots_iter.take().unwrap_or_default())
          }))
@@ -2672,7 +3361,7 @@ index 9b5c3247bbe2c3f10caf20a546cb5a1f9369bb65..5a854a945d73d5bead1733ff0520a835
          // The history header reads sidebar_w to decide which buttons fit. Its resize must
          // not rebuild the session list, whose rows only need the new layout constraints.
          .child(rune::region_with("sidebar-list", inputs, || {
-@@ -425,6 +501,32 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
+@@ -426,6 +501,32 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
              })
          })
          .children(crate::plugin_host::sidebar_items(s, p))
@@ -2705,7 +3394,7 @@ index 9b5c3247bbe2c3f10caf20a546cb5a1f9369bb65..5a854a945d73d5bead1733ff0520a835
  }
  
  /// Native sidebar header row (macOS/Linux side tabs), isolated in its own `"sidebar-header"`
-@@ -436,6 +538,7 @@ fn native_header(s: &App, p: &Pal, lights_end: f32, header_slots: Vec<El>) -> El
+@@ -437,6 +538,7 @@ fn native_header(s: &App, p: &Pal, lights_end: f32, header_slots: Vec<El>) -> El
              .children(cfg!(target_os = "linux").then(|| crate::app_menu::button(s, p).ml(-2.0)))
              .child(spacer())
              .children(slots.map(|items| row().key("plugin-sidebar-header").gap(4.0).center_y().no_window_drag().children(items)))
@@ -2713,7 +3402,7 @@ index 9b5c3247bbe2c3f10caf20a546cb5a1f9369bb65..5a854a945d73d5bead1733ff0520a835
              .child(el().key("toggle-slot").size(28.0, 28.0))
      };
      if !header_slots.is_empty() {
-@@ -452,7 +555,10 @@ fn actions(p: &Pal, home: bool, automations_open: bool) -> Vec<El> {
+@@ -453,7 +555,10 @@ fn actions(p: &Pal, home: bool, automations_open: bool, search_label: &'static s
      let new = action_row(p, "new", &ic::EDIT, t!("command.session.new"), crate::keymap::Bind::TabNew.keycaps(), false)
          .matched(super::titlebar::NAV_NEW).matched_crop().motion(GLIDE)
          .preserve_focus_on_press(true)
@@ -2726,10 +3415,10 @@ index 9b5c3247bbe2c3f10caf20a546cb5a1f9369bb65..5a854a945d73d5bead1733ff0520a835
      let home = action_row(p, "home", &pinned_area::SESSIONS_STACK, t!("home.title"), crate::keymap::Bind::Home.keycaps(), home)
          .matched(super::titlebar::NAV_HOME).matched_crop().motion(GLIDE)
 diff --git a/apps/desktop/src/surfaces/automations/adapter.rs b/apps/desktop/src/surfaces/automations/adapter.rs
-index d40f5bb8fc7e0397d0ee07e1b357ac3232139ae6..ca8ff5df9e64f8bd6fcf4231722b8b442b02017a 100644
+index 77e5a5204f..5afab615f9 100644
 --- a/apps/desktop/src/surfaces/automations/adapter.rs
 +++ b/apps/desktop/src/surfaces/automations/adapter.rs
-@@ -246,8 +246,8 @@ impl AutomationsHost for App {
+@@ -255,8 +255,8 @@ impl AutomationsHost for App {
          }
      }
  
@@ -2741,7 +3430,7 @@ index d40f5bb8fc7e0397d0ee07e1b357ac3232139ae6..ca8ff5df9e64f8bd6fcf4231722b8b44
  
      fn header_window_drag(&self) -> bool {
 diff --git a/apps/desktop/src/surfaces/browser/mod.rs b/apps/desktop/src/surfaces/browser/mod.rs
-index cf177835a3f7a6627f546495e0f4270d1c618403..24b1717d81ef55c4d39d6a980b04a9cf569747c4 100644
+index a706e017c3..5969e5ec62 100644
 --- a/apps/desktop/src/surfaces/browser/mod.rs
 +++ b/apps/desktop/src/surfaces/browser/mod.rs
 @@ -7,29 +7,260 @@
@@ -3028,7 +3717,7 @@ index cf177835a3f7a6627f546495e0f4270d1c618403..24b1717d81ef55c4d39d6a980b04a9cf
  mod native {
      use browser_pane::{EngineStatus, bare_url};
      use opencode_kit::servers::ServerKey;
-@@ -739,5 +970,98 @@ mod native {
+@@ -740,5 +971,98 @@ mod native {
      }
  }
  
@@ -3130,7 +3819,7 @@ index cf177835a3f7a6627f546495e0f4270d1c618403..24b1717d81ef55c4d39d6a980b04a9cf
 +
 diff --git a/apps/desktop/src/surfaces/browser/remote.rs b/apps/desktop/src/surfaces/browser/remote.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..3d444505d2704e03d26d909716744bcd246e4d48
+index 0000000000..3d444505d2
 --- /dev/null
 +++ b/apps/desktop/src/surfaces/browser/remote.rs
 @@ -0,0 +1,2036 @@
@@ -5171,12 +5860,12 @@ index 0000000000000000000000000000000000000000..3d444505d2704e03d26d909716744bcd
 +    )
 +}
 diff --git a/apps/desktop/src/surfaces/files/pdf/mod.rs b/apps/desktop/src/surfaces/files/pdf/mod.rs
-index 1d83c1a25c8bffd75cc224fe27f269c308be0cb4..d734d2563eead1f34b7a9b9d5ae6ed6c2f02930a 100644
+index e632977915..d01f4cbfad 100644
 --- a/apps/desktop/src/surfaces/files/pdf/mod.rs
 +++ b/apps/desktop/src/surfaces/files/pdf/mod.rs
-@@ -309,7 +309,16 @@ pub fn active_visible_tab_ids(app: &App) -> Vec<u64> {
-         }
+@@ -297,7 +297,16 @@ pub fn active_visible_tab_ids(app: &App) -> Vec<u64> {
      }
+     out.sort_unstable();
      let parent_visible = !app.window.hidden
 -        && !rune::Tracked::untracked(&app.workspace_panes.browser).visibility.window.is_hidden()
 +        && {
@@ -5192,7 +5881,7 @@ index 1d83c1a25c8bffd75cc224fe27f269c308be0cb4..d734d2563eead1f34b7a9b9d5ae6ed6c
          && !app.settings_open();
      if !parent_visible {
          return out;
-@@ -373,12 +382,12 @@ pub fn close_all(app: &mut App) {
+@@ -361,12 +370,12 @@ pub fn close_all(app: &mut App) {
  
  /// Forwards IME input to the currently focused inline PDF preview surface.
  pub fn on_ime(app: &mut App, ime: &rune::Ime) -> bool {
@@ -5208,7 +5897,7 @@ index 1d83c1a25c8bffd75cc224fe27f269c308be0cb4..d734d2563eead1f34b7a9b9d5ae6ed6c
          if app.composer.focused || crate::plugin_host::field_focused(app) {
              return false;
 diff --git a/apps/desktop/src/surfaces/mcp_apps/adapter.rs b/apps/desktop/src/surfaces/mcp_apps/adapter.rs
-index 6baded495f041f2fc41544c7504b94d7697515d5..89cb02e28d24c03d079d17ae172fcbf66cb1794e 100644
+index 6baded495f..89cb02e28d 100644
 --- a/apps/desktop/src/surfaces/mcp_apps/adapter.rs
 +++ b/apps/desktop/src/surfaces/mcp_apps/adapter.rs
 @@ -1,7 +1,7 @@
@@ -5351,7 +6040,7 @@ index 6baded495f041f2fc41544c7504b94d7697515d5..89cb02e28d24c03d079d17ae172fcbf6
 +#[cfg(not(desktop_host))]
  pub use web::{MCP_APPS, McpAppsFeature, has_pending_work, on_ime, on_rest, panel_version};
 diff --git a/apps/desktop/src/surfaces/mcp_apps/mod.rs b/apps/desktop/src/surfaces/mcp_apps/mod.rs
-index 1006dc7e2e20ca0775ddc4576b86b9860ef6f8cd..1d41099a7bceeeb295fc16b87a21afbb0c059377 100644
+index 1006dc7e2e..1d41099a7b 100644
 --- a/apps/desktop/src/surfaces/mcp_apps/mod.rs
 +++ b/apps/desktop/src/surfaces/mcp_apps/mod.rs
 @@ -9,9 +9,30 @@ mod adapter;
@@ -5387,19 +6076,19 @@ index 1006dc7e2e20ca0775ddc4576b86b9860ef6f8cd..1d41099a7bceeeb295fc16b87a21afbb
 +pub use android_stubs::{active_visible_tab_ids, close_all, is_mcp_app_tab, on_engine_tab_closed};
 +
 diff --git a/apps/desktop/src/workspace/lifecycle/launch/mod.rs b/apps/desktop/src/workspace/lifecycle/launch/mod.rs
-index 3429ed1b5b213800a9d06420249cf0040d872f95..98c9a353b6742e373422184c07feaba086841827 100644
+index 888f4f2e6b..0287a0d8c6 100644
 --- a/apps/desktop/src/workspace/lifecycle/launch/mod.rs
 +++ b/apps/desktop/src/workspace/lifecycle/launch/mod.rs
 @@ -5,7 +5,7 @@
  //! before the first frame, as a snapshot needs, and connect from `setup`.
  
- mod boot;
+ pub(crate) mod boot;
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
  pub mod drive;
  #[cfg(target_os = "windows")]
  pub mod io_trace;
-@@ -35,7 +35,7 @@ pub(crate) fn pe_module_base() -> *const u8 {
+@@ -36,7 +36,7 @@ pub(crate) fn pe_module_base() -> *const u8 {
      &raw const __ImageBase
  }
  pub use boot::{Accepted, FIRST_PATIENCE, First, GRACE, Ready, defer, deferred, initial_server, window_title};
@@ -5408,7 +6097,7 @@ index 3429ed1b5b213800a9d06420249cf0040d872f95..98c9a353b6742e373422184c07feaba0
  pub use boot::{apply_app_icon, head_start, instance_id, print_version_if_asked, product, unwind_check_if_asked, write_profile};
  
  use std::sync::mpsc::{Receiver, TryRecvError};
-@@ -179,13 +179,13 @@ impl Phase {
+@@ -180,7 +180,7 @@ impl Phase {
  
  /// The browser's work that waits for the launch to be over (`engine_fetch`: the sweep of left
  /// working copies and the engine's background fetch): owed from `on_ready`, then asked for once.
@@ -5417,13 +6106,6 @@ index 3429ed1b5b213800a9d06420249cf0040d872f95..98c9a353b6742e373422184c07feaba0
  #[derive(Clone, Copy, Debug, Default, PartialEq)]
  enum EngineFetch { #[default] NotYet, Owed { since: f64 }, Asked }
  
- /// The engine's fetch starts when the window shows its content, or this long after `on_ready`
- /// when no server has answered by then.
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- const ENGINE_FETCH_LATEST: Duration = Duration::from_secs(2);
- 
- /// The saved first screen's write (`saved`): owed from `connect`, written once the window has
 @@ -202,7 +202,7 @@ const SAVED_WRITE_AFTER: Duration = Duration::from_secs(2);
  pub struct Launch {
      network_change: Option<std::sync::Arc<network::Change>>,
@@ -5431,9 +6113,9 @@ index 3429ed1b5b213800a9d06420249cf0040d872f95..98c9a353b6742e373422184c07feaba0
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
      engine_fetch: EngineFetch,
-     /// A quiet poll for network deliveries; unlike an image completion, the inbox
-     /// often contains nothing that changes this window.
-@@ -233,7 +233,7 @@ pub struct Launch {
+     #[cfg(not(target_arch = "wasm32"))] scroll_wake_armed: std::cell::Cell<bool>,
+     wakes: wake::Wakes,
+@@ -234,7 +234,7 @@ pub struct Launch {
      /// Desktop Beta tabs waiting for Stage B storage to confirm `!seed_deferred()` before applying.
      pub(super) pending_beta_tabs: Option<Vec<crate::tabs::Tab>>,
      /// The first reads' thread `setup` started before the first frame, for `on_ready`'s Start.
@@ -5442,7 +6124,7 @@ index 3429ed1b5b213800a9d06420249cf0040d872f95..98c9a353b6742e373422184c07feaba0
      early: Option<Early>,
  }
  
-@@ -241,7 +241,7 @@ pub struct Launch {
+@@ -242,7 +242,7 @@ pub struct Launch {
  /// frame, with what they were started for. Started in `on_ready` they began after the first
  /// frame and took 12,300 µs of a warm launch (`input.ready` to `server.answered`, a loopback
  /// server); `on_ready` takes this thread up instead, with whatever it has already read.
@@ -5451,7 +6133,7 @@ index 3429ed1b5b213800a9d06420249cf0040d872f95..98c9a353b6742e373422184c07feaba0
  struct Early {
      server: ServerId,
      rx: Receiver<Ready>,
-@@ -290,7 +290,7 @@ pub(crate) fn save_first_screen(s: &mut App) {
+@@ -289,7 +289,7 @@ pub(super) fn wake_for(s: &App) -> Option<rune::Waker> {
  
  /// A story or `--scene no-server` window whose server didn't answer; `checking` while a Retry
  /// the person pressed is on its way (its answer never comes).
@@ -5460,7 +6142,7 @@ index 3429ed1b5b213800a9d06420249cf0040d872f95..98c9a353b6742e373422184c07feaba0
  pub(crate) fn story_offline(s: &mut App, checking: bool) {
      let Some(server) = window_server(s) else { return };
      let phase = if checking {
-@@ -312,7 +312,7 @@ pub(crate) fn network_available(s: &mut App, tx: &mut Tx) {
+@@ -311,7 +311,7 @@ pub(crate) fn network_available(s: &mut App, tx: &mut Tx) {
      if !s.live() { return; }
      Server::wake_reconnects();
      crate::servers::health::retry_quiet(s, tx);
@@ -5469,7 +6151,7 @@ index 3429ed1b5b213800a9d06420249cf0040d872f95..98c9a353b6742e373422184c07feaba0
      s.workspace_panes.browser.host.network_changed();
      for key in s.checkout.keys() {
          crate::reconnect::step_link(s, key.as_str(), opencode_kit::servers::link::Event::NetworkChanged, tx);
-@@ -333,7 +333,7 @@ pub fn setup(s: &mut App) {
+@@ -332,7 +332,7 @@ pub fn setup(s: &mut App) {
      if matches!(window_phase(s), Some(Phase::Waiting { .. })) { start(s, &mut Tx::default()); }
      // A window: the reads' thread starts now and `on_ready` takes it up (`Early`). The launch
      // itself still starts there, so the first frame is drawn from what it was before.
@@ -5478,7 +6160,7 @@ index 3429ed1b5b213800a9d06420249cf0040d872f95..98c9a353b6742e373422184c07feaba0
      if let (Some(&Phase::Waiting { beta_tabs, fallback_fixture }), Some(server)) = (window_phase(s), window_server(s)) {
          let grace = probe_grace(s, &server);
          let wake = std::sync::Arc::new(std::sync::OnceLock::<rune::Waker>::new());
-@@ -354,7 +354,7 @@ fn probe_grace(s: &App, server: &str) -> Duration {
+@@ -353,7 +353,7 @@ fn probe_grace(s: &App, server: &str) -> Duration {
      }
  }
  
@@ -5487,15 +6169,15 @@ index 3429ed1b5b213800a9d06420249cf0040d872f95..98c9a353b6742e373422184c07feaba0
  fn take_early(s: &mut App, server: &str, beta_tabs: bool, fallback_fixture: bool, grace: Duration, tx: &mut Tx) -> Option<(Receiver<Ready>, Accepted)> {
      if s.launch.early.as_ref().is_none_or(|e| e.server != server) { return None; }
      let early = s.launch.early.take()?;
-@@ -399,7 +399,7 @@ pub fn inbox_waker(handle: rune::AppHandle<App>) -> rune::Waker {
- /// shown window would poll only in its next frame, so each DevTools round trip of a command
- /// waited a frame (17-45 ms as measured); a frame now follows only when the pane changed. The
- /// server's announcements of an agent's commands wake it too (`rpc::express`).
+@@ -394,7 +394,7 @@ pub fn inbox_waker(handle: rune::AppHandle<App>) -> rune::Waker {
+ 
+ /// Wakes on browser-engine messages (and agent RPC announcements via `rpc::express`): drains them
+ /// in a quiet poll so DevTools round trips skip a 17-45 ms frame wait; a frame follows only on change.
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
  pub fn browser_waker(handle: rune::AppHandle<App>) -> rune::Waker {
-     coalescing_waker(handle, |s, tx| {
-         crate::surfaces::browser::rpc::express::poll(s);
+     // Even ASCII `WakeKey` (`b"brw_scr0"`, LSB `0`) for deferred scroll-cursor settle.
+     const BROWSER_SCROLL_WAKE_KEY: rune::WakeKey = rune::WakeKey::new(0x6272_775f_7363_7230);
 @@ -418,7 +418,7 @@ pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
      crate::view::splash::on_ready(s, tx);
      if s.live() {
@@ -5505,16 +6187,16 @@ index 3429ed1b5b213800a9d06420249cf0040d872f95..98c9a353b6742e373422184c07feaba0
          if let Some(wake) = wake_for(s) { crate::servers::sidecar::register_wake(wake); }
      }
      // The dormant built-ins' app menu rows and keys, before the menu bar lists them.
-@@ -430,7 +430,7 @@ pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
-     // The browser engine, when this build's isn't installed, downloads in the background, and
-     // the working copies an import's read left behind are swept: not from here, but once the
-     // launch is over (`engine_fetch`).
+@@ -428,7 +428,7 @@ pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
+     #[cfg(not(target_arch = "wasm32"))]
+     crate::updater::start_if_packaged(s);
+     // Deferred until launch settles (`engine_fetch`): engine download and leftover cookie-import sweep.
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
-     {
-         s.launch.engine_fetch = EngineFetch::Owed { since: *s.clock };
-         tx.wake_after(ENGINE_FETCH_LATEST);
-@@ -442,14 +442,14 @@ pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
+     { let since = *s.clock; s.launch.engine_fetch = EngineFetch::Owed { since }; wake::arm_engine(rune::Tracked::untracked(&s.launch), since, tx); }
+     // Which install this is, for the toasts' clicks; it reads the registry, so after the first frame and off the UI thread.
+     crate::notifications::settle_identity();
+@@ -437,14 +437,14 @@ pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
          crate::windows::reopen::expire(*s.now_ms);
          // Windows an earlier build lost (rows, and no place in the saved list) leave the boot
          // record for Reopen closed window: the first frame is up, and the storage thread does it.
@@ -5531,7 +6213,7 @@ index 3429ed1b5b213800a9d06420249cf0040d872f95..98c9a353b6742e373422184c07feaba0
      start(s, tx);
      // The built-ins the first screen didn't show start now; plugins from folders (`--plugin-dir`,
      // overrides, installed) are read on a worker. Redraw for their panels and commands without
-@@ -467,7 +467,7 @@ pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
+@@ -462,7 +462,7 @@ pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
  
  /// Clears any in-flight launch probe or saved list for the local sidecar when disabled at runtime.
  pub(crate) fn clear_sidecar(s: &mut App) {
@@ -5540,7 +6222,7 @@ index 3429ed1b5b213800a9d06420249cf0040d872f95..98c9a353b6742e373422184c07feaba0
      if s.launch.early.as_ref().is_some_and(|e| e.server == opencode_kit::servers::ServerKey::SIDECAR) {
          s.launch.early = None;
      }
-@@ -496,9 +496,9 @@ fn step(s: &mut App, event: LaunchEvent, tx: &mut Tx) -> bool {
+@@ -493,9 +493,9 @@ fn step_inner(s: &mut App, event: LaunchEvent, tx: &mut Tx, confirmed: bool) ->
      for effect in effects {
          match effect {
              LaunchEffect::Probe { beta_tabs, fallback_fixture, again, grace } => {
@@ -5552,29 +6234,29 @@ index 3429ed1b5b213800a9d06420249cf0040d872f95..98c9a353b6742e373422184c07feaba0
                  let early = None;
                  let (rx, accepted) = early.unwrap_or_else(|| boot::spawn_probe(s, beta_tabs, fallback_fixture, grace, again.is_some()));
                  s.launch.set_phase(&server, Phase::Probing { rx, again, accepted, defer_plugins: false });
-@@ -557,7 +557,7 @@ fn first_reads_slow(s: &mut App, tx: &mut Tx) -> bool {
- ///   engine on its own background-priority thread and downloads only when this build's isn't
- ///   there. A browser turned off (its plugin disabled) fetches nothing, and a run on the mock
- ///   browser has no engine to fetch.
+@@ -538,7 +538,7 @@ fn first_reads_slow(s: &mut App, tx: &mut Tx) -> bool {
+ 
+ /// Runs post-launch browser work once `input.ready` arrives and the window is not waiting (or
+ /// `ENGINE_FETCH_LATEST` elapsed): sweeps leftover import copies and starts the background fetch.
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
- fn engine_fetch(s: &mut App) {
-     let EngineFetch::Owed { since } = s.launch.engine_fetch else { return };
-     // The timer's wake may come a moment early.
-@@ -605,10 +605,10 @@ pub(crate) fn parked_readiness(
+ fn engine_fetch(s: &mut App, tx: &mut Tx) {
+     let launch = rune::Tracked::untracked(&s.launch);
+     let EngineFetch::Owed { since } = launch.engine_fetch else { wake::sync_engine(launch, None, *s.clock, tx); return; };
+@@ -589,10 +589,10 @@ pub(crate) fn parked_readiness(
  pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
      let mut changed = first_reads(s, tx);
      changed |= onboarding::poll(s, tx);
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
-     engine_fetch(s);
+     engine_fetch(s, tx);
      // The launch's other saved windows, one per turn once this one takes input.
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
-     if let Some(after) = crate::windows::open_rest(s) { tx.wake_after(after); }
+     wake::sync_rest(rune::Tracked::untracked(&s.launch), crate::windows::open_rest(s), tx);
      saved_write(s);
      changed
-@@ -683,7 +683,7 @@ fn first_reads(s: &mut App, tx: &mut Tx) -> bool {
+@@ -668,7 +668,7 @@ fn first_reads(s: &mut App, tx: &mut Tx) -> bool {
          Err(TryRecvError::Empty) => return slow,
          Err(TryRecvError::Disconnected) => Ready { first: Some(Err("The first server reads stopped".into())), ..Default::default() },
      };
@@ -5583,20 +6265,20 @@ index 3429ed1b5b213800a9d06420249cf0040d872f95..98c9a353b6742e373422184c07feaba0
      if let Some(server_id) = window_server(s) {
          let grace = probe_grace(s, &server_id);
          let defer_plugins = matches!(window_phase(s), Some(Phase::Probing { defer_plugins: true, .. }));
-@@ -750,7 +750,7 @@ fn first_reads(s: &mut App, tx: &mut Tx) -> bool {
+@@ -736,7 +736,7 @@ fn first_reads(s: &mut App, tx: &mut Tx) -> bool {
  /// quit hook ran: the database's last write, an install-on-quit's helper (it must exist before this
  /// process ends), the launch trace, then a training build's profile. Rune's fast exit raises every
  /// thread to normal priority before the process ends itself, so an idle one can't hold it.
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
  pub(crate) fn quit_last() {
+     crate::updater::mark_quit_timing_once("quit_last");
      // Clear an armed GPU startup probe marker before teardown so quitting cleanly while background
-     // GPU init is still pending is not misclassified as a crash on the next launch.
 diff --git a/apps/desktop/src/workspace/lifecycle/restore.rs b/apps/desktop/src/workspace/lifecycle/restore.rs
-index 65d1aeaf19ae9c4ef6705d3235cdb6e84a31a239..6ca7e4d76b6a1b163cf680563566be3f53096436 100644
+index bec2409aeb..42c713283a 100644
 --- a/apps/desktop/src/workspace/lifecycle/restore.rs
 +++ b/apps/desktop/src/workspace/lifecycle/restore.rs
-@@ -229,6 +229,12 @@ impl RestoreHost for App {
+@@ -251,6 +251,12 @@ impl RestoreHost for App {
          fn parked_queue_drafts(&self, out: &mut Vec<(ServerKey, String, String, Mode, Parked)>);
          fn suggest_drop(&mut self);
          fn read_toward_place(&mut self, id: &str, tx: &mut Tx) -> bool;
@@ -5609,7 +6291,7 @@ index 65d1aeaf19ae9c4ef6705d3235cdb6e84a31a239..6ca7e4d76b6a1b163cf680563566be3f
          fn restore_browser_tabs(&mut self, value: &Value) -> bool;
          fn restore_browser_tabs_rest(&mut self, tabs: &Value, icons: &Value) -> bool;
          fn browser_tabs_json_where(&self, pred: &dyn Fn(&str) -> bool) -> Value;
-@@ -236,7 +242,6 @@ impl RestoreHost for App {
+@@ -258,7 +264,6 @@ impl RestoreHost for App {
          fn browser_tabs_icons_json(&self) -> Value;
          fn browser_tabs_icons_stamp(&self) -> Option<u64>;
          fn browser_tabs_stamp(&self) -> u64;
@@ -5617,7 +6299,7 @@ index 65d1aeaf19ae9c4ef6705d3235cdb6e84a31a239..6ca7e4d76b6a1b163cf680563566be3f
      }
      crate::kernel::forward_stateless_to!(crate::storage =>
          fn storage_is_ready(&self) -> bool = is_ready;
-@@ -523,7 +528,7 @@ impl RestoreHost for App {
+@@ -547,7 +552,7 @@ impl RestoreHost for App {
      fn commit_pending_undos(&mut self) { crate::undo::commit_all(self); }
  
      fn before_close(&mut self) {
@@ -5627,7 +6309,7 @@ index 65d1aeaf19ae9c4ef6705d3235cdb6e84a31a239..6ca7e4d76b6a1b163cf680563566be3f
          self.tear_back();
          self.close_rune_mcp();
 diff --git a/apps/desktop/src/workspace/servers/adapter.rs b/apps/desktop/src/workspace/servers/adapter.rs
-index d27739f73b777d6060e730dd2403fb80658dd600..4309d598b5264efd53fdaef9a2c333e0492cf1bb 100644
+index 50efc7e0e0..169d16d300 100644
 --- a/apps/desktop/src/workspace/servers/adapter.rs
 +++ b/apps/desktop/src/workspace/servers/adapter.rs
 @@ -10,7 +10,7 @@
@@ -5648,9 +6330,9 @@ index d27739f73b777d6060e730dd2403fb80658dd600..4309d598b5264efd53fdaef9a2c333e0
  pub(crate) use sidecar::init_sidecar;
  
  use super::Server;
-@@ -64,14 +64,39 @@ pub(super) fn server_env() -> ServerEnv {
-         server_sources_version: crate::plugin_host::server_sources::version,
+@@ -65,14 +65,39 @@ pub(super) fn server_env() -> ServerEnv {
          hidden_servers: crate::projects::home::hidden,
+         hidden_servers_version: crate::projects::home::store_version,
          sessions_structural: crate::session_cost::sessions_structural_version_cell,
 -        #[cfg(not(target_arch = "wasm32"))]
 +        #[cfg(desktop_host)]
@@ -5691,7 +6373,7 @@ index d27739f73b777d6060e730dd2403fb80658dd600..4309d598b5264efd53fdaef9a2c333e0
      }
  }
  
-@@ -243,9 +268,9 @@ impl ServerRuntimeHost for App {
+@@ -248,9 +273,9 @@ impl ServerRuntimeHost for App {
      }
  
      fn observe_sidecar_healthy(&mut self, pid: Option<u32>, version: &str, notice_gen: u64) {
@@ -5703,7 +6385,7 @@ index d27739f73b777d6060e730dd2403fb80658dd600..4309d598b5264efd53fdaef9a2c333e0
          let _ = (pid, notice_gen);
          crate::plugin_host::servers::set_own_version(self, version);
      }
-@@ -255,17 +280,28 @@ impl ServerRuntimeHost for App {
+@@ -260,17 +285,28 @@ impl ServerRuntimeHost for App {
          crate::launch::waiting(self)
      }
  
@@ -5734,7 +6416,7 @@ index d27739f73b777d6060e730dd2403fb80658dd600..4309d598b5264efd53fdaef9a2c333e0
      fn shared_stamp_cells(&self) -> SharedStampCells {
          SharedStampCells {
              tabs: snap::cell(&self.tabs),
-@@ -502,7 +538,10 @@ impl ServerRuntimeHost for App {
+@@ -507,7 +543,10 @@ impl ServerRuntimeHost for App {
      }
  
      fn retry_sidecar_plugins_if_failed(&mut self, key: &ServerKey) {
@@ -5746,7 +6428,7 @@ index d27739f73b777d6060e730dd2403fb80658dd600..4309d598b5264efd53fdaef9a2c333e0
  
      fn leave_server_peer(&mut self, key: &ServerKey) {
 diff --git a/apps/desktop/src/workspace/servers/mod.rs b/apps/desktop/src/workspace/servers/mod.rs
-index 0b851f83048b310a790a9e50104812a52d8b5c12..5058b5797feeb0b7566296d8a240a1fa79cf04a4 100644
+index 5aa73cd3d9..143a1f3183 100644
 --- a/apps/desktop/src/workspace/servers/mod.rs
 +++ b/apps/desktop/src/workspace/servers/mod.rs
 @@ -17,7 +17,7 @@ pub mod pairing;
@@ -5771,7 +6453,7 @@ index 0b851f83048b310a790a9e50104812a52d8b5c12..5058b5797feeb0b7566296d8a240a1fa
  
  fn cli_arg(name: &str) -> Option<String> {
      let args = rune::extra_args();
-@@ -390,3 +392,63 @@ pub(super) fn remove_offering_host(host: &mut dyn ServerRuntimeHost, url: &str)
+@@ -423,3 +425,63 @@ pub(super) fn remove_offering_host(host: &mut dyn ServerRuntimeHost, url: &str)
          host.offer_removed_server_undo(server, index);
      }
  }
@@ -5836,7 +6518,7 @@ index 0b851f83048b310a790a9e50104812a52d8b5c12..5058b5797feeb0b7566296d8a240a1fa
 +    pub select: bool,
 +}
 diff --git a/apps/desktop/src/workspace/system/export_logs/adapter.rs b/apps/desktop/src/workspace/system/export_logs/adapter.rs
-index 7118d96c8990e7302567e25f3a36b8d257623b49..22dedd0d3f5f336c2a402a4832724430c661eb3c 100644
+index 10a5fdbe2d..874c9ea01a 100644
 --- a/apps/desktop/src/workspace/system/export_logs/adapter.rs
 +++ b/apps/desktop/src/workspace/system/export_logs/adapter.rs
 @@ -3,7 +3,7 @@
@@ -5858,10 +6540,10 @@ index 7118d96c8990e7302567e25f3a36b8d257623b49..22dedd0d3f5f336c2a402a4832724430
      use std::path::PathBuf;
  
 diff --git a/apps/desktop/src/workspace/system/notifications.rs b/apps/desktop/src/workspace/system/notifications.rs
-index 52fe1e8eb0ca5ae86144bba9b62f2b9491b572f7..6df429ce15e8650f16704cfb0e158d122ee24b22 100644
+index 3c6926d99f..3bdde1b3fa 100644
 --- a/apps/desktop/src/workspace/system/notifications.rs
 +++ b/apps/desktop/src/workspace/system/notifications.rs
-@@ -365,14 +365,14 @@ impl NotificationsHost for App {
+@@ -416,14 +416,14 @@ impl NotificationsHost for App {
      }
  
      fn on_extension_notification_clicked(&mut self, ext_id: &str, notif_id: &str) {
@@ -5878,7 +6560,7 @@ index 52fe1e8eb0ca5ae86144bba9b62f2b9491b572f7..6df429ce15e8650f16704cfb0e158d12
          let _ = (ext_id, notif_id);
      }
  
-@@ -383,6 +383,7 @@ impl NotificationsHost for App {
+@@ -434,6 +434,7 @@ impl NotificationsHost for App {
          let _ = (plugin_id, callback_id, tx);
      }
  
@@ -5886,7 +6568,7 @@ index 52fe1e8eb0ca5ae86144bba9b62f2b9491b572f7..6df429ce15e8650f16704cfb0e158d12
      fn takes_extension_clicks(&self) -> bool {
          #[cfg(not(target_arch = "wasm32"))]
          {
-@@ -409,25 +410,35 @@ pub fn event(app: &mut App, e: &crate::events::StreamEvent, sid: &str) {
+@@ -466,25 +467,35 @@ pub fn event(app: &mut App, e: &crate::events::StreamEvent, sid: &str) {
  }
  
  /// A notification's link, opened with the app (`deep_links`).
@@ -5927,7 +6609,7 @@ index 52fe1e8eb0ca5ae86144bba9b62f2b9491b572f7..6df429ce15e8650f16704cfb0e158d12
      opencode_feature_notifications::take_activation(args, &crate::launch::product());
  }
 diff --git a/apps/desktop/src/workspace/windows/adapter.rs b/apps/desktop/src/workspace/windows/adapter.rs
-index 2de3d50f00e066353d80bf06239540e08f27389e..55e8954dff9bfc064eb4373406a4027105153d62 100644
+index 2de3d50f00..55e8954dff 100644
 --- a/apps/desktop/src/workspace/windows/adapter.rs
 +++ b/apps/desktop/src/workspace/windows/adapter.rs
 @@ -5,7 +5,7 @@
@@ -6209,7 +6891,7 @@ index 2de3d50f00e066353d80bf06239540e08f27389e..55e8954dff9bfc064eb4373406a40271
          ensure_env();
          persistence::save_quit_window_ids(self);
 diff --git a/apps/desktop/src/workspace/windows/mod.rs b/apps/desktop/src/workspace/windows/mod.rs
-index b8ea2c97bf7df8f39a34178782159c6edeedbe97..bb2d6b95711c3d9ab99a9c453b1bf40cc8081c14 100644
+index b8ea2c97bf..bb2d6b9571 100644
 --- a/apps/desktop/src/workspace/windows/mod.rs
 +++ b/apps/desktop/src/workspace/windows/mod.rs
 @@ -120,8 +120,10 @@ pub(crate) use adapter::app_handle_of;
@@ -6246,10 +6928,10 @@ index b8ea2c97bf7df8f39a34178782159c6edeedbe97..bb2d6b95711c3d9ab99a9c453b1bf40c
      /// How it starts its life: open, or a torn-out tab's window following the pointer.
      #[cfg(not(target_arch = "wasm32"))]
 diff --git a/crates/browser-pane/src/history/mod.rs b/crates/browser-pane/src/history/mod.rs
-index ada29098e4145d1dba2742764b4374cbc97bcc41..b9f82924c3d39973a5a0c68e69cde80daf0bbaed 100644
+index c307829b5d..970a980999 100644
 --- a/crates/browser-pane/src/history/mod.rs
 +++ b/crates/browser-pane/src/history/mod.rs
-@@ -27,3 +27,26 @@ pub use import::{ImportEngine, read_profile_history_in, sweep_stale_import_dirs}
+@@ -29,3 +29,26 @@ pub use import::{ImportEngine, read_profile_history_in, sweep_stale_import_dirs}
  pub use page::{FoundPage, MAX_INDEX_PAGES, MAX_PAGES, MAX_TITLE_LENGTH, MAX_URL_LENGTH, PageVisit, bare, page_key, page_title, sanitize_page_title, sanitize_url, web_page};
  #[cfg(feature = "engine")]
  pub use store::HistoryStore;
@@ -6277,7 +6959,7 @@ index ada29098e4145d1dba2742764b4374cbc97bcc41..b9f82924c3d39973a5a0c68e69cde80d
 +    }
 +}
 diff --git a/features/automations/src/host.rs b/features/automations/src/host.rs
-index 79e00eaed1a8226cc92f63688afbabc2a19305ba..6cf4a27f86f05768015cc0e9ef7ce186c45b9e10 100644
+index 79e00eaed1..6cf4a27f86 100644
 --- a/features/automations/src/host.rs
 +++ b/features/automations/src/host.rs
 @@ -8,6 +8,7 @@ use opencode_kernel::{AppEnv, AppFeedback, AppOverlays};
@@ -6298,10 +6980,10 @@ index 79e00eaed1a8226cc92f63688afbabc2a19305ba..6cf4a27f86f05768015cc0e9ef7ce186
      /// renders no main top titlebar row, such as macOS/Linux vertical tabs).
      fn header_window_drag(&self) -> bool {
 diff --git a/features/automations/src/view.rs b/features/automations/src/view.rs
-index da3d338cc6f25ece5347776bc484f81828fc2411..aa44ea880d011ffa65c7c74ff948d176b340304f 100644
+index 8beb997fcb..7424990df7 100644
 --- a/features/automations/src/view.rs
 +++ b/features/automations/src/view.rs
-@@ -64,7 +64,7 @@ fn empty_header(s: &dyn AutomationsHost, p: &Pal) -> El {
+@@ -79,7 +79,7 @@ fn empty_header(s: &dyn AutomationsHost, p: &Pal) -> El {
          .px(12.0)
          .gap(8.0)
          .center_y()
@@ -6310,7 +6992,7 @@ index da3d338cc6f25ece5347776bc484f81828fc2411..aa44ea880d011ffa65c7c74ff948d176
          .child(text(t!("automations.title")).key("automations-title").role("heading").level(1).font(SIDEBAR_TITLE).color(p.text).truncate());
      if s.header_window_drag() { bar.window_drag_thresholded() } else { bar }
  }
-@@ -79,8 +79,8 @@ fn sidebar_header<H: AutomationsHost + 'static>(s: &H, p: &Pal, has_draft: bool)
+@@ -142,8 +142,8 @@ fn sidebar_header_inner(s: &dyn AutomationsHost, ops: &dyn ViewOps, p: &Pal, has
          .pl(16.0)
          .pr(10.0)
          .center_y()
@@ -6322,7 +7004,7 @@ index da3d338cc6f25ece5347776bc484f81828fc2411..aa44ea880d011ffa65c7c74ff948d176
      if s.header_window_drag() {
          title_row = title_row.window_drag_thresholded();
 diff --git a/features/browser/src/activity.rs b/features/browser/src/activity.rs
-index 70ab45a078db740990af0be872e11ef307dea0ac..362ad8c48d940ecd0bfe63854c84bc0eed150bb5 100644
+index 70ab45a078..362ad8c48d 100644
 --- a/features/browser/src/activity.rs
 +++ b/features/browser/src/activity.rs
 @@ -2,25 +2,25 @@
@@ -6365,7 +7047,7 @@ index 70ab45a078db740990af0be872e11ef307dea0ac..362ad8c48d940ecd0bfe63854c84bc0e
      let browser = app.browser_untracked();
      if browser.unseen_tabs.is_empty() {
 diff --git a/features/browser/src/host/mod.rs b/features/browser/src/host/mod.rs
-index baad2fa42d314b0d20271bb1ed538dead0bfbc6f..da299c1b34939269bd78fcfdc08c866f194eed56 100644
+index 37375df4c9..9fa26b7625 100644
 --- a/features/browser/src/host/mod.rs
 +++ b/features/browser/src/host/mod.rs
 @@ -1,21 +1,21 @@
@@ -6457,12 +7139,12 @@ index baad2fa42d314b0d20271bb1ed538dead0bfbc6f..da299c1b34939269bd78fcfdc08c866f
      pub fn new(cacheable: bool) -> Self {
          Self {
 diff --git a/features/browser/src/lib.rs b/features/browser/src/lib.rs
-index ef23fd8abc4e08f88331fb2e61bad4a5d28e8bd2..68a5fa632e3b02624e6bf81c43115117e18fe571 100644
+index c58382b685..cfe7a70e2b 100644
 --- a/features/browser/src/lib.rs
 +++ b/features/browser/src/lib.rs
-@@ -11,49 +11,49 @@
- pub mod host;
+@@ -11,49 +11,49 @@ pub mod host;
  pub mod links;
+ #[cfg(not(target_arch = "wasm32"))]
  pub mod persist;
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
@@ -6540,7 +7222,7 @@ index ef23fd8abc4e08f88331fb2e61bad4a5d28e8bd2..68a5fa632e3b02624e6bf81c43115117
      BrowserPane, HistoryLoadMode, HistoryOpenResult, HistoryOpenWaitState, HistoryOpenWaiter,
      HistorySlot, PendingDevtools, PendingHistory, PendingHistoryOp,
 diff --git a/features/browser/src/links.rs b/features/browser/src/links.rs
-index 491439f998e540fb3dbdcf2242ede9aeca902d4b..efc108706fe64fa163e008379a9d05278a8a2008 100644
+index 491439f998..efc108706f 100644
 --- a/features/browser/src/links.rs
 +++ b/features/browser/src/links.rs
 @@ -4,7 +4,7 @@
@@ -6562,7 +7244,7 @@ index 491439f998e540fb3dbdcf2242ede9aeca902d4b..efc108706fe64fa163e008379a9d0527
      AppLinkReview, clear_native_app_link_reviews, confirm_app_link_review, dismiss_app_link_review,
      is_browser_tab_currently_selected_and_open, is_browser_tab_drawn_in_open_pane,
 diff --git a/features/browser/src/persist.rs b/features/browser/src/persist.rs
-index 34b31981af527b38248b9b4489ea416a11c464d2..6c26afbcaa3385c43fa5cd0223929437d8e42910 100644
+index 52e53c4807..1c648a1df2 100644
 --- a/features/browser/src/persist.rs
 +++ b/features/browser/src/persist.rs
 @@ -6,7 +6,7 @@
@@ -6574,7 +7256,7 @@ index 34b31981af527b38248b9b4489ea416a11c464d2..6c26afbcaa3385c43fa5cd0223929437
  mod native {
      use std::collections::{BTreeMap, HashMap};
      use std::hash::{DefaultHasher, Hash, Hasher};
-@@ -394,7 +394,7 @@ mod native {
+@@ -437,7 +437,7 @@ mod native {
      }
  }
  
@@ -6584,7 +7266,7 @@ index 34b31981af527b38248b9b4489ea416a11c464d2..6c26afbcaa3385c43fa5cd0223929437
      browser_tabs_icons_json, browser_tabs_icons_stamp, browser_tabs_json_where,
      browser_tabs_stamp, browser_tabs_stamp_where, restore_browser_tabs, restore_browser_tabs_rest,
 diff --git a/features/files/src/download.rs b/features/files/src/download.rs
-index c1b4220b8320e99acba8877d0a4c79371f56e1e5..bf44977490cd8f46c84b839ce07270731da91b6a 100644
+index c1b4220b83..bf44977490 100644
 --- a/features/files/src/download.rs
 +++ b/features/files/src/download.rs
 @@ -572,7 +572,7 @@ fn report(host: &mut dyn FilesHost, outcome: DownloadOutcome, tx: &mut Tx) {
@@ -6597,10 +7279,10 @@ index c1b4220b8320e99acba8877d0a4c79371f56e1e5..bf44977490cd8f46c84b839ce0727073
      let e = match e.rfind(" (os error ") {
          Some(i) if e.ends_with(')') => &e[..i],
 diff --git a/features/files/src/viewer/toolbar.rs b/features/files/src/viewer/toolbar.rs
-index c4d16906f66018fbde12db29918512dabb223aa1..bc2f125fbf9729a6688f2d9a84da8ddc359c1aa8 100644
+index 1513bb0fda..b6c4c23607 100644
 --- a/features/files/src/viewer/toolbar.rs
 +++ b/features/files/src/viewer/toolbar.rs
-@@ -214,7 +214,29 @@ fn open_artifact_menu(
+@@ -255,7 +255,29 @@ fn open_artifact_menu(
          Box::new(move |h: &mut dyn FilesHost, picked: Option<&str>, tx: &mut Tx| {
              tx.instant();
              match picked {
@@ -6631,25 +7313,38 @@ index c4d16906f66018fbde12db29918512dabb223aa1..bc2f125fbf9729a6688f2d9a84da8ddc
                  Some("mode") => markdown::toggle_rendered(h, &sid, &at, tx),
                  Some("open-browser") => crate::ops::open_html_in_browser(h, &sid, &at, tx),
                  // A file outside the session's folder: shown in the file manager, never opened
-@@ -278,6 +300,17 @@ pub(super) fn artifact_toolbar<H: FilesHost + PopupHost + 'static>(
+@@ -309,6 +331,7 @@ struct ArtifactToolbarSpec<'a> {
+ }
+ 
+ struct ArtifactToolbarHooks<'a> {
++    mention: &'a dyn Fn(El) -> El,
+     render: &'a dyn Fn(El) -> El,
+     width: &'a dyn Fn(El) -> El,
+     copy: &'a dyn Fn(El) -> El,
+@@ -326,6 +349,11 @@ fn artifact_toolbar_inner(p: &Pal, spec: ArtifactToolbarSpec<'_>, hooks: &Artifa
          opencode_i18n::t!("plugin.file.view.viewPreview")
      };
      let mut actions = row().key("files-artifact-actions").gap(8.0).center_y();
 +    #[cfg(target_os = "android")]
 +    {
-+        let at = path.to_owned();
-+        actions = actions.child(action::<H>(
-+            p,
-+            "files-quote-composer",
-+            &ic::PLUS,
-+            opencode_i18n::t!("command.context.addSelection"),
-+            move |s: &mut H, tx: &mut Tx| s.mention_file(&at, tx),
-+        ));
++        let label = opencode_i18n::t!("command.context.addSelection");
++        actions = actions.child((hooks.mention)(tool_shell(p, "files-quote-composer", &ic::PLUS, false, label, label)));
 +    }
-     if previewable {
-         let (sid, at) = (session_id.to_owned(), path.to_owned());
-         actions = actions.child(action::<H>(
-@@ -407,6 +440,10 @@ fn artifact_menu(host: &dyn FilesHost, path: &str, downloadable: bool, previewab
+     if spec.previewable {
+         let glyph = if spec.rendered { &ic::OUTLINE_CODE_BRACKETS } else { &ic::OUTLINE_EYE };
+         actions = actions.child((hooks.render)(tool_shell(p, "files-render-btn", glyph, false, mode_label, mode_label)));
+@@ -409,6 +437,10 @@ pub(super) fn artifact_toolbar<H: FilesHost + PopupHost + 'static>(
+         p,
+         ArtifactToolbarSpec { root, path, rendered, previewable, source, menu_open, meta, width },
+         &ArtifactToolbarHooks {
++            mention: &|el| {
++                let at = path.to_owned();
++                el.on_press(move |s: &mut H, tx: &mut Tx| s.mention_file(&at, tx))
++            },
+             render: &|el| {
+                 let (sid, at) = (session_id.to_owned(), path.to_owned());
+                 el.on_press(move |s: &mut H, tx: &mut Tx| markdown::toggle_rendered(s, &sid, &at, tx))
+@@ -470,6 +502,10 @@ fn artifact_menu(host: &dyn FilesHost, path: &str, downloadable: bool, previewab
          ));
      }
      menu = menu.item(Item::new("copy", opencode_i18n::t!("plugin.file.open.copyPath")));
@@ -6661,10 +7356,10 @@ index c4d16906f66018fbde12db29918512dabb223aa1..bc2f125fbf9729a6688f2d9a84da8ddc
          menu = menu.submenu("open-in", opencode_i18n::t!("plugin.file.open.in"), open_in_apps_menu(host));
      }
 diff --git a/features/notifications/src/lib.rs b/features/notifications/src/lib.rs
-index 69dbfcd95ebb196e9d71cb8a7e011d8d21724a86..a70bdd6574211d550ecc8590ce9cc8b6a731bf27 100644
+index b088db0c0e..a3c522b799 100644
 --- a/features/notifications/src/lib.rs
 +++ b/features/notifications/src/lib.rs
-@@ -364,6 +364,15 @@ impl Notifier {
+@@ -371,6 +371,15 @@ impl Notifier {
  /// Connects or updates the system notification sink on a persisted window before posting or
  /// clearing notifications, re-probing `Unavailable` on platforms where availability can transition
  /// asynchronously (e.g. Linux D-Bus worker startup / daemon restart or Windows identity adoption).
@@ -6680,7 +7375,7 @@ index 69dbfcd95ebb196e9d71cb8a7e011d8d21724a86..a70bdd6574211d550ecc8590ce9cc8b6
  pub(crate) fn ensure_sink(host: &mut dyn NotificationsHost) {
      sync_sink(
          host,
-@@ -697,7 +706,7 @@ pub fn clicked(click: &rune_notify::Click) {
+@@ -702,7 +711,7 @@ pub fn clicked(click: &rune_notify::Click) {
  /// the app's name and icon. On Windows, the setup registered the toasts' name and icon and the
  /// app's URL scheme for the install (`win_install::register`), and [`settle_identity`] finds out
  /// after the first frame whether this is that install. macOS takes all of it from the bundle.
@@ -6689,7 +7384,7 @@ index 69dbfcd95ebb196e9d71cb8a7e011d8d21724a86..a70bdd6574211d550ecc8590ce9cc8b6
  pub fn identify(product: &win_install::Product, headless: bool) {
      if headless {
          return;
-@@ -765,7 +774,7 @@ fn settle_once(product: win_install::Product) {
+@@ -770,7 +779,7 @@ fn settle_once(product: win_install::Product) {
      }
  }
  
@@ -6698,7 +7393,7 @@ index 69dbfcd95ebb196e9d71cb8a7e011d8d21724a86..a70bdd6574211d550ecc8590ce9cc8b6
  pub fn settle_identity(product: &win_install::Product, headless: bool) {
      let _ = (product, headless);
  }
-@@ -785,7 +794,7 @@ pub fn take_activation(args: &[String], product: &win_install::Product) {
+@@ -790,7 +799,7 @@ pub fn take_activation(args: &[String], product: &win_install::Product) {
      }
  }
  
@@ -6708,43 +7403,55 @@ index 69dbfcd95ebb196e9d71cb8a7e011d8d21724a86..a70bdd6574211d550ecc8590ce9cc8b6
      let _ = (args, product);
  }
 diff --git a/features/settings/src/shell.rs b/features/settings/src/shell.rs
-index 8e4982534fe2c2504e256dee91b8297d66a57f1d..768a09f3828758f1e449460c1648e40ec9f697de 100644
+index e7d80ce5aa..6966012ab5 100644
 --- a/features/settings/src/shell.rs
 +++ b/features/settings/src/shell.rs
-@@ -146,7 +146,7 @@ fn glyph_with(s: &dyn SettingsHost, page: &Page, frame: &FrameData) -> rune::Ico
- /// The screen at `width` points: the rail and the page, or the narrow layout.
- pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, height): (f32, f32)) -> El {
+@@ -142,6 +142,7 @@ fn glyph_with(s: &dyn SettingsHost, page: &Page, frame: &FrameData) -> rune::Ico
+ trait ShellViewOps {
+     fn content_region(&self, p: &Pal, page: &Page, frame: &FrameData) -> El;
+     fn narrow_bar(&self, p: &Pal, inset: f32, frame: &FrameData) -> El;
++    fn narrow_root_screen(&self, p: &Pal, height: f32) -> El;
+     fn search_field(&self, p: &Pal, narrow: bool) -> El;
+     fn search_results(&self, p: &Pal, snap: &search::Snapshot<'_>) -> El;
+     fn nav(&self, p: &Pal, width: f32, height: f32, frame: &FrameData) -> El;
+@@ -157,6 +158,10 @@ impl<H: SettingsHost + PopupHost + 'static> ShellViewOps for H {
+         narrow_bar(self, p, inset, frame)
+     }
+ 
++    fn narrow_root_screen(&self, p: &Pal, height: f32) -> El {
++        narrow_root(self, p, height)
++    }
++
+     fn search_field(&self, p: &Pal, narrow: bool) -> El {
+         search::field(self, p, narrow)
+     }
+@@ -182,7 +187,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, size: (f32, f
+ #[inline(never)]
+ fn view_inner(s: &dyn SettingsHost, ops: &dyn ShellViewOps, p: &Pal, (width, height): (f32, f32)) -> El {
      // `.settings-panel` (`padding-inline: 4px`) is the rows' container.
 -    let narrow = width > 0.0 && width < 800.0;
 +    let narrow = s.narrow() || (width > 0.0 && width < 800.0);
      crate::note_panel_width(if narrow { width - 8.0 } else { 0.0 }, s.narrow_sm());
      let frame = FrameData::default();
      let resolved = pages::resolved_page(s);
-@@ -172,7 +172,8 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
+@@ -209,6 +214,7 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn ShellViewOps, p: &Pal, (width, hei
      if narrow {
          // `--settings-mobile-inner-inset`: 8 in a narrow window, else 16 (`settings.css:33`).
          let inset = if s.narrow() { 8.0 } else { 16.0 };
--        let bar = narrow_bar(s, p, inset, &frame);
 +        let mobile_root = s.narrow() && s.settings_pages().mobile == pages::MobileLevel::Root;
-+        let bar = narrow_bar(s, p, inset, &frame, mobile_root);
-         let field = col().key("settings-search-list").w_full().child(search::field(s, p, true));
+         let bar = ops.narrow_bar(p, inset, &frame);
+         let field = col().key("settings-search-list").w_full().child(ops.search_field(p, true));
          let field = if search::active(s) && !s.settings_pages().find.collapsed_narrow {
-             let snap = frame.search_snapshot();
-@@ -180,6 +181,11 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
+@@ -217,12 +223,33 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn ShellViewOps, p: &Pal, (width, hei
          } else {
              field
          };
 +        let body = if mobile_root {
-+            screen(row().w_full().px(14.0).child(row().w_full().justify_center().child(narrow_root(s, p, height))))
++            screen(row().w_full().px(14.0).child(row().w_full().justify_center().child(ops.narrow_root_screen(p, height))))
 +        } else {
 +            screen(row().w_full().px(inset).child(row().w_full().child(col().key("settings-content").w_full().min_w(0.0).child(content))))
 +        };
-         return col()
-             .key("settings-page")
-             .w_full()
-@@ -188,10 +194,26 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
-             .min_h(0.0)
-             .on_key_preview(|s: &mut H, ev, tx| pages::shortcuts::preview_key(s, ev, tx))
+         return page_root()
              .child(bar)
 -            .child(col().key("settings-sidebar").w_full().px(inset).py(8.0).child(field))
 +            .children((!mobile_root).then(|| {
@@ -6771,7 +7478,7 @@ index 8e4982534fe2c2504e256dee91b8297d66a57f1d..768a09f3828758f1e449460c1648e40e
      }
      // `settings.css` (opencode#65998): at 1008+ Settings lines up with Home's 1056 box centred
      // with 24 of padding each side (256 rail, content 28 past it and -4 into the end gutter so
-@@ -498,7 +520,7 @@ fn press_back(host: &mut dyn SettingsHost, project: bool, tx: &mut Tx) {
+@@ -522,7 +549,7 @@ fn press_back(host: &mut dyn SettingsHost, project: bool, tx: &mut Tx) {
      tx.instant();
      if project {
          pages::open_page(host, Page::Projects, tx);
@@ -6780,7 +7487,7 @@ index 8e4982534fe2c2504e256dee91b8297d66a57f1d..768a09f3828758f1e449460c1648e40e
          crate::back_to_app(host, tx);
      }
  }
-@@ -526,6 +548,71 @@ fn back_button<H: SettingsHost + 'static>(p: &Pal, project: bool) -> El {
+@@ -550,6 +577,71 @@ fn back_button<H: SettingsHost + 'static>(p: &Pal, project: bool) -> El {
          .child(text(words).font(BACK).color(p.muted).group_color(p.text))
  }
  
@@ -6852,12 +7559,11 @@ index 8e4982534fe2c2504e256dee91b8297d66a57f1d..768a09f3828758f1e449460c1648e40e
  fn build_narrow_menu(s: &dyn SettingsHost) -> Menu {
      let frame = FrameData::default();
      let groups = groups_with(s, frame.plugin_pages(s));
-@@ -547,46 +634,91 @@ fn pick_narrow_page(host: &mut dyn SettingsHost, picked: Option<&str>, tx: &mut
+@@ -571,46 +663,92 @@ fn pick_narrow_page(host: &mut dyn SettingsHost, picked: Option<&str>, tx: &mut
      }
  }
  
 -/// `.settings-mobile-nav`: Back on the bar's start, the open page's menu at its end.
--fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32, frame: &FrameData) -> El {
 +/// `.settings-mobile-nav`: Back on the bar's start and the open page's menu at its end.
 +/// On the narrow root the menu goes away and the bar is Settings' title; on a pushed page Back
 +/// returns to that root first.
@@ -6885,7 +7591,8 @@ index 8e4982534fe2c2504e256dee91b8297d66a57f1d..768a09f3828758f1e449460c1648e40e
 +        .child(icon(&ic::CHEVRON_RIGHT, 18.0).rotate(std::f32::consts::PI).mirror_in_rtl().color(p.text))
 +}
 +
-+fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32, frame: &FrameData, mobile_root: bool) -> El {
+ fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32, frame: &FrameData) -> El {
++    let mobile_root = s.narrow() && s.settings_pages().mobile == pages::MobileLevel::Root;
      let is_project = matches!(s.settings_pages().page, Page::Project(..));
      let show_back = is_project || !s.is_settings_window();
 +    if mobile_root {
