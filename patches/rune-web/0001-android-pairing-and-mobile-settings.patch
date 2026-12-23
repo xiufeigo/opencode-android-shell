@@ -6505,37 +6505,27 @@ index e7d80ce5aa..e083703b6f 100644
 +    bar.child(if show_back { mobile_back_button::<H>(p, is_project, false) } else { el().size(36.0, 36.0) }).child(actions)
  }
 diff --git a/scripts/web-page.mjs b/scripts/web-page.mjs
-index f8285ef784..12b86adbc2 100644
+index f8285ef784..88eef165c2 100644
 --- a/scripts/web-page.mjs
 +++ b/scripts/web-page.mjs
-@@ -1,12 +1,26 @@
+@@ -1,11 +1,11 @@
  // Writes the page (index.html), its external CSP scripts (boot.js, warm.js) and its
  // service worker (sw.js) into a built web folder:
  // - the page gets the build's id and the English messages it shows before the module is in
-+<<<<<<< /tmp/m3w/ours
- //   (the `rune.web.*` keys), with the catalog's locales, so it picks the user's language as the
- //   app does and fetches that locale's `i18n/<id>.json` (the module reads the same file a moment
- //   later);
- // - boot.js gets the shared bounded response reader (`crates/ureq-web/src/body.js`);
- // - the worker gets the build's id and the files the first frame needs;
- // - emitted JS, HTML/CSS, split-manifest.json, themes.json, and manifest.webmanifest are minified/compacted before hashing.
-+||||||| /tmp/m3w/base
-+//   (the `rune.web.*` keys), with the catalog's locales, so it picks the user's language as the
-+//   app does and fetches that locale's `i18n/<id>.json` (the module reads the same file a moment
-+//   later);
-+// - boot.js gets the shared bounded response reader (`crates/ureq-web/src/body.js`);
-+// - the worker gets the build's id and the files the first frame needs.
-+=======
+-//   (the `rune.web.*` keys), with the catalog's locales, so it picks the user's language as the
+-//   app does and fetches that locale's `i18n/<id>.json` (the module reads the same file a moment
+-//   later);
+-// - boot.js gets the shared bounded response reader (`crates/ureq-web/src/body.js`);
+-// - the worker gets the build's id and the files the first frame needs;
 +//   (the `rune.web.*` keys and the shared ones it uses), with the catalog's locales, so it picks
 +//   the user's language as the app does and fetches that locale's `i18n/<id>.json` (the module
 +//   reads the same file a moment later);
 +// - boot-pairing.js gets the shared bounded response reader (`crates/ureq-web/src/body.js`);
 +// - the worker gets the build's id and the files the first frame needs.
-+>>>>>>> /tmp/m3w/theirs
+ // - emitted JS, HTML/CSS, split-manifest.json, themes.json, and manifest.webmanifest are minified/compacted before hashing.
  // Usage: node (or bun) scripts/web-page.mjs <built folder> [--playground]
  import { createHash } from "node:crypto"
- import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
-@@ -19,13 +33,19 @@ const playground = process.argv.includes("--playground")
+@@ -19,16 +19,18 @@ const playground = process.argv.includes("--playground")
  if (!out) throw new Error("usage: node scripts/web-page.mjs <built folder> [--playground]")
  const root = fileURLToPath(new URL("..", import.meta.url))
  const locales = join(root, "crates", "opencode-i18n", "locales")
@@ -6552,37 +6542,13 @@ index f8285ef784..12b86adbc2 100644
 +const BOOT_MODULE_PRELOAD_MARKERS = BOOT_MODULE_NAMES.map((name) => `<link rel="modulepreload" href="${name}">`)
  const APP_PRELOAD_MARKER = '<link rel="modulepreload" href="app.js">'
  const BOOT_SCRIPT_MARKER = '<script type="module" blocking="render" src="boot.js"></script>'
-+<<<<<<< /tmp/m3w/ours
- const BODY_MARKER = "/* bounded-response-reader */"
- const SNIPPET_IMPORT_RE = /((?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)['"]\.\/snippets\/[^'"?]+\.js)(?:\?v=[0-9a-f]{12})?(['"])/g
- 
-@@ -121,10 +141,25 @@ function minifyHtml(src) {
-   }
-   return out.join("")
- }
-+||||||| /tmp/m3w/base
-+const BODY_MARKER = "/* bounded-response-reader */"
-+const SNIPPET_IMPORT_RE = /((?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"]\.\/snippets\/[^'"?]+\.js)(?:\?v=[0-9a-f]{12})?(['"])/g
-+=======
-+>>>>>>> /tmp/m3w/theirs
- 
-+<<<<<<< /tmp/m3w/ours
- // Strip any prior `?v=<build>` stamp from `app.js` snippet imports before mode checks and
- // hashing so `-SkipCargo` re-runs stay idempotent and produce the exact same build hash.
- const rawAppJs = minifyJs(readFileSync(join(out, "app.js"), "utf8")).replace(SNIPPET_IMPORT_RE, "$1$2")
-+||||||| /tmp/m3w/base
-+// Strip any prior `?v=<build>` stamp from `app.js` snippet imports before mode checks and
-+// hashing so `-SkipCargo` re-runs stay idempotent and produce the exact same build hash.
-+const rawAppJs = readFileSync(join(out, "app.js"), "utf8").replace(SNIPPET_IMPORT_RE, "$1$2")
-+=======
-+// Strip prior `?v=<build>` stamps from generated snippet imports before mode checks and hashing
-+// so `-SkipCargo` re-runs stay idempotent and produce the exact same build hash.
-+const rawAppJs = readFileSync(join(out, "app.js"), "utf8").replace(SNIPPET_IMPORT_RE, "$1$2")
-+>>>>>>> /tmp/m3w/theirs
- const hasPlaygroundExport = /\bexport\s+function\s+playground_mode\s*\(/.test(rawAppJs)
- if (playground && !hasPlaygroundExport) {
-   throw new Error("built wasm does not include the `playground` feature; rebuild with -Playground (without -SkipCargo)")
-@@ -149,8 +184,6 @@ const pluginPacks = files(join(out, "plugins"))
+-const BODY_MARKER = "/* bounded-response-reader */"
+-const SNIPPET_IMPORT_RE = /((?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)['"]\.\/snippets\/[^'"?]+\.js)(?:\?v=[0-9a-f]{12})?(['"])/g
+-
+ const CSS_NB = new Set("{};,>~)"), CSS_NA = new Set("{};,>~:(")
+ const HTML_TRIM = new Set("!doctype html head body title meta link style base div section article aside main header footer nav ul ol li dl dt dd table thead tbody tfoot tr th td form fieldset legend p h1 h2 h3 h4 h5 h6 hr br pre".split(" "))
+ const COND_RE = /^<!--(?:<!)?\[(?:if\b|endif\])/
+@@ -149,8 +151,6 @@ const pluginPacks = files(join(out, "plugins"))
    .map(rel)
    .filter((f) => f.endsWith(".psbcpack"))
    .sort()
@@ -6591,13 +6557,18 @@ index f8285ef784..12b86adbc2 100644
  const SPLIT_CHUNK_RE = /^[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)?\.[0-9a-f]{12}\.wasm$/
  const splitManifestPath = join(out, "split-manifest.json")
  const chunkLoaderPath = join(out, "chunk-loader.js")
-@@ -179,31 +212,64 @@ if (hasSplit) {
+@@ -179,31 +179,46 @@ if (hasSplit) {
    for (const chunk of splitManifest.chunks ?? []) addChunk(chunk)
    splitChunks.sort()
  }
+-const htmlTemplate = readFileSync(join(root, "apps", "web", "index.html"), "utf8")
 +
 +const wasm = readFileSync(join(out, "app_bg.wasm"))
- const htmlTemplate = readFileSync(join(root, "apps", "web", "index.html"), "utf8")
++let htmlTemplate = readFileSync(join(root, "apps", "web", "index.html"), "utf8")
++for (const [marker, name] of BOOT_MODULE_PRELOAD_MARKERS.map((marker, index) => [marker, BOOT_MODULE_NAMES[index]])) {
++  const stamped = `<link rel="modulepreload" href="${name}?v=__BUILD__">`
++  htmlTemplate = htmlTemplate.replace(marker, () => stamped)
++}
 +if (!htmlTemplate.includes(PAGE_MARKER)) {
 +  throw new Error("apps/web/index.html is missing the page JSON placeholder")
 +}
@@ -6621,21 +6592,11 @@ index f8285ef784..12b86adbc2 100644
 -  }
 +  if (!htmlTemplate.includes(marker)) throw new Error(`apps/web/index.html is missing the ${label}`)
  }
-+<<<<<<< /tmp/m3w/ours
  const warmJs = minifyJs(readFileSync(join(root, "apps", "web", "warm.js"), "utf8"))
  const swTemplate = minifyJs(readFileSync(join(root, "apps", "web", "sw.js"), "utf8"))
- const bootTemplate = readFileSync(join(root, "apps", "web", "boot.js"), "utf8")
- if (!bootTemplate.includes(BODY_MARKER)) {
-   throw new Error("apps/web/boot.js is missing the bounded-response-reader placeholder")
-+||||||| /tmp/m3w/base
-+const warmJs = readFileSync(join(root, "apps", "web", "warm.js"), "utf8")
-+const swTemplate = readFileSync(join(root, "apps", "web", "sw.js"), "utf8")
-+const bootTemplate = readFileSync(join(root, "apps", "web", "boot.js"), "utf8")
-+if (!bootTemplate.includes(BODY_MARKER)) {
-+  throw new Error("apps/web/boot.js is missing the bounded-response-reader placeholder")
-+=======
-+const warmJs = readFileSync(join(root, "apps", "web", "warm.js"), "utf8")
-+const swTemplate = readFileSync(join(root, "apps", "web", "sw.js"), "utf8")
+-const bootTemplate = readFileSync(join(root, "apps", "web", "boot.js"), "utf8")
+-if (!bootTemplate.includes(BODY_MARKER)) {
+-  throw new Error("apps/web/boot.js is missing the bounded-response-reader placeholder")
 +const stripBootModuleStamps = (source) => source.replace(BOOT_MODULE_RE, "$1$2")
 +const rawBootJs = stripBootModuleStamps(readFileSync(join(root, "apps", "web", "boot.js"), "utf8"))
 +const rawBootUiJs = stripBootModuleStamps(readFileSync(join(root, "apps", "web", "boot-ui.js"), "utf8"))
@@ -6644,18 +6605,11 @@ index f8285ef784..12b86adbc2 100644
 +const bootPairingTemplate = stripBootModuleStamps(readFileSync(join(root, "apps", "web", "boot-pairing.js"), "utf8"))
 +if (!bootPairingTemplate.includes(BODY_MARKER)) {
 +  throw new Error("apps/web/boot-pairing.js is missing the bounded-response-reader placeholder")
-+>>>>>>> /tmp/m3w/theirs
  }
  const bodyJs = readFileSync(join(root, "crates", "ureq-web", "src", "body.js"), "utf8")
-+<<<<<<< /tmp/m3w/ours
-   .replace(/\bexport\s+(?=(?:async\s+)?function\b)/g, "")
- const bootJs = minifyJs(bootTemplate.replace(BODY_MARKER, () => bodyJs))
-+||||||| /tmp/m3w/base
-+  .replace(/\bexport\s+(?=(?:async\s+)?function\b)/g, "")
-+const bootJs = bootTemplate.replace(BODY_MARKER, () => bodyJs)
-+=======
+-  .replace(/\bexport\s+(?=(?:async\s+)?function\b)/g, "")
+-const bootJs = minifyJs(bootTemplate.replace(BODY_MARKER, () => bodyJs))
 +const rawBootPairingJs = bootPairingTemplate.replace(BODY_MARKER, () => bodyJs)
-+>>>>>>> /tmp/m3w/theirs
  
  // Hash the Wasm binary together with generated JS bindings (`app.js`, `snippets/**/*.js`),
 -// the boot module, the shell templates, WOFF2 fonts, and lazy Rune Wasm/math assets so
@@ -6663,7 +6617,7 @@ index f8285ef784..12b86adbc2 100644
  // service-worker cache versions stay atomic across updates.
  const hasher = createHash("sha256")
    .update(wasm)
-@@ -212,7 +278,15 @@ const hasher = createHash("sha256")
+@@ -212,7 +227,15 @@ const hasher = createHash("sha256")
    .update("\0index.html\0")
    .update(minifyHtml(htmlTemplate.replace(PRELOAD_MARKER, "<link>").replace(WASM_PRELOAD_MARKER, "<meta>")))
    .update("\0boot.js\0")
@@ -6680,16 +6634,12 @@ index f8285ef784..12b86adbc2 100644
    .update("\0warm.js\0")
    .update(warmJs)
    .update("\0sw.js\0")
-@@ -236,11 +310,16 @@ for (const asset of ["themes.json", "manifest.webmanifest"]) {
+@@ -236,11 +259,12 @@ for (const asset of ["themes.json", "manifest.webmanifest"]) {
  }
  for (const asset of [
    "manifest.webmanifest",
-+<<<<<<< /tmp/m3w/ours
-   "themes.json",
-+||||||| /tmp/m3w/base
-+=======
 +  "check.js",
-+>>>>>>> /tmp/m3w/theirs
+   "themes.json",
    "highlights.wasm",
 +  "terminal.wasm",
    "mermaid.wasm",
@@ -6698,7 +6648,7 @@ index f8285ef784..12b86adbc2 100644
    "math/ratex-math.wasm.deflate",
    "math/katex-fonts.pack.deflate",
    "icons/provider-icons.json",
-@@ -276,23 +355,60 @@ const page = {
+@@ -276,23 +300,35 @@ const page = {
  }
  // `</` can't end the script element early: JSON never needs it raw.
  const json = JSON.stringify(page).replaceAll("</", "<\\/")
@@ -6716,45 +6666,25 @@ index f8285ef784..12b86adbc2 100644
 +const stampedBootPairingJs = stampBootModules(rawBootPairingJs)
 +const stampedBootAuthJs = stampBootModules(rawBootAuthJs)
  const wasmPreload = `<link rel="preload" href="app_bg.wasm?v=${build}" as="fetch" type="application/wasm" crossorigin>`
-+<<<<<<< /tmp/m3w/ours
- const preloads = snippets
-   .map((f) => `<link rel="modulepreload" href="${f.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}?v=${build}">`)
-   .join("\n")
- const html = minifyHtml((preloads ? htmlTemplate.replace(PRELOAD_MARKER, () => preloads) : htmlTemplate.replace(/\r?\n<!-- modulepreload -->/, ""))
-+||||||| /tmp/m3w/base
-+const preloadLinks = snippets.map(
-+  (f) => `<link rel="modulepreload" href="${f.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}?v=${build}">`,
-+)
-+if (hasSplit) {
-+  preloadLinks.push(`<link rel="modulepreload" href="chunk-loader.js?v=${build}">`)
-+}
-+const preloads = preloadLinks.join("\n")
-+const html = (preloads ? htmlTemplate.replace(PRELOAD_MARKER, () => preloads) : htmlTemplate.replace(/\r?\n<!-- modulepreload -->/, ""))
-+=======
+-const preloads = snippets
+-  .map((f) => `<link rel="modulepreload" href="${f.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}?v=${build}">`)
+-  .join("\n")
+-const html = minifyHtml((preloads ? htmlTemplate.replace(PRELOAD_MARKER, () => preloads) : htmlTemplate.replace(/\r?\n<!-- modulepreload -->/, ""))
 +const preloadLinks = snippets.map(
 +  (f) => `<link rel="modulepreload" href="${f.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}?v=${build}">`,
 +)
 +if (hasSplit) preloadLinks.push(`<link rel="modulepreload" href="chunk-loader.js?v=${build}">`)
 +const preloads = preloadLinks.join("\n")
-+let html = (preloads ? htmlTemplate.replace(PRELOAD_MARKER, () => preloads) : htmlTemplate.replace(/\r?\n<!-- modulepreload -->/, ""))
-+>>>>>>> /tmp/m3w/theirs
++let html = minifyHtml((preloads ? htmlTemplate.replace(PRELOAD_MARKER, () => preloads) : htmlTemplate.replace(/\r?\n<!-- modulepreload -->/, ""))
    .replace(BOOT_PRELOAD_MARKER, () => `<link rel="modulepreload" href="boot.js?v=${build}">`)
    .replace(APP_PRELOAD_MARKER, () => `<link rel="modulepreload" href="app.js?v=${build}">`)
    .replace(BOOT_SCRIPT_MARKER, () => `<script type="module" blocking="render" src="boot.js?v=${build}"></script>`)
    .replace(WASM_PRELOAD_MARKER, () => wasmPreload)
-+<<<<<<< /tmp/m3w/ours
    .replace(PAGE_MARKER, () => `<script id="page" type="application/json">${json}</script>`))
-+||||||| /tmp/m3w/base
-+  .replace(PAGE_MARKER, () => `<script id="page" type="application/json">${json}</script>`)
-+=======
-+  .replace(PAGE_MARKER, () => `<script id="page" type="application/json">${json}</script>`)
-+for (const [marker, name] of BOOT_MODULE_PRELOAD_MARKERS.map((marker, index) => [marker, BOOT_MODULE_NAMES[index]])) {
-+  html = html.replace(marker, () => `<link rel="modulepreload" href="${name}?v=${build}">`)
-+}
-+>>>>>>> /tmp/m3w/theirs
  writeFileSync(join(out, "app.js"), stampedAppJs)
- writeFileSync(join(out, "index.html"), html)
+-writeFileSync(join(out, "index.html"), html)
 -writeFileSync(join(out, "boot.js"), bootJs)
++writeFileSync(join(out, "index.html"), html.replaceAll("__BUILD__", build))
 +writeFileSync(join(out, "boot.js"), stampedBootJs)
 +writeFileSync(join(out, "boot-ui.js"), stampedBootUiJs)
 +writeFileSync(join(out, "boot-sw.js"), stampedBootSwJs)
@@ -6763,7 +6693,7 @@ index f8285ef784..12b86adbc2 100644
  writeFileSync(join(out, "warm.js"), warmJs)
  for (const [snippet, content] of snippetJs) {
    writeFileSync(join(out, snippet), content)
-@@ -300,17 +416,20 @@ for (const [snippet, content] of snippetJs) {
+@@ -300,12 +336,14 @@ for (const [snippet, content] of snippetJs) {
  if (hasSplit) { writeFileSync(chunkLoaderPath, chunkLoaderJs); writeFileSync(splitManifestPath, splitManifestJson) }
  
  // Compute exact SHA-256 digests strictly for build-coupled JS and Wasm artifacts so `sw.js`
@@ -6782,49 +6712,7 @@ index f8285ef784..12b86adbc2 100644
    "warm.js": sha256Hex(Buffer.from(warmJs, "utf8")),
    "app.js": sha256Hex(Buffer.from(stampedAppJs, "utf8")),
    "app_bg.wasm": sha256Hex(wasm),
- }
- const terminalWasm = join(out, "terminal.wasm")
-+<<<<<<< /tmp/m3w/ours
- if (existsSync(terminalWasm)) {
-   digests["terminal.wasm"] = sha256Hex(readFileSync(terminalWasm))
- }
-@@ -320,20 +439,51 @@ for (const [snippet, content] of snippetJs) {
- for (const pack of pluginPacks) {
-   digests[pack] = sha256Hex(readFileSync(join(out, pack)))
- }
-+||||||| /tmp/m3w/base
-+if (existsSync(terminalWasm)) {
-+  digests["terminal.wasm"] = sha256Hex(readFileSync(terminalWasm))
-+}
-+for (const snippet of snippets) {
-+  digests[snippet] = sha256Hex(readFileSync(join(out, snippet)))
-+}
-+for (const pack of pluginPacks) {
-+  digests[pack] = sha256Hex(readFileSync(join(out, pack)))
-+}
-+=======
-+if (existsSync(terminalWasm)) digests["terminal.wasm"] = sha256Hex(readFileSync(terminalWasm))
-+for (const snippet of snippets) digests[snippet] = sha256Hex(readFileSync(join(out, snippet)))
-+for (const pack of pluginPacks) digests[pack] = sha256Hex(readFileSync(join(out, pack)))
-+>>>>>>> /tmp/m3w/theirs
- if (hasSplit) {
-+<<<<<<< /tmp/m3w/ours
-   digests["chunk-loader.js"] = sha256Hex(Buffer.from(chunkLoaderJs, "utf8"))
-   digests["split-manifest.json"] = sha256Hex(Buffer.from(splitManifestJson, "utf8"))
-   for (const chunk of splitChunks) {
-     digests[chunk] = sha256Hex(readFileSync(join(out, chunk)))
-   }
-+||||||| /tmp/m3w/base
-+  digests["chunk-loader.js"] = sha256Hex(readFileSync(chunkLoaderPath))
-+  digests["split-manifest.json"] = sha256Hex(readFileSync(splitManifestPath))
-+  for (const chunk of splitChunks) {
-+    digests[chunk] = sha256Hex(readFileSync(join(out, chunk)))
-+  }
-+=======
-+  digests["chunk-loader.js"] = sha256Hex(readFileSync(chunkLoaderPath))
-+  digests["split-manifest.json"] = sha256Hex(readFileSync(splitManifestPath))
-+  for (const chunk of splitChunks) digests[chunk] = sha256Hex(readFileSync(join(out, chunk)))
-+>>>>>>> /tmp/m3w/theirs
+@@ -329,11 +367,15 @@ if (hasSplit) {
  }
  
  // Keep SHELL minimal: `sw.js` caches `SHELL` and `app_bg.wasm?v=<build>` atomically during install
