@@ -44,7 +44,7 @@ class LocalUiOriginServerTest {
             "index.html" to "text/html; charset=utf-8",
             "app.js" to "text/javascript; charset=utf-8",
             "app_bg.wasm" to "application/wasm",
-            "fonts/CommitMono-400-Regular.otf" to "font/otf",
+            "fonts/CommitMono-400-Regular.woff2" to "font/woff2",
             "spell/en-US.aff" to "application/octet-stream",
             "spell/en-US.dic" to "application/octet-stream",
         ).forEach { (file, type) ->
