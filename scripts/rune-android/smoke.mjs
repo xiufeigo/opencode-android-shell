@@ -4,10 +4,11 @@
 import assert from "node:assert/strict"
 import { execFile } from "node:child_process"
 import { randomBytes } from "node:crypto"
-import { mkdirSync, mkdtempSync } from "node:fs"
+import { mkdirSync, mkdtempSync, realpathSync } from "node:fs"
 import { createServer, request } from "node:http"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { setTimeout as delay } from "node:timers/promises"
+import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
 import { startOpencodeServer } from "../rune-web/verify.mjs"
 import { REPO_ROOT } from "./build.mjs"
@@ -18,13 +19,41 @@ const fixtureOnly = process.argv.includes("--check-fixture")
 const id = "com.xiufeigo.opencodeshell"
 const component = `${id}/com.xiufeigo.opencodeshell.nativeapp.OpenCodeRuneActivity`
 const run = promisify(execFile)
+export function safeAdbLabel(args) {
+  if (args[0] === "shell") {
+    if (args[1] === "am" && ["start", "force-stop"].includes(args[2])) {
+      return `adb shell am ${args[2]}`
+    }
+    if (args[1] === "input" && args[2]) {
+      return `adb shell input ${args[2]}`
+    }
+    return ["adb", "shell", args[1]].filter(Boolean).join(" ")
+  }
+  if (args[0] === "reverse") {
+    return args[1] === "--remove" ? "adb reverse --remove" : "adb reverse"
+  }
+  return ["adb", args[0]].filter(Boolean).join(" ")
+}
+
+export async function runBestEffortCleanup(steps, warn = console.warn) {
+  for (const step of steps) {
+    try {
+      await step.run()
+    } catch (error) {
+      warn(`native smoke cleanup (${step.name}): ${error?.message ?? error}`)
+    }
+  }
+}
+
 async function adb(...args) {
   try {
     const { stdout } = await run("adb", ["-s", serial, ...args], { timeout: 45000 })
     return stdout.trim()
   } catch (error) {
     // Do not log the pairing intent or its temporary credentials.
-    throw new Error(`adb ${args[0]} failed (${error.code ?? error.signal})`)
+    const label = safeAdbLabel(args)
+    const detail = (redact(String(error.stderr ?? "")).trim().split(/\r?\n/).find(Boolean) ?? "").slice(0, 200)
+    throw new Error(detail ? `${label} failed (${error.code ?? error.signal}): ${detail}` : `${label} failed (${error.code ?? error.signal})`)
   }
 }
 
@@ -40,7 +69,8 @@ async function adbText(...args) {
 }
 
 function redact(text) {
-  return text.split(token).join("[redacted]").split("\n")
+  const masked = token ? text.split(token).join("[redacted]") : text
+  return masked.split("\n")
     .filter((line) => !/password|authorization|x-test-workspace/i.test(line))
     .join("\n")
 }
@@ -232,9 +262,9 @@ async function launch(label, extras) {
 }
 
 async function resumedPid() {
-  const pid = (await adb("shell", "pidof", id)).trim()
+  const pid = (await adbText("shell", "pidof", id)).trim()
   if (!/^\d+$/.test(pid)) return ""
-  const foreground = (await adb("shell", "dumpsys", "activity", "activities"))
+  const foreground = (await adbText("shell", "dumpsys", "activity", "activities"))
     .split("\n").find((line) => line.includes("topResumedActivity")) ?? ""
   if (!foreground.includes(`${id}/`) || !foreground.includes("OpenCodeRuneActivity")) return ""
   return pid
@@ -321,41 +351,45 @@ async function openSession(label, pid) {
   let best = 0
   let last
   if (manual && label !== "resume") console.log(`${label}: tap "${title}" if Home is visible`)
-  while (Date.now() < deadline) {
-    assert.equal(phase.rejected, 0, `${label}: missing custom headers or authentication`)
-    assert.equal(await adb("shell", "pidof", id), pid, `${label}: Rune restarted`)
-    const { stdout } = await run("adb", ["-s", serial, "exec-out", "screencap"], {
-      encoding: "buffer", maxBuffer: 64 * 1024 * 1024, timeout: 15000,
-    })
-    last = stdout
-    const hit = marker(stdout)
-    if (hit) best = Math.max(best, hit.count)
-    if (hit?.count >= messageBars - 3) {
-      assert.ok(manual || tapped || label !== "pair", `${label}: expected to open the session from Home`)
-      // A frame can still show the previous surface after Home. Count it only while Rune is resumed.
-      if (phase.messages && await resumedPid() === pid) {
-        // Give a late native crash a chance to surface after the first rendered turn.
-        await delay(manual ? 5000 : 1500)
-        assert.equal(await activePid(label), pid, `${label}: Rune restarted with the transcript open`)
-        console.log(`${label}: authenticated history loaded, saved message visible and Rune still active`)
-        return
-      }
-      titleSeen = 0
-    } else if (hit && hit.count <= titleBars + 2 && !manual && label !== "resume" && taps < 3) {
-      // A dropped tap leaves the Home title on screen. Wait through the transition, then tap again.
-      if (!tapped || ++titleSeen >= 3) {
-        console.log(`${label}: tapping Rune smoke at ${hit.x},${hit.y} (try ${taps + 1})`)
-        await adb("shell", "input", "tap", String(hit.x), String(hit.y))
-        tapped = true
-        taps++
+  try {
+    while (Date.now() < deadline) {
+      assert.equal(phase.rejected, 0, `${label}: missing custom headers or authentication`)
+      assert.equal((await adbText("shell", "pidof", id)).trim(), pid, `${label}: Rune restarted`)
+      const { stdout } = await run("adb", ["-s", serial, "exec-out", "screencap"], {
+        encoding: "buffer", maxBuffer: 64 * 1024 * 1024, timeout: 15000,
+      })
+      last = stdout
+      const hit = marker(stdout)
+      if (hit) best = Math.max(best, hit.count)
+      if (hit?.count >= messageBars - 3) {
+        assert.ok(manual || tapped || label !== "pair", `${label}: expected to open the session from Home`)
+        // A frame can still show the previous surface after Home. Count it only while Rune is resumed.
+        if (phase.messages && await resumedPid() === pid) {
+          // Give a late native crash a chance to surface after the first rendered turn.
+          await delay(manual ? 5000 : 1500)
+          assert.equal(await activePid(label), pid, `${label}: Rune restarted with the transcript open`)
+          console.log(`${label}: authenticated history loaded, saved message visible and Rune still active`)
+          return
+        }
+        titleSeen = 0
+      } else if (hit && hit.count <= titleBars + 2 && !manual && label !== "resume" && taps < 3) {
+        // A dropped tap leaves the Home title on screen. Wait through the transition, then tap again.
+        if (!tapped || ++titleSeen >= 3) {
+          console.log(`${label}: tapping Rune smoke at ${hit.x},${hit.y} (try ${taps + 1})`)
+          await adb("shell", "input", "tap", String(hit.x), String(hit.y))
+          tapped = true
+          taps++
+          titleSeen = 0
+        }
+      } else {
         titleSeen = 0
       }
-    } else {
-      titleSeen = 0
+      await delay(400)
     }
-    await delay(400)
+    throw new Error(`${label}: saved message not visible (tapped=${tapped}, taps=${taps}, best=${best}, history=${phase.messages}, rejected=${phase.rejected})\n${sketch(last)}`)
+  } catch (error) {
+    throw new Error(`${error.message}\n${await diagnostics(label)}`)
   }
-  throw new Error(`${label}: saved message not visible (tapped=${tapped}, taps=${taps}, best=${best}, history=${phase.messages}, rejected=${phase.rejected})\n${sketch(last)}`)
 }
 
 async function main() {
@@ -379,31 +413,36 @@ async function main() {
       "--es", "password", token, "--es", "headers_json", `'[{"name":"X-Test-Workspace","value":"mobile"}]'`,
     ])
     await openSession("pair", pid)
-    await adb("shell", "input", "keyevent", "KEYCODE_HOME")
-    const homeDeadline = Date.now() + 8000
-    while (Date.now() < homeDeadline && await resumedPid()) await delay(300)
-    await adb("shell", "am", "start", "-W", "-a", "android.intent.action.MAIN",
-      "-c", "android.intent.category.LAUNCHER", "-n", component)
+    try {
+      await adb("shell", "input", "keyevent", "KEYCODE_HOME")
+      const homeDeadline = Date.now() + 8000
+      while (Date.now() < homeDeadline && await resumedPid()) await delay(300)
+      await adb("shell", "am", "start", "-W", "-a", "android.intent.action.MAIN",
+        "-c", "android.intent.category.LAUNCHER", "-n", component)
+    } catch (error) {
+      throw new Error(`resume: ${error.message}\n${await diagnostics("resume")}`)
+    }
     await openSession("resume", pid)
     const restarted = await launch("restore", [])
     assert.notEqual(pid, restarted, "Expected a cold start")
     await openSession("restore", restarted)
   } finally {
-    try {
-      if (remote) await adb("shell", "am", "force-stop", id)
-    } finally {
-      proxy.close()
-      proxy.closeAllConnections()
-      try {
-        if (/^\d+$/.test(remote)) await adb("reverse", "--remove", `tcp:${remote}`)
-      } finally {
-        cli.proc.kill()
-      }
-    }
+    await runBestEffortCleanup([
+      { name: "force-stop", run: () => (remote ? adb("shell", "am", "force-stop", id) : undefined) },
+      { name: "proxy", run: () => { proxy.close(); proxy.closeAllConnections() } },
+      { name: "reverse-remove", run: () => (/^\d+$/.test(remote ?? "") ? adb("reverse", "--remove", `tcp:${remote}`) : undefined) },
+      { name: "cli", run: () => cli.proc.kill() },
+    ])
   }
 }
 
-main().catch((error) => {
-  console.error(`native smoke: ${error.message}`)
-  process.exitCode = 1
-})
+let invokedAsScript = false
+try {
+  invokedAsScript = !!process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))
+} catch {}
+if (invokedAsScript) {
+  main().catch((error) => {
+    console.error(`native smoke: ${error.message}`)
+    process.exitCode = 1
+  })
+}

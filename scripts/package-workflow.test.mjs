@@ -2,6 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
 import { existsSync, readFileSync, statSync } from "node:fs"
+import { runBestEffortCleanup, safeAdbLabel } from "./rune-android/smoke.mjs"
 
 const root = new URL("..", import.meta.url)
 const workflow = readFileSync(new URL(".github/workflows/package.yml", root), "utf8")
@@ -139,4 +140,36 @@ test("nativeapp performance optimization invariants hold", () => {
   assert.match(perfPatch, /opt-level = 3/)
   assert.match(perfPatch, /g_any_key_deleted/)
   assert.match(perfPatch, /#\[cfg\(not\(target_arch = "wasm32"\)\)\]/)
+})
+
+test("smoke script cleanup preserves primary errors and redacts adb command labels", async () => {
+  const ran = []
+  const warnings = []
+  await assert.rejects(async () => {
+    try {
+      throw new Error("primary failure")
+    } finally {
+      await runBestEffortCleanup([
+        { name: "force-stop", run: () => { ran.push("force-stop"); throw new Error("device offline") } },
+        { name: "proxy", run: () => { ran.push("proxy") } },
+        { name: "reverse-remove", run: () => { ran.push("reverse-remove"); throw new Error("adb reverse --remove failed (1)") } },
+        { name: "cli", run: () => { ran.push("cli") } },
+      ], (msg) => warnings.push(msg))
+    }
+  }, /primary failure/)
+  assert.deepEqual(ran, ["force-stop", "proxy", "reverse-remove", "cli"])
+  assert.equal(warnings.length, 2)
+  assert.match(warnings[0], /force-stop.*device offline/)
+  assert.match(warnings[1], /reverse-remove.*adb reverse --remove failed \(1\)/)
+
+  assert.equal(safeAdbLabel(["reverse", "--remove", "tcp:12345"]), "adb reverse --remove")
+  assert.equal(safeAdbLabel(["reverse", "tcp:0", "tcp:54321"]), "adb reverse")
+  const startLabel = safeAdbLabel(["shell", "am", "start", "-W", "--es", "password", "secret-token"])
+  assert.equal(startLabel, "adb shell am start")
+  assert.equal(startLabel.includes("secret-token"), false)
+  assert.equal(startLabel.includes("password"), false)
+  assert.equal(safeAdbLabel(["shell", "pidof", "com.xiufeigo.opencodeshell"]), "adb shell pidof")
+
+  assert.equal(smoke.includes('adb("shell", "pidof"'), false, "all pidof probes must use adbText")
+  assert.match(smoke, /runBestEffortCleanup\(/)
 })
