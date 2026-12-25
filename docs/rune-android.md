@@ -4,7 +4,7 @@
 
 ## 复用 GitHub Actions 制品
 
-在 `native-android` 工作流中找到与当前 pin 和补丁一致的成功运行。用 GitHub CLI 下载 `opencode-rune-native-bundle` 到空的制品目录。把命令里的 `RUN_ID` 换成该次运行的数字 ID。
+在 `build` 工作流中找到与当前 pin 和补丁一致的成功运行。用 GitHub CLI 下载 `opencode-rune-native-bundle` 到空的制品目录。把命令里的 `RUN_ID` 换成该次运行的数字 ID。
 
 ```sh
 gh run download RUN_ID -n opencode-rune-native-bundle -D _scratch/rune-android/bundle
@@ -18,7 +18,7 @@ CI 按 ABI 组合、平台、工具链、构建脚本、上游 pin 和补丁精�
 
 ## 从源码构建
 
-工具版本和 SDK 组件见 [native-android.yml](../.github/workflows/native-android.yml)。准备 Rust Android 目标、NDK 和上游终端依赖后运行以下命令。
+工具版本和 SDK 组件见 [package.yml](../.github/workflows/package.yml)。准备 Rust Android 目标、NDK 和上游终端依赖后运行以下命令。
 
 ```sh
 node scripts/rune-android/build.mjs

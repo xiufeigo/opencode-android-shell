@@ -1,8 +1,16 @@
-name: build APK
+name: package
 
 on:
   workflow_call:
     inputs:
+      abis:
+        type: string
+        required: false
+        default: 'arm64-v8a,x86_64'
+      universal:
+        type: boolean
+        required: false
+        default: false
       publish:
         type: boolean
         required: false
@@ -14,6 +22,9 @@ jobs:
     # (`Playwright does not support chromium on ubuntu26.04-x64`). Pin the image
     # the release pipeline is verified on; it still ships the Android SDK.
     runs-on: ubuntu-24.04
+    env:
+      ABIS: ${{ inputs.abis || 'arm64-v8a,x86_64' }}
+      UNIVERSAL: ${{ inputs.universal }}
     steps:
       - uses: actions/checkout@v4
 
@@ -24,33 +35,77 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: plugins/server-browser/package-lock.json
+          cache-dependency-path: |
+            plugins/server-browser/package-lock.json
+            scripts/rune-web/package-lock.json
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      # ubuntu-latest runners ship a preinstalled Android SDK; just ensure
-      # the platform + build-tools this project targets are present.
-      - name: Ensure Android platform and build-tools
+      - name: Validate ABI selection
+        id: selection
+        run: |
+          node --input-type=module -e '
+            import { resolveAbiSpec } from "./scripts/rune-android/build.mjs"
+            const abis = resolveAbiSpec(process.env.ABIS).map(s => s.abi).sort()
+            console.log("abis=" + abis.join(","))
+            console.log("cache_id=" + abis.join("-"))
+          ' >> "$GITHUB_OUTPUT"
+
+      - name: Test workflow and native-android build scripts
+        run: node --test scripts/package-workflow.test.mjs scripts/rune-android/build.test.mjs
+
+      - name: Test and build the server browser plugin
+        working-directory: plugins/server-browser
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm test
+          npm run typecheck
+          npm run build
+
+      - name: Stage and zip server browser plugin
+        run: |
+          rm -rf dist
+          mkdir -p dist
+          node scripts/stage-distribution.mjs
+          for folder in dist/stage/*; do
+            archive="$GITHUB_WORKSPACE/dist/$(basename "$folder").zip"
+            (cd "$folder" && zip -rq "$archive" .)
+          done
+          rm -rf dist/stage
+
+      - name: Restore native libraries and sounds
+        uses: actions/cache@v4
+        id: native
+        with:
+          path: _scratch/rune-android/bundle
+          key: rune-android-${{ runner.os }}-${{ runner.arch }}-ndk28.2.13676358-rust1.99.1-${{ steps.selection.outputs.cache_id }}-${{ hashFiles('nativeapp/upstream-rune-android.json', 'patches/rune-common/*.patch', 'patches/rune-android/*.patch', 'scripts/rune-upstream.mjs', 'scripts/rune-android/build.mjs') }}
+
+      - name: Install Rust toolchain & Android targets
+        if: steps.native.outputs.cache-hit != 'true'
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.99.1'
+          targets: aarch64-linux-android,x86_64-linux-android
+          components: llvm-tools
+
+      - name: Ensure Android platform and build tools
         run: |
           echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
           yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Install NDK for source build
+        if: steps.native.outputs.cache-hit != 'true'
+        run: '"$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"'
 
       # Restore the shared debug keystore next to the checkout;
-      # webapp/build.gradle.kts reads DEBUG_KEYSTORE_* env vars for its
+      # nativeapp/build.gradle.kts reads DEBUG_KEYSTORE_* env vars for its
       # sharedDebug signingConfig (no ~/.android path guessing).
-      #
-      # ⚠️ Truth about "the same signature as local": CI signs with the
-      # keystore held in the ANDROID_DEBUG_KEYSTORE_BASE64 secret, pinned
-      # below by its public cert fingerprint (760dc05f…). A developer
-      # machine's ~/.android/debug.keystore is a *different* key unless it
-      # was copied from that secret, so locally built APKs and CI APKs do
-      # NOT update each other (INSTALL_FAILED_UPDATE_INCOMPATIBLE). To make
-      # them interchangeable, set DEBUG_KEYSTORE_PATH to a local copy of the
-      # CI keystore before building.
       - name: Restore shared debug keystore
         env:
           KS_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
@@ -62,88 +117,132 @@ jobs:
           keytool -list -v -keystore .ci-debug.keystore \
             -storepass "$ANDROID_DEBUG_STORE_PASSWORD" 2>/dev/null | grep -E "Alias name|SHA256" || true
 
-      - name: Test the rune bundle contract
-        run: node --test scripts/rune-web/build.test.mjs scripts/package-workflow.test.mjs
-
-      - name: Test and build the server browser plugin
-        working-directory: plugins/server-browser
+      - name: Build native Android Rust shared libraries
+        if: steps.native.outputs.cache-hit != 'true'
         run: |
-          npm ci
-          npx playwright install --with-deps chromium
-          npm test
-          npm run typecheck
-          npm run build
+          export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/28.2.13676358"
+          export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
+          node scripts/rune-android/build.mjs \
+            --abis "$ABIS" \
+            --profile release-android \
+            --rust 1.99.1
 
-      - name: Stage rune web and server plugin distributions
-        run: node scripts/stage-distribution.mjs
+      - name: Verify native bundle against pinned inputs
+        run: node scripts/rune-android/build.mjs --verify --abis "${{ steps.selection.outputs.abis }}"
 
-      - name: Zip staged distributions
+      - name: Run nativeapp unit tests & assemble release APKs
+        env:
+          DEBUG_KEYSTORE_PATH: ${{ github.workspace }}/.ci-debug.keystore
+          DEBUG_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_DEBUG_STORE_PASSWORD }}
+          DEBUG_KEY_ALIAS: ${{ secrets.ANDROID_DEBUG_KEY_ALIAS }}
+          DEBUG_KEY_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEY_PASSWORD }}
         run: |
-          for folder in dist/stage/*; do
-            archive="$GITHUB_WORKSPACE/dist/$(basename "$folder").zip"
-            (cd "$folder" && zip -rq "$archive" .)
+          set +e
+          ok=0
+          for attempt in 1 2 3; do
+            ./gradlew --no-daemon \
+              :nativeapp:testReleaseUnitTest \
+              :nativeapp:assembleRelease \
+              -Pnativeapp.abis="$ABIS" \
+              -Pnativeapp.universal="$UNIVERSAL" && ok=1 && break
+            echo "Gradle attempt ${attempt} failed; retrying after a Maven Central 429 or a transient resolve error"
+            sleep $((attempt * 20))
           done
+          set -e
+          test "$ok" = 1
 
-      # The product is the only module: the web shell (:webapp). The legacy
-      # native shell (:app) was removed from the build; its history lives on
-      # tag archive/pre-cleanup-2.0.37.
-      - name: Unit tests
-        env:
-          DEBUG_KEYSTORE_PATH: ${{ github.workspace }}/.ci-debug.keystore
-          DEBUG_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_DEBUG_STORE_PASSWORD }}
-          DEBUG_KEY_ALIAS: ${{ secrets.ANDROID_DEBUG_KEY_ALIAS }}
-          DEBUG_KEY_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEY_PASSWORD }}
-        run: ./gradlew :webapp:testDebugUnitTest --no-daemon
-
-      # ONE shipping APK variant: release. The web shell uses the official
-      # product package id `com.xiufeigo.opencodeshell`, so this APK updates
-      # installed main builds in place. debug / releaseR8 are local-only: three
-      # APKs with the same applicationId + versionCode can never coexist on a
-      # device, so shipping all of them only made the download page ambiguous.
-      # A debug APK is built only when the build itself is debug, never here.
-      - name: Assemble release APK
-        env:
-          DEBUG_KEYSTORE_PATH: ${{ github.workspace }}/.ci-debug.keystore
-          DEBUG_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_DEBUG_STORE_PASSWORD }}
-          DEBUG_KEY_ALIAS: ${{ secrets.ANDROID_DEBUG_KEY_ALIAS }}
-          DEBUG_KEY_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEY_PASSWORD }}
-        run: ./gradlew :webapp:assembleRelease --no-daemon
-
-      # Guard: the shipped APK must be the product identity — package id
-      # exactly `com.xiufeigo.opencodeshell` (a `.debug` suffix means the
-      # release buildType drifted), and must carry the shared cert
-      # (760dc05f…). Fail loudly instead of publishing a wrong-identity file.
-      - name: Verify APK identity and signature
+      - name: Verify APK identity, metadata and signature, and stage release files
         run: |
           export PATH="$ANDROID_SDK_ROOT/build-tools/35.0.0:$PATH"
-          APK=webapp/build/outputs/apk/release/webapp-release.apk
-          aapt2 dump badging "$APK" > /tmp/badging.txt
-          grep -E "^package:|^application-label:" /tmp/badging.txt | head -3
-          PKG=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" /tmp/badging.txt)
-          CODE=$(sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p" /tmp/badging.txt)
-          NAME=$(sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p" /tmp/badging.txt)
-          echo "package=$PKG versionCode=$CODE versionName=$NAME"
-          test "$PKG" = "com.xiufeigo.opencodeshell"
-          EXPECTED_CODE=$(sed -n 's/^[[:space:]]*versionCode = \([0-9]*\).*/\1/p' webapp/build.gradle.kts)
-          EXPECTED_NAME=$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' webapp/build.gradle.kts)
-          test "$CODE" = "$EXPECTED_CODE"
-          test "$NAME" = "$EXPECTED_NAME"
+          EXPECTED_CODE=$(sed -n 's/^[[:space:]]*versionCode = \([0-9]*\).*/\1/p' nativeapp/build.gradle.kts)
+          EXPECTED_NAME=$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' nativeapp/build.gradle.kts)
+          test -n "$EXPECTED_CODE"
+          test -n "$EXPECTED_NAME"
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            test "$GITHUB_REF_NAME" = "v$NAME"
+            test "$GITHUB_REF_NAME" = "v$EXPECTED_NAME"
           fi
-          apksigner verify --print-certs "$APK" | tee /tmp/certs.txt | grep -E "Signer #1|SHA-256"
-          grep -q "760dc05fb4d1a125ed82cf9bff8eee622c7244d44b6ddc82a4c34e0b37b820e6" /tmp/certs.txt
-          echo "APK_NAME=opencode-${NAME}.apk" >> "$GITHUB_ENV"
-
-      - name: Stage distribution APK and checksum
-        run: |
           mkdir -p dist
-          cp webapp/build/outputs/apk/release/webapp-release.apk "dist/${APK_NAME}"
+          found=0
+          for APK in nativeapp/build/outputs/apk/release/*.apk; do
+            test -f "$APK"
+            found=$((found + 1))
+            aapt2 dump badging "$APK" > /tmp/badging.txt
+            PKG=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" /tmp/badging.txt)
+            CODE=$(sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p" /tmp/badging.txt)
+            NAME=$(sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p" /tmp/badging.txt)
+            LABEL=$(sed -n "s/^application-label:'\([^']*\)'.*/\1/p" /tmp/badging.txt | head -1)
+            echo "$(basename "$APK"): package=$PKG label=$LABEL versionCode=$CODE versionName=$NAME"
+            test "$PKG" = "com.xiufeigo.opencodeshell"
+            test "$LABEL" = "OpenCode"
+            test "$CODE" = "$EXPECTED_CODE"
+            test "$NAME" = "$EXPECTED_NAME"
+            apksigner verify --print-certs "$APK" | tee /tmp/certs.txt | grep -E "Signer #1|SHA-256"
+            grep -q "760dc05fb4d1a125ed82cf9bff8eee622c7244d44b6ddc82a4c34e0b37b820e6" /tmp/certs.txt
+            base=$(basename "$APK")
+            case "$base" in
+              *arm64-v8a*) OUT_NAME="opencode-arm64-${NAME}.apk" ;;
+              *x86_64*) OUT_NAME="opencode-x86_64-${NAME}.apk" ;;
+              *)
+                if [ "$UNIVERSAL" = "true" ]; then
+                  OUT_NAME="opencode-universal-${NAME}.apk"
+                elif [ "${{ steps.selection.outputs.abis }}" = "arm64-v8a" ]; then
+                  OUT_NAME="opencode-arm64-${NAME}.apk"
+                elif [ "${{ steps.selection.outputs.abis }}" = "x86_64" ]; then
+                  OUT_NAME="opencode-x86_64-${NAME}.apk"
+                else
+                  echo "Cannot determine output APK name for $base (abis=${{ steps.selection.outputs.abis }}, universal=$UNIVERSAL)" >&2
+                  exit 1
+                fi
+                ;;
+            esac
+            cp "$APK" "dist/${OUT_NAME}"
+          done
+          test "$found" -gt 0
+          if [ "$UNIVERSAL" != "true" ] && [ "${{ steps.selection.outputs.abis }}" = "arm64-v8a,x86_64" ]; then
+            test -f "dist/opencode-arm64-${EXPECTED_NAME}.apk"
+            test -f "dist/opencode-x86_64-${EXPECTED_NAME}.apk"
+          fi
+          PLUGIN_VERSION=$(node -p "require('./plugins/server-browser/package.json').version")
+          test -f "dist/opencode-server-browser-${PLUGIN_VERSION}.zip"
+          if ls dist/opencode-rune-web-*.zip >/dev/null 2>&1; then
+            echo "Unexpected opencode-rune-web zip in dist/" >&2
+            exit 1
+          fi
+          if ls "dist/opencode-${EXPECTED_NAME}.apk" >/dev/null 2>&1; then
+            echo "Unexpected WebView APK in dist/" >&2
+            exit 1
+          fi
           (cd dist && sha256sum *.apk *.zip | tee SHA256SUMS)
 
-      # Release is the distribution store. Avoid duplicating the same packages
-      # in Actions storage, whose quota can block an otherwise verified release.
-      - name: Publish APK, rune web and server plugin to GitHub Release
+      - name: Install pinned CLI for emulator test
+        if: contains(steps.selection.outputs.abis, 'x86_64')
+        working-directory: scripts/rune-web
+        run: npm ci
+
+      - name: Enable KVM
+        if: contains(steps.selection.outputs.abis, 'x86_64')
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Check native cold launch, authentication and profile restore
+        if: contains(steps.selection.outputs.abis, 'x86_64')
+        uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 12
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-port: 5554
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
+          script: |
+            adb -s emulator-5554 install -g "$(find dist -maxdepth 1 \( -name 'opencode-x86_64-*.apk' -o -name 'opencode-universal-*.apk' \) | head -1)"
+            ANDROID_SERIAL=emulator-5554 node scripts/rune-android/smoke.mjs
+
+      # Release is the distribution store. Run before artifact upload so Actions
+      # storage quota never blocks publishing a verified release.
+      - name: Publish APKs and server plugin to GitHub Release
         if: inputs.publish
         uses: softprops/action-gh-release@v2
         with:
@@ -154,8 +253,26 @@ jobs:
           name: OpenCode ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
           body: |
-            The APK bundles the rune web UI pinned by upstream-rune.json at this tag.
-            The rune web zip is that same static folder. The server plugin zip stays a server-side tool.
+            Native Android APKs built from `nativeapp/upstream-rune-android.json`:
+            - `opencode-arm64-<version>.apk`: ARM64 devices (phones/tablets)
+            - `opencode-x86_64-<version>.apk`: x86_64 devices/emulators
+            The server browser plugin zip (`opencode-server-browser-*.zip`) stays a server-side tool.
             Signing uses the existing release certificate.
           draft: false
           prerelease: false
+
+      - name: Upload reusable native bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencode-rune-native-bundle
+          path: _scratch/rune-android/bundle/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload release packages
+        if: ${{ !inputs.publish }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencode-release-packages
+          path: dist/
+          retention-days: 14

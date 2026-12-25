@@ -33,7 +33,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
             callbackId = callbackId,
         )
         if (!delivered) {
-            val launch = Intent(context, PairingActivity::class.java).apply {
+            val launch = Intent(context, OpenCodeRuneActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 putExtra(OpenCodeRuneActivity.EXTRA_NOTIF_ID, noteId)
                 putExtra(OpenCodeRuneActivity.EXTRA_NOTIF_DECISION, decision)

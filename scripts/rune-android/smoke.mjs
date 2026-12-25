@@ -15,8 +15,8 @@ import { REPO_ROOT } from "./build.mjs"
 const serial = process.env.ANDROID_SERIAL
 const manual = process.argv.includes("--manual")
 const fixtureOnly = process.argv.includes("--check-fixture")
-const id = "com.xiufeigo.opencodeshell.native"
-const component = `${id}/com.xiufeigo.opencodeshell.nativeapp.PairingActivity`
+const id = "com.xiufeigo.opencodeshell"
+const component = `${id}/com.xiufeigo.opencodeshell.nativeapp.OpenCodeRuneActivity`
 const run = promisify(execFile)
 async function adb(...args) {
   try {
@@ -46,7 +46,7 @@ function redact(text) {
 }
 
 async function diagnostics(label) {
-  const pid = await adbText("shell", "pidof", `${id}:rune`)
+  const pid = await adbText("shell", "pidof", id)
   const crash = await adbText("logcat", "-d", "-b", "crash", "-t", "80")
   const errors = await adbText("logcat", "-d", "-t", "200", "*:E")
   const text = redact([`${label} pid=${pid || "dead"}`, "--- crash ---", crash, "--- errors ---", errors].join("\n"))
@@ -211,11 +211,11 @@ async function launch(label, extras) {
         for (;;) {
           await delay(2000)
           if (settled) return
-          const pid = (await adbText("shell", "pidof", `${id}:rune`)).trim()
+          const pid = (await adbText("shell", "pidof", id)).trim()
           if (/^\d+$/.test(pid)) continue
           await delay(1500)
           if (settled) return
-          const again = (await adbText("shell", "pidof", `${id}:rune`)).trim()
+          const again = (await adbText("shell", "pidof", id)).trim()
           if (!/^\d+$/.test(again)) throw new Error(`${label}: Rune process exited before the server answered`)
         }
       })(),
@@ -232,7 +232,7 @@ async function launch(label, extras) {
 }
 
 async function resumedPid() {
-  const pid = (await adb("shell", "pidof", `${id}:rune`)).trim()
+  const pid = (await adb("shell", "pidof", id)).trim()
   if (!/^\d+$/.test(pid)) return ""
   const foreground = (await adb("shell", "dumpsys", "activity", "activities"))
     .split("\n").find((line) => line.includes("topResumedActivity")) ?? ""
@@ -323,7 +323,7 @@ async function openSession(label, pid) {
   if (manual && label !== "resume") console.log(`${label}: tap "${title}" if Home is visible`)
   while (Date.now() < deadline) {
     assert.equal(phase.rejected, 0, `${label}: missing custom headers or authentication`)
-    assert.equal(await adb("shell", "pidof", `${id}:rune`), pid, `${label}: Rune restarted`)
+    assert.equal(await adb("shell", "pidof", id), pid, `${label}: Rune restarted`)
     const { stdout } = await run("adb", ["-s", serial, "exec-out", "screencap"], {
       encoding: "buffer", maxBuffer: 64 * 1024 * 1024, timeout: 15000,
     })

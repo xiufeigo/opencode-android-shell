@@ -8,7 +8,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Process
+import android.os.SystemClock
 import android.system.Os
+import android.util.Log
 import android.view.WindowManager
 import android.webkit.MimeTypeMap
 import androidx.browser.customtabs.CustomTabColorSchemeParams
@@ -19,30 +21,46 @@ import androidx.core.content.FileProvider
 import dev.rune.RuneActivity
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.FutureTask
 
 /**
- * Native Rune entry Activity for OpenCode (Rune) in remote-only mode (`:rune` process).
+ * Primary single-process native Rune entry Activity for OpenCode in remote-only mode.
  *
  * Bridges all Android host capabilities via JNI: notifications + alert sounds, voice dictation,
  * plugin audio capture / TTS / clip playback, Chrome Custom Tabs / in-app browser links, FileProvider
  * binary & Office previews, deep links, shared text, encrypted plugin secrets, screen-awake locks,
- * multi-server management, and sign-out round-trips back to [PairingActivity].
+ * multi-server management, and sign-out round-trips to [PairingActivity] (`:pairing` process).
  */
 class OpenCodeRuneActivity : RuneActivity() {
 
     private var activeServerUrl: String? = null
+    private var launchPrepared = false
     private var hostCallbackRegistered = false
+    private var bootStartMs = 0L
     private lateinit var notificationHost: NativeNotificationHost
     private lateinit var audioHost: NativeAudioHost
 
+    override fun shouldInitializeRune(): Boolean = launchPrepared
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        val hasServer = prepareLaunch(intent)
+        bootStartMs = SystemClock.elapsedRealtime()
+        launchPrepared = prepareLaunch(intent)
         super.onCreate(savedInstanceState)
-        SystemBars.apply(window, isDarkMode())
-        if (!hasServer) {
-            redirectToPairing(clearPassword = false, reason = null)
+        if (!launchPrepared) {
+            val next = Intent(this, PairingActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                putExtra(PairingActivity.EXTRA_FORCE_PAIRING, true)
+            }
+            startActivity(next)
+            finish()
             return
         }
+
+        val bootStart = bootStartMs
+        runeView.onFirstFrame = {
+            Log.i(BOOT_TAG, "firstFrame totalMs=${SystemClock.elapsedRealtime() - bootStart}")
+        }
+        SystemBars.apply(window, isDarkMode())
 
         notificationHost = NativeNotificationHost(this)
         audioHost = NativeAudioHost(
@@ -77,6 +95,7 @@ class OpenCodeRuneActivity : RuneActivity() {
         nativeSetFocused(true)
         requestNotificationPermissionIfNeeded()
         handleActionExtras(intent)
+        Log.i(BOOT_TAG, "onCreate doneMs=${SystemClock.elapsedRealtime() - bootStartMs}")
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -90,16 +109,36 @@ class OpenCodeRuneActivity : RuneActivity() {
         handleActionExtras(intent)
     }
 
+    private fun extractInboundDeepLink(launchIntent: Intent?): String? {
+        if (launchIntent == null) return null
+        val explicit = launchIntent.getStringExtra(EXTRA_DEEP_LINK)?.trim()
+        if (!explicit.isNullOrEmpty()) return explicit
+        if ((launchIntent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return null
+        if (launchIntent.action != Intent.ACTION_VIEW) return null
+        val uri = launchIntent.data ?: return null
+        val scheme = uri.scheme?.lowercase() ?: return null
+        return if (scheme == "opencode" || scheme == "opencode-rune") uri.toString() else null
+    }
+
+    private fun extractInboundSharedText(launchIntent: Intent?): String? {
+        if (launchIntent == null) return null
+        val explicit = launchIntent.getStringExtra(EXTRA_SHARED_TEXT)?.trim()
+        if (!explicit.isNullOrEmpty()) return explicit
+        if ((launchIntent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return null
+        if (launchIntent.action != Intent.ACTION_SEND) return null
+        return launchIntent.getStringExtra(Intent.EXTRA_TEXT)?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
     private fun handleActionExtras(launchIntent: Intent?) {
         if (!hostCallbackRegistered || launchIntent == null) return
 
-        val deepLink = launchIntent.getStringExtra(EXTRA_DEEP_LINK)?.trim()
+        val deepLink = extractInboundDeepLink(launchIntent)
         if (!deepLink.isNullOrEmpty()) {
             launchIntent.removeExtra(EXTRA_DEEP_LINK)
             nativeOpenDeepLink(deepLink)
         }
 
-        val sharedText = launchIntent.getStringExtra(EXTRA_SHARED_TEXT)?.trim()
+        val sharedText = extractInboundSharedText(launchIntent)
         if (!sharedText.isNullOrEmpty()) {
             launchIntent.removeExtra(EXTRA_SHARED_TEXT)
             nativeDeliverSharedText(sharedText)
@@ -167,32 +206,121 @@ class OpenCodeRuneActivity : RuneActivity() {
 
     @Suppress("DEPRECATION")
     private fun prepareLaunch(launchIntent: Intent?): Boolean {
+        val t0 = SystemClock.elapsedRealtime()
         Os.setenv("RUNE_DIRS_ROOT", filesDir.absolutePath, true)
         Os.setenv("TMPDIR", cacheDir.absolutePath, true)
 
-        val serverUrl = NativeServerProfile.normalizeServerUrl(launchIntent?.getStringExtra(EXTRA_SERVER_URL))
-        activeServerUrl = serverUrl
-        if (launchIntent == null || serverUrl == null) return false
-        if (lastNonConfigurationInstance != null) return true
-
-        // RuneView starts Rust in super.onCreate. Send the profile before its first server read.
-        val config = JSONObject().put("server", serverUrl)
-        fun copyExtra(extra: String, key: String = extra) {
-            launchIntent.getStringExtra(extra)?.trim()?.takeIf { it.isNotEmpty() }?.let { config.put(key, it) }
+        if (lastNonConfigurationInstance != null) {
+            activeServerUrl = NativeServerProfile.normalizeServerUrl(launchIntent?.getStringExtra(EXTRA_SERVER_URL))
+            return true
         }
-        copyExtra(EXTRA_USERNAME)
-        copyExtra(EXTRA_PASSWORD)
-        copyExtra(EXTRA_HEADERS_JSON, "headers")
-        copyExtra(EXTRA_SERVERS_JSON)
-        copyExtra(EXTRA_THEME)
-        copyExtra(EXTRA_ZOOM)
-        copyExtra(EXTRA_DEEP_LINK)
-        copyExtra(EXTRA_SHARED_TEXT)
 
-        System.loadLibrary(nativeLibraryName())
+        val deepLink = extractInboundDeepLink(launchIntent)
+        val sharedText = extractInboundSharedText(launchIntent)
+        val theme = launchIntent?.getStringExtra(EXTRA_THEME)?.trim()?.takeIf { it.isNotEmpty() }
+        val zoom = launchIntent?.getStringExtra(EXTRA_ZOOM)?.trim()?.takeIf { it.isNotEmpty() }
+        val directUrl = NativeServerProfile.normalizeServerUrl(launchIntent?.getStringExtra(EXTRA_SERVER_URL))
+
+        val config: JSONObject
+        if (directUrl != null) {
+            activeServerUrl = directUrl
+            val username = launchIntent?.getStringExtra(EXTRA_USERNAME)?.trim()
+                ?.ifEmpty { NativeServerProfile.DEFAULT_USERNAME }
+                ?: NativeServerProfile.DEFAULT_USERNAME
+            val password = launchIntent?.getStringExtra(EXTRA_PASSWORD)?.trim().orEmpty()
+            val serverName = launchIntent?.getStringExtra(EXTRA_SERVER_NAME)?.trim().orEmpty()
+            val headersJson = launchIntent?.getStringExtra(EXTRA_HEADERS_JSON)?.trim().orEmpty()
+            val suppliedServersJson = launchIntent?.getStringExtra(EXTRA_SERVERS_JSON)?.trim().orEmpty()
+
+            val soStart = SystemClock.elapsedRealtime()
+            val serversJson: String
+            if (suppliedServersJson.isNotEmpty()) {
+                System.loadLibrary(nativeLibraryName())
+                serversJson = suppliedServersJson
+            } else {
+                // Direct ADB/smoke launch: persist encrypted profile in parallel with loading .so.
+                val directProfile = NativeServerProfile(
+                    url = directUrl,
+                    username = username,
+                    password = password,
+                    displayName = serverName,
+                    headers = NativeServerProfile.parseHeadersJson(headersJson),
+                )
+                val appCtx = applicationContext
+                val saveTask = FutureTask {
+                    NativeServerStore.save(appCtx, directProfile)
+                    NativeServerStore.encodeAllForRust(appCtx, directProfile.url)
+                }
+                val thread = Thread(saveTask, "oc-keystore-save").apply { start() }
+                System.loadLibrary(nativeLibraryName())
+                serversJson = saveTask.get()
+                thread.join()
+            }
+            val soAndStoreMs = SystemClock.elapsedRealtime() - soStart
+
+            config = JSONObject().put("server", directUrl)
+            if (username.isNotEmpty()) config.put(EXTRA_USERNAME, username)
+            if (password.isNotEmpty()) config.put(EXTRA_PASSWORD, password)
+            if (headersJson.isNotEmpty()) config.put("headers", headersJson)
+            if (serversJson.isNotEmpty()) config.put(EXTRA_SERVERS_JSON, serversJson)
+            Log.i(BOOT_TAG, "prepareLaunch mode=direct soAndStoreMs=$soAndStoreMs totalMs=${SystemClock.elapsedRealtime() - t0}")
+        } else {
+            val hint = NativeServerStore.peekAutoConnectHint(this)
+            val hintMs = SystemClock.elapsedRealtime() - t0
+            if (hint == NativeServerStore.AutoConnectHint.NEEDS_PAIRING) {
+                Log.i(BOOT_TAG, "prepareLaunch mode=hint_pairing hintMs=$hintMs")
+                return false
+            }
+
+            // Load Keystore secrets on a background thread in parallel with dlopen of libopencode_android.so.
+            val appCtx = applicationContext
+            var storeMs = 0L
+            val loadTask = FutureTask {
+                val storeStart = SystemClock.elapsedRealtime()
+                val loaded = NativeServerStore.loadAutoConnectBundle(appCtx)
+                storeMs = SystemClock.elapsedRealtime() - storeStart
+                loaded
+            }
+            val storeThread = Thread(loadTask, "oc-keystore-load").apply { start() }
+
+            val soStart = SystemClock.elapsedRealtime()
+            System.loadLibrary(nativeLibraryName())
+            val soMs = SystemClock.elapsedRealtime() - soStart
+
+            val bundle = loadTask.get()
+            storeThread.join()
+            if (bundle == null) {
+                Log.i(BOOT_TAG, "prepareLaunch mode=no_profile hint=$hint hintMs=$hintMs soMs=$soMs storeMs=$storeMs")
+                return false
+            }
+
+            val profile = bundle.active
+            activeServerUrl = profile.url
+            config = JSONObject()
+                .put("server", profile.url)
+                .put(EXTRA_USERNAME, profile.username)
+                .put(EXTRA_SERVERS_JSON, bundle.encodedServersJson)
+            if (profile.password.isNotEmpty()) {
+                config.put(EXTRA_PASSWORD, profile.password)
+            }
+            val headersJson = NativeServerProfile.encodeHeadersJson(profile.headers)
+            if (headersJson.isNotEmpty()) {
+                config.put("headers", headersJson)
+            }
+            Log.i(
+                BOOT_TAG,
+                "prepareLaunch mode=auto hint=$hint hintMs=$hintMs soMs=$soMs storeMs=$storeMs totalMs=${SystemClock.elapsedRealtime() - t0}",
+            )
+        }
+
+        if (!theme.isNullOrEmpty()) config.put(EXTRA_THEME, theme)
+        if (!zoom.isNullOrEmpty()) config.put(EXTRA_ZOOM, zoom)
+        if (!deepLink.isNullOrEmpty()) config.put(EXTRA_DEEP_LINK, deepLink)
+        if (!sharedText.isNullOrEmpty()) config.put(EXTRA_SHARED_TEXT, sharedText)
+
         if (!nativeSetLaunchConfig(config.toString())) return false
-        launchIntent.removeExtra(EXTRA_DEEP_LINK)
-        launchIntent.removeExtra(EXTRA_SHARED_TEXT)
+        launchIntent?.removeExtra(EXTRA_DEEP_LINK)
+        launchIntent?.removeExtra(EXTRA_SHARED_TEXT)
         return true
     }
 
@@ -406,6 +534,7 @@ class OpenCodeRuneActivity : RuneActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (requestCode == REQUEST_CODE_MANAGE_SERVERS && resultCode == RESULT_OK && data != null) {
+            NativeServerStore.invalidateCache()
             val serversJson = data.getStringExtra(EXTRA_SERVERS_JSON)?.trim()
             val switchSelected = data.getBooleanExtra(EXTRA_SWITCH_SELECTED, false)
             if (!serversJson.isNullOrEmpty() && hostCallbackRegistered) {
@@ -418,10 +547,13 @@ class OpenCodeRuneActivity : RuneActivity() {
     }
 
     private fun redirectToPairing(clearPassword: Boolean, reason: String?) {
+        if (clearPassword) {
+            runCatching { NativeServerStore.clearPassword(this, activeServerUrl) }
+        }
         val next = Intent(this, PairingActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             putExtra(PairingActivity.EXTRA_FORCE_PAIRING, true)
-            putExtra(PairingActivity.EXTRA_CLEAR_PASSWORD, clearPassword)
+            putExtra(PairingActivity.EXTRA_CLEAR_PASSWORD, false)
             if (!activeServerUrl.isNullOrEmpty()) {
                 putExtra(PairingActivity.EXTRA_PREFILL_URL, activeServerUrl)
             }
@@ -471,6 +603,7 @@ class OpenCodeRuneActivity : RuneActivity() {
     private external fun nativeSyncServers(serversJson: String, switchSelected: Boolean)
 
     companion object {
+        private const val BOOT_TAG = "OpenCodeBoot"
         private const val REQUEST_CODE_NOTIFICATIONS = 4201
         private const val REQUEST_CODE_MICROPHONE = 4202
         private const val REQUEST_CODE_MANAGE_SERVERS = 4203

@@ -71,6 +71,9 @@ open class RuneActivity : Activity() {
         return lastNonConfigurationInstance as? RetainedInstance
     }
 
+    /** Override to skip Rune runtime initialization in subclasses that redirect before rendering. */
+    protected open fun shouldInitializeRune(): Boolean = true
+
     /** Override to supply the Rust cdylib name without manifest meta-data. */
     protected open fun nativeLibraryName(): String {
         @Suppress("DEPRECATION")
@@ -125,6 +128,9 @@ open class RuneActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!shouldInitializeRune()) {
+            return
+        }
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         configureEdgeToEdge()
         lastDark = isDark(resources.configuration)
@@ -288,25 +294,39 @@ open class RuneActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
-        displayFeatures.start()
-        runeView.onStart()
+        if (::displayFeatures.isInitialized) {
+            displayFeatures.start()
+        }
+        if (::runeView.isInitialized) {
+            runeView.onStart()
+        }
     }
 
     override fun onResume() {
         super.onResume()
-        lastLocaleTags = localeTags(resources.configuration)
-        runeView.onResume()
+        if (::runeView.isInitialized) {
+            lastLocaleTags = localeTags(resources.configuration)
+            runeView.onResume()
+        }
     }
 
     override fun onPause() {
-        userPresence.onPause()
-        runeView.onPause()
+        if (::userPresence.isInitialized) {
+            userPresence.onPause()
+        }
+        if (::runeView.isInitialized) {
+            runeView.onPause()
+        }
         super.onPause()
     }
 
     override fun onStop() {
-        runeView.onStop()
-        displayFeatures.stop()
+        if (::runeView.isInitialized) {
+            runeView.onStop()
+        }
+        if (::displayFeatures.isInitialized) {
+            displayFeatures.stop()
+        }
         super.onStop()
     }
 
@@ -400,6 +420,7 @@ open class RuneActivity : Activity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        if (!::runeView.isInitialized) return
         val dark = isDark(newConfig)
         if (dark != lastDark) {
             lastDark = dark
@@ -534,7 +555,11 @@ open class RuneActivity : Activity() {
     @Suppress("DEPRECATION")
     @Deprecated("Deprecated in Android 11; used to keep dev.rune free of AndroidX dependencies.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (userPresence.onActivityResult(requestCode, resultCode)) {
+        if (::userPresence.isInitialized && userPresence.onActivityResult(requestCode, resultCode)) {
+            return
+        }
+        if (!::runeView.isInitialized) {
+            super.onActivityResult(requestCode, resultCode, data)
             return
         }
         if (requestCode == REQUEST_CODE_DOCUMENT_PICK) {
@@ -631,7 +656,7 @@ open class RuneActivity : Activity() {
     @Suppress("DEPRECATION")
     @Deprecated("Deprecated in Android 13; kept for API < 33 fallback.")
     override fun onBackPressed() {
-        if (!runeView.handleBack()) {
+        if (!::runeView.isInitialized || !runeView.handleBack()) {
             onUnhandledBack()
         }
     }

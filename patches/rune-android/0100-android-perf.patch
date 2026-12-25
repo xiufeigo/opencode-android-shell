@@ -1,0 +1,340 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 1a25fe3..d135e8b 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -432,7 +432,7 @@ codegen-units = 16
+ 
+ [profile.release-android]
+ inherits = "release"
+-opt-level = "s"
++opt-level = 3
+ lto = "thin"
+ codegen-units = 1
+ panic = "abort"
+diff --git a/apps/android/Cargo.toml b/apps/android/Cargo.toml
+index 0d6b248..60cc54b 100644
+--- a/apps/android/Cargo.toml
++++ b/apps/android/Cargo.toml
+@@ -20,7 +20,7 @@ opencode-kit = { path = "../../crates/opencode-kit" }
+ opencode-plugin-runtime = { path = "../../crates/opencode-plugin-runtime" }
+ opencode-storage = { path = "../../crates/opencode-storage" }
+ opencode-ui = { path = "../../crates/opencode-ui" }
+-rune = { workspace = true, features = ["avif"] }
++rune = { workspace = true }
+ serde_json = { workspace = true }
+ 
+ [build-dependencies]
+diff --git a/apps/android/build.rs b/apps/android/build.rs
+index 09ad66b..b9ab957 100644
+--- a/apps/android/build.rs
++++ b/apps/android/build.rs
+@@ -8,7 +8,7 @@ fn main() {
+     cc::Build::new()
+         .file("src/tls_mux.c")
+         .flag("-fvisibility=hidden")
+-        .flag("-O2")
++        .flag("-O3")
+         .compile("rune_android_tls_mux");
+ 
+     // Android's linker supports APS2 from API 23. Packing .rela.dyn keeps both
+diff --git a/apps/android/src/tls_mux.c b/apps/android/src/tls_mux.c
+index 5820a00..aba8180 100644
+--- a/apps/android/src/tls_mux.c
++++ b/apps/android/src/tls_mux.c
+@@ -13,6 +13,11 @@
+  * Linked with `-Wl,--wrap=pthread_key_create,...`, this multiplexer consumes exactly ONE real
+  * Bionic pthread_key_t for the entire cdylib and serves up to MAX_VKEYS (4096) virtual keys
+  * numbered 1..=MAX_VKEYS (never 0, preserving Rust LazyKey's non-zero sentinel invariant).
++ *
++ * Fast path: ThreadTls uses Structure-of-Arrays (vals / gens) for L1 density. While no key
++ * has ever been deleted (`g_any_key_deleted == 0`, the common case for static thread_local!s),
++ * `pthread_getspecific` reads `t->vals[idx]` with zero acquire barriers and zero global
++ * `g_slots` loads. Do NOT use C `_Thread_local` / `__thread` here (API 26 emutls recursion).
+  */
+ 
+ #define MAX_VKEYS 4096
+@@ -34,20 +39,17 @@ typedef struct {
+     _Atomic uintptr_t dtor;
+ } SlotMeta;
+ 
+-typedef struct {
+-    void *val;
+-    uint32_t gen;
+-} ThreadEntry;
+-
+ typedef struct {
+     size_t cap;
+-    ThreadEntry *entries;
++    void **vals;
++    uint32_t *gens;
+ } ThreadTls;
+ 
+ static pthread_once_t g_once = PTHREAD_ONCE_INIT;
+ static pthread_key_t g_master_key;
+ static int g_master_err = 0;
+ static _Atomic int g_master_ready = 0;
++static _Atomic uint32_t g_any_key_deleted = 0;
+ 
+ static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
+ static SlotMeta g_slots[MAX_VKEYS];
+@@ -66,12 +68,12 @@ static void thread_tls_destructor(void *arg) {
+         int called = 0;
+         size_t cap = t->cap;
+         for (size_t idx = 0; idx < cap; idx++) {
+-            void *val = t->entries[idx].val;
+-            uint32_t egen = t->entries[idx].gen;
++            void *val = t->vals[idx];
++            uint32_t egen = t->gens[idx];
+             if (!val || egen == 0) {
+                 continue;
+             }
+-            t->entries[idx].val = NULL;
++            t->vals[idx] = NULL;
+ 
+             uint32_t cur_gen = atomic_load_explicit(&g_slots[idx].gen, memory_order_acquire);
+             uintptr_t fn_addr = atomic_load_explicit(&g_slots[idx].dtor, memory_order_acquire);
+@@ -87,7 +89,8 @@ static void thread_tls_destructor(void *arg) {
+     }
+ 
+     __real_pthread_setspecific(g_master_key, NULL);
+-    free(t->entries);
++    free(t->vals);
++    free(t->gens);
+     free(t);
+ }
+ 
+@@ -106,6 +109,11 @@ static int ensure_master_key(void) {
+            : (g_master_err != 0 ? g_master_err : EAGAIN);
+ }
+ 
++__attribute__((constructor))
++static void tls_mux_ctor(void) {
++    (void)ensure_master_key();
++}
++
+ TLS_HIDDEN int __wrap_pthread_key_create(pthread_key_t *key, void (*destructor)(void *)) {
+     if (!key) {
+         return EINVAL;
+@@ -154,6 +162,7 @@ TLS_HIDDEN int __wrap_pthread_key_delete(pthread_key_t key) {
+         pthread_mutex_unlock(&g_lock);
+         return EINVAL;
+     }
++    atomic_store_explicit(&g_any_key_deleted, 1, memory_order_release);
+     g_slots[idx].in_use = 0;
+     uint32_t gen = atomic_load_explicit(&g_slots[idx].gen, memory_order_relaxed) + 1;
+     if (gen == 0) {
+@@ -166,28 +175,33 @@ TLS_HIDDEN int __wrap_pthread_key_delete(pthread_key_t key) {
+ }
+ 
+ TLS_HIDDEN void *__wrap_pthread_getspecific(pthread_key_t key) {
+-    if (key < 1 || key > MAX_VKEYS) {
++    size_t idx = (size_t)key - 1;
++    if (__builtin_expect(idx >= MAX_VKEYS, 0)) {
+         return NULL;
+     }
+-    if (!atomic_load_explicit(&g_master_ready, memory_order_acquire)) {
++    if (__builtin_expect(!atomic_load_explicit(&g_master_ready, memory_order_relaxed), 0)) {
+         return NULL;
+     }
+ 
+     ThreadTls *t = (ThreadTls *)__real_pthread_getspecific(g_master_key);
+-    size_t idx = (size_t)(key - 1);
+-    if (!t || idx >= t->cap) {
++    if (__builtin_expect(!t || idx >= t->cap, 0)) {
+         return NULL;
+     }
+ 
++    if (__builtin_expect(!atomic_load_explicit(&g_any_key_deleted, memory_order_relaxed), 1)) {
++        return t->vals[idx];
++    }
++
+     uint32_t cur_gen = atomic_load_explicit(&g_slots[idx].gen, memory_order_acquire);
+-    if (cur_gen == 0 || t->entries[idx].gen != cur_gen) {
++    if (cur_gen == 0 || t->gens[idx] != cur_gen) {
+         return NULL;
+     }
+-    return t->entries[idx].val;
++    return t->vals[idx];
+ }
+ 
+ TLS_HIDDEN int __wrap_pthread_setspecific(pthread_key_t key, const void *value) {
+-    if (key < 1 || key > MAX_VKEYS) {
++    size_t idx = (size_t)key - 1;
++    if (__builtin_expect(idx >= MAX_VKEYS, 0)) {
+         return EINVAL;
+     }
+     int rc = ensure_master_key();
+@@ -195,7 +209,6 @@ TLS_HIDDEN int __wrap_pthread_setspecific(pthread_key_t key, const void *value)
+         return rc;
+     }
+ 
+-    size_t idx = (size_t)(key - 1);
+     uint32_t cur_gen = atomic_load_explicit(&g_slots[idx].gen, memory_order_acquire);
+     if (cur_gen == 0) {
+         return EINVAL;
+@@ -217,15 +230,19 @@ TLS_HIDDEN int __wrap_pthread_setspecific(pthread_key_t key, const void *value)
+         if (!t) {
+             return ENOMEM;
+         }
+-        t->entries = (ThreadEntry *)calloc(cap, sizeof(ThreadEntry));
+-        if (!t->entries) {
++        t->vals = (void **)calloc(cap, sizeof(void *));
++        t->gens = (uint32_t *)calloc(cap, sizeof(uint32_t));
++        if (!t->vals || !t->gens) {
++            free(t->vals);
++            free(t->gens);
+             free(t);
+             return ENOMEM;
+         }
+         t->cap = cap;
+         rc = __real_pthread_setspecific(g_master_key, t);
+         if (rc != 0) {
+-            free(t->entries);
++            free(t->vals);
++            free(t->gens);
+             free(t);
+             return rc;
+         }
+@@ -240,16 +257,22 @@ TLS_HIDDEN int __wrap_pthread_setspecific(pthread_key_t key, const void *value)
+         if (new_cap > MAX_VKEYS) {
+             new_cap = MAX_VKEYS;
+         }
+-        ThreadEntry *next = (ThreadEntry *)realloc(t->entries, new_cap * sizeof(ThreadEntry));
+-        if (!next) {
++        void **next_vals = (void **)realloc(t->vals, new_cap * sizeof(void *));
++        if (!next_vals) {
++            return ENOMEM;
++        }
++        t->vals = next_vals;
++        uint32_t *next_gens = (uint32_t *)realloc(t->gens, new_cap * sizeof(uint32_t));
++        if (!next_gens) {
+             return ENOMEM;
+         }
+-        memset(next + t->cap, 0, (new_cap - t->cap) * sizeof(ThreadEntry));
+-        t->entries = next;
++        t->gens = next_gens;
++        memset(t->vals + t->cap, 0, (new_cap - t->cap) * sizeof(void *));
++        memset(t->gens + t->cap, 0, (new_cap - t->cap) * sizeof(uint32_t));
+         t->cap = new_cap;
+     }
+ 
+-    t->entries[idx].val = (void *)value;
+-    t->entries[idx].gen = cur_gen;
++    t->vals[idx] = (void *)value;
++    t->gens[idx] = cur_gen;
+     return 0;
+ }
+diff --git a/apps/desktop/src/workspace/lifecycle/launch/mod.rs b/apps/desktop/src/workspace/lifecycle/launch/mod.rs
+index 0287a0d..53e4496 100644
+--- a/apps/desktop/src/workspace/lifecycle/launch/mod.rs
++++ b/apps/desktop/src/workspace/lifecycle/launch/mod.rs
+@@ -234,7 +234,7 @@ pub struct Launch {
+     /// Desktop Beta tabs waiting for Stage B storage to confirm `!seed_deferred()` before applying.
+     pub(super) pending_beta_tabs: Option<Vec<crate::tabs::Tab>>,
+     /// The first reads' thread `setup` started before the first frame, for `on_ready`'s Start.
+-    #[cfg(desktop_host)]
++    #[cfg(not(target_arch = "wasm32"))]
+     early: Option<Early>,
+ }
+ 
+@@ -242,7 +242,7 @@ pub struct Launch {
+ /// frame, with what they were started for. Started in `on_ready` they began after the first
+ /// frame and took 12,300 µs of a warm launch (`input.ready` to `server.answered`, a loopback
+ /// server); `on_ready` takes this thread up instead, with whatever it has already read.
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ struct Early {
+     server: ServerId,
+     rx: Receiver<Ready>,
+@@ -332,7 +332,7 @@ pub fn setup(s: &mut App) {
+     if matches!(window_phase(s), Some(Phase::Waiting { .. })) { start(s, &mut Tx::default()); }
+     // A window: the reads' thread starts now and `on_ready` takes it up (`Early`). The launch
+     // itself still starts there, so the first frame is drawn from what it was before.
+-    #[cfg(desktop_host)]
++    #[cfg(not(target_arch = "wasm32"))]
+     if let (Some(&Phase::Waiting { beta_tabs, fallback_fixture }), Some(server)) = (window_phase(s), window_server(s)) {
+         let grace = probe_grace(s, &server);
+         let wake = std::sync::Arc::new(std::sync::OnceLock::<rune::Waker>::new());
+@@ -353,7 +353,7 @@ fn probe_grace(s: &App, server: &str) -> Duration {
+     }
+ }
+ 
+-#[cfg(desktop_host)]
++#[cfg(not(target_arch = "wasm32"))]
+ fn take_early(s: &mut App, server: &str, beta_tabs: bool, fallback_fixture: bool, grace: Duration, tx: &mut Tx) -> Option<(Receiver<Ready>, Accepted)> {
+     if s.launch.early.as_ref().is_none_or(|e| e.server != server) { return None; }
+     let early = s.launch.early.take()?;
+@@ -444,7 +444,7 @@ pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
+     s.checkout.boot = crate::servers::runtime::Boot::Ready;
+     // On the web setup already started the probe, and its first poll may already have
+     // connected. Sending Start to Connected would attach workers and prefetch a second time.
+-    #[cfg(desktop_host)]
++    #[cfg(not(target_arch = "wasm32"))]
+     start(s, tx);
+     // The built-ins the first screen didn't show start now; plugins from folders (`--plugin-dir`,
+     // overrides, installed) are read on a worker. Redraw for their panels and commands without
+@@ -462,7 +462,7 @@ pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
+ 
+ /// Clears any in-flight launch probe or saved list for the local sidecar when disabled at runtime.
+ pub(crate) fn clear_sidecar(s: &mut App) {
+-    #[cfg(desktop_host)]
++    #[cfg(not(target_arch = "wasm32"))]
+     if s.launch.early.as_ref().is_some_and(|e| e.server == opencode_kit::servers::ServerKey::SIDECAR) {
+         s.launch.early = None;
+     }
+@@ -493,9 +493,9 @@ fn step_inner(s: &mut App, event: LaunchEvent, tx: &mut Tx, confirmed: bool) ->
+     for effect in effects {
+         match effect {
+             LaunchEffect::Probe { beta_tabs, fallback_fixture, again, grace } => {
+-                #[cfg(desktop_host)]
++                #[cfg(not(target_arch = "wasm32"))]
+                 let early = if again.is_none() { take_early(s, &server, beta_tabs, fallback_fixture, grace, tx) } else { None };
+-                #[cfg(not(desktop_host))]
++                #[cfg(target_arch = "wasm32")]
+                 let early = None;
+                 let (rx, accepted) = early.unwrap_or_else(|| boot::spawn_probe(s, beta_tabs, fallback_fixture, grace, again.is_some()));
+                 s.launch.set_phase(&server, Phase::Probing { rx, again, accepted, defer_plugins: false });
+diff --git a/crates/opencode-kit/src/server_monitor.rs b/crates/opencode-kit/src/server_monitor.rs
+index 25e1d9f..e5ea571 100644
+--- a/crates/opencode-kit/src/server_monitor.rs
++++ b/crates/opencode-kit/src/server_monitor.rs
+@@ -28,6 +28,9 @@ fn get_beat(idx: u32) -> vec4<f32> {
+ 
+ fn gauss(x: f32, s: f32) -> f32 {
+     let ratio = x / s;
++    if (abs(ratio) > 4.0) {
++        return 0.0;
++    }
+     return exp(-0.5 * ratio * ratio);
+ }
+ 
+@@ -68,8 +71,8 @@ fn eval_signal(t_rel: f32, is_offline: f32, beat_count: u32) -> vec2<f32> {
+ fn sample_column(tw: f32, span: f32, is_offline: f32, beat_count: u32) -> vec2<f32> {
+     var best = 0.0;
+     var max_warm = 0.0;
+-    for (var k = 0u; k < 8u; k = k + 1u) {
+-        let s = eval_signal(tw + (f32(k) / 8.0) * span, is_offline, beat_count);
++    for (var k = 0u; k < 4u; k = k + 1u) {
++        let s = eval_signal(tw + (f32(k) / 4.0) * span, is_offline, beat_count);
+         if (abs(s.x) > abs(best)) {
+             best = s.x;
+         }
+@@ -133,6 +136,9 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
+ 
+     let ctr = origin + (cell + 0.5) * pitch;
+     let dist_px = length(pos_px - ctr);
++    if (dist_px > 0.78 * pitch) {
++        return rune_from_srgb(bg);
++    }
+ 
+     // Side & vertical box fade so dots gently dissolve near edges
+     let pt_dp = ctr / sc;
+@@ -158,7 +164,7 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
+     var led_p = 0.0;
+     var fresh = 0.0;
+     var warm = 0.0;
+-    if (!blank) {
++    if (!blank && is_offline <= 0.5 && beat_count > 0u) {
+         let info_l = col_tw(max(0.0, cell.x - 1.0), head, cols, t_rel, sweep);
+         let info_r = col_tw(min(cols - 1.0, cell.x + 1.0), head, cols, t_rel, sweep);
+ 

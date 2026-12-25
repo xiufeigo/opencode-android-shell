@@ -47,6 +47,7 @@ class PairingActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        NativeServerStore.invalidateCache()
 
         if (handleIntentRouting(intent)) {
             return
@@ -101,39 +102,6 @@ class PairingActivity : Activity() {
         if (clearPassword) {
             NativeServerStore.clearPassword(this)
         }
-
-        val manageMode = launchIntent?.getBooleanExtra(EXTRA_MANAGE_MODE, false) == true
-        val forcePairing = launchIntent?.getBooleanExtra(EXTRA_FORCE_PAIRING, false) == true || manageMode
-        val directUrl = NativeServerProfile.normalizeServerUrl(launchIntent?.getStringExtra(OpenCodeRuneActivity.EXTRA_SERVER_URL))
-        val theme = launchIntent?.getStringExtra(OpenCodeRuneActivity.EXTRA_THEME)?.trim()?.takeIf { it.isNotEmpty() }
-        val zoom = launchIntent?.getStringExtra(OpenCodeRuneActivity.EXTRA_ZOOM)?.trim()?.takeIf { it.isNotEmpty() }
-        val deepLink = extractInboundDeepLink(launchIntent)
-        val sharedText = extractInboundSharedText(launchIntent)
-
-        if (!forcePairing && directUrl != null) {
-            val directProfile = NativeServerProfile(
-                url = directUrl,
-                username = launchIntent?.getStringExtra(OpenCodeRuneActivity.EXTRA_USERNAME)?.trim()
-                    ?.ifEmpty { NativeServerProfile.DEFAULT_USERNAME }
-                    ?: NativeServerProfile.DEFAULT_USERNAME,
-                password = launchIntent?.getStringExtra(OpenCodeRuneActivity.EXTRA_PASSWORD)?.trim().orEmpty(),
-                displayName = launchIntent?.getStringExtra(OpenCodeRuneActivity.EXTRA_SERVER_NAME)?.trim().orEmpty(),
-                headers = NativeServerProfile.parseHeadersJson(
-                    launchIntent?.getStringExtra(OpenCodeRuneActivity.EXTRA_HEADERS_JSON),
-                ),
-            )
-            NativeServerStore.save(this, directProfile)
-            launchNativeRune(directProfile, theme, zoom, deepLink, sharedText, launchIntent)
-            return true
-        }
-
-        if (!forcePairing) {
-            val saved = NativeServerStore.loadAutoConnect(this)
-            if (saved != null) {
-                launchNativeRune(saved, theme, zoom, deepLink, sharedText, launchIntent)
-                return true
-            }
-        }
         return false
     }
 
@@ -158,6 +126,7 @@ class PairingActivity : Activity() {
         sourceIntent: Intent? = intent,
     ) {
         val next = Intent(this, OpenCodeRuneActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             putExtra(OpenCodeRuneActivity.EXTRA_SERVER_URL, profile.url)
             putExtra(OpenCodeRuneActivity.EXTRA_USERNAME, profile.username)
             putExtra(OpenCodeRuneActivity.EXTRA_PASSWORD, profile.password)

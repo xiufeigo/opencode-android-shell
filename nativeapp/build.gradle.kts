@@ -22,12 +22,12 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.xiufeigo.opencodeshell.native"
+        applicationId = "com.xiufeigo.opencodeshell"
         minSdk = 26
         targetSdk = 35
-        // Align with main's version line under the com.xiufeigo.opencodeshell.native package id.
-        versionCode = 88
-        versionName = "2.0.59"
+        // Official product package id `com.xiufeigo.opencodeshell`; keep upgrades monotonic.
+        versionCode = 89
+        versionName = "2.0.60"
 
         if (!splitsEnabled) {
             ndk {
@@ -68,9 +68,13 @@ android {
             signingConfig = signingConfigs.getByName("sharedDebug")
         }
         release {
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             signingConfig = signingConfigs.getByName("sharedDebug")
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 

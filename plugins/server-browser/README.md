@@ -42,7 +42,6 @@ Linux 主机缺少 Chromium 系统依赖时，需要管理员按 Playwright 提�
 ## 使用
 
 - Android 壳不再提供浏览器面板。插件只装在服务器上。
-- Release 里的 `opencode-rune-web-<version>.zip` 是 APK 内同一份静态界面。用任意静态服务器打开它，再连接原来的 OpenCode 服务。它不是 API gateway。
 - AI：需要在插件条目中明确配置 `"options": { "automation": true }`，然后使用 `server_browser.tabs.open`、`snapshot`、`click`、`fill`、`screenshot` 等工具。默认不注册模型工具。
 
 `automation: true` 是对此插件模型自动化的一次性授权。当前插件**不承诺逐次动作弹窗审批**；`server_browser` 权限名称只参与官方工具目录过滤。需要逐次审批的环境请保持 automation 关闭。壳里没有手动面板。2.1.2 的公开插件 SDK 已提供 `permission.assert`（需要审批时弹窗并等待回复）；本插件尚未把它接到自动化路径，启用逐次审批需要后续实现并重新验收。

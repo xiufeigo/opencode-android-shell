@@ -4,7 +4,7 @@
 
 # APK 静态资源体积约定
 
-- `webapp/src/main/assets/www/ui/` 保留完整的 rune web 构建产物（含 `*.br` 与 `opencode-build.json`），以确保 `scripts/stage-distribution.mjs` 产出的 `opencode-rune-web-*.zip` 继续包含 Brotli 预压缩资源，同时 `scripts/check-architecture.mjs` 的清单校验不受影响。
+- `webapp/src/main/assets/www/ui/` 保留完整的 rune web 构建产物（含 `*.br` 与 `opencode-build.json`），以确保 `scripts/check-architecture.mjs` 的清单校验不受影响（CI 不再产出 `opencode-rune-web-*.zip`）。
 - `webapp/build.gradle.kts` 在 `androidResources` 中按 Android 端实际读取方式控制 APK 打包：
   - `noCompress` 仅保留已压缩的字体格式（`woff`、`woff2`），不得包含 `wasm`；`LocalUiOriginServer` 通过 `assets.open()` 流式读取静态资源（不走 `openFd`/mmap），应允许 APK 对 `app_bg.wasm` 做 deflate 压缩。
   - `ignoreAssetsPatterns` 通过 `!*.br` 在打包 APK 时排除仅用于独立 Web 部署的 `*.br` 副本；由于配置 `ignoreAssetsPatterns` 会覆盖 AGP/AAPT 默认过滤规则，必须显式保留所有默认忽略项（`!.svn`、`!.git`、`!.ds_store`、`!*.scc`、`.*`、`<dir>_*`、`!CVS`、`!thumbs.db`、`!picasa.ini`、`!*~`）。
@@ -12,8 +12,9 @@
 # 版本号与发版 Tag 规则
 
 - `main` 分支沿用既有正式版本线（`2.0.<N>`），每次发版将 `versionName` 末段和 `versionCode` 同步递增 `1`（保证 Android 原地升级）。
-- `:webapp` 正式包名为 `com.xiufeigo.opencodeshell`（应用名 `OpenCode`）；`:nativeapp` 正式包名为 `com.xiufeigo.opencodeshell.native`（应用名 `OpenCode Native`），其 `versionName` 与 `:webapp` 保持一致、`versionCode` 单调递增。
-- 发版 Git Tag 固定为 `v<versionName>`（如 `v2.0.55`），与 `.github/workflows/package.yml` 和 `.github/workflows/native-android.yml` 的标签校验规则一致。
+- CI 仅发布原生 Android 模块 `:nativeapp`（正式包名 `com.xiufeigo.opencodeshell`，应用名 `OpenCode`）和服务端浏览器插件，不再发布 WebView APK 或 `opencode-rune-web-*.zip`。
+- 发版产物固定为 `opencode-arm64-<versionName>.apk`、`opencode-x86_64-<versionName>.apk`、`opencode-server-browser-<pluginVersion>.zip` 与统一的 `SHA256SUMS`。
+- 发版 Git Tag 固定为 `v<versionName>`（如 `v2.0.59`），与 `.github/workflows/package.yml` 的标签校验规则一致。
 
 # 本地 Android 签名
 
@@ -26,7 +27,7 @@
 
 预期证书 SHA-256：`760dc05fb4d1a125ed82cf9bff8eee622c7244d44b6ddc82a4c34e0b37b820e6`，与现有 GitHub Release 的 CI 签名一致。文件缺失或证书不匹配时明确报错，不自行生成或改用另一把密钥。CI 继续使用仓库已有的签名 Secrets。
 
-产品打包入口为 `:webapp:assembleRelease`；只有明确需要 debug 构建时使用 `:webapp:assembleDebug`。打包后用 `apksigner verify --print-certs` 核对证书。
+产品打包入口为 `:nativeapp:assembleRelease`；只有明确需要 debug 构建时使用 `:nativeapp:assembleDebug`。打包后用 `apksigner verify --print-certs` 核对证书。
 
 # 本机验证补充
 

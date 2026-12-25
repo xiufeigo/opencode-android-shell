@@ -23,16 +23,23 @@
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="OpenCode Native"
+        android:label="OpenCode"
         android:usesCleartextTraffic="true">
 
+        <uses-library
+            android:name="androidx.window.extensions"
+            android:required="false" />
+
         <activity
-            android:name=".PairingActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density"
+            android:name=".OpenCodeRuneActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density|fontScale|locale|layoutDirection"
             android:exported="true"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
             android:theme="@style/Theme.NativeHost"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="adjustNothing">
+            <meta-data
+                android:name="dev.rune.lib_name"
+                android:value="opencode_android" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -52,43 +59,35 @@
         </activity>
 
         <activity
-            android:name=".OpenCodeRuneActivity"
+            android:name=".PairingActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density"
             android:exported="false"
-            android:launchMode="singleTask"
-            android:process=":rune"
+            android:launchMode="singleTop"
+            android:process=":pairing"
             android:theme="@style/Theme.NativeHost"
-            android:windowSoftInputMode="adjustNothing">
-            <meta-data
-                android:name="dev.rune.lib_name"
-                android:value="opencode_android" />
-        </activity>
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".InAppBrowserActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density"
             android:exported="false"
-            android:process=":rune"
             android:theme="@style/Theme.NativeHost" />
 
         <receiver
             android:name=".NotificationActionReceiver"
-            android:exported="false"
-            android:process=":rune" />
+            android:exported="false" />
 
         <provider
             android:name="dev.rune.RuneClipboardProvider"
             android:authorities="${applicationId}.rune.clipboard"
             android:exported="false"
-            android:grantUriPermissions="true"
-            android:process=":rune" />
+            android:grantUriPermissions="true" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
             android:exported="false"
-            android:grantUriPermissions="true"
-            android:process=":rune">
+            android:grantUriPermissions="true">
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />

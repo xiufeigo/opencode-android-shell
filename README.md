@@ -2,11 +2,11 @@
 
 > **非官方项目**　本项目由社区独立开发和维护，并非 OpenCode 团队官方开发的客户端，与 OpenCode 团队不存在任何隶属关系。
 
-Android 客户端把 rune web 静态包放进 APK。页面连接用户自己的 OpenCode 服务器。产品模块是 `:webapp`，入口是 `WebHostActivity`。
+Android 客户端以原生模块 `:nativeapp` 作为 CI 正式发版产品，应用名 `OpenCode`、包名 `com.xiufeigo.opencodeshell`，目标 SDK 35。仓库内保留的 `:webapp`（WebView 壳）与 rune web 静态包不再由 CI 发布。
 
 Web 和原生 Android 均跟随 OpenCode 主仓库的 Rune 工作区。源码位置和提交分别由 [Web 配置](upstream-rune.json) 和 [原生配置](nativeapp/upstream-rune-android.json) 锁定。
 
-Web 版的 versionCode 和 versionName 只写在 [webapp/build.gradle.kts](webapp/build.gradle.kts)。包名 `com.xiufeigo.opencodeshell`，目标 SDK 35。rune 需要支持现代 WebAssembly 能力的 WebView。下限是 `WebViewPreflight` 的 `MIN_MAJOR`。
+原生版的 `versionCode` 和 `versionName` 写在 [nativeapp/build.gradle.kts](nativeapp/build.gradle.kts)；`:webapp` 模块自身的 `versionCode` 和 `versionName` 写在 [webapp/build.gradle.kts](webapp/build.gradle.kts)。
 
 ## 宿主还做的事
 
@@ -35,7 +35,7 @@ node --test scripts/rune-web/build.test.mjs scripts/package-workflow.test.mjs
 
 Windows 使用 `gradlew.bat`。本机签名按 [AGENTS.md](AGENTS.md) 把已有密钥只传给这一次 Gradle 进程。调试包使用 `:webapp:assembleDebug`。
 
-输出是 `webapp/build/outputs/apk/release/webapp-release.apk`。标签构建还会发布 rune web zip、服务端插件 zip 和 `SHA256SUMS`。
+标签构建由统一工作流发布 `opencode-arm64-<version>.apk`、`opencode-x86_64-<version>.apk`、`opencode-server-browser-<pluginVersion>.zip` 和 `SHA256SUMS`。
 
 ## 连接服务器
 

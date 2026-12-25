@@ -8,9 +8,16 @@ import androidx.security.crypto.MasterKey
 /**
  * Encrypted multi-server persistence for saved remote OpenCode profiles (URL, Basic Auth username,
  * password, display name, custom headers, and active URL). Keystore failures fail explicitly.
+ *
+ * A separate plain preference file ([HINT_FILE]) caches only non-secret booleans so launcher
+ * cold starts can skip Keystore IPC when unpaired and otherwise load secrets off the UI thread.
  */
 object NativeServerStore {
     private const val FILE = "oc_native_server_secrets"
+    private const val HINT_FILE = "oc_native_launch_hint"
+    private const val HINT_INITIALIZED = "hint_initialized"
+    private const val HINT_HAS_PROFILE = "hint_has_profile"
+    private const val HINT_SIGNED_OUT = "hint_signed_out"
 
     // Current multi-profile keys
     private const val KEY_PROFILES_JSON = "server_profiles_json"
@@ -24,8 +31,49 @@ object NativeServerStore {
     private const val LEGACY_KEY_NAME = "server_name"
     private const val LEGACY_KEY_HEADERS = "server_headers_json"
 
+    enum class AutoConnectHint {
+        LIKELY_READY,
+        NEEDS_PAIRING,
+        UNKNOWN,
+    }
+
+    data class LaunchBundle(
+        val active: NativeServerProfile,
+        val encodedServersJson: String,
+    )
+
     @Volatile
     private var prefs: SharedPreferences? = null
+
+    /** Drops the cached encrypted prefs instance so cross-process edits are re-read from disk. */
+    fun invalidateCache() {
+        synchronized(this) {
+            prefs = null
+        }
+    }
+
+    /** Fast non-Keystore check of whether the launcher should try auto-connecting. */
+    fun peekAutoConnectHint(context: Context): AutoConnectHint {
+        val hint = context.applicationContext.getSharedPreferences(HINT_FILE, Context.MODE_PRIVATE)
+        if (!hint.getBoolean(HINT_INITIALIZED, false)) {
+            return AutoConnectHint.UNKNOWN
+        }
+        return if (hint.getBoolean(HINT_HAS_PROFILE, false) && !hint.getBoolean(HINT_SIGNED_OUT, false)) {
+            AutoConnectHint.LIKELY_READY
+        } else {
+            AutoConnectHint.NEEDS_PAIRING
+        }
+    }
+
+    private fun writeHint(context: Context, hasProfile: Boolean, signedOut: Boolean) {
+        context.applicationContext
+            .getSharedPreferences(HINT_FILE, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(HINT_INITIALIZED, true)
+            .putBoolean(HINT_HAS_PROFILE, hasProfile)
+            .putBoolean(HINT_SIGNED_OUT, signedOut)
+            .apply()
+    }
 
     private fun get(context: Context): SharedPreferences {
         prefs?.let { return it }
@@ -71,6 +119,7 @@ object NativeServerStore {
     }
 
     private fun writeStateLocked(
+        context: Context,
         p: SharedPreferences,
         profiles: List<NativeServerProfile>,
         activeUrl: String?,
@@ -83,6 +132,7 @@ object NativeServerStore {
             .putBoolean(KEY_SIGNED_OUT, signedOut)
             .commit()
         check(ok) { "Cannot persist native server profiles" }
+        writeHint(context, hasProfile = profiles.isNotEmpty(), signedOut = signedOut)
     }
 
     /** Returns all saved profiles ordered with most recently saved/active preserved. */
@@ -94,6 +144,23 @@ object NativeServerStore {
     fun loadActive(context: Context): NativeServerProfile? = synchronized(this) {
         val (list, active) = loadStateLocked(get(context))
         list.firstOrNull { it.url == active } ?: list.firstOrNull()
+    }
+
+    /**
+     * Reads encrypted prefs once, refreshes the non-secret launch hint, and returns both the
+     * active profile and encoded server list JSON for Rust (or `null` when unpaired/signed out).
+     */
+    fun loadAutoConnectBundle(context: Context): LaunchBundle? = synchronized(this) {
+        val p = get(context)
+        val signedOut = p.getBoolean(KEY_SIGNED_OUT, false)
+        val (list, active) = loadStateLocked(p)
+        writeHint(context, hasProfile = list.isNotEmpty(), signedOut = signedOut)
+        if (signedOut) {
+            return null
+        }
+        val activeProfile = list.firstOrNull { it.url == active } ?: list.firstOrNull() ?: return null
+        val encoded = NativeServerProfile.encodeProfilesJson(list, activeProfile.url, includePasswords = true)
+        LaunchBundle(activeProfile, encoded)
     }
 
     /** Returns the active stored profile for auto-launch, or `null` when unpaired or explicitly signed out. */
@@ -123,7 +190,7 @@ object NativeServerStore {
         val p = get(context)
         val (existing, _) = loadStateLocked(p)
         val updated = existing.filterNot { it.url == cleanUrl } + clean
-        writeStateLocked(p, updated, cleanUrl, signedOut = false)
+        writeStateLocked(context, p, updated, cleanUrl, signedOut = false)
     }
 
     /** Removes the profile matching [url]; picks the next remaining profile as active if deleted. */
@@ -134,7 +201,7 @@ object NativeServerStore {
         val next = existing.filterNot { it.url == norm }
         if (next.size == existing.size) return false
         val nextActive = if (active == norm) next.firstOrNull()?.url else active
-        writeStateLocked(p, next, nextActive, signedOut = next.isEmpty())
+        writeStateLocked(context, p, next, nextActive, signedOut = next.isEmpty())
         true
     }
 
@@ -144,7 +211,7 @@ object NativeServerStore {
         val p = get(context)
         val (existing, _) = loadStateLocked(p)
         val hit = existing.firstOrNull { it.url == norm } ?: return null
-        writeStateLocked(p, existing, norm, signedOut = false)
+        writeStateLocked(context, p, existing, norm, signedOut = false)
         hit
     }
 
@@ -156,7 +223,7 @@ object NativeServerStore {
         val updated = existing.map { item ->
             if (item.url == target) item.copy(password = "") else item
         }
-        writeStateLocked(p, updated, active, signedOut = true)
+        writeStateLocked(context, p, updated, active, signedOut = true)
     }
 
     /** Encodes all profiles for the Rust launch configuration and live server changes. */
@@ -169,5 +236,6 @@ object NativeServerStore {
     fun clearAll(context: Context) = synchronized(this) {
         val ok = get(context).edit().clear().commit()
         check(ok) { "Cannot clear native server store" }
+        writeHint(context, hasProfile = false, signedOut = false)
     }
 }
