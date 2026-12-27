@@ -1,11 +1,11 @@
 diff --git a/apps/desktop/src/surfaces/terminal/mod.rs b/apps/desktop/src/surfaces/terminal/mod.rs
-index 9eb1f6bb10..b25f38791b 100644
+index 08f1da3..0c48ae0 100644
 --- a/apps/desktop/src/surfaces/terminal/mod.rs
 +++ b/apps/desktop/src/surfaces/terminal/mod.rs
 @@ -223,6 +223,17 @@ impl TerminalSurfaceHost for App {
-     }
- 
-     fn intercept_terminal_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> TerminalKeyIntercept {
+         if self.popup.is_open() {
+             return TerminalKeyIntercept::SkipTerminal;
+         }
 +        // Android has no distinct system-Back key: it arrives as plain Escape while the terminal
 +        // viewport owns keyboard focus. Let that Escape bubble to the narrow shell so Back leaves
 +        // the Terminal view instead of becoming a literal ESC byte in the PTY. The touch Esc key
@@ -21,7 +21,7 @@ index 9eb1f6bb10..b25f38791b 100644
      }
  
 diff --git a/features/narrow/src/lib.rs b/features/narrow/src/lib.rs
-index 6f91f2dae2..286d5bb034 100644
+index 6f91f2d..286d5bb 100644
 --- a/features/narrow/src/lib.rs
 +++ b/features/narrow/src/lib.rs
 @@ -22,9 +22,9 @@ use rune::{Key, KeyEvent, Tx, WakeKey};

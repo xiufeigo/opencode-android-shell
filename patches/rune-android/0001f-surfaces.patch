@@ -1,17 +1,17 @@
 diff --git a/apps/desktop/src/surfaces/egg.rs b/apps/desktop/src/surfaces/egg.rs
-index cffee326a4..ccd29f0740 100644
+index 541bddd..62f1e37 100644
 --- a/apps/desktop/src/surfaces/egg.rs
 +++ b/apps/desktop/src/surfaces/egg.rs
-@@ -8,7 +8,7 @@ use opencode_kernel::Slot;
- 
- pub(crate) static EGG: Slot<Egg> = Slot::new();
+@@ -35,7 +35,7 @@ pub(crate) fn wordmark_rect([x, y, w, h]: [u8; 4]) -> (f32, f32, f32, f32, bool)
+     (f32::from(x), f32::from(y), f32::from(w), f32::from(h & !WORDMARK_COUNTER_BIT), (h & WORDMARK_COUNTER_BIT) != 0)
+ }
  
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
  mod native {
      pub use opencode_feature_egg::*;
  
-@@ -72,10 +72,10 @@ mod native {
+@@ -99,10 +99,10 @@ mod native {
      }
  }
  
@@ -24,7 +24,7 @@ index cffee326a4..ccd29f0740 100644
  mod web {
      use opencode_kernel::{Feature, KernelBuilder};
  
-@@ -158,5 +158,5 @@ mod web {
+@@ -177,5 +177,5 @@ mod web {
      }
  }
  
@@ -32,7 +32,7 @@ index cffee326a4..ccd29f0740 100644
 +#[cfg(not(desktop_host))]
  pub use web::*;
 diff --git a/apps/desktop/src/surfaces/files/mod.rs b/apps/desktop/src/surfaces/files/mod.rs
-index e13a1975ab..abc079a0c2 100644
+index e13a197..abc079a 100644
 --- a/apps/desktop/src/surfaces/files/mod.rs
 +++ b/apps/desktop/src/surfaces/files/mod.rs
 @@ -12,11 +12,11 @@ pub(crate) use self::pose::{
@@ -925,7 +925,7 @@ index e13a1975ab..abc079a0c2 100644
 +    )
 +}
 diff --git a/apps/desktop/src/surfaces/files/pdf/view.rs b/apps/desktop/src/surfaces/files/pdf/view.rs
-index ac578c52a3..4bc7f23b2a 100644
+index ac578c5..4bc7f23 100644
 --- a/apps/desktop/src/surfaces/files/pdf/view.rs
 +++ b/apps/desktop/src/surfaces/files/pdf/view.rs
 @@ -10,20 +10,20 @@ use rune::{Align, El, Tx, col, el, icon, row, text};
@@ -984,7 +984,7 @@ index ac578c52a3..4bc7f23b2a 100644
      s.composer.focused = false;
      s.kernel.slots.get_mut(&crate::panels::SIDE).focus.focus();
 diff --git a/apps/desktop/src/surfaces/files/reply.rs b/apps/desktop/src/surfaces/files/reply.rs
-index 00dc90cb10..0959e5ffe3 100644
+index 1fc6c00..77a9876 100644
 --- a/apps/desktop/src/surfaces/files/reply.rs
 +++ b/apps/desktop/src/surfaces/files/reply.rs
 @@ -161,13 +161,10 @@ fn web_url(href: &str) -> bool {
@@ -1004,7 +1004,7 @@ index 00dc90cb10..0959e5ffe3 100644
      non_local || non_sidecar
  }
  
-@@ -310,7 +307,7 @@ pub(crate) fn media_version(app: &App, session: &str) -> u64 {
+@@ -329,7 +326,7 @@ pub(crate) fn media_version(app: &App, session: &str) -> u64 {
      })
  }
  
@@ -1013,7 +1013,7 @@ index 00dc90cb10..0959e5ffe3 100644
  fn keep_reply_temp_media(temp: opencode_kit::client::TempMediaFile) -> Option<String> {
      use std::collections::VecDeque;
      use std::sync::{Mutex, OnceLock};
-@@ -365,7 +362,7 @@ fn from_local_path_error(err: browser_policy::LocalPathError) -> LoadMediaError
+@@ -384,7 +381,7 @@ fn from_local_path_error(err: browser_policy::LocalPathError) -> LoadMediaError
  /// `rune::video` and the underlying OS media players (`AVURLAsset` on macOS and Media Foundation
  /// on Windows) accept a canonical filesystem path rather than an open file descriptor or handle,
  /// so returning the verified canonical local regular file path here is the playback boundary.
@@ -1022,7 +1022,7 @@ index 00dc90cb10..0959e5ffe3 100644
  struct AuthMediaCandidate {
      req: String,
      ext: String,
-@@ -374,7 +371,7 @@ struct AuthMediaCandidate {
+@@ -393,7 +390,7 @@ struct AuthMediaCandidate {
      machine_path: String,
  }
  
@@ -1031,7 +1031,7 @@ index 00dc90cb10..0959e5ffe3 100644
  enum DownloadedReplyMedia {
      Stream(String),
      Temp(opencode_kit::client::TempMediaFile),
-@@ -382,7 +379,7 @@ enum DownloadedReplyMedia {
+@@ -401,7 +398,7 @@ enum DownloadedReplyMedia {
  
  enum MediaResolution {
      Ready(String),
@@ -1040,7 +1040,7 @@ index 00dc90cb10..0959e5ffe3 100644
      AuthDownload(AuthMediaCandidate),
  }
  
-@@ -400,7 +397,7 @@ fn try_load_media(app: &App, session: Option<&str>, href: &str, allow_audio: boo
+@@ -419,7 +416,7 @@ fn try_load_media(app: &App, session: Option<&str>, href: &str, allow_audio: boo
              if remote || is_machine {
                  return match app.live_server() {
                      Some(srv) if srv.has_auth() => {
@@ -1049,7 +1049,7 @@ index 00dc90cb10..0959e5ffe3 100644
                          {
                              let (req, ext) = video::remote_read_request(&resolved.dir, &path);
                              Ok(MediaResolution::AuthDownload(AuthMediaCandidate {
-@@ -411,7 +408,7 @@ fn try_load_media(app: &App, session: Option<&str>, href: &str, allow_audio: boo
+@@ -430,7 +427,7 @@ fn try_load_media(app: &App, session: Option<&str>, href: &str, allow_audio: boo
                                  machine_path: path,
                              }))
                          }
@@ -1058,7 +1058,7 @@ index 00dc90cb10..0959e5ffe3 100644
                          {
                              Err(LoadMediaError::NotFound(t!("rune.files.link.notFound").to_owned()))
                          }
-@@ -448,7 +445,7 @@ fn try_load_media(app: &App, session: Option<&str>, href: &str, allow_audio: boo
+@@ -467,7 +464,7 @@ fn try_load_media(app: &App, session: Option<&str>, href: &str, allow_audio: boo
      }
  }
  
@@ -1067,7 +1067,7 @@ index 00dc90cb10..0959e5ffe3 100644
  fn spawn_auth_media_load(
      app: &App,
      kind: session_view::media::ClipKind,
-@@ -523,7 +520,7 @@ pub(crate) fn load_video(
+@@ -542,7 +539,7 @@ pub(crate) fn load_video(
      }
      match try_load_media(app, Some(&key.0), href, false) {
          Ok(MediaResolution::Ready(src)) => session_view::media::ReplyMediaLoad::Ready(src),
@@ -1076,7 +1076,7 @@ index 00dc90cb10..0959e5ffe3 100644
          Ok(MediaResolution::AuthDownload(cand)) => {
              spawn_auth_media_load(
                  app,
-@@ -562,12 +559,12 @@ pub(crate) fn load_media(
+@@ -579,12 +576,12 @@ pub(crate) fn load_media(
      let sid = resolve_session(app, Some(&key.0)).map(str::to_owned);
      let dir = sid.as_deref().map(|id| super::app_link_directory(app, id));
      let mut best_err: Option<LoadMediaError> = None;
@@ -1091,7 +1091,7 @@ index 00dc90cb10..0959e5ffe3 100644
              Ok(MediaResolution::AuthDownload(dl)) => auth_candidates.push(dl),
              Err(err) => {
                  // Keep the first specific policy/path refusal instead of letting later fallback
-@@ -578,7 +575,7 @@ pub(crate) fn load_media(
+@@ -595,7 +592,7 @@ pub(crate) fn load_media(
              }
          }
      }
@@ -1101,7 +1101,7 @@ index 00dc90cb10..0959e5ffe3 100644
          spawn_auth_media_load(
              app,
 diff --git a/apps/desktop/src/surfaces/files/reply/visibility.rs b/apps/desktop/src/surfaces/files/reply/visibility.rs
-index 89bcb4374d..831bbcffc2 100644
+index 89bcb43..831bbcf 100644
 --- a/apps/desktop/src/surfaces/files/reply/visibility.rs
 +++ b/apps/desktop/src/surfaces/files/reply/visibility.rs
 @@ -9,7 +9,7 @@ enum VisibilitySurfaces {
@@ -1141,7 +1141,7 @@ index 89bcb4374d..831bbcffc2 100644
          && other.adopted_script().is_some()
          && let Ok(id) = tab_id.parse::<u64>()
 diff --git a/apps/desktop/src/surfaces/updater.rs b/apps/desktop/src/surfaces/updater.rs
-index b9c96ff191..b3dda0648a 100644
+index 14763b6..d4981c3 100644
 --- a/apps/desktop/src/surfaces/updater.rs
 +++ b/apps/desktop/src/surfaces/updater.rs
 @@ -5,7 +5,7 @@
@@ -1747,16 +1747,15 @@ index b9c96ff191..b3dda0648a 100644
      {
          MenuItem::Check
      }
-@@ -475,7 +744,7 @@ fn sanitize_label(raw: &str) -> String {
- /// Update opens the download, and the rest checks or brings the check's toast back.
+@@ -478,6 +747,7 @@ fn sanitize_label(raw: &str) -> String {
+ #[cfg(not(target_arch = "wasm32"))]
  pub(crate) fn run_menu(s: &mut App) {
      match menu_item() {
--        #[cfg(not(target_arch = "wasm32"))]
 +        #[cfg(desktop_host)]
          MenuItem::Restart(_) | MenuItem::Download(_) if !opencode_feature_updater::is_suppressed() => progress::install(s),
          _ => check_with_dialog(s),
      }
-@@ -483,7 +752,7 @@ pub(crate) fn run_menu(s: &mut App) {
+@@ -485,7 +755,7 @@ pub(crate) fn run_menu(s: &mut App) {
  
  /// Staged or required update version string while an update pill is shown (`None` otherwise or on `wasm32`).
  pub(crate) fn pending_version_untracked(s: &App) -> Option<String> {
@@ -1765,7 +1764,7 @@ index b9c96ff191..b3dda0648a 100644
      {
          s.kernel.slots.untracked(&UPDATER).service().and_then(|svc| match &svc.borrow().snapshot().state {
              opencode_feature_updater::machine::View::Ready(v)
-@@ -492,7 +761,14 @@ pub(crate) fn pending_version_untracked(s: &App) -> Option<String> {
+@@ -494,7 +764,14 @@ pub(crate) fn pending_version_untracked(s: &App) -> Option<String> {
              _ => None,
          })
      }
@@ -1781,7 +1780,7 @@ index b9c96ff191..b3dda0648a 100644
      {
          let _ = s;
          None
-@@ -563,7 +839,7 @@ pub(crate) fn settle_whats_new() -> bool { whats_new_needed(true) }
+@@ -565,7 +842,7 @@ pub(crate) fn settle_whats_new() -> bool { whats_new_needed(true) }
  
  /// Running version shown in Settings › About (bundle version once reported, else build version).
  pub(crate) fn display_version(s: &App) -> String {
@@ -1790,7 +1789,7 @@ index b9c96ff191..b3dda0648a 100644
      {
          let updater = s.kernel.slots.get(&UPDATER);
          if updater.version.is_empty() {
-@@ -572,7 +848,7 @@ pub(crate) fn display_version(s: &App) -> String {
+@@ -574,7 +851,7 @@ pub(crate) fn display_version(s: &App) -> String {
              updater.version.clone()
          }
      }
@@ -1799,7 +1798,7 @@ index b9c96ff191..b3dda0648a 100644
      {
          let _ = s;
          build_version().to_owned()
-@@ -631,7 +907,7 @@ fn request_update_quit(on_decision: Box<dyn FnOnce(bool) + Send>) -> bool {
+@@ -633,7 +910,7 @@ fn request_update_quit(on_decision: Box<dyn FnOnce(bool) + Send>) -> bool {
  
  /// Configures the extracted updater crate with desktop's provenance and updates path.
  pub fn init() {
@@ -1808,7 +1807,7 @@ index b9c96ff191..b3dda0648a 100644
      opencode_feature_updater::configure(UpdaterConfig {
          build: BuildInfo {
              channel: build_channel(),
-@@ -649,11 +925,7 @@ pub fn init() {
+@@ -651,11 +928,7 @@ pub fn init() {
      });
  }
  
@@ -1821,7 +1820,7 @@ index b9c96ff191..b3dda0648a 100644
  #[derive(Clone, Debug, Default, PartialEq, Eq)]
  enum InstalledNoticeState {
      #[default]
-@@ -661,19 +933,19 @@ enum InstalledNoticeState {
+@@ -663,19 +936,19 @@ enum InstalledNoticeState {
      Announced { version: String },
  }
  
@@ -1844,7 +1843,7 @@ index b9c96ff191..b3dda0648a 100644
  fn step_installed_notice(
      state: &mut InstalledNoticeState,
      event: InstalledNoticeEvent<'_>,
-@@ -708,13 +980,13 @@ fn step_installed_notice(
+@@ -710,13 +983,13 @@ fn step_installed_notice(
      }
  }
  
@@ -1861,7 +1860,7 @@ index b9c96ff191..b3dda0648a 100644
  impl UpdaterHost for App {
      fn updater(&self) -> &Updater {
          self.kernel.slots.get(&UPDATER)
-@@ -730,10 +1002,10 @@ impl UpdaterHost for App {
+@@ -732,10 +1005,10 @@ impl UpdaterHost for App {
  }
  
  /// Kernel feature registration for the self-updater.

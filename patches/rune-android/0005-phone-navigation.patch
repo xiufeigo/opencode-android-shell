@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/shell/narrow.rs b/apps/desktop/src/shell/narrow.rs
-index cb90b95027..7ecd271ea1 100644
+index cb90b95..7ecd271 100644
 --- a/apps/desktop/src/shell/narrow.rs
 +++ b/apps/desktop/src/shell/narrow.rs
 @@ -15,7 +15,7 @@ mod split;
@@ -135,7 +135,7 @@ index cb90b95027..7ecd271ea1 100644
          more_drawer_impl(self, event, tx);
          #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 diff --git a/apps/desktop/src/shell/nav/layout_state.rs b/apps/desktop/src/shell/nav/layout_state.rs
-index 0d770f0b54..a4a46c3d91 100644
+index 0d770f0..a4a46c3 100644
 --- a/apps/desktop/src/shell/nav/layout_state.rs
 +++ b/apps/desktop/src/shell/nav/layout_state.rs
 @@ -156,6 +156,10 @@ pub enum PeekEvent {
@@ -171,7 +171,7 @@ index 0d770f0b54..a4a46c3d91 100644
              (Self::Leaving { .. }, E::LeaveSettled) => Self::Idle,
              (Self::HandingOff { .. }, E::DockClosed) => leaving(false),
 diff --git a/apps/desktop/src/shell/tabs/actions.rs b/apps/desktop/src/shell/tabs/actions.rs
-index bc0446c729..046c8cec86 100644
+index bc0446c..046c8ce 100644
 --- a/apps/desktop/src/shell/tabs/actions.rs
 +++ b/apps/desktop/src/shell/tabs/actions.rs
 @@ -385,19 +385,21 @@ impl App {
@@ -238,7 +238,7 @@ index bc0446c729..046c8cec86 100644
      /// dedicated Drafts section (the Sidebar's list).
      pub(crate) fn uses_drafts_section(&self) -> bool {
 diff --git a/apps/desktop/src/shell/view/chrome.rs b/apps/desktop/src/shell/view/chrome.rs
-index 2f7ac11649..63f7a5435c 100644
+index 2f7ac11..63f7a54 100644
 --- a/apps/desktop/src/shell/view/chrome.rs
 +++ b/apps/desktop/src/shell/view/chrome.rs
 @@ -127,13 +127,14 @@ pub(crate) fn saved_mac_titlebar() -> Titlebar {
@@ -258,7 +258,7 @@ index 2f7ac11649..63f7a5435c 100644
          // `mobileTopClearance`: `max(8px, min(16px, env(safe-area-inset-top) * 1000))`).
          _ if layout == TabLayout::Horizontal && narrow && !bottom && notch => (TOP_ROW_H + 8.0, TOP_ROW_PAD + 8.0),
 diff --git a/apps/desktop/src/shell/view/composer/touch.rs b/apps/desktop/src/shell/view/composer/touch.rs
-index 52919d4c9c..bb200bab55 100644
+index 52919d4..bb200ba 100644
 --- a/apps/desktop/src/shell/view/composer/touch.rs
 +++ b/apps/desktop/src/shell/view/composer/touch.rs
 @@ -12,7 +12,10 @@ pub(super) fn mounted(s: &App) -> bool {
@@ -273,7 +273,7 @@ index 52919d4c9c..bb200bab55 100644
          || s.settings_open()
          || s.fixture_run.stage.is_some()
 diff --git a/apps/desktop/src/shell/view/draft.rs b/apps/desktop/src/shell/view/draft.rs
-index 26812ae4d4..f9a9a78d58 100644
+index 26812ae..f9a9a78 100644
 --- a/apps/desktop/src/shell/view/draft.rs
 +++ b/apps/desktop/src/shell/view/draft.rs
 @@ -3,11 +3,11 @@ use super::*;
@@ -330,7 +330,7 @@ index 26812ae4d4..f9a9a78d58 100644
      root
  }
 diff --git a/apps/desktop/src/shell/view/header.rs b/apps/desktop/src/shell/view/header.rs
-index 049330cca0..1474f9e84d 100644
+index 049330c..1474f9e 100644
 --- a/apps/desktop/src/shell/view/header.rs
 +++ b/apps/desktop/src/shell/view/header.rs
 @@ -459,7 +459,7 @@ fn header_in_with_toggle(
@@ -343,7 +343,7 @@ index 049330cca0..1474f9e84d 100644
          .child(actions)
          .children(scope.is_empty().then(|| el().key(ANCHOR).size(0.0, 28.0).pin(None, Some(10.0), Some(inset_end), None)));
 diff --git a/apps/desktop/src/shell/view/home.rs b/apps/desktop/src/shell/view/home.rs
-index 0ff51ed4f8..49865c65b3 100644
+index 7217b15..9a2ba95 100644
 --- a/apps/desktop/src/shell/view/home.rs
 +++ b/apps/desktop/src/shell/view/home.rs
 @@ -174,7 +174,7 @@ pub(super) fn connection(s: &App, p: &Pal) -> El {
@@ -441,7 +441,7 @@ index 0ff51ed4f8..49865c65b3 100644
 -fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Tier, scoped: bool, width: f32, window_h: f32) -> El {
 +fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Tier, scoped: bool, width: f32, window_h: f32, inline: bool) -> El {
      let show_project = selected.is_none();
-     let can_create = selected.is_some() || !s.used_projects().is_empty() || crate::start_location::no_project(s);
+     let can_create = selected.is_some() || !s.used_projects().is_empty() || s.home_folder().is_some();
      let open = s.kernel.slots.get(&crate::restore::RESTORE).inbox.home_automations;
 @@ -282,7 +338,9 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
      let home_main = crate::plugin_host::home_main_slots(s, p);
@@ -463,10 +463,10 @@ index 0ff51ed4f8..49865c65b3 100644
      // Headers and rows are siblings, as Desktop's are, so a stuck header stays until the next
      // one, drawn over it, takes its place; its title fades out as that one comes up
      // (`packages/app/src/home/scroll.ts`: `fadeEnd = stickyTop + 16` over 16, opencode#64665).
-@@ -327,8 +385,10 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
-         let title = group.title;
+@@ -328,8 +386,10 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
          // `sticky h-7 ps-1.5 md:ps-3`, the label `text-muted [font-weight:440]`.
-         let mut head = with_prefixed_key("h-", title, |k| row().key(k)).w_full().h(28.0).pl(tier.pick(6.0, 12.0)).center_y()
+         // A list item too: `groups` is a list, which may only hold list items.
+         let mut head = with_prefixed_key("h-", title, |k| row().key(k)).role("listitem").w_full().h(28.0).pl(tier.pick(6.0, 12.0)).center_y()
 -            .fill(p.bg_base).sticky_top(tier.header_top()).stuck_fade(16.0, 16.0).child(text(title).font(HOME).color(p.muted));
 -        if n == 0 {
 +            .fill(p.bg_base).child(text(title).font(HOME).color(p.muted));
@@ -476,7 +476,7 @@ index 0ff51ed4f8..49865c65b3 100644
              // Only the first header carries `.home-session-group-header::before` and `::after`
              // (`packages/app/src/home/sessions/view.tsx` `elevated={index === 0}`,
              // `index.css:208-245`): a 12 pt cover above and 16 pt eased gradient below. It stays
-@@ -336,6 +396,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
+@@ -337,6 +397,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
              head = head
                  .child(el().key("cover").absolute(0.0, -12.0).w_full().h(12.0).fill(p.bg_base))
                  .child(el().key("shade").absolute(0.0, 28.0).w_full().h(16.0).linear_gradient(std::f32::consts::PI, session_view::style::eased_fade(p.bg_base)));
@@ -484,7 +484,7 @@ index 0ff51ed4f8..49865c65b3 100644
          }
          // `gap-px pt-2 md:pt-4`, `mb-6` but the last. Rows are the list's own children, so one
          // that changes day glides to its new group rather than leaving one and entering another.
-@@ -360,7 +421,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
+@@ -361,7 +422,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
              list = list.child(fold::view(p, title, f, open, folded, tier).role("listitem").mb(1.0));
          }
          if n + 1 < count {
@@ -493,7 +493,7 @@ index 0ff51ed4f8..49865c65b3 100644
          }
      }
      if let (Some(first), Some(last)) = (first_stop, last_stop) {
-@@ -398,6 +459,12 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
+@@ -399,6 +460,12 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
              col().key("groups").w_full().children(note).children(skeleton.then(|| placeholder_rows(p, tier, show_project)))
          }
          ListView::Unavailable(reason) => {
@@ -506,7 +506,7 @@ index 0ff51ed4f8..49865c65b3 100644
              let title = match reason {
                  Unavailable::Offline => t!("session.error.unreachable"),
                  Unavailable::Auth => t!("session.error.signedOut"),
-@@ -407,6 +474,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
+@@ -408,6 +475,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
                  || (reason == Unavailable::Auth && crate::projects::home::server(s).is_sidecar());
              col().key("groups").w_full().child(unavailable(p, title, None, can_retry))
          }
@@ -514,7 +514,7 @@ index 0ff51ed4f8..49865c65b3 100644
          ListView::Error(failure) => {
              let why = match failure {
                  Failure::Timeout => t!("home.sessions.load.timeout").to_owned(),
-@@ -424,7 +492,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
+@@ -425,7 +493,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
      } else {
          list
      };
@@ -523,7 +523,7 @@ index 0ff51ed4f8..49865c65b3 100644
      let column = if tier == Tier::Wide { column.max_w(SESSIONS_MAX) } else { column };
      column
          .child(header)
-@@ -483,6 +551,24 @@ fn unavailable(p: &Pal, title: &str, description: Option<String>, retry: bool) -
+@@ -484,6 +552,24 @@ fn unavailable(p: &Pal, title: &str, description: Option<String>, retry: bool) -
      e
  }
  
@@ -548,7 +548,7 @@ index 0ff51ed4f8..49865c65b3 100644
  /// `HomeSessionSkeleton`: past the 28 pt header's room, six 40 pt rows `gap-px` (`pt-2
  /// md:pt-4`): a 16 pt square and a bar, each in layer-02 (the project's bar in layer-01 when
  /// rows show it), the bars as wide as Desktop's.
-@@ -550,14 +636,14 @@ pub(crate) fn home_modifiers(s: &mut App, mods: rune::Mods, tx: &mut Tx) {
+@@ -551,14 +637,14 @@ pub(crate) fn home_modifiers(s: &mut App, mods: rune::Mods, tx: &mut Tx) {
      // 1..9 shortcut numbers after holding Mod alone for 400 ms (#63089).
      let quote = crate::quote::editor::modifiers(s, mods, tx);
      let line_comment = crate::line_comments::modifiers(s, mods, tx);
@@ -565,7 +565,7 @@ index 0ff51ed4f8..49865c65b3 100644
      let browser_comment = false;
      let hints = crate::tab_hints::modifiers(s, mods, tx);
      let sidebar_sel = super::sidebar::selection::on_modifiers(s, mods);
-@@ -638,7 +724,13 @@ fn no_server_home(s: &App, p: &Pal) -> El {
+@@ -639,7 +725,13 @@ fn no_server_home(s: &App, p: &Pal) -> El {
      let add_server = (!cfg!(target_arch = "wasm32")).then(|| {
          crate::widgets::button(t!("dialog.server.add.button"), ButtonVariant::Neutral)
              .icon(&ic::PLUS)
@@ -580,7 +580,7 @@ index 0ff51ed4f8..49865c65b3 100644
              .build(kit)
              .key("no-server-add")
      });
-@@ -648,6 +740,12 @@ fn no_server_home(s: &App, p: &Pal) -> El {
+@@ -649,6 +741,12 @@ fn no_server_home(s: &App, p: &Pal) -> El {
              .build(kit)
              .key("no-server-disable-local")
      });
@@ -593,7 +593,7 @@ index 0ff51ed4f8..49865c65b3 100644
  
      let card = col()
          .key("no-server")
-@@ -671,13 +769,26 @@ fn no_server_home(s: &App, p: &Pal) -> El {
+@@ -672,13 +770,26 @@ fn no_server_home(s: &App, p: &Pal) -> El {
                  ),
          )
          .children(local.then_some(cmd_row))
@@ -623,7 +623,7 @@ index 0ff51ed4f8..49865c65b3 100644
      let forced = crate::servers::local_server_forced_disabled();
      let kit = &crate::palette::kit(p);
      let add = crate::widgets::button(t!("dialog.server.add.button"), ButtonVariant::Contrast)
-@@ -711,12 +822,25 @@ fn no_servers_connected_home(p: &Pal) -> El {
+@@ -712,12 +823,25 @@ fn no_servers_connected_home(p: &Pal) -> El {
                  .child(text(desc).font(PROMPT).color(p.muted).wrap()),
          )
          .child(row().w_full().gap(8.0).center_y().child(add).child(enable));
@@ -652,7 +652,7 @@ index 0ff51ed4f8..49865c65b3 100644
      #[cfg(feature = "stories")]
      use rune::{El, Play, col};
 diff --git a/apps/desktop/src/shell/view/home/projects.rs b/apps/desktop/src/shell/view/home/projects.rs
-index d9cfcde757..0c12bac742 100644
+index 60f1a9c..4fbde5c 100644
 --- a/apps/desktop/src/shell/view/home/projects.rs
 +++ b/apps/desktop/src/shell/view/home/projects.rs
 @@ -71,6 +71,27 @@ pub(super) fn column(s: &App, p: &Pal, selected: Option<&model::Project>, wide:
@@ -685,7 +685,7 @@ index d9cfcde757..0c12bac742 100644
  pub(super) fn utility(p: &Pal, stacked: bool) -> El {
 diff --git a/apps/desktop/src/shell/view/mobile_edges.rs b/apps/desktop/src/shell/view/mobile_edges.rs
 new file mode 100644
-index 0000000000..50da6d200a
+index 0000000..50da6d2
 --- /dev/null
 +++ b/apps/desktop/src/shell/view/mobile_edges.rs
 @@ -0,0 +1,95 @@
@@ -785,7 +785,7 @@ index 0000000000..50da6d200a
 +        })
 +}
 diff --git a/apps/desktop/src/shell/view/mod.rs b/apps/desktop/src/shell/view/mod.rs
-index 576ba8ebd8..dc9ed53559 100644
+index 4f30cf0..7971b0c 100644
 --- a/apps/desktop/src/shell/view/mod.rs
 +++ b/apps/desktop/src/shell/view/mod.rs
 @@ -26,6 +26,7 @@ pub(crate) mod home;
@@ -813,15 +813,15 @@ index 576ba8ebd8..dc9ed53559 100644
  pub(crate) use home::list::Hold as HomeHold;
  pub(crate) use home::list::is_automation;
  pub(crate) use session::*;
-@@ -141,6 +143,7 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
+@@ -140,6 +142,7 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
      // Pages draw in the app's scheme; use `Pixels` on unsettled CPU frames and software OSR when settled.
      let browser_host = &rune::Tracked::untracked(&s.workspace_panes.browser).host;
      browser_host.set_color_scheme(s.dark(cx));
 +    #[cfg(desktop_host)]
      browser_host.set_render_tier(cx.render_tier(), cx.renderer_kind().is_cpu());
      // Sync pointer state before measuring narrow mode so touch detection reflects this frame.
-     let touch = cx.touch_controls();
-@@ -157,9 +160,9 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
+     let touch = cx.touch_controls() && !opencode_ui::style::any_pointer_fine();
+@@ -156,9 +159,9 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
          if uw.is_finite() && uw > 0.0 { s.layout.narrow.measure_viewport(uw, uh, true) } else { was_narrow }
      } else {
          let width = cx.layout_with("zoom", move |r| r[2].min(crate::narrow::machine::BREAKPOINT));
@@ -833,7 +833,7 @@ index 576ba8ebd8..dc9ed53559 100644
          let desktop_narrow = width.is_some_and(|w| s.layout.narrow.measure_viewport(w, 0.0, false));
          desktop_narrow
      };
-@@ -171,8 +174,8 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
+@@ -170,8 +173,8 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
              .and_then(|id| s.timeline_fx.ends.recall.place(id).map(|(key, y)| (id.to_owned(), key, y)));
          *s.layout.narrow.reading.borrow_mut() = reading;
      }
@@ -844,7 +844,7 @@ index 576ba8ebd8..dc9ed53559 100644
      // A phone's notch, status bar and home indicator (a browser's safe area; zero natively),
      // plus any overlay soft keyboard inset (both raw logical points before `zoom`). Drop bottom
      // safe area while the keyboard resizes the layout viewport (paired with `packages/app/src/runtime/platform/keyboard.ts:17-24`'s visual/layout viewport height check).
-@@ -185,7 +188,10 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
+@@ -184,7 +187,10 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
      opencode_ui::style::set_keyboard_inset(cx.keyboard_inset() / zoom);
      opencode_ui::style::set_keyboard_resizes_viewport(kb_resizes);
      let reserve_row = crate::plugin_host::ui::slots::pills::has_persistent_titlebar_items(s);
@@ -856,7 +856,7 @@ index 576ba8ebd8..dc9ed53559 100644
      if crate::plugin_host::has_running_slot(s, opencode_plugin_spec::SlotName::WindowTop)
          && let Some([_, h]) = cx.layout_size("plugin-window-top")
      {
-@@ -299,13 +305,13 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
+@@ -301,13 +307,13 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
              if focused {
                  crate::rune_mcp::on_active(s);
              } else {
@@ -872,7 +872,7 @@ index 576ba8ebd8..dc9ed53559 100644
                  if {
                      let host = &rune::Tracked::untracked(&s.workspace_panes.browser).host;
                      host.extension_popup().is_some()
-@@ -329,7 +335,7 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
+@@ -331,7 +337,7 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
                  crate::launch::network_available(s, tx);
                  if was_blurred {
                      crate::type_to_compose::restore_focus_on_window_return(s, tx);
@@ -881,7 +881,7 @@ index 576ba8ebd8..dc9ed53559 100644
                      if tx.focused() == Some("browser-surface")
                          && let Some(id) = s.active_browser_tab_id()
                      {
-@@ -350,9 +356,9 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
+@@ -352,9 +358,9 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
          })
          // A resize across the breakpoint reaches the drawers in the frame it lands.
          .on_layout_tx(|s: &mut App, rect, tx: &mut Tx| {
@@ -893,7 +893,7 @@ index 576ba8ebd8..dc9ed53559 100644
              let closed_popup = false;
              let flipped = s.observe_app_link_window_rect(rect, tx);
              if !crate::narrow::settle(s, tx) && !flipped && !closed_popup { tx.live_only(); }
-@@ -372,14 +378,16 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
+@@ -378,14 +384,16 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
          // Hovers land and leave at once, like Desktop.
          .hover_motion_within(INSTANT, INSTANT)
          .child(crate::glitch::wrap(s, zoomed))
@@ -913,7 +913,7 @@ index 576ba8ebd8..dc9ed53559 100644
  fn observe_browser_window_size(s: &mut App, w: f32, h: f32) -> bool {
      if !rune::Tracked::untracked(&s.workspace_panes.browser).host.record_window_size(w, h) {
          return false;
-@@ -421,7 +429,7 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
+@@ -427,7 +435,7 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
      let side_tabs = s.shows_sidebar();
      // A narrow window's panel runs edge to edge, 1 pt clear for its outline (`--shell-inline-inset`).
      let inset = if s.narrow() { 1.0 } else { 8.0 };
@@ -922,7 +922,7 @@ index 576ba8ebd8..dc9ed53559 100644
      // The side region's width comes from the row's while it's open or sliding shut (it keeps the
      // last as the far end of a close's travel); shut, nothing reads it, so a resize runs no view.
      // Opening reads it fresh, in the frame it opens.
-@@ -574,13 +582,16 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
+@@ -580,13 +588,16 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
          .key("panel")
          .role("main")
          .on_background_press(|s: &mut App| {
@@ -941,7 +941,7 @@ index 576ba8ebd8..dc9ed53559 100644
      let page = crate::dropzone::page(page);
      let panel = if area.inset_l + area.inset_r + area.inset_b > 0.0 || sb.narrow_bleed_x {
          surface(col().key("panel-frame").pl(area.inset_l).pr(area.inset_r).pb(sb.panel_pb)).child(page.grow(1.0).w_full().min_h(0.0))
-@@ -653,8 +664,10 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
+@@ -659,8 +670,10 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
          root = root.child(handle);
      }
      // Without a titlebar row, the toggle rides the sidebar header's line (`sidebar-toggle.tsx`).
@@ -954,7 +954,7 @@ index 576ba8ebd8..dc9ed53559 100644
      }
      let foot_clear = safe_area::shell_foot_clear(sb.foot_clear, kb, chrome(), cx);
      // Full-width row hosting `window-main` + optional `window.right` below the pinned titlebar band.
-@@ -665,7 +678,7 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
+@@ -671,7 +684,7 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
      // Back/Forward side buttons step it on button-down via `on_button` (Rune exposes no release
      // handler for extra buttons, and `on_button` avoids exposing a no-op `AXPress`/`Invoke`
      // action). wasm32 lets the host browser traverse its own.
@@ -964,7 +964,7 @@ index 576ba8ebd8..dc9ed53559 100644
          body = body.on_button(|s: &mut App, button, tx| match button {
              rune::PointerButton::Back => s.navigate(false, tx),
 diff --git a/apps/desktop/src/shell/view/session.rs b/apps/desktop/src/shell/view/session.rs
-index 5b5d030399..ae5e3e1e37 100644
+index 0374ba1..5ea31de 100644
 --- a/apps/desktop/src/shell/view/session.rs
 +++ b/apps/desktop/src/shell/view/session.rs
 @@ -36,7 +36,16 @@ pub(crate) fn session_page(s: &App, p: &Pal, id: &str) -> El {
@@ -986,7 +986,7 @@ index 5b5d030399..ae5e3e1e37 100644
      // A narrow window hides the header under its view switcher (`screen.tsx`'s `hideHeader`).
      if s.narrow() {
 diff --git a/apps/desktop/src/shell/view/sidebar/peek_chrome.rs b/apps/desktop/src/shell/view/sidebar/peek_chrome.rs
-index 16bdf96c3b..3a2de58996 100644
+index 16bdf96..3a2de58 100644
 --- a/apps/desktop/src/shell/view/sidebar/peek_chrome.rs
 +++ b/apps/desktop/src/shell/view/sidebar/peek_chrome.rs
 @@ -29,7 +29,7 @@ pub const PEEK_SHADOW_BLUR: f32 = 28.0;
@@ -1015,10 +1015,10 @@ index 16bdf96c3b..3a2de58996 100644
          Spring::NONE
      } else {
 diff --git a/crates/opencode-ui/src/sheet.rs b/crates/opencode-ui/src/sheet.rs
-index 84e8043e10..4321776590 100644
+index 02a20d7..003a9ba 100644
 --- a/crates/opencode-ui/src/sheet.rs
 +++ b/crates/opencode-ui/src/sheet.rs
-@@ -70,7 +70,7 @@ pub fn draggable_sheet<S: 'static>(p: &Pal, key: &str, leaving: bool, travel: f3
+@@ -123,7 +123,7 @@ fn draggable_sheet_parts(p: &Pal, key: &str, leaving: bool, travel: f32, win_h:
          .max_h(max_h)
          .pl(PAD + left)
          .pr(PAD + right)
@@ -1028,7 +1028,7 @@ index 84e8043e10..4321776590 100644
          .fill(p.bg_deep)
          .elevate(p.overlay)
 diff --git a/features/narrow/src/host.rs b/features/narrow/src/host.rs
-index acd9a4edf4..cbd12df5e7 100644
+index acd9a4e..cbd12df 100644
 --- a/features/narrow/src/host.rs
 +++ b/features/narrow/src/host.rs
 @@ -159,6 +159,28 @@ pub trait NarrowHost: opencode_kernel::AppEnv {
@@ -1061,7 +1061,7 @@ index acd9a4edf4..cbd12df5e7 100644
      fn open_settings(&mut self) {}
      /// Starts a new session (from the tabs drawer).
 diff --git a/features/narrow/src/machine.rs b/features/narrow/src/machine.rs
-index 2dd5bf4cf5..cf7ae19efe 100644
+index 2dd5bf4..cf7ae19 100644
 --- a/features/narrow/src/machine.rs
 +++ b/features/narrow/src/machine.rs
 @@ -314,6 +314,76 @@ impl MoreDrawer {
@@ -1142,7 +1142,7 @@ index 2dd5bf4cf5..cf7ae19efe 100644
  // Presence
  
 diff --git a/features/narrow/src/session.rs b/features/narrow/src/session.rs
-index c0b18bfc9f..04d9a58d68 100644
+index c0b18bf..04d9a58 100644
 --- a/features/narrow/src/session.rs
 +++ b/features/narrow/src/session.rs
 @@ -88,7 +88,8 @@ pub fn page<H: NarrowHost + 'static>(s: &H, p: &Pal, id: &str, conversation: imp

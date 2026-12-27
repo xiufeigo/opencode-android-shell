@@ -1,8 +1,8 @@
 diff --git a/crates/opencode-ui/src/dialog.rs b/crates/opencode-ui/src/dialog.rs
-index 4bfb2736e1..e8aaf0f362 100644
+index cef7a69..10cff61 100644
 --- a/crates/opencode-ui/src/dialog.rs
 +++ b/crates/opencode-ui/src/dialog.rs
-@@ -342,3 +342,18 @@ pub fn compact_modal_layer(scrim_key: &'static str, p: &Pal, size: DialogSize, w
+@@ -360,3 +360,18 @@ pub fn compact_modal_layer(scrim_key: &'static str, p: &Pal, size: DialogSize, w
          ),
      ]
  }
@@ -22,7 +22,7 @@ index 4bfb2736e1..e8aaf0f362 100644
 +    }
 +}
 diff --git a/features/switcher/src/view.rs b/features/switcher/src/view.rs
-index 37fffd30d4..34aeff800a 100644
+index 37fffd3..34aeff8 100644
 --- a/features/switcher/src/view.rs
 +++ b/features/switcher/src/view.rs
 @@ -89,7 +89,7 @@ pub fn view<H: SwitcherPalette>(s: &H, p: &Pal, cx: &Cx<H>) -> [El; 2] {
@@ -34,4 +34,3 @@ index 37fffd30d4..34aeff800a 100644
  }
  
  #[derive(Clone, Copy)]
-

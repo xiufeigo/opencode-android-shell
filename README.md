@@ -6,7 +6,7 @@ Android 客户端以原生模块 `:nativeapp` 作为 CI 正式发版产品，应
 
 Web 和原生 Android 均跟随 OpenCode 主仓库的 Rune 工作区。源码位置和提交分别由 [Web 配置](upstream-rune.json) 和 [原生配置](nativeapp/upstream-rune-android.json) 锁定。
 
-原生版的 `versionCode` 和 `versionName` 写在 [nativeapp/build.gradle.kts](nativeapp/build.gradle.kts)；`:webapp` 模块自身的 `versionCode` 和 `versionName` 写在 [webapp/build.gradle.kts](webapp/build.gradle.kts)。
+原生版 `:nativeapp` 采用标签驱动的日期版本号（`vYYYYMMDD.N` → `versionName=YYYYMMDD.N`、`versionCode=YYMMDDNN`，按北京时间 UTC+8），规则见 [scripts/rune-android/version.mjs](scripts/rune-android/version.mjs) 与 [nativeapp/build.gradle.kts](nativeapp/build.gradle.kts)；`:webapp` 模块保留自身历史配置在 [webapp/build.gradle.kts](webapp/build.gradle.kts)。
 
 ## 宿主还做的事
 

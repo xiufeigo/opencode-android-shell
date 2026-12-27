@@ -1,5 +1,5 @@
 diff --git a/Cargo.toml b/Cargo.toml
-index 1a25fe3..d135e8b 100644
+index 4c32503..6d64ed6 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
 @@ -432,7 +432,7 @@ codegen-units = 16
@@ -25,10 +25,10 @@ index 0d6b248..60cc54b 100644
  
  [build-dependencies]
 diff --git a/apps/android/build.rs b/apps/android/build.rs
-index 09ad66b..b9ab957 100644
+index 09ad66b..dc8ea57 100644
 --- a/apps/android/build.rs
 +++ b/apps/android/build.rs
-@@ -8,7 +8,7 @@ fn main() {
+@@ -8,12 +8,16 @@ fn main() {
      cc::Build::new()
          .file("src/tls_mux.c")
          .flag("-fvisibility=hidden")
@@ -37,6 +37,47 @@ index 09ad66b..b9ab957 100644
          .compile("rune_android_tls_mux");
  
      // Android's linker supports APS2 from API 23. Packing .rela.dyn keeps both
+     // prebuilt libraries below GitHub's 100 MiB limit without dropping unwind tables.
+     println!("cargo:rustc-cdylib-link-arg=-Wl,--pack-dyn-relocs=android");
++    // Drop unreachable sections, fold identical safe code/rodata, and keep 16 KiB ELF alignment.
++    println!("cargo:rustc-cdylib-link-arg=-Wl,--gc-sections");
++    println!("cargo:rustc-cdylib-link-arg=-Wl,--icf=safe");
++    println!("cargo:rustc-cdylib-link-arg=-Wl,-z,max-page-size=16384");
+ 
+     for sym in [
+         "pthread_key_create",
+diff --git a/apps/android/src/lib.rs b/apps/android/src/lib.rs
+index 03adb90..184a605 100644
+--- a/apps/android/src/lib.rs
++++ b/apps/android/src/lib.rs
+@@ -583,12 +583,22 @@ mod jni_host {
+             if len <= 0 {
+                 return;
+             }
+-            let mut buf = vec![0i16; len as usize];
+-            get_reg(env, samples, 0, len, buf.as_mut_ptr());
+-            if clear_exception(env) {
+-                return;
++            let count = len as usize;
++            let mut stack_buf = [0i16; 1024];
++            if count <= stack_buf.len() {
++                get_reg(env, samples, 0, len, stack_buf.as_mut_ptr());
++                if clear_exception(env) {
++                    return;
++                }
++                session.push_i16(&stack_buf[..count]);
++            } else {
++                let mut buf = vec![0i16; count];
++                get_reg(env, samples, 0, len, buf.as_mut_ptr());
++                if clear_exception(env) {
++                    return;
++                }
++                session.push_i16(&buf);
+             }
+-            session.push_i16(&buf);
+         }
+     }
+ 
 diff --git a/apps/android/src/tls_mux.c b/apps/android/src/tls_mux.c
 index 5820a00..aba8180 100644
 --- a/apps/android/src/tls_mux.c
@@ -225,7 +266,7 @@ index 5820a00..aba8180 100644
      return 0;
  }
 diff --git a/apps/desktop/src/workspace/lifecycle/launch/mod.rs b/apps/desktop/src/workspace/lifecycle/launch/mod.rs
-index 0287a0d..53e4496 100644
+index 8db0b27..af2eaa9 100644
 --- a/apps/desktop/src/workspace/lifecycle/launch/mod.rs
 +++ b/apps/desktop/src/workspace/lifecycle/launch/mod.rs
 @@ -234,7 +234,7 @@ pub struct Launch {

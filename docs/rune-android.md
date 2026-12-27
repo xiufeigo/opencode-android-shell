@@ -27,7 +27,7 @@ node scripts/rune-android/build.mjs --verify
 
 脚本从 OpenCode 主仓库稀疏检出 `workspace`，先应用 `patches/rune-common/`，再按文件名顺序应用 `patches/rune-android/*.patch`，结束时逆序撤回。`--cache` 指向仓库根目录，Rust 工具链、Cargo 清单和提示音均从工作区读取。`--skip-checkout` 要求该目录下已有相同结构且打好补丁的源码。
 
-原生 APK 的 `versionName` 与 Web 版和发版标签一致。`nativeapp/build.gradle.kts` 中的 `versionCode` 按原生版上一版的编号递增，保证原地升级。原生库独立记录源码版本，`tag` 保留迁移前的版本基线，检出和校验源码使用主仓库的 `commit`。
+原生 APK 采用标签驱动的日期版本号（CalVer，按北京时间 UTC+8）：发版 Tag 固定为 `vYYYYMMDD.N`（如 `v20261227.1`，`N` 为当天发版序号 `1..99`），CI 由 `scripts/rune-android/version.mjs` 自动校验并注入 `-Pnativeapp.versionName=YYYYMMDD.N` 与 `-Pnativeapp.versionCode=YYMMDDNN`（如 `26122701`），无需提前修改 `nativeapp/build.gradle.kts`。非 Tag 与本地未传参构建默认使用当天 `YYYYMMDD.0-dev`（CI 附带短提交号）与 `YYMMDD00`。可用 `node scripts/rune-android/version.mjs --next` 计算当天下一个可用 Tag。原生库独立记录源码版本，`tag` 保留迁移前的版本基线，检出和校验源码使用主仓库的 `commit`。
 
 `0001-android-remote-only.patch` 保留工作区和桌面核心适配，`0001b` 至 `0001h` 分别处理 Android 宿主、网络、运行时、插件、浏览器和文件、工作区、界面。后续补丁在这些基础上应用。更新某一模块时可以单独重放对应补丁，最终构建仍需验证整组。
 

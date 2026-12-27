@@ -242,7 +242,7 @@ data class NativeServerProfile(
     }
 }
 
-private class JsonReader(private val input: String) {
+internal class JsonReader(private val input: String) {
     private var pos = 0
 
     fun parseValue(): Any? {

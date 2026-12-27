@@ -11,10 +11,13 @@
 
 # 版本号与发版 Tag 规则
 
-- `main` 分支沿用既有正式版本线（`2.0.<N>`），每次发版将 `versionName` 末段和 `versionCode` 同步递增 `1`（保证 Android 原地升级）。
+- 原生版 `:nativeapp` 采用标签驱动的日期版本号（CalVer，北京时间 UTC+8）：
+  - 发版 Git Tag 固定为 `vYYYYMMDD.N`（`N` 为当天从 `1` 开始递增的发版次数，范围 `1..99`，不补前导零，如 `v20261227.1`），与 `.github/workflows/package.yml` 和 `scripts/rune-android/version.mjs` 的校验规则一致。
+  - `versionName` 与去掉 `v` 前缀的 Tag 一致（如 `20261227.1`）；`versionCode` 自动推导为 `YYMMDDNN`（如 `20261227.1` → `26122701`），保证大于历史版本并严格递增支持原地升级。
+  - 发版无需提前修改 `nativeapp/build.gradle.kts`；CI 通过 `-Pnativeapp.versionName` 与 `-Pnativeapp.versionCode` 自动注入。非 Tag 构建及本地未传参构建默认使用当天 UTC+8 的 `YYYYMMDD.0-dev`（CI 附带短提交号 `YYYYMMDD.0-dev.<sha7>`）与 `YYMMDD00`。
+  - 可用 `node scripts/rune-android/version.mjs --next`（或加 `--remote` 查询远端 Tag）计算当天下一个可用 Tag。
 - CI 仅发布原生 Android 模块 `:nativeapp`（正式包名 `com.xiufeigo.opencodeshell`，应用名 `OpenCode`）和服务端浏览器插件，不再发布 WebView APK 或 `opencode-rune-web-*.zip`。
 - 发版产物固定为 `opencode-arm64-<versionName>.apk`、`opencode-x86_64-<versionName>.apk`、`opencode-server-browser-<pluginVersion>.zip` 与统一的 `SHA256SUMS`。
-- 发版 Git Tag 固定为 `v<versionName>`（如 `v2.0.59`），与 `.github/workflows/package.yml` 的标签校验规则一致。
 
 # 本地 Android 签名
 

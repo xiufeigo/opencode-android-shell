@@ -39,6 +39,17 @@ jobs:
             plugins/server-browser/package-lock.json
             scripts/rune-web/package-lock.json
 
+      - name: Resolve app version
+        id: version
+        env:
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          node scripts/rune-android/version.mjs \
+            --ref "$GITHUB_REF" \
+            --sha "$GITHUB_SHA" \
+            --publish "$PUBLISH" \
+            --github-output "$GITHUB_OUTPUT"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -55,7 +66,7 @@ jobs:
           ' >> "$GITHUB_OUTPUT"
 
       - name: Test workflow and native-android build scripts
-        run: node --test scripts/package-workflow.test.mjs scripts/rune-android/build.test.mjs
+        run: node --test scripts/package-workflow.test.mjs scripts/rune-android/build.test.mjs scripts/rune-android/version.test.mjs
 
       - name: Test and build the server browser plugin
         working-directory: plugins/server-browser
@@ -144,7 +155,9 @@ jobs:
               :nativeapp:testReleaseUnitTest \
               :nativeapp:assembleRelease \
               -Pnativeapp.abis="$ABIS" \
-              -Pnativeapp.universal="$UNIVERSAL" && ok=1 && break
+              -Pnativeapp.universal="$UNIVERSAL" \
+              -Pnativeapp.versionName="${{ steps.version.outputs.version_name }}" \
+              -Pnativeapp.versionCode="${{ steps.version.outputs.version_code }}" && ok=1 && break
             echo "Gradle attempt ${attempt} failed; retrying after a Maven Central 429 or a transient resolve error"
             sleep $((attempt * 20))
           done
@@ -154,8 +167,8 @@ jobs:
       - name: Verify APK identity, metadata and signature, and stage release files
         run: |
           export PATH="$ANDROID_SDK_ROOT/build-tools/35.0.0:$PATH"
-          EXPECTED_CODE=$(sed -n 's/^[[:space:]]*versionCode = \([0-9]*\).*/\1/p' nativeapp/build.gradle.kts)
-          EXPECTED_NAME=$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' nativeapp/build.gradle.kts)
+          EXPECTED_CODE="${{ steps.version.outputs.version_code }}"
+          EXPECTED_NAME="${{ steps.version.outputs.version_name }}"
           test -n "$EXPECTED_CODE"
           test -n "$EXPECTED_NAME"
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
@@ -253,10 +266,10 @@ jobs:
           name: OpenCode ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
           body: |
-            Native Android APKs built from `nativeapp/upstream-rune-android.json`:
-            - `opencode-arm64-<version>.apk`: ARM64 devices (phones/tablets)
-            - `opencode-x86_64-<version>.apk`: x86_64 devices/emulators
-            The server browser plugin zip (`opencode-server-browser-*.zip`) stays a server-side tool.
+            Release `${{ steps.version.outputs.version_name }}` (`versionCode=${{ steps.version.outputs.version_code }}`), built from upstream `${{ steps.version.outputs.upstream_tag }}` (`${{ steps.version.outputs.upstream_commit_short }}` in `nativeapp/upstream-rune-android.json`):
+            - `opencode-arm64-${{ steps.version.outputs.version_name }}.apk`: ARM64 devices (phones/tablets)
+            - `opencode-x86_64-${{ steps.version.outputs.version_name }}.apk`: x86_64 devices/emulators
+            - `opencode-server-browser-*.zip`: server-side Chromium browser plugin
             Signing uses the existing release certificate.
           draft: false
           prerelease: false

@@ -22,9 +22,16 @@ class NativeNotificationHost(private val context: Context) {
         context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
     private val playerLock = Any()
     private var activePlayer: MediaPlayer? = null
+    @Volatile
+    private var channelsReady = false
 
-    init {
-        ensureChannels()
+    private fun ensureChannelsOnce() {
+        if (channelsReady) return
+        synchronized(this) {
+            if (channelsReady) return
+            ensureChannels()
+            channelsReady = true
+        }
     }
 
     private fun ensureChannels() {
@@ -56,6 +63,7 @@ class NativeNotificationHost(private val context: Context) {
         callbackId: String,
     ) {
         val nm = notificationManager ?: return
+        ensureChannelsOnce()
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED

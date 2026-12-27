@@ -1,30 +1,153 @@
 package com.xiufeigo.opencodeshell.nativeapp
 
 import android.content.Context
-import android.content.SharedPreferences
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import java.io.File
+import java.io.FileOutputStream
+import java.security.KeyStore
+import java.util.Arrays
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/**
+ * Pure JVM-testable binary frame and JSON state codec for [NativeServerStore]'s AES-256-GCM vault.
+ */
+internal object NativeServerVaultCodec {
+    const val VERSION: Byte = 0x01
+    const val IV_BYTES = 12
+    const val TAG_BYTES = 16
+    const val TAG_BITS = TAG_BYTES * 8
+    val AAD: ByteArray = "oc_native_server_vault_v1".toByteArray(Charsets.UTF_8)
+
+    data class VaultState(
+        val profiles: List<NativeServerProfile>,
+        val activeUrl: String?,
+        val signedOut: Boolean,
+    )
+
+    fun packFrame(iv: ByteArray, ciphertextWithTag: ByteArray): ByteArray {
+        require(iv.size == IV_BYTES) { "Invalid GCM IV length: ${iv.size}" }
+        require(ciphertextWithTag.size >= TAG_BYTES) {
+            "Invalid GCM ciphertext length: ${ciphertextWithTag.size}"
+        }
+        val out = ByteArray(1 + IV_BYTES + ciphertextWithTag.size)
+        out[0] = VERSION
+        System.arraycopy(iv, 0, out, 1, IV_BYTES)
+        System.arraycopy(ciphertextWithTag, 0, out, 1 + IV_BYTES, ciphertextWithTag.size)
+        return out
+    }
+
+    fun unpackFrame(frame: ByteArray): Pair<ByteArray, ByteArray> {
+        require(frame.size >= 1 + IV_BYTES + TAG_BYTES) {
+            "Truncated native server vault frame (${frame.size} bytes)"
+        }
+        require(frame[0] == VERSION) {
+            "Unsupported native server vault version: ${frame[0].toInt() and 0xFF}"
+        }
+        val iv = frame.copyOfRange(1, 1 + IV_BYTES)
+        val ciphertextWithTag = frame.copyOfRange(1 + IV_BYTES, frame.size)
+        return iv to ciphertextWithTag
+    }
+
+    fun encodeState(state: VaultState): ByteArray {
+        val active = state.activeUrl
+            ?.let { NativeServerProfile.normalizeServerUrl(it) }
+            ?.takeIf { url -> state.profiles.any { it.url == url } }
+            ?: state.profiles.firstOrNull()?.url
+            ?: ""
+        val profilesJson = NativeServerProfile.encodeProfilesJson(
+            state.profiles,
+            active.ifEmpty { null },
+            includePasswords = true,
+        )
+        val json = buildString {
+            append("{\"v\":1,\"activeUrl\":")
+            append(NativeServerProfile.quoteJsonString(active))
+            append(",\"signedOut\":")
+            append(state.signedOut)
+            append(",\"profiles\":")
+            append(profilesJson)
+            append('}')
+        }
+        return json.toByteArray(Charsets.UTF_8)
+    }
+
+    fun decodeState(plaintext: ByteArray): VaultState {
+        val raw = String(plaintext, Charsets.UTF_8)
+        val obj = JsonReader(raw).parseValue() as? Map<*, *>
+            ?: throw IllegalArgumentException("Invalid native server vault JSON root")
+        val version = (obj["v"] as? Number)?.toInt()
+        require(version == 1) { "Unsupported native server vault payload version: $version" }
+        val signedOut = obj["signedOut"] as? Boolean ?: false
+        val rawProfiles = obj["profiles"] as? List<*>
+            ?: throw IllegalArgumentException("Missing native server vault profiles array")
+        val list = ArrayList<NativeServerProfile>(rawProfiles.size)
+        for (item in rawProfiles) {
+            val map = item as? Map<*, *> ?: continue
+            val url = NativeServerProfile.normalizeServerUrl(map["url"] as? String) ?: continue
+            val username = (map["username"] as? String)?.trim()
+                ?.ifEmpty { NativeServerProfile.DEFAULT_USERNAME }
+                ?: NativeServerProfile.DEFAULT_USERNAME
+            val password = (map["password"] as? String)?.trim().orEmpty()
+            val displayName = ((map["displayName"] as? String) ?: (map["name"] as? String))?.trim().orEmpty()
+            val rawHeaders = (map["headers"] as? List<*>)?.mapNotNull { h ->
+                val hm = h as? Map<*, *> ?: return@mapNotNull null
+                val n = hm["name"] as? String ?: return@mapNotNull null
+                val v = hm["value"] as? String ?: ""
+                HeaderEntry(n, v)
+            }.orEmpty()
+            list.removeAll { it.url == url }
+            list.add(
+                NativeServerProfile(
+                    url = url,
+                    username = username,
+                    password = password,
+                    displayName = displayName,
+                    headers = NativeServerProfile.sanitizeHeaders(rawHeaders),
+                ),
+            )
+        }
+        val active = NativeServerProfile.normalizeServerUrl(obj["activeUrl"] as? String)
+            ?.takeIf { url -> list.any { it.url == url } }
+            ?: list.firstOrNull()?.url
+        return VaultState(profiles = list, activeUrl = active, signedOut = signedOut)
+    }
+}
 
 /**
  * Encrypted multi-server persistence for saved remote OpenCode profiles (URL, Basic Auth username,
- * password, display name, custom headers, and active URL). Keystore failures fail explicitly.
+ * password, display name, custom headers, and active URL).
+ *
+ * Uses a direct `AndroidKeyStore` AES-256-GCM binary vault (`oc_native_server_vault.bin`) in
+ * `noBackupFilesDir` to avoid Tink `EncryptedSharedPreferences` cold-start overhead. Legacy
+ * `oc_native_server_secrets` XML files are migrated transparently once and cleared.
+ * Keystore failures fail explicitly; plaintext is never written to disk.
  *
  * A separate plain preference file ([HINT_FILE]) caches only non-secret booleans so launcher
  * cold starts can skip Keystore IPC when unpaired and otherwise load secrets off the UI thread.
  */
 object NativeServerStore {
-    private const val FILE = "oc_native_server_secrets"
+    private const val VAULT_FILE = "oc_native_server_vault.bin"
+    private const val VAULT_TMP_FILE = "oc_native_server_vault.bin.tmp"
+    private const val KEY_ALIAS = "oc_native_server_vault_v1"
+    private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+    private const val TRANSFORMATION = "AES/GCM/NoPadding"
+
+    private const val LEGACY_FILE = "oc_native_server_secrets"
     private const val HINT_FILE = "oc_native_launch_hint"
     private const val HINT_INITIALIZED = "hint_initialized"
     private const val HINT_HAS_PROFILE = "hint_has_profile"
     private const val HINT_SIGNED_OUT = "hint_signed_out"
 
-    // Current multi-profile keys
+    // Legacy EncryptedSharedPreferences keys (one-time migration only)
     private const val KEY_PROFILES_JSON = "server_profiles_json"
     private const val KEY_ACTIVE_URL = "active_server_url"
     private const val KEY_SIGNED_OUT = "server_signed_out"
-
-    // Legacy single-profile keys (migrated transparently on first access)
     private const val LEGACY_KEY_URL = "server_url"
     private const val LEGACY_KEY_USERNAME = "server_username"
     private const val LEGACY_KEY_PASSWORD = "server_password"
@@ -42,13 +165,19 @@ object NativeServerStore {
         val encodedServersJson: String,
     )
 
-    @Volatile
-    private var prefs: SharedPreferences? = null
+    private class CachedVault(
+        val lastModified: Long,
+        val length: Long,
+        val state: NativeServerVaultCodec.VaultState,
+    )
 
-    /** Drops the cached encrypted prefs instance so cross-process edits are re-read from disk. */
+    @Volatile
+    private var cachedVault: CachedVault? = null
+
+    /** Drops the cached vault snapshot so cross-process edits are re-read from disk. */
     fun invalidateCache() {
         synchronized(this) {
-            prefs = null
+            cachedVault = null
         }
     }
 
@@ -75,102 +204,205 @@ object NativeServerStore {
             .apply()
     }
 
-    private fun get(context: Context): SharedPreferences {
-        prefs?.let { return it }
-        return synchronized(this) {
-            prefs ?: create(context.applicationContext).also { prefs = it }
-        }
+    private fun vaultFile(context: Context): File =
+        File(context.applicationContext.noBackupFilesDir, VAULT_FILE)
+
+    private fun legacyPrefsXmlFile(context: Context): File =
+        File(context.applicationContext.applicationInfo.dataDir, "shared_prefs/$LEGACY_FILE.xml")
+
+    private fun getOrCreateSecretKey(): SecretKey {
+        val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        val existing = ks.getKey(KEY_ALIAS, null)
+        if (existing is SecretKey) return existing
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+        val spec = KeyGenParameterSpec.Builder(
+            KEY_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .setRandomizedEncryptionRequired(true)
+            .build()
+        generator.init(spec)
+        return generator.generateKey()
     }
 
-    private fun create(context: Context): SharedPreferences {
-        val masterKey = MasterKey.Builder(context)
+    private fun writeVaultLocked(context: Context, state: NativeServerVaultCodec.VaultState) {
+        val appCtx = context.applicationContext
+        val plaintext = NativeServerVaultCodec.encodeState(state)
+        var iv: ByteArray? = null
+        var ciphertext: ByteArray? = null
+        var frame: ByteArray? = null
+        try {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
+            iv = cipher.iv
+            check(iv != null && iv.size == NativeServerVaultCodec.IV_BYTES) {
+                "Android Keystore returned invalid GCM IV"
+            }
+            cipher.updateAAD(NativeServerVaultCodec.AAD)
+            ciphertext = cipher.doFinal(plaintext)
+            frame = NativeServerVaultCodec.packFrame(iv, ciphertext)
+
+            val target = vaultFile(appCtx)
+            val parent = target.parentFile ?: appCtx.noBackupFilesDir
+            if (!parent.exists() && !parent.mkdirs()) {
+                error("Cannot create native server vault directory")
+            }
+            val tmp = File(parent, VAULT_TMP_FILE)
+            FileOutputStream(tmp).use { fos ->
+                fos.write(frame)
+                fos.fd.sync()
+            }
+            if (!tmp.renameTo(target)) {
+                FileOutputStream(target).use { fos ->
+                    fos.write(frame)
+                    fos.fd.sync()
+                }
+                tmp.delete()
+            }
+            cachedVault = CachedVault(target.lastModified(), target.length(), state)
+        } finally {
+            Arrays.fill(plaintext, 0.toByte())
+            iv?.let { Arrays.fill(it, 0.toByte()) }
+            ciphertext?.let { Arrays.fill(it, 0.toByte()) }
+            frame?.let { Arrays.fill(it, 0.toByte()) }
+        }
+        writeHint(appCtx, hasProfile = state.profiles.isNotEmpty(), signedOut = state.signedOut)
+    }
+
+    private fun readVaultLocked(context: Context): NativeServerVaultCodec.VaultState {
+        val appCtx = context.applicationContext
+        val file = vaultFile(appCtx)
+        if (file.exists()) {
+            val mtime = file.lastModified()
+            val len = file.length()
+            val hit = cachedVault
+            if (hit != null && hit.lastModified == mtime && hit.length == len) {
+                return hit.state
+            }
+            val frame = file.readBytes()
+            val (iv, ciphertext) = NativeServerVaultCodec.unpackFrame(frame)
+            var plaintext: ByteArray? = null
+            return try {
+                val cipher = Cipher.getInstance(TRANSFORMATION)
+                val key = getOrCreateSecretKey()
+                cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(NativeServerVaultCodec.TAG_BITS, iv))
+                cipher.updateAAD(NativeServerVaultCodec.AAD)
+                plaintext = cipher.doFinal(ciphertext)
+                val state = NativeServerVaultCodec.decodeState(plaintext)
+                cachedVault = CachedVault(mtime, len, state)
+                state
+            } finally {
+                Arrays.fill(frame, 0.toByte())
+                Arrays.fill(iv, 0.toByte())
+                Arrays.fill(ciphertext, 0.toByte())
+                plaintext?.let { Arrays.fill(it, 0.toByte()) }
+            }
+        }
+
+        if (legacyPrefsXmlFile(appCtx).exists()) {
+            val migrated = migrateFromLegacyEncryptedPrefs(appCtx)
+            if (migrated != null) {
+                return migrated
+            }
+        }
+
+        val empty = NativeServerVaultCodec.VaultState(
+            profiles = emptyList(),
+            activeUrl = null,
+            signedOut = false,
+        )
+        cachedVault = CachedVault(0L, 0L, empty)
+        return empty
+    }
+
+    /**
+     * One-time migration isolated in a dedicated method so Tink / `EncryptedSharedPreferences`
+     * classes are never loaded on normal cold starts once the direct Keystore vault exists.
+     */
+    private fun migrateFromLegacyEncryptedPrefs(appCtx: Context): NativeServerVaultCodec.VaultState? {
+        val masterKey = MasterKey.Builder(appCtx)
             .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
             .build()
-        return EncryptedSharedPreferences.create(
-            context,
-            FILE,
+        val p = EncryptedSharedPreferences.create(
+            appCtx,
+            LEGACY_FILE,
             masterKey,
             EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
         )
-    }
-
-    private fun loadStateLocked(p: SharedPreferences): Pair<List<NativeServerProfile>, String?> {
+        val signedOut = p.getBoolean(KEY_SIGNED_OUT, false)
         val rawProfiles = p.getString(KEY_PROFILES_JSON, null)
-        if (rawProfiles != null) {
+        val state = if (rawProfiles != null) {
             val list = NativeServerProfile.parseProfilesJson(rawProfiles)
             val active = NativeServerProfile.normalizeServerUrl(p.getString(KEY_ACTIVE_URL, null))
                 ?.takeIf { url -> list.any { it.url == url } }
                 ?: list.firstOrNull()?.url
-            return list to active
+            NativeServerVaultCodec.VaultState(list, active, signedOut)
+        } else {
+            val legacyUrl = NativeServerProfile.normalizeServerUrl(p.getString(LEGACY_KEY_URL, null))
+            if (legacyUrl == null) {
+                p.edit().clear().commit()
+                return null
+            }
+            val legacyProfile = NativeServerProfile(
+                url = legacyUrl,
+                username = p.getString(LEGACY_KEY_USERNAME, null)?.trim()
+                    ?.ifEmpty { NativeServerProfile.DEFAULT_USERNAME }
+                    ?: NativeServerProfile.DEFAULT_USERNAME,
+                password = p.getString(LEGACY_KEY_PASSWORD, null)?.trim().orEmpty(),
+                displayName = p.getString(LEGACY_KEY_NAME, null)?.trim().orEmpty(),
+                headers = NativeServerProfile.parseHeadersJson(p.getString(LEGACY_KEY_HEADERS, null)),
+            )
+            NativeServerVaultCodec.VaultState(listOf(legacyProfile), legacyUrl, signedOut)
         }
-        val legacyUrl = NativeServerProfile.normalizeServerUrl(p.getString(LEGACY_KEY_URL, null))
-            ?: return emptyList<NativeServerProfile>() to null
-        val legacyProfile = NativeServerProfile(
-            url = legacyUrl,
-            username = p.getString(LEGACY_KEY_USERNAME, null)?.trim()
-                ?.ifEmpty { NativeServerProfile.DEFAULT_USERNAME }
-                ?: NativeServerProfile.DEFAULT_USERNAME,
-            password = p.getString(LEGACY_KEY_PASSWORD, null)?.trim().orEmpty(),
-            displayName = p.getString(LEGACY_KEY_NAME, null)?.trim().orEmpty(),
-            headers = NativeServerProfile.parseHeadersJson(p.getString(LEGACY_KEY_HEADERS, null)),
-        )
-        return listOf(legacyProfile) to legacyUrl
-    }
-
-    private fun writeStateLocked(
-        context: Context,
-        p: SharedPreferences,
-        profiles: List<NativeServerProfile>,
-        activeUrl: String?,
-        signedOut: Boolean,
-    ) {
-        val active = activeUrl?.takeIf { url -> profiles.any { it.url == url } } ?: profiles.firstOrNull()?.url
-        val ok = p.edit()
-            .putString(KEY_PROFILES_JSON, NativeServerProfile.encodeProfilesJson(profiles))
-            .putString(KEY_ACTIVE_URL, active.orEmpty())
-            .putBoolean(KEY_SIGNED_OUT, signedOut)
-            .commit()
-        check(ok) { "Cannot persist native server profiles" }
-        writeHint(context, hasProfile = profiles.isNotEmpty(), signedOut = signedOut)
+        writeVaultLocked(appCtx, state)
+        p.edit().clear().commit()
+        legacyPrefsXmlFile(appCtx).delete()
+        return state
     }
 
     /** Returns all saved profiles ordered with most recently saved/active preserved. */
     fun loadAll(context: Context): List<NativeServerProfile> = synchronized(this) {
-        loadStateLocked(get(context)).first
+        readVaultLocked(context).profiles
     }
 
     /** Returns the active server profile (if any), ignoring signed-out state. */
     fun loadActive(context: Context): NativeServerProfile? = synchronized(this) {
-        val (list, active) = loadStateLocked(get(context))
-        list.firstOrNull { it.url == active } ?: list.firstOrNull()
+        val state = readVaultLocked(context)
+        state.profiles.firstOrNull { it.url == state.activeUrl } ?: state.profiles.firstOrNull()
     }
 
     /**
-     * Reads encrypted prefs once, refreshes the non-secret launch hint, and returns both the
+     * Reads the vault once, refreshes the non-secret launch hint, and returns both the
      * active profile and encoded server list JSON for Rust (or `null` when unpaired/signed out).
      */
     fun loadAutoConnectBundle(context: Context): LaunchBundle? = synchronized(this) {
-        val p = get(context)
-        val signedOut = p.getBoolean(KEY_SIGNED_OUT, false)
-        val (list, active) = loadStateLocked(p)
-        writeHint(context, hasProfile = list.isNotEmpty(), signedOut = signedOut)
-        if (signedOut) {
+        val state = readVaultLocked(context)
+        writeHint(context, hasProfile = state.profiles.isNotEmpty(), signedOut = state.signedOut)
+        if (state.signedOut) {
             return null
         }
-        val activeProfile = list.firstOrNull { it.url == active } ?: list.firstOrNull() ?: return null
-        val encoded = NativeServerProfile.encodeProfilesJson(list, activeProfile.url, includePasswords = true)
+        val activeProfile = state.profiles.firstOrNull { it.url == state.activeUrl }
+            ?: state.profiles.firstOrNull()
+            ?: return null
+        val encoded = NativeServerProfile.encodeProfilesJson(
+            state.profiles,
+            activeProfile.url,
+            includePasswords = true,
+        )
         LaunchBundle(activeProfile, encoded)
     }
 
     /** Returns the active stored profile for auto-launch, or `null` when unpaired or explicitly signed out. */
     fun loadAutoConnect(context: Context): NativeServerProfile? = synchronized(this) {
-        val p = get(context)
-        if (p.getBoolean(KEY_SIGNED_OUT, false)) {
+        val state = readVaultLocked(context)
+        if (state.signedOut) {
             return null
         }
-        val (list, active) = loadStateLocked(p)
-        list.firstOrNull { it.url == active } ?: list.firstOrNull()
+        state.profiles.firstOrNull { it.url == state.activeUrl } ?: state.profiles.firstOrNull()
     }
 
     /** Returns the active profile for UI prefill. */
@@ -187,55 +419,77 @@ object NativeServerStore {
             displayName = profile.displayName.trim(),
             headers = NativeServerProfile.sanitizeHeaders(profile.headers),
         )
-        val p = get(context)
-        val (existing, _) = loadStateLocked(p)
-        val updated = existing.filterNot { it.url == cleanUrl } + clean
-        writeStateLocked(context, p, updated, cleanUrl, signedOut = false)
+        val state = readVaultLocked(context)
+        val updated = state.profiles.filterNot { it.url == cleanUrl } + clean
+        writeVaultLocked(
+            context,
+            NativeServerVaultCodec.VaultState(updated, cleanUrl, signedOut = false),
+        )
     }
 
     /** Removes the profile matching [url]; picks the next remaining profile as active if deleted. */
     fun delete(context: Context, url: String): Boolean = synchronized(this) {
         val norm = NativeServerProfile.normalizeServerUrl(url) ?: return false
-        val p = get(context)
-        val (existing, active) = loadStateLocked(p)
-        val next = existing.filterNot { it.url == norm }
-        if (next.size == existing.size) return false
-        val nextActive = if (active == norm) next.firstOrNull()?.url else active
-        writeStateLocked(context, p, next, nextActive, signedOut = next.isEmpty())
+        val state = readVaultLocked(context)
+        val next = state.profiles.filterNot { it.url == norm }
+        if (next.size == state.profiles.size) return false
+        val nextActive = if (state.activeUrl == norm) next.firstOrNull()?.url else state.activeUrl
+        writeVaultLocked(
+            context,
+            NativeServerVaultCodec.VaultState(next, nextActive, signedOut = next.isEmpty()),
+        )
         true
     }
 
     /** Marks [url] as the active profile if present and clears signed-out state. */
     fun setActive(context: Context, url: String): NativeServerProfile? = synchronized(this) {
         val norm = NativeServerProfile.normalizeServerUrl(url) ?: return null
-        val p = get(context)
-        val (existing, _) = loadStateLocked(p)
-        val hit = existing.firstOrNull { it.url == norm } ?: return null
-        writeStateLocked(context, p, existing, norm, signedOut = false)
+        val state = readVaultLocked(context)
+        val hit = state.profiles.firstOrNull { it.url == norm } ?: return null
+        writeVaultLocked(
+            context,
+            NativeServerVaultCodec.VaultState(state.profiles, norm, signedOut = false),
+        )
         hit
     }
 
     /** Clears the saved password for the active (or specified) server and marks signed-out while keeping URL/headers. */
     fun clearPassword(context: Context, url: String? = null) = synchronized(this) {
-        val p = get(context)
-        val (existing, active) = loadStateLocked(p)
-        val target = NativeServerProfile.normalizeServerUrl(url) ?: active
-        val updated = existing.map { item ->
+        val state = readVaultLocked(context)
+        val target = NativeServerProfile.normalizeServerUrl(url) ?: state.activeUrl
+        val updated = state.profiles.map { item ->
             if (item.url == target) item.copy(password = "") else item
         }
-        writeStateLocked(context, p, updated, active, signedOut = true)
+        writeVaultLocked(
+            context,
+            NativeServerVaultCodec.VaultState(updated, state.activeUrl, signedOut = true),
+        )
     }
 
     /** Encodes all profiles for the Rust launch configuration and live server changes. */
     fun encodeAllForRust(context: Context, selectUrl: String? = null): String = synchronized(this) {
-        val (existing, active) = loadStateLocked(get(context))
-        NativeServerProfile.encodeProfilesJson(existing, selectUrl ?: active, includePasswords = true)
+        val state = readVaultLocked(context)
+        NativeServerProfile.encodeProfilesJson(
+            state.profiles,
+            selectUrl ?: state.activeUrl,
+            includePasswords = true,
+        )
     }
 
     /** Removes all stored server configuration from this device. */
     fun clearAll(context: Context) = synchronized(this) {
-        val ok = get(context).edit().clear().commit()
-        check(ok) { "Cannot clear native server store" }
-        writeHint(context, hasProfile = false, signedOut = false)
+        val appCtx = context.applicationContext
+        val file = vaultFile(appCtx)
+        if (file.exists() && !file.delete()) {
+            error("Cannot delete native server vault")
+        }
+        File(appCtx.noBackupFilesDir, VAULT_TMP_FILE).delete()
+        legacyPrefsXmlFile(appCtx).delete()
+        cachedVault = CachedVault(
+            0L,
+            0L,
+            NativeServerVaultCodec.VaultState(emptyList(), null, signedOut = false),
+        )
+        writeHint(appCtx, hasProfile = false, signedOut = false)
     }
 }

@@ -34,6 +34,7 @@
             android:name=".OpenCodeRuneActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density|fontScale|locale|layoutDirection"
             android:exported="true"
+            android:hardwareAccelerated="false"
             android:launchMode="singleTask"
             android:theme="@style/Theme.NativeHost"
             android:windowSoftInputMode="adjustNothing">

@@ -1,5 +1,5 @@
 diff --git a/Cargo.toml b/Cargo.toml
-index a96cb58ce4..1a25fe3683 100644
+index a96cb58..4c32503 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
 @@ -1,6 +1,7 @@
@@ -37,29 +37,29 @@ index a96cb58ce4..1a25fe3683 100644
 -rune-sha = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec" }
 -rune-toml = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec" }
 -rune-update = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec", default-features = false }
-+rune = { git = "https://github.com/xiufeigo/rune", rev = "4b16317f24a0a838cdbb7eba60add0fc3c769fbb", default-features = false, features = ["animated", "cpu-boot", "desktop-shell", "devtools", "hunspell", "json", "layer-effects", "media", "partial-damage", "retained-paint", "text-edit", "text-full", "uber-shaders", "virtual-list"] }
-+rune-codecs = { git = "https://github.com/xiufeigo/rune", rev = "4b16317f24a0a838cdbb7eba60add0fc3c769fbb", default-features = false }
-+rune-core = { git = "https://github.com/xiufeigo/rune", rev = "4b16317f24a0a838cdbb7eba60add0fc3c769fbb", default-features = false }
-+rune-dbus = { git = "https://github.com/xiufeigo/rune", rev = "4b16317f24a0a838cdbb7eba60add0fc3c769fbb" }
-+rune-deflate = { git = "https://github.com/xiufeigo/rune", rev = "4b16317f24a0a838cdbb7eba60add0fc3c769fbb", default-features = false }
-+rune-jpeg = { git = "https://github.com/xiufeigo/rune", rev = "4b16317f24a0a838cdbb7eba60add0fc3c769fbb", default-features = false }
-+rune-json = { git = "https://github.com/xiufeigo/rune", rev = "4b16317f24a0a838cdbb7eba60add0fc3c769fbb" }
-+rune-markdown = { git = "https://github.com/xiufeigo/rune", rev = "4b16317f24a0a838cdbb7eba60add0fc3c769fbb" }
-+rune-text = { git = "https://github.com/xiufeigo/rune", rev = "4b16317f24a0a838cdbb7eba60add0fc3c769fbb", default-features = false, features = ["text-full"] }
-+rune-text-raster = { git = "https://github.com/xiufeigo/rune", rev = "4b16317f24a0a838cdbb7eba60add0fc3c769fbb", default-features = false }
-+rune-kit = { package = "rune-kit-core", git = "https://github.com/xiufeigo/rune", rev = "4b16317f24a0a838cdbb7eba60add0fc3c769fbb" }
-+rune-theme-opencode = { git = "https://github.com/xiufeigo/rune", rev = "4b16317f24a0a838cdbb7eba60add0fc3c769fbb" }
-+rune-i18n = { git = "https://github.com/xiufeigo/rune", rev = "4b16317f24a0a838cdbb7eba60add0fc3c769fbb" }
-+procwatch = { git = "https://github.com/xiufeigo/rune", rev = "4b16317f24a0a838cdbb7eba60add0fc3c769fbb" }
-+rune-knobs = { git = "https://github.com/xiufeigo/rune", rev = "4b16317f24a0a838cdbb7eba60add0fc3c769fbb" }
-+rune-mac = { git = "https://github.com/xiufeigo/rune", rev = "4b16317f24a0a838cdbb7eba60add0fc3c769fbb" }
-+rune-notify = { git = "https://github.com/xiufeigo/rune", rev = "4b16317f24a0a838cdbb7eba60add0fc3c769fbb" }
-+rune-perf-monitor = { git = "https://github.com/xiufeigo/rune", rev = "4b16317f24a0a838cdbb7eba60add0fc3c769fbb", features = ["ui"] }
-+rune-register = { git = "https://github.com/xiufeigo/rune", rev = "4b16317f24a0a838cdbb7eba60add0fc3c769fbb" }
-+rune-psychoscript = { git = "https://github.com/xiufeigo/rune", rev = "4b16317f24a0a838cdbb7eba60add0fc3c769fbb" }
-+rune-sha = { git = "https://github.com/xiufeigo/rune", rev = "4b16317f24a0a838cdbb7eba60add0fc3c769fbb" }
-+rune-toml = { git = "https://github.com/xiufeigo/rune", rev = "4b16317f24a0a838cdbb7eba60add0fc3c769fbb" }
-+rune-update = { git = "https://github.com/xiufeigo/rune", rev = "4b16317f24a0a838cdbb7eba60add0fc3c769fbb", default-features = false }
++rune = { git = "https://github.com/xiufeigo/rune", rev = "1a1504b59408df0bf7dfb83bf18ef06268a7bfcb", default-features = false, features = ["animated", "cpu-boot", "desktop-shell", "devtools", "hunspell", "json", "layer-effects", "media", "partial-damage", "retained-paint", "text-edit", "text-full", "uber-shaders", "virtual-list"] }
++rune-codecs = { git = "https://github.com/xiufeigo/rune", rev = "1a1504b59408df0bf7dfb83bf18ef06268a7bfcb", default-features = false }
++rune-core = { git = "https://github.com/xiufeigo/rune", rev = "1a1504b59408df0bf7dfb83bf18ef06268a7bfcb", default-features = false }
++rune-dbus = { git = "https://github.com/xiufeigo/rune", rev = "1a1504b59408df0bf7dfb83bf18ef06268a7bfcb" }
++rune-deflate = { git = "https://github.com/xiufeigo/rune", rev = "1a1504b59408df0bf7dfb83bf18ef06268a7bfcb", default-features = false }
++rune-jpeg = { git = "https://github.com/xiufeigo/rune", rev = "1a1504b59408df0bf7dfb83bf18ef06268a7bfcb", default-features = false }
++rune-json = { git = "https://github.com/xiufeigo/rune", rev = "1a1504b59408df0bf7dfb83bf18ef06268a7bfcb" }
++rune-markdown = { git = "https://github.com/xiufeigo/rune", rev = "1a1504b59408df0bf7dfb83bf18ef06268a7bfcb" }
++rune-text = { git = "https://github.com/xiufeigo/rune", rev = "1a1504b59408df0bf7dfb83bf18ef06268a7bfcb", default-features = false, features = ["text-full"] }
++rune-text-raster = { git = "https://github.com/xiufeigo/rune", rev = "1a1504b59408df0bf7dfb83bf18ef06268a7bfcb", default-features = false }
++rune-kit = { package = "rune-kit-core", git = "https://github.com/xiufeigo/rune", rev = "1a1504b59408df0bf7dfb83bf18ef06268a7bfcb" }
++rune-theme-opencode = { git = "https://github.com/xiufeigo/rune", rev = "1a1504b59408df0bf7dfb83bf18ef06268a7bfcb" }
++rune-i18n = { git = "https://github.com/xiufeigo/rune", rev = "1a1504b59408df0bf7dfb83bf18ef06268a7bfcb" }
++procwatch = { git = "https://github.com/xiufeigo/rune", rev = "1a1504b59408df0bf7dfb83bf18ef06268a7bfcb" }
++rune-knobs = { git = "https://github.com/xiufeigo/rune", rev = "1a1504b59408df0bf7dfb83bf18ef06268a7bfcb" }
++rune-mac = { git = "https://github.com/xiufeigo/rune", rev = "1a1504b59408df0bf7dfb83bf18ef06268a7bfcb" }
++rune-notify = { git = "https://github.com/xiufeigo/rune", rev = "1a1504b59408df0bf7dfb83bf18ef06268a7bfcb" }
++rune-perf-monitor = { git = "https://github.com/xiufeigo/rune", rev = "1a1504b59408df0bf7dfb83bf18ef06268a7bfcb", features = ["ui"] }
++rune-register = { git = "https://github.com/xiufeigo/rune", rev = "1a1504b59408df0bf7dfb83bf18ef06268a7bfcb" }
++rune-psychoscript = { git = "https://github.com/xiufeigo/rune", rev = "1a1504b59408df0bf7dfb83bf18ef06268a7bfcb" }
++rune-sha = { git = "https://github.com/xiufeigo/rune", rev = "1a1504b59408df0bf7dfb83bf18ef06268a7bfcb" }
++rune-toml = { git = "https://github.com/xiufeigo/rune", rev = "1a1504b59408df0bf7dfb83bf18ef06268a7bfcb" }
++rune-update = { git = "https://github.com/xiufeigo/rune", rev = "1a1504b59408df0bf7dfb83bf18ef06268a7bfcb", default-features = false }
  base64 = "0.23"
  polling = "3.11"
  rustc-hash = "2"
@@ -79,7 +79,7 @@ index a96cb58ce4..1a25fe3683 100644
  inherits = "release-quick"
  incremental = false
 diff --git a/apps/desktop/build.rs b/apps/desktop/build.rs
-index eba95951c3..a7d524b9e5 100644
+index eba9595..a7d524b 100644
 --- a/apps/desktop/build.rs
 +++ b/apps/desktop/build.rs
 @@ -67,19 +67,23 @@ fn main() {
@@ -110,7 +110,7 @@ index eba95951c3..a7d524b9e5 100644
               release/perf builds)."
          );
 diff --git a/apps/desktop/embed_plugins.rs b/apps/desktop/embed_plugins.rs
-index 02845d15fa..893cbb1ba7 100644
+index 02845d1..893cbb1 100644
 --- a/apps/desktop/embed_plugins.rs
 +++ b/apps/desktop/embed_plugins.rs
 @@ -165,6 +165,7 @@ fn embed_js_plugins(
@@ -132,7 +132,7 @@ index 02845d15fa..893cbb1ba7 100644
              && (WASM_EXCLUDED_PLUGINS.contains(&id.as_str())
                  || (id == "microsoft-office" && !office))
 diff --git a/apps/desktop/src/app.rs b/apps/desktop/src/app.rs
-index cb91eb71ff..de302e48a0 100644
+index 2c05f5a..f154e79 100644
 --- a/apps/desktop/src/app.rs
 +++ b/apps/desktop/src/app.rs
 @@ -67,7 +67,7 @@ pub(crate) static CODE_WRAP: Slot<crate::view::CodeWrapState> = Slot::new();
@@ -144,7 +144,7 @@ index cb91eb71ff..de302e48a0 100644
  pub(crate) static FRAMED: Slot<bool> = Slot::new();
  /// Monotonic fixture send counter for synthetic reply/prompt IDs.
  pub(crate) static FIXTURE_SENDS: Slot<u32> = Slot::new();
-@@ -383,7 +383,7 @@ impl App {
+@@ -381,7 +381,7 @@ impl App {
          }
          *self.diag.status = "Fixture".into();
          *self.layout = layout_state::Shell::at_rest(self.settings.effective_tab_layout());
@@ -153,7 +153,7 @@ index cb91eb71ff..de302e48a0 100644
          {
              *self.kernel.slots.get_mut(&crate::open_in::OPEN_IN) = crate::open_in::OpenIn::with(std::sync::Arc::new(crate::open_in::Fixed(vec!["vscode", "cursor", "zed", "terminal", "ghostty", "xcode", "powershell"])));
              self.kernel.slots.get_mut(&crate::open_in::OPEN_IN).detect();
-@@ -409,7 +409,7 @@ impl App {
+@@ -407,7 +407,7 @@ impl App {
          let setting_changed = servers::sync_local_server_disabled(self.settings.disable_local_server, attended());
          appearance::reconcile_settings_renderer(&mut self.settings, attended());
          let local_disabled = servers::local_server_disabled();
@@ -162,7 +162,7 @@ index cb91eb71ff..de302e48a0 100644
          if setting_changed {
              if local_disabled {
                  servers::sidecar::disable();
-@@ -417,7 +417,7 @@ impl App {
+@@ -415,7 +415,7 @@ impl App {
                  servers::sidecar::start();
              }
          }
@@ -171,7 +171,7 @@ index cb91eb71ff..de302e48a0 100644
          let _ = setting_changed;
          // A headless snapshot reads the server now; a window reads it and probes after its first frame.
          let deferred = launch::deferred();
-@@ -748,7 +748,7 @@ impl App {
+@@ -739,7 +739,7 @@ impl App {
  
      /// Records the window's latest reported display refresh rate (`FrameEncoded::refresh_hz`)
      /// without invalidating tracked view regions.

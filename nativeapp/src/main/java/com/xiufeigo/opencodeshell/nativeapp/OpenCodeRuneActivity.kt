@@ -37,33 +37,13 @@ class OpenCodeRuneActivity : RuneActivity() {
     private var launchPrepared = false
     private var hostCallbackRegistered = false
     private var bootStartMs = 0L
-    private lateinit var notificationHost: NativeNotificationHost
-    private lateinit var audioHost: NativeAudioHost
+    private val notificationHostDelegate = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        NativeNotificationHost(this)
+    }
+    private val notificationHost: NativeNotificationHost by notificationHostDelegate
 
-    override fun shouldInitializeRune(): Boolean = launchPrepared
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        bootStartMs = SystemClock.elapsedRealtime()
-        launchPrepared = prepareLaunch(intent)
-        super.onCreate(savedInstanceState)
-        if (!launchPrepared) {
-            val next = Intent(this, PairingActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                putExtra(PairingActivity.EXTRA_FORCE_PAIRING, true)
-            }
-            startActivity(next)
-            finish()
-            return
-        }
-
-        val bootStart = bootStartMs
-        runeView.onFirstFrame = {
-            Log.i(BOOT_TAG, "firstFrame totalMs=${SystemClock.elapsedRealtime() - bootStart}")
-        }
-        SystemBars.apply(window, isDarkMode())
-
-        notificationHost = NativeNotificationHost(this)
-        audioHost = NativeAudioHost(
+    private val audioHostDelegate = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        NativeAudioHost(
             context = this,
             requestMicPermission = {
                 ActivityCompat.requestPermissions(
@@ -88,13 +68,41 @@ class OpenCodeRuneActivity : RuneActivity() {
                 }
             },
         )
+    }
+    private val audioHost: NativeAudioHost by audioHostDelegate
+
+    override fun shouldInitializeRune(): Boolean = launchPrepared
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        bootStartMs = SystemClock.elapsedRealtime()
+        launchPrepared = prepareLaunch(intent)
+        super.onCreate(savedInstanceState)
+        if (!launchPrepared) {
+            val next = Intent(this, PairingActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                putExtra(PairingActivity.EXTRA_FORCE_PAIRING, true)
+            }
+            startActivity(next)
+            finish()
+            return
+        }
+
+        val bootStart = bootStartMs
+        runeView.onFirstFrame = {
+            Log.i(BOOT_TAG, "firstFrame totalMs=${SystemClock.elapsedRealtime() - bootStart}")
+        }
+        SystemBars.apply(window, isDarkMode())
 
         activeInstance = this
         nativeSetHostCallback()
         hostCallbackRegistered = true
         nativeSetFocused(true)
-        requestNotificationPermissionIfNeeded()
         handleActionExtras(intent)
+        window.decorView.post {
+            if (!isDestroyed && !isFinishing) {
+                requestNotificationPermissionIfNeeded()
+            }
+        }
         Log.i(BOOT_TAG, "onCreate doneMs=${SystemClock.elapsedRealtime() - bootStartMs}")
     }
 
@@ -570,10 +578,10 @@ class OpenCodeRuneActivity : RuneActivity() {
         if (activeInstance === this) {
             activeInstance = null
         }
-        if (::audioHost.isInitialized) {
+        if (audioHostDelegate.isInitialized()) {
             audioHost.release()
         }
-        if (::notificationHost.isInitialized) {
+        if (notificationHostDelegate.isInitialized()) {
             notificationHost.release()
         }
         if (hostCallbackRegistered) {

@@ -23,6 +23,15 @@ test("package workflow builds native APKs and server browser plugin without WebV
   assert.equal(/\n\s*push:/.test(runeWebWorkflow), false, "rune-web.yml must not trigger on push")
   assert.equal(/\n\s*pull_request:/.test(runeWebWorkflow), false, "rune-web.yml must not trigger on pull_request")
 
+  assert.match(workflow, /node scripts\/rune-android\/version\.mjs/)
+  assert.match(workflow, /scripts\/rune-android\/version\.test\.mjs/)
+  assert.match(workflow, /-Pnativeapp\.versionName="\$\{\{\s*steps\.version\.outputs\.version_name\s*\}\}"/)
+  assert.match(workflow, /-Pnativeapp\.versionCode="\$\{\{\s*steps\.version\.outputs\.version_code\s*\}\}"/)
+  assert.match(workflow, /EXPECTED_CODE="\$\{\{\s*steps\.version\.outputs\.version_code\s*\}\}"/)
+  assert.match(workflow, /EXPECTED_NAME="\$\{\{\s*steps\.version\.outputs\.version_name\s*\}\}"/)
+  assert.match(workflow, /test "\$GITHUB_REF_NAME" = "v\$EXPECTED_NAME"/)
+  assert.match(workflow, /steps\.version\.outputs\.upstream_tag/)
+  assert.match(workflow, /steps\.version\.outputs\.upstream_commit_short/)
   assert.match(workflow, /npm test/)
   assert.match(workflow, /npm run typecheck/)
   assert.match(workflow, /npm run build/)
@@ -60,10 +69,11 @@ test("main branch releases native APKs under the main package id and OpenCode la
   assert.match(release, /uses: \.\/\.github\/workflows\/package\.yml/)
   assert.match(release, /publish: true/)
 
-  const nativeCodeMatch = nativeGradle.match(/versionCode = (\d+)/)
-  const nativeNameMatch = nativeGradle.match(/versionName = "(\d+\.\d+\.\d+)"/)
-  assert.ok(nativeCodeMatch && Number(nativeCodeMatch[1]) >= 88, "nativeapp versionCode must be >= 88")
-  assert.ok(nativeNameMatch, "nativeapp versionName must follow semver without suffix")
+  assert.match(nativeGradle, /fun resolveNativeAppVersion/)
+  assert.match(nativeGradle, /ZoneOffset\.ofHours\(8\)/)
+  assert.match(nativeGradle, /versionCode = appVersion\.versionCode/)
+  assert.match(nativeGradle, /versionName = appVersion\.versionName/)
+  assert.equal(/versionName = "2\.0\./.test(nativeGradle), false, "nativeapp must not hardcode legacy 2.0.x versionName")
   assert.match(nativeGradle, /applicationId = "com\.xiufeigo\.opencodeshell"/)
 
   assert.match(nativeManifest, /android:label="OpenCode"/)
@@ -118,9 +128,16 @@ test("nativeapp performance optimization invariants hold", () => {
   assert.ok(runeActivityMatch, "OpenCodeRuneActivity block must exist in AndroidManifest.xml")
   assert.match(runeActivityMatch[0], /android\.intent\.action\.MAIN/)
   assert.match(runeActivityMatch[0], /android\.intent\.category\.LAUNCHER/)
+  assert.match(runeActivityMatch[0], /android:hardwareAccelerated="false"/)
+  const appOpenTagMatch = nativeManifest.match(/<application\b[^>]*>/)
+  assert.ok(appOpenTagMatch, "<application> tag must exist in AndroidManifest.xml")
+  assert.equal(appOpenTagMatch[0].includes('android:hardwareAccelerated="false"'), false, "must not disable hardware acceleration globally on <application>")
   assert.equal(nativeManifest.includes('android:process=":rune"'), false, "must not run Rune in separate :rune process")
   assert.match(nativeManifest, /android:process=":pairing"/)
   assert.match(nativeManifest, /androidx\.window\.extensions/)
+
+  const storeSource = readFileSync(new URL("nativeapp/src/main/java/com/xiufeigo/opencodeshell/nativeapp/NativeServerStore.kt", root), "utf8")
+  assert.match(storeSource, /oc_native_server_vault/)
 
   assert.match(nativeGradle, /isMinifyEnabled = true/)
   assert.match(nativeGradle, /isShrinkResources = true/)
@@ -140,6 +157,8 @@ test("nativeapp performance optimization invariants hold", () => {
   assert.match(perfPatch, /opt-level = 3/)
   assert.match(perfPatch, /g_any_key_deleted/)
   assert.match(perfPatch, /#\[cfg\(not\(target_arch = "wasm32"\)\)\]/)
+  assert.match(perfPatch, /--icf=safe/)
+  assert.match(perfPatch, /max-page-size=16384/)
 })
 
 test("smoke script cleanup preserves primary errors and redacts adb command labels", async () => {

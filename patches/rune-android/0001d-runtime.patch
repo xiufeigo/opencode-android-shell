@@ -1,5 +1,5 @@
 diff --git a/crates/opencode-plugin-runtime/src/audio/capture.rs b/crates/opencode-plugin-runtime/src/audio/capture.rs
-index 85d04f17e0..d7406cc502 100644
+index 85d04f1..d7406cc 100644
 --- a/crates/opencode-plugin-runtime/src/audio/capture.rs
 +++ b/crates/opencode-plugin-runtime/src/audio/capture.rs
 @@ -9,7 +9,8 @@
@@ -23,7 +23,7 @@ index 85d04f17e0..d7406cc502 100644
  #[cfg(not(target_arch = "wasm32"))]
 diff --git a/crates/opencode-plugin-runtime/src/audio/capture_android.rs b/crates/opencode-plugin-runtime/src/audio/capture_android.rs
 new file mode 100644
-index 0000000000..68d3439ce4
+index 0000000..68d3439
 --- /dev/null
 +++ b/crates/opencode-plugin-runtime/src/audio/capture_android.rs
 @@ -0,0 +1,121 @@
@@ -149,7 +149,7 @@ index 0000000000..68d3439ce4
 +    })
 +}
 diff --git a/crates/opencode-plugin-runtime/src/audio/mod.rs b/crates/opencode-plugin-runtime/src/audio/mod.rs
-index afe18a3792..4ef48c2586 100644
+index afe18a3..4ef48c2 100644
 --- a/crates/opencode-plugin-runtime/src/audio/mod.rs
 +++ b/crates/opencode-plugin-runtime/src/audio/mod.rs
 @@ -33,6 +33,10 @@ use playback::{ActiveClip, TempReadyPayload};
@@ -164,7 +164,7 @@ index afe18a3792..4ef48c2586 100644
  pub use capture::CaptureDeviceInfo;
  pub use capture::{CaptureConfig, CaptureLevel};
 diff --git a/crates/opencode-plugin-runtime/src/audio/native.rs b/crates/opencode-plugin-runtime/src/audio/native.rs
-index b6cf45adca..9153d24437 100644
+index b6cf45a..9153d24 100644
 --- a/crates/opencode-plugin-runtime/src/audio/native.rs
 +++ b/crates/opencode-plugin-runtime/src/audio/native.rs
 @@ -108,7 +108,7 @@ pub(super) fn list_os_voices() -> Vec<VoiceInfo> {
@@ -304,7 +304,7 @@ index b6cf45adca..9153d24437 100644
 +    backend.play_source(&target, volume.clamp(0.0, 1.0), cancel.cancelled_flag())
 +}
 diff --git a/crates/opencode-plugin-runtime/src/open_path.rs b/crates/opencode-plugin-runtime/src/open_path.rs
-index 79d7ebbc32..7ebe516e8c 100644
+index 79d7ebb..7ebe516 100644
 --- a/crates/opencode-plugin-runtime/src/open_path.rs
 +++ b/crates/opencode-plugin-runtime/src/open_path.rs
 @@ -196,10 +196,32 @@ pub fn open_local_path(abs_path: &Path) -> bool {
@@ -342,7 +342,7 @@ index 79d7ebbc32..7ebe516e8c 100644
 +    handler.is_some_and(|f| f(clean))
 +}
 diff --git a/crates/opencode-plugin-runtime/src/power.rs b/crates/opencode-plugin-runtime/src/power.rs
-index e42dafdf9e..b3b653b8e8 100644
+index 7acd66a..edd6fe8 100644
 --- a/crates/opencode-plugin-runtime/src/power.rs
 +++ b/crates/opencode-plugin-runtime/src/power.rs
 @@ -6,6 +6,7 @@
@@ -353,7 +353,7 @@ index e42dafdf9e..b3b653b8e8 100644
  //! - `wasm32` and other unsupported targets: soft no-op (`KeepAwakeError::Unsupported`).
  //!
  //! A lock goes with the plugin half that took it.
-@@ -19,6 +20,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
+@@ -18,6 +19,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
  use std::sync::{Mutex, PoisonError};
  
  use opencode_plugin_spec as spec;
@@ -361,7 +361,7 @@ index e42dafdf9e..b3b653b8e8 100644
  use rune::{KeepAwakeError, KeepAwakeGuard};
  use rune_psychoscript::JsResult;
  use rune_psychoscript::bridge::{HostCtx, Val};
-@@ -77,10 +79,30 @@ thread_local! {
+@@ -78,10 +80,30 @@ thread_local! {
  /// `KeepAwakeGuard::drop` against a torn-down idle-inhibit worker thread on panic/error exit.
  /// Normal [`release`] still drops the inner guard when the last lease ends, and the OS releases
  /// any remaining hold automatically when the process exits.
@@ -392,7 +392,7 @@ index e42dafdf9e..b3b653b8e8 100644
  fn normalize_reason(reason: Option<&str>) -> String {
      match reason.map(str::trim).filter(|r| !r.is_empty()) {
          Some(r) => r.to_owned(),
-@@ -96,21 +118,36 @@ fn dispatch(event: Event) {
+@@ -97,21 +119,36 @@ fn dispatch(event: Event) {
      });
      match effect {
          Some(Effect::Hold(reason)) => {
@@ -443,12 +443,12 @@ index e42dafdf9e..b3b653b8e8 100644
          None => {}
      }
 diff --git a/crates/opencode-plugin-runtime/src/process/worker.rs b/crates/opencode-plugin-runtime/src/process/worker.rs
-index 763043f587..9fd520762a 100644
+index b37f884..26aa9de 100644
 --- a/crates/opencode-plugin-runtime/src/process/worker.rs
 +++ b/crates/opencode-plugin-runtime/src/process/worker.rs
 @@ -12,6 +12,21 @@ use super::{
  /// On the supervisor queue: starts `job`'s process and the threads that read and wait for it.
- pub(super) fn start(mut job: Job) {
+ pub(super) fn start(mut job: Job, stdin_rx: Option<Receiver<Vec<u8>>>) {
      let mut detached_guard = std::mem::replace(&mut job.detached_guard, DetachedSpawnGuard::arm(false));
 +    #[cfg(target_os = "android")]
 +    {
@@ -469,7 +469,7 @@ index 763043f587..9fd520762a 100644
      if job.ctl.life.lock().is_ok_and(|s| matches!(s.life, Life::Cancelled(_))) {
          detached_guard.finish();
 diff --git a/crates/opencode-plugin-runtime/src/secrets.rs b/crates/opencode-plugin-runtime/src/secrets.rs
-index 800455796c..bc3c50ee14 100644
+index 8004557..bc3c50e 100644
 --- a/crates/opencode-plugin-runtime/src/secrets.rs
 +++ b/crates/opencode-plugin-runtime/src/secrets.rs
 @@ -162,6 +162,52 @@ fn has_session_bus() -> bool {
@@ -580,7 +580,7 @@ index 800455796c..bc3c50ee14 100644
  
  /// Deletes a secret in `plugin_id`'s isolated namespace. Returns `false` if absent, invalid, or
 diff --git a/crates/terminal/build.rs b/crates/terminal/build.rs
-index 66b231538f..e69a63f088 100644
+index f7912fd..a4420fa 100644
 --- a/crates/terminal/build.rs
 +++ b/crates/terminal/build.rs
 @@ -72,6 +72,9 @@ pub(crate) fn run(is_guest: bool, src_prefix: &str) {
@@ -642,8 +642,8 @@ index 66b231538f..e69a63f088 100644
      let name = archive.file_name().and_then(|s| s.to_str()).unwrap_or("");
      let link_dir = if let Some(stem) = name.strip_prefix("lib").and_then(|s| s.strip_suffix(".a")) {
          let dir = archive
-@@ -223,6 +259,75 @@ fn prepare_zig(cache_root: &Path, host: &str, skip_prefetch: Option<&AtomicBool>
-     Ok((zig, warning))
+@@ -212,6 +248,75 @@ fn fetch_and_extract_ghostty(work_dir: &Path) -> Result<PathBuf, String> {
+     Ok(src_dir)
  }
  
 +fn find_llvm_objcopy(target: &str) -> Result<PathBuf, String> {
@@ -717,8 +717,8 @@ index 66b231538f..e69a63f088 100644
 +
  fn build_cold(cache_root: &Path, host: &str, target: &str, dest: &Path) -> Result<(), String> {
      let work_dir = cache_root.join(format!(".work-{}", unique_suffix()));
-     let ghostty_failed = AtomicBool::new(false);
-@@ -268,7 +373,7 @@ fn build_from_source_with_zig(source_dir: &Path, owned_source: bool, zig: &Path,
+     let arocc_dir = work_dir.join("arocc");
+@@ -280,7 +385,7 @@ fn build_from_source_with_zig(source_dir: &Path, owned_source: bool, zig: &Path,
              .arg("-Demit-lib-vt=true")
              .arg(format!("-Doptimize={opt_mode}"))
              // Its SIMD paths are C++ (highway), which a page's module has no runtime for.
@@ -727,7 +727,7 @@ index 66b231538f..e69a63f088 100644
              .arg(format!("-Dtarget={}", zig_target(target)?))
              .arg("-Dcpu=baseline")
              .arg(format!("-Dversion-string={GHOSTTY_VERSION}"))
-@@ -753,6 +858,8 @@ fn zig_target(target: &str) -> Result<&'static str, String> {
+@@ -776,6 +881,8 @@ fn zig_target(target: &str) -> Result<&'static str, String> {
          "aarch64-pc-windows-msvc" => Ok("aarch64-windows-msvc"),
          // The browser build: the engine as wasm objects, linked into the page's module.
          "wasm32-unknown-unknown" => Ok("wasm32-freestanding"),
