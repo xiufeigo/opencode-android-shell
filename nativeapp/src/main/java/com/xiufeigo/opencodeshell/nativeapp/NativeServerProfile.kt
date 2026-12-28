@@ -161,9 +161,11 @@ data class NativeServerProfile(
             if (profiles.isEmpty()) return "[]"
             return buildString {
                 append('[')
-                profiles.forEachIndexed { idx, p ->
-                    val normUrl = normalizeServerUrl(p.url) ?: return@forEachIndexed
-                    if (idx > 0) append(',')
+                var wrote = false
+                for (p in profiles) {
+                    val normUrl = normalizeServerUrl(p.url) ?: continue
+                    if (wrote) append(',')
+                    wrote = true
                     append("{\"url\":")
                     appendJsonString(normUrl)
                     append(",\"username\":")

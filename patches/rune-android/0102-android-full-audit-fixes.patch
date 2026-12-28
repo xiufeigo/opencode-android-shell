@@ -1,0 +1,3471 @@
+diff --git a/apps/android/src/lib.rs b/apps/android/src/lib.rs
+index 6b8cb2f..07a5ab9 100644
+--- a/apps/android/src/lib.rs
++++ b/apps/android/src/lib.rs
+@@ -380,7 +380,7 @@ mod jni_host {
+                         env,
+                         cls,
+                         c"postNativeNotification",
+-                        c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
++                        c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z",
+                     )?,
+                     get_method(env, cls, c"cancelNativeNotification", c"(Ljava/lang/String;)V")?,
+                     get_method(env, cls, c"startNativeDictation", c"()Z")?,
+@@ -503,6 +503,17 @@ mod jni_host {
+         web_api::set_android_focused(focused != JNI_FALSE);
+     }
+ 
++    #[unsafe(no_mangle)]
++    pub unsafe extern "system" fn Java_com_xiufeigo_opencodeshell_nativeapp_OpenCodeRuneActivity_nativeOnNetworkChanged(
++        _env: *mut JNIEnv,
++        _activity: jobject,
++    ) {
++        opencode_kit::client::Server::wake_reconnects();
++        opencode_kit::client::verify_streams();
++        web_api::on_android_network_changed();
++        wake_app();
++    }
++
+     #[unsafe(no_mangle)]
+     pub unsafe extern "system" fn Java_com_xiufeigo_opencodeshell_nativeapp_OpenCodeRuneActivity_nativeOnNotificationAction(
+         env: *mut JNIEnv,
+@@ -511,6 +522,7 @@ mod jni_host {
+         decision: jstring,
+         session: jstring,
+         server: jstring,
++        request_id: jstring,
+         plugin_id: jstring,
+         callback_id: jstring,
+     ) {
+@@ -518,8 +530,24 @@ mod jni_host {
+         unsafe {
+             let mut info = Vec::new();
+             let id_str = from_jstring(env, id).unwrap_or_default();
+-            if let Some(d) = from_jstring(env, decision).filter(|s| !s.is_empty()) {
+-                info.push(("decision".into(), d));
++            let decision_str = from_jstring(env, decision).unwrap_or_default();
++            let req_str = from_jstring(env, request_id).unwrap_or_default();
++            let pid_str = from_jstring(env, plugin_id).unwrap_or_default();
++            let cid_str = from_jstring(env, callback_id).unwrap_or_default();
++            if !decision_str.is_empty() {
++                info.push(("kind".into(), "permission".into()));
++                info.push(("rune.action".into(), decision_str));
++                if !req_str.is_empty() {
++                    info.push(("request".into(), req_str));
++                }
++            } else if !pid_str.is_empty() || !cid_str.is_empty() {
++                info.push(("kind".into(), "plugin".into()));
++                if !pid_str.is_empty() {
++                    info.push(("plugin_id".into(), pid_str));
++                }
++                if !cid_str.is_empty() {
++                    info.push(("callback_id".into(), cid_str));
++                }
+             }
+             if let Some(s) = from_jstring(env, session).filter(|s| !s.is_empty()) {
+                 info.push(("session".into(), s));
+@@ -527,12 +555,6 @@ mod jni_host {
+             if let Some(sv) = from_jstring(env, server).filter(|s| !s.is_empty()) {
+                 info.push(("server".into(), sv));
+             }
+-            if let Some(pid) = from_jstring(env, plugin_id).filter(|s| !s.is_empty()) {
+-                info.push(("plugin".into(), pid));
+-            }
+-            if let Some(cid) = from_jstring(env, callback_id).filter(|s| !s.is_empty()) {
+-                info.push(("callback".into(), cid));
+-            }
+             web_api::on_notification_action(&web_api::Click { id: id_str, info });
+             wake_app();
+         }
+@@ -1049,6 +1071,14 @@ mod jni_host {
+ 
+         fn post_raw(&mut self, id: &str, title: &str, body: &str, info: &[(&str, &str)]) -> bool {
+             let lookup = |k: &str| info.iter().find(|(ik, _)| *ik == k).map(|(_, v)| *v).unwrap_or("");
++            let plugin_id = {
++                let p = lookup("plugin_id");
++                if p.is_empty() { lookup("plugin") } else { p }
++            };
++            let callback_id = {
++                let c = lookup("callback_id");
++                if c.is_empty() { lookup("callback") } else { c }
++            };
+             post_raw_impl(
+                 id,
+                 title,
+@@ -1057,10 +1087,9 @@ mod jni_host {
+                 lookup("session"),
+                 lookup("server"),
+                 "",
+-                lookup("plugin"),
+-                lookup("callback"),
+-            );
+-            true
++                plugin_id,
++                callback_id,
++            )
+         }
+     }
+ 
+@@ -1075,9 +1104,9 @@ mod jni_host {
+         request_id: &str,
+         plugin_id: &str,
+         callback_id: &str,
+-    ) {
++    ) -> bool {
+         with_cb(|env, cb| {
+-            // SAFETY: `cb.post_notification` matches 9 String args -> V.
++            // SAFETY: `cb.post_notification` matches 9 String args -> Z.
+             unsafe {
+                 let args = [
+                     jval_obj(to_jstring(env, id)),
+@@ -1090,12 +1119,12 @@ mod jni_host {
+                     jval_obj(to_jstring(env, plugin_id)),
+                     jval_obj(to_jstring(env, callback_id)),
+                 ];
+-                if let Some(call) = (**env).CallVoidMethodA {
+-                    call(env, cb.activity, cb.post_notification, args.as_ptr());
+-                    clear_exception(env);
+-                }
++                let Some(call) = (**env).CallBooleanMethodA else { return false };
++                let ok = call(env, cb.activity, cb.post_notification, args.as_ptr());
++                !clear_exception(env) && ok != JNI_FALSE
+             }
+-        });
++        })
++        .unwrap_or(false)
+     }
+ 
+     pub struct JniSecretsBackend;
+diff --git a/apps/desktop/src/dialogs/connect/mod.rs b/apps/desktop/src/dialogs/connect/mod.rs
+index 2ea10d2..9a7b42e 100644
+--- a/apps/desktop/src/dialogs/connect/mod.rs
++++ b/apps/desktop/src/dialogs/connect/mod.rs
+@@ -129,7 +129,11 @@ impl ConnectHost for App {
+         {
+             crate::launch::product().scheme().eq_ignore_ascii_case("opencode")
+         }
+-        #[cfg(not(desktop_host))]
++        #[cfg(target_os = "android")]
++        {
++            true
++        }
++        #[cfg(not(any(desktop_host, target_os = "android")))]
+         {
+             false
+         }
+@@ -189,7 +193,7 @@ impl ConnectHost for App {
+         };
+         match &entry.conn {
+             conn if conn.is_local_builtin() => AuthHost::Local,
+-            ServerConn::Http { http, .. } if loopback_origin(&http.url).is_some() => AuthHost::Local,
++            ServerConn::Http { http, .. } if !cfg!(target_os = "android") && loopback_origin(&http.url).is_some() => AuthHost::Local,
+             conn => AuthHost::Remote(crate::servers::registry::label(conn)),
+         }
+     }
+diff --git a/apps/desktop/src/dialogs/settings/feature.rs b/apps/desktop/src/dialogs/settings/feature.rs
+index 872770f..91a6826 100644
+--- a/apps/desktop/src/dialogs/settings/feature.rs
++++ b/apps/desktop/src/dialogs/settings/feature.rs
+@@ -137,6 +137,7 @@ impl App {
+     }
+ 
+     pub fn toggle_settings(&mut self, tx: &mut Tx) {
++        self.close_mobile_sidebar(tx);
+         let was_open = self.settings_open();
+         super::split::toggle_app(self, tx);
+         if was_open && !self.settings_open() && self.window.focused {
+@@ -214,6 +215,7 @@ impl App {
+     }
+ 
+     pub fn open_settings_page(&mut self, page: pages::Page, tx: &mut Tx) {
++        self.close_mobile_sidebar(tx);
+         super::split::open_page(self, page, tx);
+     }
+ 
+diff --git a/apps/desktop/src/dialogs/settings/mod.rs b/apps/desktop/src/dialogs/settings/mod.rs
+index 80bfce9..7feeb06 100644
+--- a/apps/desktop/src/dialogs/settings/mod.rs
++++ b/apps/desktop/src/dialogs/settings/mod.rs
+@@ -479,7 +479,7 @@ impl SettingsHost for App {
+                 Some(make_server_entry(key, name, kind, Some(conn), None))
+             })
+             .collect();
+-        if self.live() && crate::servers::local_server_disabled() {
++        if self.live() && crate::servers::local_server_disabled() && !cfg!(target_os = "android") {
+             out.insert(
+                 0,
+                 ServerEntry {
+diff --git a/apps/desktop/src/dialogs/settings/split.rs b/apps/desktop/src/dialogs/settings/split.rs
+index dda0b82..ca8b6eb 100644
+--- a/apps/desktop/src/dialogs/settings/split.rs
++++ b/apps/desktop/src/dialogs/settings/split.rs
+@@ -552,6 +552,7 @@ pub(crate) fn open_page(s: &mut App, pg: pages::Page, tx: &mut Tx) {
+ }
+ 
+ pub(crate) fn open_settings_on_server(s: &mut App, server: ServerKey, pg: pages::Page, tx: &mut Tx) {
++    s.close_mobile_sidebar(tx);
+     if let Some(m) = ready_module(s) { (m.open_settings_on_server_tx)(s, server, pg, tx); return; }
+     begin_open_deferred(s, pg.clone(), Some(server.clone()), tx.focused().map(str::to_owned));
+     enqueue_and_start(s, PendingSettingsAction::OpenOnServer { server, page: pg }, Some(tx));
+diff --git a/apps/desktop/src/lib.rs b/apps/desktop/src/lib.rs
+index 722fa0a..8d7b2a3 100644
+--- a/apps/desktop/src/lib.rs
++++ b/apps/desktop/src/lib.rs
+@@ -915,6 +915,11 @@ pub mod web_api {
+         crate::windows::set_android_focused(focused);
+     }
+ 
++    #[cfg(target_os = "android")]
++    pub fn on_android_network_changed() {
++        crate::launch::network::notify_android();
++    }
++
+     #[cfg(target_os = "android")]
+     pub fn install_notification_sink(s: &mut App, sink: Box<dyn crate::notifications::Sink>) {
+         crate::notifications::install_android_sink(s, sink);
+diff --git a/apps/desktop/src/plugin_host/bridge/requests/dispatch.rs b/apps/desktop/src/plugin_host/bridge/requests/dispatch.rs
+index 7f62479..096efd2 100644
+--- a/apps/desktop/src/plugin_host/bridge/requests/dispatch.rs
++++ b/apps/desktop/src/plugin_host/bridge/requests/dispatch.rs
+@@ -518,10 +518,18 @@ pub(super) fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request,
+             }
+         }
+         Request::PickDirectory { options, done } => {
+-            let done = RefCell::new(Some(done));
+-            tx.open_folder(options, move |_: &mut App, res, _: &mut Tx| {
+-                finish_once(&done, res.ok().flatten().map_or(Data::Nil, path_data));
+-            });
++            #[cfg(target_os = "android")]
++            {
++                let _ = options;
++                done.complete(Data::Nil);
++            }
++            #[cfg(not(target_os = "android"))]
++            {
++                let done = RefCell::new(Some(done));
++                tx.open_folder(options, move |_: &mut App, res, _: &mut Tx| {
++                    finish_once(&done, res.ok().flatten().map_or(Data::Nil, path_data));
++                });
++            }
+         }
+         Request::SaveFileAs { options, bytes, done } => {
+             #[cfg(target_os = "android")]
+diff --git a/apps/desktop/src/plugin_host/feature.rs b/apps/desktop/src/plugin_host/feature.rs
+index 723cf63..9be1db9 100644
+--- a/apps/desktop/src/plugin_host/feature.rs
++++ b/apps/desktop/src/plugin_host/feature.rs
+@@ -8,7 +8,7 @@ pub(crate) use caches::surface_key_session;
+ use rune::{KeyEvent, Tx};
+ 
+ use crate::App;
+-#[cfg(desktop_host)]
++#[cfg(any(desktop_host, target_os = "android"))]
+ use crate::plugin_host::Overlay;
+ use crate::plugin_host::{
+     bump, dialog_view_in, dormant, has_running_slot, has_slot, memory, popover_view, requests,
+@@ -23,7 +23,7 @@ pub fn popover_key(app: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
+     if ui::slots::reconcile_pill_menu(app, tx) {
+         return false;
+     }
+-    #[cfg(desktop_host)]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     if matches!(&app.plugins.overlay, Overlay::Popover { plugin, id, .. } if &**plugin == "browser" && id == "site")
+         && app.workspace_panes.browser.site_detailed
+     {
+diff --git a/apps/desktop/src/plugin_host/native/browser/android.rs b/apps/desktop/src/plugin_host/native/browser/android.rs
+index d5d4a9a..03dff62 100644
+--- a/apps/desktop/src/plugin_host/native/browser/android.rs
++++ b/apps/desktop/src/plugin_host/native/browser/android.rs
+@@ -319,6 +319,12 @@ fn tab_handle(ctx: &mut HostCtx<'_>, id: u64) -> JsResult<Val> {
+         })?;
+         Ok(Val::bool(v))
+     });
++    method(ctx, obj, "OpenExternally", move |ctx, _| {
++        later_tab(ctx, id, "BrowserTab.OpenExternally", |s, id, tx| {
++            s.open_browser_tab_externally(id, tx);
++        })?;
++        Ok(Val::UNDEFINED)
++    });
+     method(ctx, obj, "LoadError", move |ctx, _| {
+         let err = read_tab(id, "BrowserTab.LoadError", |app, id| {
+             Ok(app.workspace_panes.browser.host.tab(id).and_then(|t| t.load_error.clone()))
+diff --git a/apps/desktop/src/plugin_host/runtime/dormant/adapter.rs b/apps/desktop/src/plugin_host/runtime/dormant/adapter.rs
+index 6daf8d4..5d6ba30 100644
+--- a/apps/desktop/src/plugin_host/runtime/dormant/adapter.rs
++++ b/apps/desktop/src/plugin_host/runtime/dormant/adapter.rs
+@@ -33,7 +33,7 @@ use crate::plugin_host::aux_windows::{AUX_MANAGER, has_open as aux_has_open};
+ use crate::plugin_host::bridge::command_flags;
+ use crate::plugin_host::cx::Dep;
+ use crate::plugin_host::native::embeds;
+-#[cfg(desktop_host)]
++#[cfg(any(desktop_host, target_os = "android"))]
+ use crate::plugin_host::native::embeds::machine::EMBEDS;
+ use crate::plugin_host::ui::inspector::{InspectorState, PLUGIN_INSPECTOR};
+ use crate::plugin_host::ui::{prompt_dialog, tooltip};
+@@ -173,9 +173,9 @@ pub(in crate::plugin_host::runtime) fn mcp_tools_busy_at(app: &App, i: usize) ->
+ }
+ 
+ fn has_native_browser_tabs(app: &App, id: &str) -> bool {
+-    #[cfg(desktop_host)]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     { id == crate::surfaces::browser::PLUGIN && !Tracked::untracked(&app.workspace_panes.browser).host.tabs().is_empty() }
+-    #[cfg(not(desktop_host))]
++    #[cfg(not(any(desktop_host, target_os = "android")))]
+     { let _ = (app, id); false }
+ }
+ 
+@@ -379,9 +379,9 @@ fn host_queues_clean(app: &App, entry_epoch: u64, entry_store_gen: u64, dormant_
+         return false;
+     }
+     let slots = &app.kernel.slots;
+-    #[cfg(desktop_host)]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     let embeds_clean = slots.try_untracked(&EMBEDS).is_none_or(|e| e.entries.is_empty() && e.pending_cdp.is_empty() && e.inbound_messages.is_empty());
+-    #[cfg(not(desktop_host))]
++    #[cfg(not(any(desktop_host, target_os = "android")))]
+     let embeds_clean = true;
+     embeds_clean && slots.try_untracked(&services::timeline::TIMELINE_NAV).is_none_or(|t| matches!(t.state, services::timeline::TimelineNavState::Idle))
+ }
+diff --git a/apps/desktop/src/plugin_host/runtime/plugin.rs b/apps/desktop/src/plugin_host/runtime/plugin.rs
+index cc6f830..19fcc9c 100644
+--- a/apps/desktop/src/plugin_host/runtime/plugin.rs
++++ b/apps/desktop/src/plugin_host/runtime/plugin.rs
+@@ -123,7 +123,7 @@ pub struct Half {
+     pub workspace_removed_seq: Cell<u64>,
+     /// What the half holds of the host's process-wide services (display locks, prompt
+     /// listeners), by VM, let go with the half.
+-    #[cfg(desktop_host)]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     pub held: RefCell<Vec<(u64, crate::plugin_host::services::Held)>>,
+     /// Bumped when anything a surface may read from this half changes outside a render.
+     pub epoch: Cell<u64>,
+@@ -355,7 +355,7 @@ impl Half {
+             watchers: Rc::default(),
+             host_window_closed_seq: Cell::new(crate::plugin_host::services::app_meta::host_window_closed_seq()),
+             workspace_removed_seq: Cell::new(crate::plugin_host::services::app_meta::workspace_removed_seq()),
+-            #[cfg(desktop_host)]
++            #[cfg(any(desktop_host, target_os = "android"))]
+             held: RefCell::default(),
+             epoch: Cell::new(0),
+             seen: RefCell::default(),
+diff --git a/apps/desktop/src/plugin_host/services/mod.rs b/apps/desktop/src/plugin_host/services/mod.rs
+index 494f5fe..28825be 100644
+--- a/apps/desktop/src/plugin_host/services/mod.rs
++++ b/apps/desktop/src/plugin_host/services/mod.rs
+@@ -23,7 +23,7 @@ pub mod notifications;
+ #[cfg(all(feature = "office", not(target_arch = "wasm32")))]
+ pub(crate) mod office;
+ mod plugins;
+-#[cfg(desktop_host)]
++#[cfg(any(desktop_host, target_os = "android"))]
+ pub mod power;
+ #[cfg(desktop_host)]
+ pub mod process;
+@@ -71,7 +71,7 @@ pub use store::store_version;
+ pub use watch::{fire_watched, sync_editor_watches};
+ pub(crate) use watch::{CachedSessionSweep, SessionInputs};
+ 
+-#[cfg(desktop_host)]
++#[cfg(any(desktop_host, target_os = "android"))]
+ pub use opencode_plugin_runtime::contribs::Held;
+ 
+ /// Per-VM cache of built host service objects, stored in `Session` user data. Keyed by host
+@@ -90,7 +90,7 @@ pub fn reap(half: &Half, keep_vm: Option<u64>) {
+     websocket::reap(half, keep_vm);
+     workspace::reap(half, keep_vm);
+     app_meta::reap_plugin_badge(Rc::as_ptr(&half.token) as usize, keep_vm);
+-    #[cfg(desktop_host)]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     {
+         let gone: Vec<Held> = {
+             let mut held = half.held.borrow_mut();
+@@ -102,7 +102,10 @@ pub fn reap(half: &Half, keep_vm: Option<u64>) {
+         for h in gone {
+             match h {
+                 Held::Power(id) => power::release(id),
++                #[cfg(desktop_host)]
+                 Held::Askpass(id) => askpass::close(id),
++                #[cfg(not(desktop_host))]
++                Held::Askpass(_) => {}
+             }
+         }
+     }
+@@ -161,7 +164,7 @@ pub fn get_service(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str) -> JsResult
+         "Process" => process::build(ctx, vmx, obj)?,
+         "Store" | "Contracts" | "Console" => store::build(ctx, vmx, name, obj)?,
+         "Diagnostics" => diag::build(ctx, vmx, obj)?,
+-        #[cfg(desktop_host)]
++        #[cfg(any(desktop_host, target_os = "android"))]
+         "Power" => power::build(ctx, vmx, obj)?,
+         #[cfg(desktop_host)]
+         "Qr" => qr::build(ctx, vmx, obj)?,
+@@ -180,7 +183,7 @@ pub fn get_service(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str) -> JsResult
+         #[cfg(all(feature = "office", not(target_arch = "wasm32")))]
+         "Office" => office::build(ctx, vmx, obj)?,
+         "Diff" | "Terminal" | "Composer" => super::native::build(ctx, vmx, name, obj)?,
+-        #[cfg(desktop_host)]
++        #[cfg(any(desktop_host, target_os = "android"))]
+         "Browser" | "Embeds" => super::native::build(ctx, vmx, name, obj)?,
+         #[cfg(desktop_host)]
+         "Windows" => super::aux_windows::build(ctx, vmx, obj)?,
+diff --git a/apps/desktop/src/plugin_host/services/watch/dispatch.rs b/apps/desktop/src/plugin_host/services/watch/dispatch.rs
+index 3101467..cfafa4f 100644
+--- a/apps/desktop/src/plugin_host/services/watch/dispatch.rs
++++ b/apps/desktop/src/plugin_host/services/watch/dispatch.rs
+@@ -11,7 +11,9 @@ use crate::App;
+ use crate::plugin_host::fire_named;
+ use crate::plugin_host::services::{self, app_meta, map, session};
+ #[cfg(desktop_host)]
+-use crate::plugin_host::{aux_windows, native};
++use crate::plugin_host::aux_windows;
++#[cfg(any(desktop_host, target_os = "android"))]
++use crate::plugin_host::native;
+ 
+ /// Updates `seen[name]` in place without cloning `name` when already present.
+ /// Returns `true` only when `name` was already recorded with a different value.
+@@ -31,7 +33,7 @@ fn update_seen(seen: &mut HashMap<String, u64>, name: &str, v: u64) -> bool {
+ 
+ /// Reconciles `prefix + id` keys in `seen` against live `items`, pushing `(signal, id)` into
+ /// `to_fire` (closed entries first, then new or changed entries) while reusing `key_buf`.
+-#[cfg(desktop_host)]
++#[cfg(any(desktop_host, target_os = "android"))]
+ fn diff_prefixed(
+     seen: &mut HashMap<String, u64>,
+     signal: &str,
+@@ -167,7 +169,7 @@ pub fn fire_watched(app: &App, i: usize, vm: u64) -> bool {
+                     continue;
+                 }
+                 // Each page whose address, title or loading moved, or that closed, by its id.
+-                #[cfg(desktop_host)]
++                #[cfg(any(desktop_host, target_os = "android"))]
+                 if name == "Browser.Changed" {
+                     const PREFIX: &str = "Browser.Changed:";
+                     let include_find = half.is_builtin("browser");
+@@ -222,8 +224,8 @@ pub fn fire_watched(app: &App, i: usize, vm: u64) -> bool {
+                     }
+                     continue;
+                 }
+-                #[cfg(desktop_host)]
+-                if name == "Embeds.Changed" || name == "Windows.Changed" {
++                #[cfg(any(desktop_host, target_os = "android"))]
++                if name == "Embeds.Changed" || (cfg!(desktop_host) && name == "Windows.Changed") {
+                     let is_embeds = name == "Embeds.Changed";
+                     let prefix = if is_embeds { "Embeds.Changed:" } else { "Windows.Changed:" };
+                     let has_live = if is_embeds {
+@@ -237,7 +239,10 @@ pub fn fire_watched(app: &App, i: usize, vm: u64) -> bool {
+                     let items = if is_embeds {
+                         native::embeds::changes(app, &half.id)
+                     } else {
+-                        aux_windows::changes(app, &half.id)
++                        #[cfg(desktop_host)]
++                        { aux_windows::changes(app, &half.id) }
++                        #[cfg(not(desktop_host))]
++                        { Vec::new() }
+                     };
+                     diff_prefixed(&mut seen, name, prefix, items, key_buf, &mut to_fire);
+                     continue;
+diff --git a/apps/desktop/src/session/composer/dictation.rs b/apps/desktop/src/session/composer/dictation.rs
+index c6f76bb..e0f5dd0 100644
+--- a/apps/desktop/src/session/composer/dictation.rs
++++ b/apps/desktop/src/session/composer/dictation.rs
+@@ -60,7 +60,11 @@ pub(crate) fn needs_poll(s: &App) -> bool {
+     {
+         s.kernel.slots.try_untracked(&DICTATION).is_some_and(Dictation::needs_poll)
+     }
+-    #[cfg(not(desktop_host))]
++    #[cfg(target_os = "android")]
++    {
++        android::needs_poll(s)
++    }
++    #[cfg(not(any(desktop_host, target_os = "android")))]
+     {
+         let _ = s;
+         false
+@@ -272,6 +276,10 @@ mod android {
+         matches!(host.kernel.slots.get(&DICTATION).phase, Phase::Failed { .. })
+     }
+ 
++    pub(super) fn needs_poll(s: &App) -> bool {
++        !matches!(s.kernel.slots.untracked(&DICTATION).phase, Phase::Idle)
++    }
++
+     pub fn dismiss_error(s: &mut App) -> bool {
+         let d = s.kernel.slots.get_mut(&DICTATION);
+         if matches!(d.phase, Phase::Failed { .. }) {
+@@ -306,6 +314,12 @@ mod android {
+     pub fn on_event(s: &mut App, kind: &str, payload: &str, tx: &mut Tx) {
+         tx.instant();
+         match kind {
++            "listening" => {
++                let slot = s.kernel.slots.get_mut(&DICTATION);
++                if matches!(slot.phase, Phase::Idle | Phase::Failed { .. }) {
++                    slot.phase = Phase::Listening { partial: String::new(), pending_submit: None };
++                }
++            }
+             "partial" => {
+                 if let Phase::Listening { partial, .. } | Phase::Finishing { partial, .. } =
+                     &mut s.kernel.slots.get_mut(&DICTATION).phase
+@@ -381,6 +395,16 @@ mod android {
+ #[cfg(target_os = "android")]
+ pub use android::{DictationFeature, dismiss_error, on_event as on_android_event, status, toolbar};
+ #[cfg(target_os = "android")]
++pub(crate) fn android_revision(s: &App) -> u64 {
++    s.kernel.slots.version(&android::DICTATION)
++}
++#[cfg(target_os = "android")]
++pub(crate) fn window_left(s: &mut App, _hidden: bool, _tx: &mut rune::Tx) {
++    if is_active(s) {
++        android::cancel(s);
++    }
++}
++#[cfg(target_os = "android")]
+ pub(crate) fn set_android_handlers(start: fn() -> bool, stop: fn(), cancel: fn()) {
+     android::set_handlers(android::Handlers { start, stop, cancel });
+ }
+@@ -798,4 +822,6 @@ mod stories {
+ }
+ 
+ #[cfg(target_os = "android")]
+-pub(crate) fn preview(_: &App, _: &crate::palette::Pal) -> Option<rune::El> { None }
++pub(crate) fn preview(host: &App, p: &crate::palette::Pal) -> Option<rune::El> {
++    android::status(host, p)
++}
+diff --git a/apps/desktop/src/session/composer/pickers/mod.rs b/apps/desktop/src/session/composer/pickers/mod.rs
+index 39464cc..1246854 100644
+--- a/apps/desktop/src/session/composer/pickers/mod.rs
++++ b/apps/desktop/src/session/composer/pickers/mod.rs
+@@ -400,7 +400,7 @@ impl App {
+     /// story stage, without subscribing to `s.route`; route/view/dock mount checks stay in
+     /// `composer::touch::mounted`).
+     fn web_touch_composer(&self) -> bool {
+-        cfg!(target_arch = "wasm32")
++        cfg!(any(target_arch = "wasm32", target_os = "android"))
+             && session_view::style::touch_controls()
+             && rune::Tracked::untracked(&self.fixture_run.stage).is_none()
+     }
+diff --git a/apps/desktop/src/shell/input/shortcuts.rs b/apps/desktop/src/shell/input/shortcuts.rs
+index faf8257..30eafe9 100644
+--- a/apps/desktop/src/shell/input/shortcuts.rs
++++ b/apps/desktop/src/shell/input/shortcuts.rs
+@@ -70,19 +70,22 @@ const fn direct(
+ /// Every static built-in shortcut in one table, ordered by match priority within each [`Phase`].
+ const TABLE_INIT: &[Entry] = &[
+     // ── Window accelerators (non-macOS menu accelerators without a palette command) ──────────────
++    #[cfg(desktop_host)]
+     direct(Bind::WindowNew, Phase::WindowAccelerator, false, |s, _| {
+         crate::windows::new_window(s);
+         true
+     }),
++    #[cfg(desktop_host)]
+     direct(Bind::WindowClose, Phase::WindowAccelerator, false, |s, tx| {
+         s.close_window(tx);
+         true
+     }),
++    #[cfg(desktop_host)]
+     direct(Bind::WindowFullScreen, Phase::WindowAccelerator, false, |_, tx| {
+         tx.toggle_full_screen();
+         true
+     }),
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(desktop_host)]
+     direct(Bind::AppQuit, Phase::WindowAccelerator, true, |s, tx| {
+         s.quit(tx);
+         true
+diff --git a/apps/desktop/src/shell/menus/add_menu.rs b/apps/desktop/src/shell/menus/add_menu.rs
+index 1c536ec..f505a07 100644
+--- a/apps/desktop/src/shell/menus/add_menu.rs
++++ b/apps/desktop/src/shell/menus/add_menu.rs
+@@ -67,6 +67,9 @@ impl Item {
+     }
+ 
+     fn keycaps(self) -> Vec<String> {
++        if cfg!(target_os = "android") {
++            return Vec::new();
++        }
+         match self {
+             Item::Attach => crate::keymap::Bind::Attach.keycaps(),
+             Item::Commands => vec!["/".into()],
+diff --git a/apps/desktop/src/shell/menus/app_menu.rs b/apps/desktop/src/shell/menus/app_menu.rs
+index 5d7da12..1e78582 100644
+--- a/apps/desktop/src/shell/menus/app_menu.rs
++++ b/apps/desktop/src/shell/menus/app_menu.rs
+@@ -268,6 +268,7 @@ fn android_hidden(act: Act) -> bool {
+             | Act::FullScreen
+             | Act::Minimize
+             | Act::Maximize
++            | Act::ExportLogs
+     )
+ }
+ 
+@@ -293,7 +294,7 @@ fn menu(s: &App) -> Menu {
+                     .into_iter()
+                     .collect(),
+             };
+-            if !strokes.is_empty() {
++            if !strokes.is_empty() && !cfg!(target_os = "android") {
+                 item = item
+                     .keycaps(crate::keymap::sequence::caps(&strokes))
+                     .shortcut(crate::keymap::sequence::label(&strokes));
+@@ -477,6 +478,9 @@ fn enabled(s: &App, act: Act) -> bool {
+ pub(crate) fn run(s: &mut App, act: Act, tx: &mut Tx) {
+     // An item that acts in the window brings back the last window Close Window hid.
+     let revealed = !matches!(act, Act::CloseWindow | Act::CloseAll | Act::Quit | Act::Open(_) | Act::ExportLogs) && s.reveal();
++    if !matches!(act, Act::ToggleSidebar | Act::Edit(_)) {
++        s.close_mobile_sidebar(tx);
++    }
+     match act {
+         Act::NewSession => s.new_session(tx),
+         Act::Settings => {
+diff --git a/apps/desktop/src/shell/menus/menubar.rs b/apps/desktop/src/shell/menus/menubar.rs
+index 9e3e9ba..9dfd292 100644
+--- a/apps/desktop/src/shell/menus/menubar.rs
++++ b/apps/desktop/src/shell/menus/menubar.rs
+@@ -96,7 +96,7 @@ fn can_refresh() -> bool {
+ /// menu export via Rune's `dbus` feature), and `--inspect-socket` / `--native --script` dispatch.
+ #[inline]
+ fn needs_native_menu() -> bool {
+-    !cfg!(target_arch = "wasm32") || crate::headless()
++    cfg!(desktop_host) || crate::headless()
+ }
+ 
+ /// `item` with `bind`'s first chord as its key equivalent, none while the command is unbound.
+diff --git a/apps/desktop/src/shell/narrow.rs b/apps/desktop/src/shell/narrow.rs
+index 7ecd271..421bcee 100644
+--- a/apps/desktop/src/shell/narrow.rs
++++ b/apps/desktop/src/shell/narrow.rs
+@@ -130,6 +130,11 @@ impl NarrowHost for App {
+         App::settings_open(self)
+     }
+ 
++    fn open_url_external(&mut self, tx: &mut Tx, url: &str) -> bool {
++        crate::open_in::open_external(tx, url);
++        true
++    }
++
+     fn home_shown(&self) -> bool {
+         App::home_shown(self)
+     }
+@@ -760,6 +765,28 @@ impl App {
+         }
+     }
+ 
++    /// Whether pressing Android's system Back gesture should be handled inside the app
++    /// rather than letting Android play its native predictive back-to-home animation.
++    #[cfg(target_os = "android")]
++    pub fn can_handle_android_back(&self) -> bool {
++        use crate::pickers::PickerHost as _;
++        self.settings_open()
++            || self.mobile_sidebar_open()
++            || self.popup.is_open()
++            || self.plugins.overlay.is_open()
++            || !self.kernel.overlays.entries().is_empty()
++            || crate::popup::modal_open_below_popup(self)
++            || self.project_state.home_menu_open
++            || self.kernel.slots.get(&crate::add_menu::ADD_MENU).open()
++            || self.pickers().open().is_some()
++            || self.layout.narrow.tabs.is_open()
++            || self.layout.narrow.more.is_open()
++            || (self.narrow() && self.narrow_view() != CONVERSATION)
++            || crate::dictation::is_active(self)
++            || crate::dictation::has_error(self)
++            || self.kernel.slots.untracked(&crate::find::FIND).is_open()
++    }
++
+     pub fn more_drawer(&mut self, event: MoreEvent, tx: &mut Tx) {
+         if let MoreEvent::Drill { ref view } = event
+             && let Some((plugin, _)) = crate::panels::split_panel_key(view)
+@@ -801,12 +828,28 @@ impl Feature<App> for NarrowFeature {
+                 // Visually at the bottom (SURFACE_POPOVER), kept in `key_band::POPUP` after
+                 // `overlay.popup` and ahead of `key_band::MODAL` to preserve existing key
+                 // precedence (flagged for review).
+-                // Yield Escape to modals (such as the Rename or Delete dialog) stacked above the drawer.
++                // Yield Escape to modals, plugin overlays, add menu, and pickers stacked above the drawer.
+                 .with_key_in(crate::overlays::key_band::POPUP, |s, ev, tx| {
+-                    !crate::popup::modal_open_below_popup(s) && key(s, ev, tx)
++                    use crate::pickers::PickerHost as _;
++                    !crate::popup::modal_open_below_popup(s)
++                        && !s.plugins.overlay.is_open()
++                        && !s.kernel.slots.get(&crate::add_menu::ADD_MENU).open()
++                        && s.pickers().open().is_none()
++                        && key(s, ev, tx)
+                 })
+                 .after_key("overlay.popup"),
+         );
++        #[cfg(target_os = "android")]
++        builder.register_escape_layer(
++            opencode_kernel::EscapeLayer::<App>::new(
++                "escape.narrow_edge_panel",
++                crate::overlays::escape_band::FALLBACK,
++                |s| narrow(s) && s.narrow_view() != CONVERSATION,
++                |s, _, tx| {
++                    close_edge_panel(s, tx);
++                },
++            ),
++        );
+         // Precaution: layout and narrow machines coordinate sidebar/tab layout transitions.
+         builder
+             .schedule(crate::tick::stage::REACT_SHELL, "narrow.poll", |s, now, tx| poll(s, now, tx))
+diff --git a/apps/desktop/src/shell/tabs/recently_closed.rs b/apps/desktop/src/shell/tabs/recently_closed.rs
+index 8c0d8a6..9d4bb25 100644
+--- a/apps/desktop/src/shell/tabs/recently_closed.rs
++++ b/apps/desktop/src/shell/tabs/recently_closed.rs
+@@ -27,7 +27,7 @@ const WIDTH: f32 = 224.0;
+ /// or showing the Sessions list without `"new"`.
+ fn command_anchor_key(s: &App) -> &'static str {
+     if s.narrow() {
+-        "narrow-tabs-trigger"
++        if s.shows_sidebar() { "sidebar-toggle" } else { "narrow-tabs-trigger" }
+     } else if !s.shows_sidebar()
+         || (*s.sidebar_open && s.nav_surface() != super::actions::NavSurface::Sessions)
+     {
+diff --git a/apps/desktop/src/shell/view/composer/dock.rs b/apps/desktop/src/shell/view/composer/dock.rs
+index 9b5ec5a..1c79b05 100644
+--- a/apps/desktop/src/shell/view/composer/dock.rs
++++ b/apps/desktop/src/shell/view/composer/dock.rs
+@@ -287,7 +287,11 @@ pub(super) fn dictation_stamp(s: &App) -> u64 {
+     {
+         s.kernel.slots.version(&crate::dictation::DICTATION)
+     }
+-    #[cfg(not(desktop_host))]
++    #[cfg(target_os = "android")]
++    {
++        crate::dictation::android_revision(s)
++    }
++    #[cfg(all(not(desktop_host), not(target_os = "android")))]
+     {
+         let _ = s;
+         0
+diff --git a/apps/desktop/src/shell/view/composer/keys.rs b/apps/desktop/src/shell/view/composer/keys.rs
+index b526e65..72161eb 100644
+--- a/apps/desktop/src/shell/view/composer/keys.rs
++++ b/apps/desktop/src/shell/view/composer/keys.rs
+@@ -70,7 +70,7 @@ impl App {
+             return true;
+         }
+         // editor.tsx:343, 387-395: on touch, Return writes a line and Mod+Return submits (never stops).
+-        if ev.key == Key::Enter && self.composer_docked_actions() && !self.composer.is_composing() {
++        if ev.key == Key::Enter && (self.composer_docked_actions() || session_view::style::touch_controls()) && !self.composer.is_composing() {
+             if ev.mods.cmd || ev.mods.ctrl {
+                 if !tx.key_repeat() {
+                     self.send(tx);
+diff --git a/apps/desktop/src/shell/view/home.rs b/apps/desktop/src/shell/view/home.rs
+index eb13390..1bd0027 100644
+--- a/apps/desktop/src/shell/view/home.rs
++++ b/apps/desktop/src/shell/view/home.rs
+@@ -189,7 +189,7 @@ pub(crate) fn home(s: &App, p: &Pal, [panel_w, panel_h]: [f32; 2], window: [f32;
+     let panel = if panel_w > 0.0 { panel_w } else { 1280.0 / s.effective_zoom().max(1e-3) - s.sidebar_shown_w() - 16.0 };
+     let window_w = if window[0] > 0.0 { window[0] } else { panel + s.sidebar_shown_w() + 16.0 };
+     let window_h = if window[1] > 0.0 { window[1] } else { 800.0 };
+-    let tier = Tier::of(window_w);
++    let tier = if s.narrow() { Tier::Narrow } else { Tier::of(window_w) };
+     // `px-3 lg:px-6`.
+     let pad = if tier == Tier::Wide { 24.0 } else { 12.0 };
+     // `scoped`: between md and lg the picker moves into the search field.
+diff --git a/apps/desktop/src/shell/view/mobile_edges.rs b/apps/desktop/src/shell/view/mobile_edges.rs
+index 50da6d2..06485ec 100644
+--- a/apps/desktop/src/shell/view/mobile_edges.rs
++++ b/apps/desktop/src/shell/view/mobile_edges.rs
+@@ -17,6 +17,8 @@ pub(crate) fn overlay_blocking(s: &App) -> bool {
+     crate::popup::modal_open_below_popup(s)
+         || s.popup.is_open()
+         || s.plugins.overlay.is_open()
++        || s.project_state.home_menu_open
++        || s.kernel.slots.get(&crate::add_menu::ADD_MENU).open()
+         || s.pickers().open().is_some()
+         || s.layout.narrow.tabs.is_open()
+         || s.layout.narrow.more.is_open()
+diff --git a/apps/desktop/src/shell/view/mod.rs b/apps/desktop/src/shell/view/mod.rs
+index 7971b0c..e95d770 100644
+--- a/apps/desktop/src/shell/view/mod.rs
++++ b/apps/desktop/src/shell/view/mod.rs
+@@ -154,7 +154,7 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
+     // Windows leaves `unoccluded_viewport_size()` equal to the live window size, so a docked touch
+     // keyboard shrinking height below 500 pt must not collapse Sidebar layout into narrow mode.
+     let was_narrow = s.layout.narrow.is_narrow();
+-    let measured = if cfg!(target_arch = "wasm32") && touch {
++    let measured = if cfg!(any(target_arch = "wasm32", target_os = "android")) && touch {
+         let (uw, uh) = cx.unoccluded_viewport_size();
+         if uw.is_finite() && uw > 0.0 { s.layout.narrow.measure_viewport(uw, uh, true) } else { was_narrow }
+     } else {
+@@ -307,7 +307,7 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
+             if focused {
+                 crate::rune_mcp::on_active(s);
+             } else {
+-                #[cfg(desktop_host)]
++                #[cfg(any(desktop_host, target_os = "android"))]
+                 crate::dictation::window_left(s, false, tx);
+                 changed |= crate::key_sequence::disarm_on_blur(s, tx) | crate::panels::disarm_close_guard(s);
+                 crate::tabs::navigation::cancel(s);
+@@ -368,6 +368,21 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
+     // Only attach root magnify when pinch-to-zoom is enabled so Ctrl + scroll (e.g. a Ctrl+Opt
+     // push-to-talk hotkey) is not routed into pinch_wheel and swallowed before scrolling.
+     let root = if s.settings.pinch_zoom { root.on_magnify(|s: &mut App, ev, tx| s.pinch(ev, tx)) } else { root };
++    #[cfg(target_os = "android")]
++    let root = if s.can_handle_android_back() {
++        root.on_back_gesture(|s: &mut App, ev: rune::BackGestureEvent, tx: &mut Tx| {
++            if matches!(ev, rune::BackGestureEvent::Committed) {
++                let key_ev = rune::KeyEvent {
++                    key: rune::Key::Escape,
++                    mods: rune::Mods::default(),
++                };
++                crate::keys::on_key(s, &key_ev, tx);
++            }
++            true
++        })
++    } else {
++        root
++    };
+     let zoomed = if root_document_active(s) {
+         let doc = if crate::servers::connect_screen::should_show(s) { el().key("app-document").w_full().h_full().child(inner) } else { inner }.role("root_web_area").label_static(opencode_i18n::t!("desktop.menu.app"));
+         el().key("zoomed").role("pane").w_full().h_full().child(doc)
+diff --git a/apps/desktop/src/shell/view/safe_area.rs b/apps/desktop/src/shell/view/safe_area.rs
+index a056b7f..9874d56 100644
+--- a/apps/desktop/src/shell/view/safe_area.rs
++++ b/apps/desktop/src/shell/view/safe_area.rs
+@@ -57,7 +57,7 @@ pub(super) fn shell_foot_clear(
+     chrome: WindowChrome,
+     cx: &rune::Cx<App>,
+ ) -> f32 {
+-    if cfg!(target_arch = "wasm32")
++    if cfg!(any(target_arch = "wasm32", target_os = "android"))
+         || !kb.is_finite()
+         || kb <= 0.0
+         || !foot_clear.is_finite()
+diff --git a/apps/desktop/src/shell/view/session/host.rs b/apps/desktop/src/shell/view/session/host.rs
+index ae335c5..944017c 100644
+--- a/apps/desktop/src/shell/view/session/host.rs
++++ b/apps/desktop/src/shell/view/session/host.rs
+@@ -412,11 +412,18 @@ impl session_view::TimelineHost for App {
+         crate::open_in::reveal_abs(self, path.to_string_lossy().into_owned());
+     }
+     fn reveal_file(&mut self, path: &std::path::Path) -> bool {
+-        let Ok(verified) = browser_policy::verify_local_path(&path.to_string_lossy()) else {
+-            return false;
+-        };
+-        crate::open_in::reveal_abs(self, verified.path);
+-        true
++        #[cfg(target_os = "android")]
++        {
++            return crate::web_api::open_android_file_path(&path.to_string_lossy());
++        }
++        #[cfg(not(target_os = "android"))]
++        {
++            let Ok(verified) = browser_policy::verify_local_path(&path.to_string_lossy()) else {
++                return false;
++            };
++            crate::open_in::reveal_abs(self, verified.path);
++            true
++        }
+     }
+     fn reply_link_menu(&mut self, url: &str, press: rune::PointerPress, tx: &mut Tx) -> bool {
+         if let Some(id) = crate::deep_links::message_session(url) {
+diff --git a/apps/desktop/src/shell/view/sidebar.rs b/apps/desktop/src/shell/view/sidebar.rs
+index 22d3527..1687a4a 100644
+--- a/apps/desktop/src/shell/view/sidebar.rs
++++ b/apps/desktop/src/shell/view/sidebar.rs
+@@ -561,18 +561,23 @@ fn actions(p: &Pal, home: bool, automations_open: bool, search_label: &'static s
+     let home = action_row(p, "home", &pinned_area::SESSIONS_STACK, t!("home.title"), crate::keymap::Bind::Home.keycaps(), home)
+         .matched(super::titlebar::NAV_HOME).matched_crop().motion(GLIDE)
+         .on_press(|s: &mut App, tx: &mut Tx| {
++            s.close_mobile_sidebar(tx);
+             s.toggle_home(tx);
+         });
+     let search = action_row(p, "search", &ic::MAGNIFYING_GLASS, search_label, crate::keymap::Bind::SessionSearch.keycaps(), false)
+         .matched(super::titlebar::NAV_SEARCH).matched_crop().motion(GLIDE)
+         .on_press(|s: &mut App, tx: &mut Tx| {
++            s.close_mobile_sidebar(tx);
+             s.close_settings();
+             s.open_session_search(tx)
+         });
+     // No active count on the Automations sidebar item (`packages/app/src/shell/titlebar/titlebar.tsx:535`, `opencode#67187`).
+     let automations = action_row(p, "vertical-tabs-automations", &crate::automations::CLOCK, t!("automations.title"), vec![], automations_open)
+         .matched(super::titlebar::NAV_AUTOMATIONS).matched_crop().motion(GLIDE)
+-        .on_press(|s: &mut App, tx: &mut Tx| crate::automations::toggle(s, tx));
++        .on_press(|s: &mut App, tx: &mut Tx| {
++            s.close_mobile_sidebar(tx);
++            crate::automations::toggle(s, tx)
++        });
+     vec![new, home, search, automations]
+ }
+ 
+diff --git a/apps/desktop/src/shell/view/sidebar/sections/bar.rs b/apps/desktop/src/shell/view/sidebar/sections/bar.rs
+index 3242e20..23cde48 100644
+--- a/apps/desktop/src/shell/view/sidebar/sections/bar.rs
++++ b/apps/desktop/src/shell/view/sidebar/sections/bar.rs
+@@ -14,7 +14,7 @@ const BUTTON_H: f32 = 24.0;
+ 
+ /// Group (⌘G) for the selection, `h` tall.
+ fn group_button(p: &Pal, h: f32) -> El {
+-    let keys = crate::keymap::Bind::GroupTabs.keycaps();
++    let keys = if cfg!(target_os = "android") { Vec::new() } else { crate::keymap::Bind::GroupTabs.keycaps() };
+     let hint = (!keys.is_empty()).then(|| {
+         opencode_ui::keycap::chord(p, &keys, opencode_ui::keycap::Size::Sm, opencode_ui::keycap::Tone::Row).key("keys")
+     });
+diff --git a/apps/desktop/src/shell/view/sidebar/sections/menu.rs b/apps/desktop/src/shell/view/sidebar/sections/menu.rs
+index cf0612d..212ec74 100644
+--- a/apps/desktop/src/shell/view/sidebar/sections/menu.rs
++++ b/apps/desktop/src/shell/view/sidebar/sections/menu.rs
+@@ -15,7 +15,7 @@ use rune_kit::shell::TabItemStatus;
+ 
+ /// `Bind::GroupTabs` (⌘G by default), as the menus show it.
+ fn group_keys() -> Vec<String> {
+-    crate::keymap::Bind::GroupTabs.keycaps()
++    if cfg!(target_os = "android") { Vec::new() } else { crate::keymap::Bind::GroupTabs.keycaps() }
+ }
+ 
+ /// Move to section: every section but `except`.
+diff --git a/apps/desktop/src/shell/view/tab_strip.rs b/apps/desktop/src/shell/view/tab_strip.rs
+index 5866b87..7594387 100644
+--- a/apps/desktop/src/shell/view/tab_strip.rs
++++ b/apps/desktop/src/shell/view/tab_strip.rs
+@@ -495,6 +495,7 @@ fn strip(
+                 if vertical && super::sidebar::selection::handle_press(s, &format!("tab:{id}"), tx) {
+                     return;
+                 }
++                s.close_mobile_sidebar(tx);
+                 s.select_tab_from_tablist(id, tx);
+             })
+             .on_close(|s: &mut App, id, tx| s.close_tab_animated(id, tx))
+diff --git a/apps/desktop/src/surfaces/browser/mod.rs b/apps/desktop/src/surfaces/browser/mod.rs
+index 5969e5e..56979dc 100644
+--- a/apps/desktop/src/surfaces/browser/mod.rs
++++ b/apps/desktop/src/surfaces/browser/mod.rs
+@@ -42,16 +42,21 @@ mod android_app {
+             false
+         }
+ 
+-        /// Android never drives a live embedded engine (`RemoteBrowserHost::status` is always
+-        /// `Unsupported`); links still route through the remote browser or the OS intent system.
++        /// Whether remote browser tabs can run for the active session on Android.
+         pub(crate) fn browser_unsupported(&self) -> bool {
+-            true
++            self.workspace_panes
++                .browser
++                .host
++                .server_missing_plugin(crate::servers::runtime::active(self).as_str())
+         }
+ 
+-        /// No embedded engine tab can be reloaded on Android; remote browser tabs reload through
+-        /// their owning server session instead.
++        /// Reloads the visible remote browser tab on Android when one is active.
+         pub(crate) fn reload_visible_browser_tab(&mut self) -> bool {
+-            false
++            let Some(id) = self.active_browser_tab_id() else {
++                return false;
++            };
++            self.workspace_panes.browser.host.history_action(id, "reload");
++            true
+         }
+ 
+         pub fn session_browser_heard(&self, _: &opencode_kit::servers::ServerKey, _: &str) -> Option<u64> { None }
+@@ -59,7 +64,13 @@ mod android_app {
+         pub fn session_browser_audio(&self, _: &opencode_kit::servers::ServerKey, _: &str) -> Option<bool> { None }
+         pub fn set_session_browser_muted(&mut self, _: &opencode_kit::servers::ServerKey, _: &str, _: bool) {}
+         pub fn side_tab_on_active_server(&self, _: &str) -> bool { true }
+-        pub fn reveal_browser_tab(&mut self, _: u64, _: &mut Tx) {}
++        pub fn reveal_browser_tab(&mut self, id: u64, _tx: &mut Tx) {
++            if let Some(sid) = self.browser_tab_session(id).map(|s| self.panel_root(s).to_owned()) {
++                let key = panel_key(PLUGIN, &id.to_string());
++                self.open_side_tab_for_session(&sid, &key, None, false, false);
++                self.focus_browser_page(id);
++            }
++        }
+     }
+     use rune::{Tx, Waker};
+ 
+@@ -230,8 +241,12 @@ mod android_app {
+         pub fn browser_links_enabled(&self) -> bool {
+             crate::storage::text("plugin.browser", "preferences")
+                 .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+-                .and_then(|v| v.get("links").and_then(serde_json::Value::as_bool))
+-                .unwrap_or(true)
++                .and_then(|v| {
++                    v.get("linksInOpenCode")
++                        .or_else(|| v.get("links"))
++                        .and_then(serde_json::Value::as_bool)
++                })
++                .unwrap_or(false)
+         }
+ 
+         pub fn browser_links_in_opencode(&self) -> bool {
+@@ -987,11 +1002,11 @@ mod android_links {
+ 
+     impl BrowserLinksHost for App {
+         fn browser_links_in_opencode(&self) -> bool {
+-            false
++            App::browser_links_in_opencode(self)
+         }
+ 
+         fn browser_unsupported(&self) -> bool {
+-            true
++            App::browser_unsupported(self)
+         }
+ 
+         fn narrow(&self) -> bool {
+@@ -1014,7 +1029,13 @@ mod android_links {
+             false
+         }
+ 
+-        fn open_web_link_in_pane(&mut self, _sid: Option<&str>, url: &str, _agent: bool, tx: &mut Tx) {
++        fn open_web_link_in_pane(&mut self, sid: Option<&str>, url: &str, agent: bool, tx: &mut Tx) {
++            if !self.browser_unsupported() && (agent || self.browser_links_in_opencode()) {
++                let id = self.open_new_browser_tab_for_session(sid, url, None, !agent);
++                if id != 0 {
++                    return;
++                }
++            }
+             self.open_external_url(tx, url);
+         }
+ 
+@@ -1055,7 +1076,7 @@ mod android_links {
+ 
+         pub(crate) fn links_open_in_pane(&self, sid: Option<&str>) -> bool {
+             let _ = sid;
+-            false
++            !self.browser_unsupported() && self.browser_links_in_opencode()
+         }
+ 
+         pub(crate) fn clear_app_link_reviews(&mut self) {}
+diff --git a/apps/desktop/src/surfaces/browser/remote.rs b/apps/desktop/src/surfaces/browser/remote.rs
+index 3d44450..fe25870 100644
+--- a/apps/desktop/src/surfaces/browser/remote.rs
++++ b/apps/desktop/src/surfaces/browser/remote.rs
+@@ -602,6 +602,10 @@ impl RemoteBrowserHost {
+         browser_pane::EngineStatus::Unsupported
+     }
+ 
++    pub fn server_missing_plugin(&self, server_key: &str) -> bool {
++        self.missing_plugin_servers.contains(server_key)
++    }
++
+     pub fn status_seq(&self) -> u64 {
+         0
+     }
+diff --git a/apps/desktop/src/surfaces/files/mod.rs b/apps/desktop/src/surfaces/files/mod.rs
+index abc079a..7e4616e 100644
+--- a/apps/desktop/src/surfaces/files/mod.rs
++++ b/apps/desktop/src/surfaces/files/mod.rs
+@@ -914,21 +914,26 @@ fn encode_query_component(s: &str) -> String {
+ 
+ #[cfg(target_os = "android")]
+ async fn fetch_remote_binary_bytes(server: &Server, directory: &str, path: &str) -> Result<Vec<u8>, WireError> {
+-    let (dir, rel) = if opencode_kit::path::is_absolute(path) {
+-        let folder = opencode_kit::path::parent(path);
+-        (if folder.is_empty() { "/" } else { folder }, opencode_kit::path::basename(path))
++    let url = if crate::files::data::is_machine_file(path) {
++        let (route, _) = crate::files::video::remote_read_request(directory, path);
++        route
+     } else {
+-        (directory, path)
++        let (dir, rel) = if opencode_kit::path::is_absolute(path) {
++            let folder = opencode_kit::path::parent(path);
++            (if folder.is_empty() { "/" } else { folder }, opencode_kit::path::basename(path))
++        } else {
++            (directory, path)
++        };
++        let encoded_path = rel
++            .split('/')
++            .map(encode_query_component)
++            .collect::<Vec<_>>()
++            .join("/");
++        format!(
++            "/api/fs/read/{encoded_path}?location%5Bdirectory%5D={}",
++            encode_query_component(dir)
++        )
+     };
+-    let encoded_path = rel
+-        .split('/')
+-        .map(encode_query_component)
+-        .collect::<Vec<_>>()
+-        .join("/");
+-    let url = format!(
+-        "/api/fs/read/{encoded_path}?location%5Bdirectory%5D={}",
+-        encode_query_component(dir)
+-    );
+     server.get_bytes(&url).await
+ }
+ 
+@@ -971,12 +976,20 @@ enum DecodedDocPayload {
+ 
+ #[cfg(target_os = "android")]
+ static DOC_PREVIEW_CACHE: std::sync::LazyLock<
+-    std::sync::Mutex<std::collections::HashMap<String, std::sync::Arc<DocPreviewState>>>,
++    std::sync::Mutex<std::collections::HashMap<String, (u64, std::sync::Arc<DocPreviewState>)>>,
+ > = std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+ 
+ #[cfg(target_os = "android")]
+-fn doc_preview_key(sid: &str, dir: &str, path: &str) -> String {
+-    format!("{sid}:{dir}:{path}")
++static DOC_PREVIEW_TICK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
++
++#[cfg(target_os = "android")]
++fn doc_preview_key(server: &str, sid: &str, dir: &str, path: &str) -> String {
++    format!("{server}\0{sid}\0{dir}\0{path}")
++}
++
++#[cfg(target_os = "android")]
++fn doc_preview_server_key(s: &App, sid: &str) -> String {
++    s.browser_server_for_session(Some(sid)).as_str().to_owned()
+ }
+ 
+ #[cfg(target_os = "android")]
+@@ -1040,16 +1053,18 @@ fn cache_doc_preview(key: String, state: DocPreviewState) {
+     let mut guard = DOC_PREVIEW_CACHE
+         .lock()
+         .unwrap_or_else(std::sync::PoisonError::into_inner);
+-    if !guard.contains_key(&key) && guard.len() >= 12 {
++    if !guard.contains_key(&key) && guard.len() >= 16 {
+         if let Some(evict_key) = guard
+             .iter()
+-            .find(|(_, v)| !matches!(***v, DocPreviewState::Loading))
++            .filter(|(_, (_, v))| !matches!(**v, DocPreviewState::Loading))
++            .min_by_key(|(_, (tick, _))| *tick)
+             .map(|(k, _)| k.clone())
+         {
+             guard.remove(&evict_key);
+         }
+     }
+-    guard.insert(key, std::sync::Arc::new(state));
++    let tick = DOC_PREVIEW_TICK.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++    guard.insert(key, (tick, std::sync::Arc::new(state)));
+ }
+ 
+ #[cfg(target_os = "android")]
+@@ -1058,14 +1073,16 @@ fn maybe_start_android_doc_preview(s: &mut App, sid: &str, directory: &str, path
+     if !is_inline_doc_ext(&ext) {
+         return;
+     }
+-    let key = doc_preview_key(sid, directory, path);
++    let server = doc_preview_server_key(s, sid);
++    let key = doc_preview_key(&server, sid, directory, path);
+     {
+-        let guard = DOC_PREVIEW_CACHE
++        let mut guard = DOC_PREVIEW_CACHE
+             .lock()
+             .unwrap_or_else(std::sync::PoisonError::into_inner);
+-        if let Some(existing) = guard.get(&key)
++        if let Some((tick, existing)) = guard.get_mut(&key)
+             && !matches!(**existing, DocPreviewState::Error { .. })
+         {
++            *tick = DOC_PREVIEW_TICK.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+             return;
+         }
+     }
+@@ -1078,7 +1095,8 @@ fn start_android_doc_preview(s: &mut App, sid: String, directory: String, path:
+     if !is_inline_doc_ext(&ext) {
+         return;
+     }
+-    let key = doc_preview_key(&sid, &directory, &path);
++    let server = doc_preview_server_key(s, &sid);
++    let key = doc_preview_key(&server, &sid, &directory, &path);
+     cache_doc_preview(key.clone(), DocPreviewState::Loading);
+     s.touch_files();
+     s.job_async(move |srv| async move {
+@@ -1181,12 +1199,16 @@ fn android_binary_preview(app: &App, p: &Pal, sid: &str, directory: &str, path:
+     };
+ 
+     if is_inline_doc_ext(&ext) {
+-        let cache_key = doc_preview_key(sid, directory, path);
++        let server = doc_preview_server_key(app, sid);
++        let cache_key = doc_preview_key(&server, sid, directory, path);
+         let cached = DOC_PREVIEW_CACHE
+             .lock()
+             .unwrap_or_else(std::sync::PoisonError::into_inner)
+-            .get(&cache_key)
+-            .cloned();
++            .get_mut(&cache_key)
++            .map(|(tick, state)| {
++                *tick = DOC_PREVIEW_TICK.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++                state.clone()
++            });
+ 
+         let status_badge = match cached.as_deref() {
+             Some(DocPreviewState::Loading) => "Loading preview...".to_owned(),
+@@ -1353,13 +1375,22 @@ fn android_binary_preview(app: &App, p: &Pal, sid: &str, directory: &str, path:
+             )
+             .child(rune::el().w_full().h(1.0).fill(p.border));
+ 
++        let zh = opencode_i18n::locale().id().starts_with("zh");
++        let stage_w = {
++            let measured = app.files().stage_size.get()[0];
++            if measured.is_finite() && measured > 80.0 {
++                (measured - 24.0).clamp(240.0, 680.0)
++            } else {
++                600.0
++            }
++        };
+         let body_content: El = match cached.as_deref() {
+             Some(DocPreviewState::Loading) => rune::col()
+                 .w_full()
+                 .center()
+                 .padding(24.0)
+                 .gap(8.0)
+-                .child(rune::text("Rendering document preview...".to_owned()).font(opencode_ui::style::UI).color(p.muted)),
++                .child(rune::text(if zh { "正在渲染文档预览…" } else { "Rendering document preview..." }.to_owned()).font(opencode_ui::style::UI).color(p.muted)),
+             Some(DocPreviewState::Pdf { total_pages, pages, .. }) => {
+                 let mut col_pages = rune::col()
+                     .w_full()
+@@ -1367,7 +1398,7 @@ fn android_binary_preview(app: &App, p: &Pal, sid: &str, directory: &str, path:
+                     .padding(12.0)
+                     .gap(12.0);
+                 for (idx, (w, h, surface)) in pages.iter().enumerate() {
+-                    let card_h = (600.0 * (*h as f32 / (*w).max(1) as f32)).clamp(220.0, 920.0);
++                    let card_h = (stage_w * (*h as f32 / (*w).max(1) as f32)).clamp(180.0, 960.0);
+                     col_pages = col_pages.child(
+                         rune::col()
+                             .key(format!("android-pdf-page-{idx}"))
+@@ -1384,19 +1415,28 @@ fn android_binary_preview(app: &App, p: &Pal, sid: &str, directory: &str, path:
+                                     .native_surface(surface, rune::SurfaceFit::Fit),
+                             )
+                             .child(
+-                                rune::text(format!("Page {} / {}", idx + 1, total_pages))
+-                                    .font(opencode_ui::style::UI_SMALL)
+-                                    .color(p.muted),
++                                rune::text(if zh {
++                                    format!("第 {} / {} 页", idx + 1, total_pages)
++                                } else {
++                                    format!("Page {} / {}", idx + 1, total_pages)
++                                })
++                                .font(opencode_ui::style::UI_SMALL)
++                                .color(p.muted),
+                             ),
+                     );
+                 }
+                 if *total_pages as usize > pages.len() {
+-                    col_pages = col_pages.child(
+-                        rune::text(format!(
++                    let notice = if zh {
++                        format!("内联预览仅显示前 {} / {} 页，点击“打开”或“另存为”查看完整文档。", pages.len(), total_pages)
++                    } else {
++                        format!(
+                             "Showing first {} of {} pages inline. Use Open app or Save As for the full document.",
+                             pages.len(),
+                             total_pages
+-                        ))
++                        )
++                    };
++                    col_pages = col_pages.child(
++                        rune::text(notice)
+                         .font(opencode_ui::style::UI_SMALL)
+                         .color(p.muted),
+                     );
+diff --git a/apps/desktop/src/surfaces/files/reply.rs b/apps/desktop/src/surfaces/files/reply.rs
+index 77a9876..e67edf6 100644
+--- a/apps/desktop/src/surfaces/files/reply.rs
++++ b/apps/desktop/src/surfaces/files/reply.rs
+@@ -190,7 +190,7 @@ fn is_playable_media(path: &str, allow_audio: bool) -> bool {
+ /// The path a Play control shows for `href`, and how to check its file is there, both decided
+ /// from the text alone.
+ fn media_preview(app: &App, session: Option<&str>, href: &str, allow_audio: bool) -> Option<(String, MediaProbe)> {
+-    if !cfg!(any(target_os = "macos", target_os = "windows")) { return None; }
++    if !cfg!(any(target_os = "macos", target_os = "windows", target_os = "android")) { return None; }
+     let resolved = target(app, session, href, TargetMode::Display)?;
+     let remote = is_remote_session(app, session);
+     match resolved.link {
+@@ -326,7 +326,7 @@ pub(crate) fn media_version(app: &App, session: &str) -> u64 {
+     })
+ }
+ 
+-#[cfg(desktop_host)]
++#[cfg(any(desktop_host, target_os = "android"))]
+ fn keep_reply_temp_media(temp: opencode_kit::client::TempMediaFile) -> Option<String> {
+     use std::collections::VecDeque;
+     use std::sync::{Mutex, OnceLock};
+@@ -381,7 +381,7 @@ fn from_local_path_error(err: browser_policy::LocalPathError) -> LoadMediaError
+ /// `rune::video` and the underlying OS media players (`AVURLAsset` on macOS and Media Foundation
+ /// on Windows) accept a canonical filesystem path rather than an open file descriptor or handle,
+ /// so returning the verified canonical local regular file path here is the playback boundary.
+-#[cfg(desktop_host)]
++#[cfg(any(desktop_host, target_os = "android"))]
+ struct AuthMediaCandidate {
+     req: String,
+     ext: String,
+@@ -390,7 +390,7 @@ struct AuthMediaCandidate {
+     machine_path: String,
+ }
+ 
+-#[cfg(desktop_host)]
++#[cfg(any(desktop_host, target_os = "android"))]
+ enum DownloadedReplyMedia {
+     Stream(String),
+     Temp(opencode_kit::client::TempMediaFile),
+@@ -398,12 +398,12 @@ enum DownloadedReplyMedia {
+ 
+ enum MediaResolution {
+     Ready(String),
+-    #[cfg(desktop_host)]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     AuthDownload(AuthMediaCandidate),
+ }
+ 
+ fn try_load_media(app: &App, session: Option<&str>, href: &str, allow_audio: bool) -> Result<MediaResolution, LoadMediaError> {
+-    if !cfg!(any(target_os = "macos", target_os = "windows")) {
++    if !cfg!(any(target_os = "macos", target_os = "windows", target_os = "android")) {
+         return Err(LoadMediaError::Other(t!("rune.files.link.outside").to_owned()));
+     }
+     let Some(resolved) = target(app, session, href, TargetMode::MediaClick) else {
+@@ -416,7 +416,7 @@ fn try_load_media(app: &App, session: Option<&str>, href: &str, allow_audio: boo
+             if remote || is_machine {
+                 return match app.live_server() {
+                     Some(srv) if srv.has_auth() => {
+-                        #[cfg(desktop_host)]
++                        #[cfg(any(desktop_host, target_os = "android"))]
+                         {
+                             let (req, ext) = video::remote_read_request(&resolved.dir, &path);
+                             Ok(MediaResolution::AuthDownload(AuthMediaCandidate {
+@@ -427,7 +427,7 @@ fn try_load_media(app: &App, session: Option<&str>, href: &str, allow_audio: boo
+                                 machine_path: path,
+                             }))
+                         }
+-                        #[cfg(not(desktop_host))]
++                        #[cfg(not(any(desktop_host, target_os = "android")))]
+                         {
+                             Err(LoadMediaError::NotFound(t!("rune.files.link.notFound").to_owned()))
+                         }
+@@ -464,7 +464,7 @@ fn try_load_media(app: &App, session: Option<&str>, href: &str, allow_audio: boo
+     }
+ }
+ 
+-#[cfg(desktop_host)]
++#[cfg(any(desktop_host, target_os = "android"))]
+ fn spawn_auth_media_load(
+     app: &App,
+     kind: session_view::media::ClipKind,
+@@ -534,12 +534,12 @@ pub(crate) fn load_video(
+     token: u64,
+     href: &str,
+ ) -> session_view::media::ReplyMediaLoad {
+-    if !cfg!(any(target_os = "macos", target_os = "windows")) {
++    if !cfg!(any(target_os = "macos", target_os = "windows", target_os = "android")) {
+         return session_view::media::ReplyMediaLoad::Failed;
+     }
+     match try_load_media(app, Some(&key.0), href, false) {
+         Ok(MediaResolution::Ready(src)) => session_view::media::ReplyMediaLoad::Ready(src),
+-        #[cfg(desktop_host)]
++        #[cfg(any(desktop_host, target_os = "android"))]
+         Ok(MediaResolution::AuthDownload(cand)) => {
+             spawn_auth_media_load(
+                 app,
+@@ -562,7 +562,7 @@ pub(crate) fn load_video(
+ 
+ /// Verifies and resolves an inline-code video or audio target strictly on explicit user click
+ /// (`opencode#68464`), trying `folder` and project-lookup candidates in order.
+-#[cfg(any(target_os = "macos", target_os = "windows"))]
++#[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+ #[allow(clippy::too_many_arguments)]
+ pub(crate) fn load_media(
+     app: &mut App,
+@@ -576,12 +576,12 @@ pub(crate) fn load_media(
+     let sid = resolve_session(app, Some(&key.0)).map(str::to_owned);
+     let dir = sid.as_deref().map(|id| super::app_link_directory(app, id));
+     let mut best_err: Option<LoadMediaError> = None;
+-    #[cfg(desktop_host)]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     let mut auth_candidates: Vec<AuthMediaCandidate> = Vec::new();
+     for cand in session_view::media::parse::candidate_paths(dir.as_deref(), path, folder, lookup) {
+         match try_load_media(app, sid.as_deref(), &cand, true) {
+             Ok(MediaResolution::Ready(src)) => return session_view::media::ReplyMediaLoad::Ready(src),
+-            #[cfg(desktop_host)]
++            #[cfg(any(desktop_host, target_os = "android"))]
+             Ok(MediaResolution::AuthDownload(dl)) => auth_candidates.push(dl),
+             Err(err) => {
+                 // Keep the first specific policy/path refusal instead of letting later fallback
+@@ -592,7 +592,7 @@ pub(crate) fn load_media(
+             }
+         }
+     }
+-    #[cfg(desktop_host)]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     if !auth_candidates.is_empty() {
+         spawn_auth_media_load(
+             app,
+@@ -612,7 +612,7 @@ pub(crate) fn load_media(
+     session_view::media::ReplyMediaLoad::Failed
+ }
+ 
+-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
++#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "android")))]
+ #[allow(clippy::too_many_arguments)]
+ pub(crate) fn load_media(
+     _app: &mut App,
+diff --git a/apps/desktop/src/surfaces/files/reply/visibility.rs b/apps/desktop/src/surfaces/files/reply/visibility.rs
+index 831bbcf..088dc21 100644
+--- a/apps/desktop/src/surfaces/files/reply/visibility.rs
++++ b/apps/desktop/src/surfaces/files/reply/visibility.rs
+@@ -9,7 +9,7 @@ enum VisibilitySurfaces {
+     None,
+     /// Outcome is determined by host state plus `workspace_panes.browser` and `mcp_calls`
+     /// (built-in `browser:<id>` active tab).
+-    #[cfg(desktop_host)]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     BrowserOnly,
+     /// Outcome falls back to `resolve_side_region()` or `side_wide()`, so `surfaces_version`
+     /// must be hashed.
+@@ -87,7 +87,7 @@ fn classify_visibility_surfaces(app: &App) -> VisibilitySurfaces {
+     let Some((_, other)) = plugins.running().find(|(_, p)| p.manifest.id == plugin) else {
+         return VisibilitySurfaces::Full;
+     };
+-    #[cfg(desktop_host)]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     if other.half.is_builtin(crate::surfaces::browser::PLUGIN)
+         && plugins.mcp_calls.borrow().is_empty()
+         && other.adopted_script().is_some()
+@@ -141,7 +141,7 @@ pub(crate) fn visibility_stamp(app: &App) -> Option<u64> {
+     let (browser_ver, mcp_len, surfaces_ver) = match mode {
+         VisibilitySurfaces::Bypass => return None,
+         VisibilitySurfaces::None => ((0, 0), 0usize, 0u64),
+-        #[cfg(desktop_host)]
++        #[cfg(any(desktop_host, target_os = "android"))]
+         VisibilitySurfaces::BrowserOnly => (
+             (
+                 Tracked::id(&app.workspace_panes.browser),
+@@ -234,7 +234,7 @@ pub(in super::super) fn active_non_file_tab_listed(
+ ) -> bool {
+     use std::hash::{Hash, Hasher};
+     use crate::plugin_host::ui::{panel_cache::{ListedKeyRef, deps_may_reenter}, surfaces::stamp_surface_deps};
+-    #[cfg(desktop_host)]
++    #[cfg(any(desktop_host, target_os = "android"))]
+     if other.half.is_builtin(crate::surfaces::browser::PLUGIN) && plugins.mcp_calls.borrow().is_empty()
+         && other.adopted_script().is_some()
+         && let Ok(id) = tab_id.parse::<u64>()
+diff --git a/apps/desktop/src/surfaces/glitch/mod.rs b/apps/desktop/src/surfaces/glitch/mod.rs
+index 5da7348..f459080 100644
+--- a/apps/desktop/src/surfaces/glitch/mod.rs
++++ b/apps/desktop/src/surfaces/glitch/mod.rs
+@@ -238,6 +238,10 @@ fn is_chord(ev: &KeyEvent, tx: &Tx) -> bool {
+ 
+ /// ⌘⇧⌥R enables recording if it is off, or freezes the window (and closes the scrubber again); while it's open, it takes every key.
+ pub fn key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
++    if cfg!(target_os = "android") {
++        let _ = (s, ev, tx);
++        return false;
++    }
+     if s.diag.glitch.is_frozen() {
+         if is_chord(ev, tx) {
+             close_scrubber_app(s);
+diff --git a/apps/desktop/src/surfaces/updater.rs b/apps/desktop/src/surfaces/updater.rs
+index ba1760c..17954fe 100644
+--- a/apps/desktop/src/surfaces/updater.rs
++++ b/apps/desktop/src/surfaces/updater.rs
+@@ -135,10 +135,11 @@ mod android_updater {
+         let arch = std::env::consts::ARCH.to_owned();
+         let _ = rune::task::spawn("android-github-updater", move || {
+             let outcome: Result<(&'static str, Option<String>, Option<String>), String> = (|| {
+-                let agent: ureq::Agent = net_trust::agent_config()
+-                    .timeout_global(Some(Duration::from_secs(10)))
+-                    .build()
+-                    .into();
++                let agent = net_trust::build_agent(
++                    net_trust::with_external_buffers(net_trust::agent_config())
++                        .timeout_global(Some(Duration::from_secs(10)))
++                        .build(),
++                );
+                 let mut resp = agent
+                     .get(LATEST_RELEASE_API)
+                     .header("Accept", "application/vnd.github+json")
+@@ -549,7 +550,43 @@ pub fn check_with_dialog(s: &mut App) {
+             }
+         });
+     }
+-    #[cfg(not(desktop_host))]
++    #[cfg(target_os = "android")]
++    {
++        android_updater::check_with(s, |app, tx, phase, ver, err| {
++            let zh = opencode_i18n::locale().id().starts_with("zh");
++            match phase {
++                "download-required" => {
++                    let v = ver.unwrap_or_default();
++                    let title = if zh { "发现新版本" } else { "Update Available" };
++                    let desc = if zh {
++                        format!("OpenCode {v} 已可下载。")
++                    } else {
++                        format!("OpenCode {v} is available to download.")
++                    };
++                    crate::status_toast::say(app, title, desc);
++                }
++                "up-to-date" => {
++                    let v = ver.unwrap_or_default();
++                    let title = if zh { "已是最新版本" } else { "Up to Date" };
++                    let desc = if zh {
++                        format!("当前已是最新版本 ({v})。")
++                    } else {
++                        format!("You're up to date ({v}).")
++                    };
++                    crate::status_toast::say(app, title, desc);
++                }
++                _ => {
++                    let title = if zh { "检查更新失败" } else { "Update Check Failed" };
++                    let desc = err.unwrap_or_else(|| {
++                        if zh { "无法连接到 GitHub Releases。" } else { "Failed to check GitHub Releases." }.to_owned()
++                    });
++                    crate::status_toast::fail(app, title, desc);
++                }
++            }
++            tx.instant();
++        });
++    }
++    #[cfg(all(not(desktop_host), not(target_os = "android")))]
+     let _ = s;
+ }
+ 
+@@ -630,7 +667,25 @@ pub fn start_if_packaged(s: &mut App) {
+         sync_auto_check_pref();
+         opencode_feature_updater::start_if_packaged(s);
+     }
+-    #[cfg(not(desktop_host))]
++    #[cfg(target_os = "android")]
++    {
++        android_updater::check_with(s, |app, tx, phase, ver, _err| {
++            if phase != "download-required" {
++                return;
++            }
++            let zh = opencode_i18n::locale().id().starts_with("zh");
++            let v = ver.unwrap_or_default();
++            let title = if zh { "发现新版本" } else { "Update Available" };
++            let desc = if zh {
++                format!("OpenCode {v} 已可下载。")
++            } else {
++                format!("OpenCode {v} is available to download.")
++            };
++            crate::status_toast::say(app, title, desc);
++            tx.instant();
++        });
++    }
++    #[cfg(all(not(desktop_host), not(target_os = "android")))]
+     let _ = s;
+ }
+ 
+@@ -773,6 +828,12 @@ pub(crate) fn run_menu(s: &mut App) {
+     match menu_item() {
+         #[cfg(desktop_host)]
+         MenuItem::Restart(_) | MenuItem::Download(_) if !opencode_feature_updater::is_suppressed() => progress::install(s),
++        #[cfg(target_os = "android")]
++        MenuItem::Download(_) => {
++            if let Err(err) = android_updater::open_download() {
++                crate::status_toast::fail(s, "Update", err);
++            }
++        }
+         _ => check_with_dialog(s),
+     }
+ }
+diff --git a/apps/desktop/src/workspace/lifecycle/keep_awake.rs b/apps/desktop/src/workspace/lifecycle/keep_awake.rs
+index f639d37..5ee9896 100644
+--- a/apps/desktop/src/workspace/lifecycle/keep_awake.rs
++++ b/apps/desktop/src/workspace/lifecycle/keep_awake.rs
+@@ -372,7 +372,55 @@ mod imp {
+     }
+ }
+ 
+-#[cfg(not(desktop_host))]
++#[cfg(target_os = "android")]
++mod imp {
++    use std::cell::Cell;
++
++    use rune::Tracked;
++
++    use crate::App;
++
++    const REASON: &str = "OpenCode agent run";
++
++    #[derive(Default)]
++    pub struct ActivityKeepAwake {
++        lock_id: Cell<Option<u64>>,
++    }
++
++    pub fn poll(s: &mut App) -> bool {
++        let active = !Tracked::untracked(&s.running).is_empty()
++            && Tracked::untracked(&s.requests).is_empty();
++        let slot = s.kernel.slots.untracked(&super::KEEP_AWAKE);
++        match (active, slot.lock_id.get()) {
++            (true, None) => {
++                let id = opencode_plugin_runtime::power::acquire_with_reason(Some(REASON));
++                slot.lock_id.set(Some(id));
++            }
++            (false, Some(id)) => {
++                opencode_plugin_runtime::power::release(id);
++                slot.lock_id.set(None);
++            }
++            _ => {}
++        }
++        false
++    }
++
++    pub fn on_close(s: &mut App) {
++        let slot = s.kernel.slots.untracked(&super::KEEP_AWAKE);
++        if let Some(id) = slot.lock_id.take() {
++            opencode_plugin_runtime::power::release(id);
++        }
++    }
++
++    pub(crate) fn has_unblocked_session_work(
++        _: &std::collections::HashSet<String>,
++        _: &std::collections::HashSet<(String, String)>,
++    ) -> bool {
++        false
++    }
++}
++
++#[cfg(all(not(desktop_host), not(target_os = "android")))]
+ mod imp {
+     use crate::App;
+ 
+diff --git a/apps/desktop/src/workspace/lifecycle/launch/mod.rs b/apps/desktop/src/workspace/lifecycle/launch/mod.rs
+index af2eaa9..dc30233 100644
+--- a/apps/desktop/src/workspace/lifecycle/launch/mod.rs
++++ b/apps/desktop/src/workspace/lifecycle/launch/mod.rs
+@@ -10,7 +10,7 @@ pub mod drive;
+ #[cfg(target_os = "windows")]
+ pub mod io_trace;
+ pub mod last_exit;
+-mod network;
++pub(crate) mod network;
+ pub(crate) mod onboarding;
+ pub mod saved;
+ #[cfg(not(target_arch = "wasm32"))]
+diff --git a/apps/desktop/src/workspace/lifecycle/launch/network.rs b/apps/desktop/src/workspace/lifecycle/launch/network.rs
+index 3c25d9f..2829460 100644
+--- a/apps/desktop/src/workspace/lifecycle/launch/network.rs
++++ b/apps/desktop/src/workspace/lifecycle/launch/network.rs
+@@ -17,7 +17,63 @@ impl Change {
+     }
+ }
+ 
+-#[cfg(not(any(target_os = "macos", target_os = "windows", target_arch = "wasm32")))]
++#[cfg(target_os = "android")]
++mod android_watch {
++    use std::sync::atomic::Ordering;
++    use std::sync::{Arc, Mutex, Weak};
++
++    use super::Change;
++
++    static WINDOWS: Mutex<Vec<Weak<Change>>> = Mutex::new(Vec::new());
++
++    pub(crate) fn notify() {
++        let mut wake_list = Vec::new();
++        {
++            let mut windows = WINDOWS.lock().unwrap_or_else(|e| e.into_inner());
++            windows.retain(|w| {
++                if let Some(w) = w.upgrade() {
++                    wake_list.push(w);
++                    true
++                } else {
++                    false
++                }
++            });
++        }
++        for w in wake_list {
++            w.changed.store(true, Ordering::Release);
++            (w._wake)();
++        }
++    }
++
++    pub(super) fn subscribe(wake: rune::Waker) -> Option<Arc<Change>> {
++        let w = Arc::new(Change {
++            changed: std::sync::atomic::AtomicBool::new(false),
++            _wake: wake,
++        });
++        WINDOWS
++            .lock()
++            .unwrap_or_else(|e| e.into_inner())
++            .push(Arc::downgrade(&w));
++        Some(w)
++    }
++}
++
++#[cfg(target_os = "android")]
++pub(crate) fn notify_android() {
++    android_watch::notify();
++}
++
++#[cfg(target_os = "android")]
++pub(super) fn subscribe(wake: rune::Waker) -> Option<Arc<Change>> {
++    android_watch::subscribe(wake)
++}
++
++#[cfg(not(any(
++    target_os = "macos",
++    target_os = "windows",
++    target_os = "android",
++    target_arch = "wasm32"
++)))]
+ pub(super) fn subscribe(_: rune::Waker) -> Option<Arc<Change>> {
+     None
+ }
+diff --git a/apps/desktop/src/workspace/servers/connect_screen/mod.rs b/apps/desktop/src/workspace/servers/connect_screen/mod.rs
+index 103b111..5ce0bdc 100644
+--- a/apps/desktop/src/workspace/servers/connect_screen/mod.rs
++++ b/apps/desktop/src/workspace/servers/connect_screen/mod.rs
+@@ -375,6 +375,11 @@ fn sync_stamp(s: &App) -> SyncStamp {
+ /// `no_servers_connected_home` (`Enable local server` / `Add server`), the Windows titlebar menu
+ /// (`Help → Export Logs…`), and `Ctrl+,` Settings (rendered inside `shell()`) remain reachable.
+ fn needs_screen(s: &App) -> Option<Option<String>> {
++    #[cfg(target_os = "android")]
++    {
++        let _ = s;
++        return None;
++    }
+     if !s.live() {
+         return None;
+     }
+diff --git a/apps/desktop/src/workspace/servers/half.rs b/apps/desktop/src/workspace/servers/half.rs
+index 71604f0..0f216f2 100644
+--- a/apps/desktop/src/workspace/servers/half.rs
++++ b/apps/desktop/src/workspace/servers/half.rs
+@@ -43,6 +43,7 @@ pub(super) struct Meta {
+     pub(super) listing: Listing,
+     pub(super) base: String,
+     pub(super) auth: Option<String>,
++    pub(super) extra_headers: Vec<(String, String)>,
+ }
+ 
+ impl std::fmt::Debug for Meta {
+diff --git a/apps/desktop/src/workspace/servers/mod.rs b/apps/desktop/src/workspace/servers/mod.rs
+index dc6026c..1415c14 100644
+--- a/apps/desktop/src/workspace/servers/mod.rs
++++ b/apps/desktop/src/workspace/servers/mod.rs
+@@ -500,12 +500,13 @@ pub fn replace_android_list(
+     let mut primary_name: Option<String> = None;
+     let mut primary_server: Option<opencode_kit::client::Server> = None;
+ 
++    let primary_changed = !primary_norm.is_empty()
++        && effective_primary.trim_end_matches('/') != primary_norm.trim_end_matches('/');
++
+     for (url, e) in normalized {
+         let user = e.username.trim();
+         let pass = e.password.trim();
+-        if !user.is_empty() {
+-            opencode_kit::local_service::remember_page_username(&url, user);
+-        }
++        opencode_kit::local_service::remember_page_username(&url, user);
+         opencode_kit::local_service::remember_page_password(&url, pass);
+         opencode_kit::local_service::remember_page_headers(&url, e.headers);
+         let name = (!e.name.trim().is_empty()).then(|| e.name.trim().to_owned());
+@@ -548,6 +549,18 @@ pub fn replace_android_list(
+     });
+     changed();
+ 
++    // When the primary server was deleted and another server took over the sidecar slot,
++    // close tabs belonging to the deleted primary server instead of stranding them on the new one.
++    let edited_primary = edited_from
++        .zip(edited_to)
++        .is_some_and(|(from, to)| {
++            from.trim_end_matches('/') == primary_norm.trim_end_matches('/')
++                && to.trim_end_matches('/') == effective_primary.trim_end_matches('/')
++        });
++    if primary_changed && !edited_primary {
++        s.remove_server_tabs_everywhere(&opencode_kit::servers::ServerKey::sidecar(), tx);
++    }
++
+     // Clean up tabs/caches for removed, replaced, or promoted-to-primary secondary URLs.
+     for old in old_secondary {
+         let still_secondary = secondary
+diff --git a/apps/desktop/src/workspace/servers/registry.rs b/apps/desktop/src/workspace/servers/registry.rs
+index 70f6a0c..2c7cc28 100644
+--- a/apps/desktop/src/workspace/servers/registry.rs
++++ b/apps/desktop/src/workspace/servers/registry.rs
+@@ -620,7 +620,7 @@ pub fn server_for(conn: &ServerConn) -> Option<opencode_kit::client::Server> {
+             let s = &item.server;
+             let same_local =
+                 s.is_local() == (local && opencode_kit::servers::loopback_origin(&s.base).is_some());
+-            (item.key == key && s.base == expected.base && s.auth_header() == expected.auth_header() && same_local)
++            (item.key == key && s.base == expected.base && s.auth_header() == expected.auth_header() && s.extra_headers() == expected.extra_headers() && same_local)
+                 .then(|| {
+                     let s = s.clone().with_scope(key.as_str());
+                     if local { s } else { s.with_remote_files() }
+diff --git a/apps/desktop/src/workspace/servers/runtime.rs b/apps/desktop/src/workspace/servers/runtime.rs
+index 20cc25d..0d3f0b2 100644
+--- a/apps/desktop/src/workspace/servers/runtime.rs
++++ b/apps/desktop/src/workspace/servers/runtime.rs
+@@ -131,7 +131,7 @@ pub(crate) fn same_endpoint_base(a: &str, b: &str) -> bool {
+ fn same_endpoint(a: &Server, b: &Server) -> bool {
+     #[cfg(target_arch = "wasm32")]
+     if super::registry::same_server_endpoint(a, b) { return true; }
+-    a.base == b.base && a.auth_header() == b.auth_header()
++    a.base == b.base && a.auth_header() == b.auth_header() && a.extra_headers() == b.extra_headers()
+ }
+ fn strip_scheme(url: &str) -> String { url.trim_start_matches("https://").trim_start_matches("http://").trim_end_matches('/').to_owned() }
+ 
+@@ -202,6 +202,9 @@ pub fn own_server() -> Option<Server> { RUNTIME.with_borrow(|r| r.sidecar.clone(
+ 
+ /// Whether `key` is the primary (`"sidecar"`) slot on this machine (loopback, or fixture).
+ pub fn is_local_sidecar(key: &ServerKey) -> bool {
++    if cfg!(target_os = "android") {
++        return false;
++    }
+     key.is_sidecar()
+         && !super::local_server_disabled()
+         && RUNTIME.with_borrow(|r| r.sidecar.as_ref().is_none_or(Server::is_local))
+@@ -395,7 +398,15 @@ fn sync(host: &dyn ServerRuntimeHost) {
+         if r.sidecar_gen == reg_stamp.2 && super::local_server_version() == reg_stamp.3 {
+             r.registry_stamp = Some(reg_stamp);
+         }
+-        if r.inputs == inputs { return; }
++        if r.inputs == inputs {
++            let headers_changed = r
++                .listed
++                .iter()
++                .any(|l| !same_endpoint(&server_for(&l.conn, own.as_ref()), &l.server));
++            if !headers_changed {
++                return;
++            }
++        }
+         r.inputs = inputs.clone();
+         r.version += 1;
+         let conns = inputs.iter().map(|(c, _)| c.clone()).collect();
+@@ -658,7 +669,7 @@ fn new_half(host: &mut dyn ServerRuntimeHost, key: &ServerKey, adopt: bool) -> (
+     let allow_send = host.allow_send_untracked();
+     // A server that refused our credentials gets no connection until it takes them again.
+     let (meta, server, is_listed) = with_runtime_listed(|l, own| match l.iter().find(|e| e.key == *key && !e.signed_out) {
+-        Some(l) => (Meta { listing: Listing::Listed(l.attempt), base: l.server.base.clone(), auth: l.server.auth_header().map(str::to_owned) }, l.server.clone().with_scope(key.as_str()), true),
++        Some(l) => (Meta { listing: Listing::Listed(l.attempt), base: l.server.base.clone(), auth: l.server.auth_header().map(str::to_owned), extra_headers: l.server.extra_headers().to_vec() }, l.server.clone().with_scope(key.as_str()), true),
+         None if key.is_sidecar() => (Meta::default(), own.cloned().unwrap_or_else(|| Server::new(opencode_kit::client::DEFAULT_SERVER)).with_scope(key.as_str()), false),
+         None => (Meta::default(), Server::new(&format!("http://{}.invalid", key.as_str().replace([':', '/'], "-"))).with_remote_files().with_scope(key.as_str()), false),
+     });
+diff --git a/apps/desktop/src/workspace/servers/runtime/refit.rs b/apps/desktop/src/workspace/servers/runtime/refit.rs
+index 7a2ce50..9a82259 100644
+--- a/apps/desktop/src/workspace/servers/runtime/refit.rs
++++ b/apps/desktop/src/workspace/servers/runtime/refit.rs
+@@ -25,6 +25,7 @@ pub(super) fn refit(host: &mut dyn ServerRuntimeHost) -> bool {
+         Some(l) => {
+             meta.base != l.server.base
+                 || meta.auth.as_deref() != l.server.auth_header()
++                || meta.extra_headers.as_slice() != l.server.extra_headers()
+                 || matches!(meta.listing, Listing::Listed(a) if a != l.attempt)
+         }
+         None => meta.listing != Listing::Unlisted,
+@@ -132,6 +133,7 @@ fn apply_server_meta(host: &mut dyn ServerRuntimeHost, server: &Server) {
+     let checkout = host.checkout_mut();
+     checkout.slot.meta.base = server.base.clone();
+     checkout.slot.meta.auth = server.auth_header().map(str::to_owned);
++    checkout.slot.meta.extra_headers = server.extra_headers().to_vec();
+     checkout.touch();
+ }
+ 
+diff --git a/apps/desktop/src/workspace/system/crash_notice.rs b/apps/desktop/src/workspace/system/crash_notice.rs
+index 26e3b58..24a401e 100644
+--- a/apps/desktop/src/workspace/system/crash_notice.rs
++++ b/apps/desktop/src/workspace/system/crash_notice.rs
+@@ -167,7 +167,10 @@ pub fn poll(s: &mut App) -> bool {
+         (Reason::Fatal, Some(sk)) => t!("rune.crash.fatal.skipped", session = display_session_name(s, sk)),
+     };
+     let restored_line = restored.then(|| t!("rune.crash.restored").to_owned());
++    #[cfg(desktop_host)]
+     let buttons = if skipped.is_some() { vec![NativeButton::OpenSkippedSession, NativeButton::ExportLogs] } else { vec![NativeButton::ExportLogs] };
++    #[cfg(not(desktop_host))]
++    let buttons = if skipped.is_some() { vec![NativeButton::OpenSkippedSession] } else { Vec::new() };
+     let id = crate::status_toast::crash_notice(s, title, description, restored_line, buttons);
+     let _ = step(s.kernel.slots.get_mut(&CRASH_NOTICE), Event::ToastBound { id });
+     true
+diff --git a/apps/desktop/src/workspace/system/deep_links/mod.rs b/apps/desktop/src/workspace/system/deep_links/mod.rs
+index d3d635f..4dc12c4 100644
+--- a/apps/desktop/src/workspace/system/deep_links/mod.rs
++++ b/apps/desktop/src/workspace/system/deep_links/mod.rs
+@@ -278,13 +278,14 @@ pub(crate) fn open_message_session(s: &mut App, id: &str, tx: &mut Tx) {
+ 
+ #[cfg(not(target_arch = "wasm32"))]
+ fn notification_click_from_url(url: &str, scheme: &str) -> Option<rune_notify::Click> {
+-    #[cfg(windows)]
++    #[cfg(any(windows, target_os = "android"))]
+     {
+         rune_notify::click_from_url(url)
+             .or_else(|| rune_notify::click_from_url_with_scheme(url, scheme))
++            .or_else(|| cfg!(target_os = "android").then(|| rune_notify::click_from_url_with_scheme(url, "opencode")).flatten())
+             .filter(|click| parse::is_valid_notification_id(&click.id))
+     }
+-    #[cfg(not(windows))]
++    #[cfg(not(any(windows, target_os = "android")))]
+     {
+         let _ = scheme;
+         rune_notify::click_from_url(url).filter(|click| parse::is_valid_notification_id(&click.id))
+@@ -297,9 +298,10 @@ pub fn open(s: &mut App, url: &str, tx: &mut Tx) {
+     #[cfg(desktop_host)]
+     let product = crate::launch::product();
+     #[cfg(desktop_host)]
+-    let scheme = product.scheme();
++    let schemes: &[&str] = &[product.scheme()];
+     #[cfg(target_os = "android")]
+-    let scheme = "opencode-rune";
++    let schemes: &[&str] = &["opencode-rune", "opencode"];
++    let scheme = schemes[0];
+     if let Some(click) = notification_click_from_url(url, scheme) {
+         crate::notifications::clicked(s, &click);
+         // Poll immediately instead of waiting for `tick::poll`: `notifications.poll` carries
+@@ -314,7 +316,7 @@ pub fn open(s: &mut App, url: &str, tx: &mut Tx) {
+         }
+         return;
+     }
+-    if let Some(id) = console_return(url, scheme) {
++    if let Some(id) = schemes.iter().find_map(|sc| console_return(url, sc)) {
+         #[cfg(desktop_host)]
+         {
+             if id == s.window.id {
+@@ -329,7 +331,7 @@ pub fn open(s: &mut App, url: &str, tx: &mut Tx) {
+         let _ = id;
+         return;
+     }
+-    match jump(url, scheme) {
++    match schemes.iter().find_map(|sc| jump(url, sc)) {
+         Some(Jump::NewWindow) => {
+             #[cfg(desktop_host)]
+             crate::windows::new_window(s);
+@@ -357,7 +359,7 @@ pub fn open(s: &mut App, url: &str, tx: &mut Tx) {
+         run(s, effects, tx);
+         return;
+     }
+-    match (project(url, scheme), server_of(s)) {
++    match (schemes.iter().find_map(|sc| project(url, sc)), server_of(s)) {
+         (Some((dir, prompt)), Some(server)) => {
+             let ready = ready_servers(s);
+             let effects = s
+diff --git a/crates/opencode-code-view/src/diff/view.rs b/crates/opencode-code-view/src/diff/view.rs
+index 737dfda..bb2fd96 100644
+--- a/crates/opencode-code-view/src/diff/view.rs
++++ b/crates/opencode-code-view/src/diff/view.rs
+@@ -398,7 +398,7 @@ fn decode_diff_selected(doc: &DiffDocState, t: &SelectedText) -> Option<(usize,
+     None
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+ fn patch_drag(file: &FileDiff) -> Option<rune::DragItem> {
+     let (patch, name) = (file.patch(), std::path::Path::new(file.path()).file_name()?.to_string_lossy().into_owned());
+     let dir = std::env::temp_dir().join("opencode-drag");
+@@ -408,7 +408,7 @@ fn patch_drag(file: &FileDiff) -> Option<rune::DragItem> {
+     Some(rune::DragItem::new().file(path).text(patch))
+ }
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(any(target_arch = "wasm32", target_os = "android"))]
+ fn patch_drag(file: &FileDiff) -> Option<rune::DragItem> { Some(rune::DragItem::new().text(file.patch())) }
+ 
+ // --- Narrow Review outer-scroll flattened virtual row renderer ---
+diff --git a/crates/opencode-kit/src/client.rs b/crates/opencode-kit/src/client.rs
+index 2265830..355271a 100644
+--- a/crates/opencode-kit/src/client.rs
++++ b/crates/opencode-kit/src/client.rs
+@@ -430,7 +430,12 @@ impl Server {
+ 
+     /// Replaces the server's custom request headers after validating and filtering protected names.
+     pub fn with_headers(mut self, headers: Vec<(String, String)>) -> Server {
+-        self.extra_headers = crate::local_service::sanitize_custom_headers(headers);
++        let next = crate::local_service::sanitize_custom_headers(headers);
++        if self.extra_headers != next {
++            self.extra_headers = next;
++            self.agent = std::sync::Arc::new(std::sync::OnceLock::new());
++            self.transport = std::sync::Arc::default();
++        }
+         self
+     }
+ 
+@@ -439,6 +444,28 @@ impl Server {
+         &self.extra_headers
+     }
+ 
++    /// Canonical credential key combining `Authorization` and sanitized `extra_headers` for
++    /// cache isolation across servers or header updates.
++    pub(crate) fn cache_auth_key(&self) -> Option<String> {
++        if self.auth.is_none() && self.extra_headers.is_empty() {
++            return None;
++        }
++        let mut out = String::new();
++        if let Some(auth) = &self.auth {
++            out.push_str(auth);
++        }
++        if !self.extra_headers.is_empty() {
++            out.push('\0');
++            for (k, v) in &self.extra_headers {
++                out.push_str(k);
++                out.push('\x1f');
++                out.push_str(v);
++                out.push('\x1e');
++            }
++        }
++        Some(out)
++    }
++
+     /// The `Authorization` header value this connection sends, if any.
+     pub fn auth_header(&self) -> Option<&str> {
+         self.auth.as_deref()
+diff --git a/crates/opencode-kit/src/client/browser_rpc/http.rs b/crates/opencode-kit/src/client/browser_rpc/http.rs
+index 8825570..1823cc0 100644
+--- a/crates/opencode-kit/src/client/browser_rpc/http.rs
++++ b/crates/opencode-kit/src/client/browser_rpc/http.rs
+@@ -531,6 +531,9 @@ impl Server {
+         if let Some(auth) = &self.auth {
+             req = req.header("Authorization", auth);
+         }
++        for (k, v) in &self.extra_headers {
++            req = req.header(k, v);
++        }
+         if let Some(t) = timeout {
+             req = req.config().timeout_global(Some(t)).build();
+         }
+diff --git a/crates/opencode-kit/src/client/browser_rpc/tunnel/client.rs b/crates/opencode-kit/src/client/browser_rpc/tunnel/client.rs
+index 797ec4c..f6fd66e 100644
+--- a/crates/opencode-kit/src/client/browser_rpc/tunnel/client.rs
++++ b/crates/opencode-kit/src/client/browser_rpc/tunnel/client.rs
+@@ -129,12 +129,20 @@ pub fn open_authenticated_websocket(
+         )
+     })?;
+ 
+-    // Forward configured Authorization (for reverse proxies / authenticated servers), never cookies.
++    // Forward configured Authorization and custom headers (for reverse proxies / authenticated servers), never cookies.
+     if let Some(auth) = server.auth_header()
+         && let Ok(val) = HeaderValue::from_str(auth)
+     {
+         req.headers_mut().insert("Authorization", val);
+     }
++    for (k, v) in server.extra_headers() {
++        if let (Ok(name), Ok(val)) = (
++            tungstenite::http::header::HeaderName::from_bytes(k.as_bytes()),
++            HeaderValue::from_str(v),
++        ) {
++            req.headers_mut().insert(name, val);
++        }
++    }
+     insert_header(req.headers_mut(), TUNNEL_TICKET_HEADER, &ticket.ticket)?;
+     insert_header(req.headers_mut(), TUNNEL_SESSION_HEADER, session_id)?;
+     insert_header(req.headers_mut(), TUNNEL_CONNECTION_HEADER, connection_id)?;
+diff --git a/crates/opencode-kit/src/client/downloads.rs b/crates/opencode-kit/src/client/downloads.rs
+index 7da6ef4..e2fcba5 100644
+--- a/crates/opencode-kit/src/client/downloads.rs
++++ b/crates/opencode-kit/src/client/downloads.rs
+@@ -565,6 +565,9 @@ impl super::Server {
+             if let Some(auth) = &self.auth {
+                 req = req.header("Authorization", auth);
+             }
++            for (k, v) in &self.extra_headers {
++                req = req.header(k, v);
++            }
+             req
+         })
+         .map_err(|e| fail(transport(e)))?;
+diff --git a/crates/opencode-kit/src/client/flight.rs b/crates/opencode-kit/src/client/flight.rs
+index d7b93ac..938e6ec 100644
+--- a/crates/opencode-kit/src/client/flight.rs
++++ b/crates/opencode-kit/src/client/flight.rs
+@@ -47,6 +47,7 @@ mod imp {
+             url: &str,
+             headers: &[(&str, &str)],
+             auth: Option<&str>,
++            extra_headers: &[(String, String)],
+         ) -> Option<Self> {
+             let mut canonical = Vec::new();
+             for &(raw_name, raw_val) in headers {
+@@ -63,6 +64,9 @@ mod imp {
+                     return None;
+                 }
+             }
++            for (raw_name, raw_val) in extra_headers {
++                canonical.push((raw_name.trim().to_ascii_lowercase(), raw_val.trim().to_owned()));
++            }
+             canonical.sort();
+             Some(Self {
+                 url: normalize_url(url),
+diff --git a/crates/opencode-kit/src/client/http/native.rs b/crates/opencode-kit/src/client/http/native.rs
+index af77406..2d8e007 100644
+--- a/crates/opencode-kit/src/client/http/native.rs
++++ b/crates/opencode-kit/src/client/http/native.rs
+@@ -28,7 +28,7 @@ impl Server {
+         limit: u64,
+     ) -> Result<Answer, WireError> {
+         let url = self.endpoint_url(path);
+-        if method == "GET" && body.is_none() && let Some(req_key) = RequestKey::build(&url, headers, self.auth.as_deref()) {
++        if method == "GET" && body.is_none() && let Some(req_key) = RequestKey::build(&url, headers, self.auth.as_deref(), &self.extra_headers) {
+             return self.exchange_get_singleflight_sync(path, &url, timeout, headers, limit, req_key);
+         }
+         let is_write = !matches!(method, "GET" | "HEAD");
+diff --git a/crates/opencode-kit/src/client/media.rs b/crates/opencode-kit/src/client/media.rs
+index f8a2cf0..d35e3eb 100644
+--- a/crates/opencode-kit/src/client/media.rs
++++ b/crates/opencode-kit/src/client/media.rs
+@@ -37,15 +37,15 @@ impl Server {
+     /// (`auth_token`); password-protected servers download media through the authenticated API
+     /// (`Authorization` header) instead.
+     pub fn stream_url(&self, path: &str) -> Option<String> {
+-        if self.auth.is_some() {
++        if self.auth.is_some() || !self.extra_headers.is_empty() {
+             return None;
+         }
+         Some(format!("{}{path}", self.base))
+     }
+ 
+-    /// Whether this server sends an `Authorization` header on API requests.
++    /// Whether this server sends an `Authorization` header or custom request headers on API requests.
+     pub fn has_auth(&self) -> bool {
+-        self.auth.is_some()
++        self.auth.is_some() || !self.extra_headers.is_empty()
+     }
+ 
+     /// Authenticated media bytes from `path` (up to [`MAX_MEDIA_BYTES`]), sending credentials
+@@ -332,6 +332,9 @@ impl Server {
+             if let Some(auth) = &self.auth {
+                 req = req.header("Authorization", auth);
+             }
++            for (k, v) in &self.extra_headers {
++                req = req.header(k, v);
++            }
+             req
+         })
+         .map_err(|e| WireError::new("GET", path, crate::wire_error::transport(e)).to_string())?;
+diff --git a/crates/opencode-kit/src/servers/fs.rs b/crates/opencode-kit/src/servers/fs.rs
+index 48ccacb..2547506 100644
+--- a/crates/opencode-kit/src/servers/fs.rs
++++ b/crates/opencode-kit/src/servers/fs.rs
+@@ -121,7 +121,8 @@ fn prepare_list_server(
+     let query = [location.map(|d| ("location%5Bdirectory%5D", d)), path.map(|p| ("path", p))];
+     let url = with_query("/api/fs/list", &query);
+     let (dir_key, rel_key) = (location.unwrap_or(""), path.unwrap_or(""));
+-    let auth = server.auth_header();
++    let auth_key = server.cache_auth_key();
++    let auth = auth_key.as_deref();
+     let flight = match cache::acquire(&server.base, auth, dir_key, rel_key, fresh, timeout) {
+         cache::Acquire::Miss(kind) => return Err(RequestError::from(kind.into_wire_error(&url))),
+         #[cfg(not(target_arch = "wasm32"))]
+@@ -162,7 +163,8 @@ fn prepare_find_paths(
+     files_only: bool,
+     limit: Option<usize>,
+ ) -> FindStart {
+-    let ticket = match find::lookup(&server.base, server.auth_header(), directory, query, files_only, limit) {
++    let auth_key = server.cache_auth_key();
++    let ticket = match find::lookup(&server.base, auth_key.as_deref(), directory, query, files_only, limit) {
+         find::Lookup::Hit(paths) => return FindStart::Hit(paths),
+         find::Lookup::Miss(ticket) => ticket,
+     };
+@@ -200,7 +202,8 @@ fn prepare_list_entries(server: &Server, directory: &str, rel_dir: &str) -> Resu
+         url.push_str("&path=");
+         url.push_str(&crate::client::encode_component(rel_dir));
+     }
+-    let auth = server.auth_header();
++    let auth_key = server.cache_auth_key();
++    let auth = auth_key.as_deref();
+     let flight = match cache::acquire(&server.base, auth, directory, rel_dir, false, LIST_TIMEOUT) {
+         cache::Acquire::Miss(kind) => return Err(kind.into_wire_error(&url)),
+         #[cfg(not(target_arch = "wasm32"))]
+diff --git a/crates/opencode-kit/src/servers/probe.rs b/crates/opencode-kit/src/servers/probe.rs
+index 44c6b4c..113466d 100644
+--- a/crates/opencode-kit/src/servers/probe.rs
++++ b/crates/opencode-kit/src/servers/probe.rs
+@@ -184,7 +184,21 @@ impl HttpBase {
+     /// in a password cannot be mistaken for an explicit username.
+     pub fn credentials(&self) -> String {
+         let user = self.username.as_deref().map(str::trim).unwrap_or("");
+-        [self.url.as_str(), "\0", user, "\0", self.password.as_deref().unwrap_or("")].concat()
++        let mut out = [self.url.as_str(), "\0", user, "\0", self.password.as_deref().unwrap_or("")].concat();
++        #[cfg(any(target_arch = "wasm32", target_os = "android"))]
++        {
++            let headers = crate::local_service::page_headers(&self.url);
++            if !headers.is_empty() {
++                out.push('\0');
++                for (k, v) in headers {
++                    out.push_str(&k);
++                    out.push('\x1f');
++                    out.push_str(&v);
++                    out.push('\x1e');
++                }
++            }
++        }
++        out
+     }
+ }
+ 
+diff --git a/crates/opencode-platform/src/telemetry.rs b/crates/opencode-platform/src/telemetry.rs
+index 624ce69..0f2d7bc 100644
+--- a/crates/opencode-platform/src/telemetry.rs
++++ b/crates/opencode-platform/src/telemetry.rs
+@@ -130,6 +130,7 @@ mod native {
+     fn config() -> Config {
+         static CONFIG: OnceLock<Config> = OnceLock::new();
+         *CONFIG.get_or_init(|| match std::env::var_os("OPENCODE_RUNE_OTEL") {
++            None if cfg!(target_os = "android") => Config::Off,
+             None => otlp_lite::endpoint("1").map_or(Config::Off, Config::WhenListening),
+             Some(v) => v.to_str().and_then(otlp_lite::endpoint).map_or(Config::Off, Config::Always),
+         })
+diff --git a/crates/opencode-plugin-runtime/src/audio/clips.rs b/crates/opencode-plugin-runtime/src/audio/clips.rs
+index 673ad32..d793442 100644
+--- a/crates/opencode-plugin-runtime/src/audio/clips.rs
++++ b/crates/opencode-plugin-runtime/src/audio/clips.rs
+@@ -1,6 +1,6 @@
+ //! Play plugin files and byte buffers through the platform's clip player.
+ 
+-#[cfg(any(target_os = "macos", target_os = "windows"))]
++#[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+ use std::path::PathBuf;
+ 
+ use rune_psychoscript::{Completer, Data};
+@@ -13,7 +13,7 @@ use super::capture::pcm16_bytes_to_wav;
+ use super::playback::{ActiveClip, MimeKind, StartClip, parse_audio_mime};
+ #[cfg(not(target_arch = "wasm32"))]
+ use super::push_signal;
+-#[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "macos", target_os = "windows"))))]
++#[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "macos", target_os = "windows", target_os = "android"))))]
+ use super::{native::{ProcCancel, run_linux_audio}, playback::step_playback};
+ 
+ /// Maximum in-memory audio payload accepted by `Audio:PlayBytesAsync` (32 MiB).
+@@ -47,7 +47,7 @@ impl Audio {
+             let _ = (plugin, vm, source, volume);
+             done.complete(Data::Bool(false));
+         }
+-        #[cfg(any(target_os = "macos", target_os = "windows"))]
++        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+         {
+             let clip = match source {
+                 AudioSource::Url(url) => self.start_player_clip(rune::MediaSource::Url(url), volume, done, None),
+@@ -71,7 +71,7 @@ impl Audio {
+             let id = self.next_id;
+             self.apply_playback(PlaybackEvent::Start(Box::new(StartClip { id, plugin: plugin.to_owned(), vm, clip })));
+         }
+-        #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "macos", target_os = "windows"))))]
++        #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "macos", target_os = "windows", target_os = "android"))))]
+         self.spawn_linux_playback_task("plugin-audio-play", plugin, vm, done, move |cancel| {
+             run_linux_audio(source, volume, cancel)
+         });
+@@ -99,11 +99,11 @@ impl Audio {
+                 done.complete(Data::Bool(false));
+                 return;
+             }
+-            #[cfg(any(target_os = "macos", target_os = "windows"))]
++            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+             self.spawn_prepared_temp("plugin-audio-bytes", plugin, vm, volume, done, move || {
+                 bytes_to_temp_wav(&bytes, kind)
+             });
+-            #[cfg(not(any(target_os = "macos", target_os = "windows")))]
++            #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "android")))]
+             self.spawn_linux_playback_task("plugin-audio-bytes-linux", plugin, vm, done, move |cancel| {
+                 bytes_to_temp_wav(&bytes, kind)
+                     .is_ok_and(|t| run_linux_audio(AudioSource::TempFile(t), volume, cancel))
+@@ -111,7 +111,7 @@ impl Audio {
+         }
+     }
+ 
+-    #[cfg(any(target_os = "macos", target_os = "windows"))]
++    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+     fn start_player_clip(
+         &self,
+         src: rune::MediaSource,
+@@ -130,7 +130,7 @@ impl Audio {
+         ActiveClip::Player { player, done: Some(done), _temp: temp }
+     }
+ 
+-    #[cfg(any(target_os = "macos", target_os = "windows"))]
++    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+     fn spawn_prepared_temp(
+         &mut self,
+         name: &'static str,
+@@ -160,7 +160,7 @@ impl Audio {
+         self.apply_playback(PlaybackEvent::Start(Box::new(StartClip { id, plugin: plugin.to_owned(), vm, clip })));
+     }
+ 
+-    #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "macos", target_os = "windows"))))]
++    #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "macos", target_os = "windows", target_os = "android"))))]
+     fn spawn_linux_playback_task(
+         &mut self,
+         name: &'static str,
+diff --git a/crates/opencode-plugin-runtime/src/audio/mod.rs b/crates/opencode-plugin-runtime/src/audio/mod.rs
+index 4ef48c2..0307a74 100644
+--- a/crates/opencode-plugin-runtime/src/audio/mod.rs
++++ b/crates/opencode-plugin-runtime/src/audio/mod.rs
+@@ -28,7 +28,7 @@ use rune_psychoscript::{Completer, Data};
+ 
+ #[cfg(not(target_arch = "wasm32"))]
+ use playback::run_playback_effect;
+-#[cfg(any(target_os = "macos", target_os = "windows"))]
++#[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+ use playback::{ActiveClip, TempReadyPayload};
+ #[cfg(not(target_arch = "wasm32"))]
+ use playback::{PlaybackEvent, PlaybackState, SpeechEffect, SpeechEvent, SpeechState, step_playback, step_speech};
+@@ -61,7 +61,7 @@ pub enum AudioSource {
+     Invalid(String),
+ }
+ 
+-#[cfg(any(target_os = "macos", target_os = "windows"))]
++#[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+ type PreparedTemps = Arc<Mutex<Vec<(u64, Result<opencode_kit::client::TempMediaFile, String>)>>>;
+ #[cfg(not(target_arch = "wasm32"))]
+ type StartedCaptures = Arc<Mutex<Vec<(u64, Result<ActiveCapture, String>)>>>;
+@@ -84,7 +84,7 @@ pub struct Audio {
+     done_speech: Arc<Mutex<Vec<u64>>>,
+     #[cfg(not(target_arch = "wasm32"))]
+     done_playback: Arc<Mutex<Vec<u64>>>,
+-    #[cfg(any(target_os = "macos", target_os = "windows"))]
++    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+     prepared_temps: PreparedTemps,
+     #[cfg(not(target_arch = "wasm32"))]
+     started_captures: StartedCaptures,
+@@ -98,7 +98,7 @@ pub struct Audio {
+ 
+ impl Audio {
+     /// Only the plugin that started the clip can inspect or control its timeline.
+-    #[cfg(any(target_os = "macos", target_os = "windows"))]
++    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+     fn owned_player(&self, owner: &str) -> Option<&rune::Player> {
+         match &self.playback {
+             PlaybackState::Playing { plugin, clip: ActiveClip::Player { player, .. }, .. }
+@@ -108,7 +108,7 @@ impl Audio {
+         }
+     }
+ 
+-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
++    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "android")))]
+     fn owned_player(&self, _owner: &str) -> Option<&rune::Player> {
+         None
+     }
+@@ -168,12 +168,12 @@ impl Audio {
+     /// Whether `plugin` currently owns active TTS speech, clip playback, or microphone capture.
+     pub fn is_busy_for(&self, plugin: &str) -> bool {
+         let speech = matches!(&self.speech, SpeechState::Speaking { plugin: p, .. } if p == plugin);
+-        #[cfg(any(target_os = "macos", target_os = "windows"))]
++        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+         let play = matches!(
+             &self.playback,
+             PlaybackState::Playing { plugin: p, .. } | PlaybackState::Paused { plugin: p, .. } if p == plugin
+         );
+-        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
++        #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "android")))]
+         let play = matches!(&self.playback, PlaybackState::Playing { plugin: p, .. } if p == plugin);
+         let cap = matches!(
+             &self.capture,
+@@ -352,7 +352,7 @@ impl Audio {
+             self.apply_capture(CaptureEvent::AutoStopped { id });
+             changed = true;
+         }
+-        #[cfg(any(target_os = "macos", target_os = "windows"))]
++        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+         {
+             if pending {
+                 for (id, result) in drain_locked(&self.prepared_temps) {
+diff --git a/crates/opencode-plugin-runtime/src/audio/playback.rs b/crates/opencode-plugin-runtime/src/audio/playback.rs
+index 8670bee..9210184 100644
+--- a/crates/opencode-plugin-runtime/src/audio/playback.rs
++++ b/crates/opencode-plugin-runtime/src/audio/playback.rs
+@@ -1,12 +1,12 @@
+ //! Explicit state machines for plugin TTS speech (`SpeechState`) and audio clip/buffer
+ //! playback (`PlaybackState`), plus MIME parsing for `Audio:PlayBytesAsync`.
+ 
+-#[cfg(any(target_os = "macos", target_os = "windows"))]
++#[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+ use std::path::PathBuf;
+ 
+-#[cfg(any(target_os = "macos", target_os = "windows"))]
++#[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+ use rune::Waker;
+-#[cfg(any(target_os = "macos", target_os = "windows"))]
++#[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+ use rune_psychoscript::{Completer, Data};
+ 
+ use super::native::ProcCancel;
+@@ -80,13 +80,13 @@ pub(super) fn step_speech(state: &mut SpeechState, event: SpeechEvent) -> Speech
+ }
+ 
+ /// Active audio clip backend.
+-#[cfg(any(target_os = "macos", target_os = "windows"))]
++#[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+ pub(super) enum ActiveClip {
+     Preparing { volume: f32, paused: bool, done: Option<Completer> },
+     Player { player: rune::Player, done: Option<Completer>, _temp: Option<opencode_kit::client::TempMediaFile> },
+ }
+ 
+-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
++#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "android")))]
+ pub(super) enum ActiveClip {
+     Subprocess { cancel: ProcCancel },
+ }
+@@ -97,7 +97,7 @@ pub(super) enum PlaybackState {
+     #[default]
+     Idle,
+     Playing { id: u64, plugin: String, vm: Option<u64>, clip: ActiveClip },
+-    #[cfg(any(target_os = "macos", target_os = "windows"))]
++    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+     Paused { id: u64, plugin: String, vm: Option<u64>, clip: ActiveClip },
+ }
+ 
+@@ -108,7 +108,7 @@ pub(super) struct StartClip {
+     pub(super) clip: ActiveClip,
+ }
+ 
+-#[cfg(any(target_os = "macos", target_os = "windows"))]
++#[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+ pub(super) struct TempReadyPayload {
+     pub(super) id: u64,
+     pub(super) result: Result<opencode_kit::client::TempMediaFile, String>,
+@@ -117,18 +117,18 @@ pub(super) struct TempReadyPayload {
+ 
+ pub(super) enum PlaybackEvent {
+     Start(Box<StartClip>),
+-    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
++    #[cfg_attr(not(any(target_os = "macos", target_os = "windows", target_os = "android")), allow(dead_code))]
+     PauseOwned { plugin: String },
+-    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
++    #[cfg_attr(not(any(target_os = "macos", target_os = "windows", target_os = "android")), allow(dead_code))]
+     ResumeOwned { plugin: String },
+-    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
++    #[cfg_attr(not(any(target_os = "macos", target_os = "windows", target_os = "android")), allow(dead_code))]
+     SetVolumeOwned { plugin: String, volume: f32 },
+     StopOwned { plugin: String },
+     StopAll,
+     StopPlugin { plugin: String, keep_vm: Option<u64> },
+-    #[cfg(any(target_os = "macos", target_os = "windows"))]
++    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+     TempReady(Box<TempReadyPayload>),
+-    #[cfg(any(target_os = "macos", target_os = "windows"))]
++    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+     PlayerSettled { id: u64, ok: bool },
+     Finished { id: u64 },
+ }
+@@ -139,19 +139,19 @@ const _: () = assert!(std::mem::size_of::<PlaybackEvent>() <= 48);
+ pub(super) enum PlaybackEffect {
+     None,
+     CancelClip(ActiveClip),
+-    #[cfg(any(target_os = "macos", target_os = "windows"))]
++    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+     Complete { done: Option<Completer>, ok: bool },
+ }
+ 
+ pub(super) fn step_playback(state: &mut PlaybackState, event: PlaybackEvent) -> PlaybackEffect {
+     match (std::mem::take(state), event) {
+-        #[cfg(any(target_os = "macos", target_os = "windows"))]
++        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+         (PlaybackState::Playing { clip: prev, .. } | PlaybackState::Paused { clip: prev, .. }, PlaybackEvent::Start(start)) => {
+             let StartClip { id, plugin, vm, clip } = *start;
+             *state = PlaybackState::Playing { id, plugin, vm, clip };
+             PlaybackEffect::CancelClip(prev)
+         }
+-        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
++        #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "android")))]
+         (PlaybackState::Playing { clip: prev, .. }, PlaybackEvent::Start(start)) => {
+             let StartClip { id, plugin, vm, clip } = *start;
+             *state = PlaybackState::Playing { id, plugin, vm, clip };
+@@ -162,7 +162,7 @@ pub(super) fn step_playback(state: &mut PlaybackState, event: PlaybackEvent) ->
+             *state = PlaybackState::Playing { id, plugin, vm, clip };
+             PlaybackEffect::None
+         }
+-        #[cfg(any(target_os = "macos", target_os = "windows"))]
++        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+         (PlaybackState::Playing { id, plugin, vm, mut clip }, PlaybackEvent::SetVolumeOwned { plugin: target, volume }) => {
+             if plugin == target {
+                 match &mut clip {
+@@ -173,7 +173,7 @@ pub(super) fn step_playback(state: &mut PlaybackState, event: PlaybackEvent) ->
+             *state = PlaybackState::Playing { id, plugin, vm, clip };
+             PlaybackEffect::None
+         }
+-        #[cfg(any(target_os = "macos", target_os = "windows"))]
++        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+         (PlaybackState::Paused { id, plugin, vm, mut clip }, PlaybackEvent::SetVolumeOwned { plugin: target, volume }) => {
+             if plugin == target {
+                 match &mut clip {
+@@ -184,7 +184,7 @@ pub(super) fn step_playback(state: &mut PlaybackState, event: PlaybackEvent) ->
+             *state = PlaybackState::Paused { id, plugin, vm, clip };
+             PlaybackEffect::None
+         }
+-        #[cfg(any(target_os = "macos", target_os = "windows"))]
++        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+         (PlaybackState::Playing { id, plugin, vm, mut clip }, PlaybackEvent::PauseOwned { plugin: target }) => {
+             if plugin == target {
+                 match &mut clip {
+@@ -202,7 +202,7 @@ pub(super) fn step_playback(state: &mut PlaybackState, event: PlaybackEvent) ->
+             }
+             PlaybackEffect::None
+         }
+-        #[cfg(any(target_os = "macos", target_os = "windows"))]
++        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+         (PlaybackState::Playing { id, plugin, vm, mut clip }, PlaybackEvent::ResumeOwned { plugin: target }) => {
+             if plugin == target
+                 && let ActiveClip::Preparing { paused, .. } = &mut clip
+@@ -212,7 +212,7 @@ pub(super) fn step_playback(state: &mut PlaybackState, event: PlaybackEvent) ->
+             *state = PlaybackState::Playing { id, plugin, vm, clip };
+             PlaybackEffect::None
+         }
+-        #[cfg(any(target_os = "macos", target_os = "windows"))]
++        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+         (PlaybackState::Paused { id, plugin, vm, clip }, PlaybackEvent::ResumeOwned { plugin: target }) => {
+             if plugin == target
+                 && let ActiveClip::Player { player, .. } = &clip
+@@ -233,7 +233,7 @@ pub(super) fn step_playback(state: &mut PlaybackState, event: PlaybackEvent) ->
+                 PlaybackEffect::None
+             }
+         }
+-        #[cfg(any(target_os = "macos", target_os = "windows"))]
++        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+         (PlaybackState::Paused { id, plugin, vm, clip }, PlaybackEvent::StopOwned { plugin: target }) => {
+             if plugin == target {
+                 *state = PlaybackState::Idle;
+@@ -243,12 +243,12 @@ pub(super) fn step_playback(state: &mut PlaybackState, event: PlaybackEvent) ->
+                 PlaybackEffect::None
+             }
+         }
+-        #[cfg(any(target_os = "macos", target_os = "windows"))]
++        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+         (PlaybackState::Playing { clip, .. } | PlaybackState::Paused { clip, .. }, PlaybackEvent::StopAll) => {
+             *state = PlaybackState::Idle;
+             PlaybackEffect::CancelClip(clip)
+         }
+-        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
++        #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "android")))]
+         (PlaybackState::Playing { clip, .. }, PlaybackEvent::StopAll) => {
+             *state = PlaybackState::Idle;
+             PlaybackEffect::CancelClip(clip)
+@@ -262,7 +262,7 @@ pub(super) fn step_playback(state: &mut PlaybackState, event: PlaybackEvent) ->
+                 PlaybackEffect::None
+             }
+         }
+-        #[cfg(any(target_os = "macos", target_os = "windows"))]
++        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+         (PlaybackState::Paused { id, plugin, vm, clip }, PlaybackEvent::StopPlugin { plugin: target, keep_vm }) => {
+             if plugin == target && vm != keep_vm {
+                 *state = PlaybackState::Idle;
+@@ -272,7 +272,7 @@ pub(super) fn step_playback(state: &mut PlaybackState, event: PlaybackEvent) ->
+                 PlaybackEffect::None
+             }
+         }
+-        #[cfg(any(target_os = "macos", target_os = "windows"))]
++        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+         (
+             PlaybackState::Playing { id, plugin, vm, clip: ActiveClip::Preparing { volume, paused, done } },
+             PlaybackEvent::TempReady(ready),
+@@ -312,7 +312,7 @@ pub(super) fn step_playback(state: &mut PlaybackState, event: PlaybackEvent) ->
+                 }
+             }
+         }
+-        #[cfg(any(target_os = "macos", target_os = "windows"))]
++        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+         (
+             PlaybackState::Playing { id, clip: ActiveClip::Player { done, .. }, .. }
+             | PlaybackState::Paused { id, clip: ActiveClip::Player { done, .. }, .. },
+@@ -340,7 +340,7 @@ pub(super) fn run_playback_effect(effect: PlaybackEffect) {
+     match effect {
+         PlaybackEffect::None => {}
+         PlaybackEffect::CancelClip(clip) => cancel_clip(clip),
+-        #[cfg(any(target_os = "macos", target_os = "windows"))]
++        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+         PlaybackEffect::Complete { done, ok } => {
+             if let Some(c) = done {
+                 c.complete(Data::Bool(ok));
+@@ -350,7 +350,7 @@ pub(super) fn run_playback_effect(effect: PlaybackEffect) {
+ }
+ 
+ fn cancel_clip(clip: ActiveClip) {
+-    #[cfg(any(target_os = "macos", target_os = "windows"))]
++    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+     match clip {
+         ActiveClip::Preparing { done, .. } => {
+             if let Some(done) = done {
+@@ -364,7 +364,7 @@ fn cancel_clip(clip: ActiveClip) {
+             }
+         }
+     }
+-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
++    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "android")))]
+     match clip {
+         ActiveClip::Subprocess { cancel } => cancel.cancel(),
+     }
+diff --git a/crates/opencode-ui/src/popup/view_inner.rs b/crates/opencode-ui/src/popup/view_inner.rs
+index 5cba123..96862bf 100644
+--- a/crates/opencode-ui/src/popup/view_inner.rs
++++ b/crates/opencode-ui/src/popup/view_inner.rs
+@@ -16,12 +16,12 @@ use super::takes_focus;
+ 
+ /// Looks up a bundled desktop "Open in …" app mark; gated off `wasm32` (where desktop app
+ /// launchers are unavailable) so `--gc-sections` drops `rune_theme_opencode::app_icons` (~75 KB).
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+ fn named_app_icon(id: &str, dark: bool) -> Option<&'static rune::Icon> {
+     rune_theme_opencode::app_icons::named(id, dark)
+ }
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(any(target_arch = "wasm32", target_os = "android"))]
+ fn named_app_icon(_id: &str, _dark: bool) -> Option<&'static rune::Icon> {
+     None
+ }
+diff --git a/crates/session-view/src/diagram/lightbox.rs b/crates/session-view/src/diagram/lightbox.rs
+index 29aca00..fdb5657 100644
+--- a/crates/session-view/src/diagram/lightbox.rs
++++ b/crates/session-view/src/diagram/lightbox.rs
+@@ -390,5 +390,26 @@ pub fn view<S: TimelineHost>(s: &S, p: &Pal, cx: &Cx<S>) -> Vec<El> {
+             .on_wheel(|s: &mut S, e, tx| wheel(s, e, tx))
+             .on_drag(|s: &mut S, d, tx| drag(s, d, tx));
+     }
+-    finish_lightbox_stage(p, stage, body, phase == Phase::Open)
++    let mut out = finish_lightbox_stage(p, stage, body, phase == Phase::Open);
++    if phase == Phase::Open && opencode_ui::style::touch_controls() {
++        let close_label = opencode_i18n::t!("ui.common.close");
++        let close_btn = rune::row()
++            .key("diagram-lightbox-close")
++            .role("button")
++            .label_static(close_label)
++            .pin(None, Some(12.0), Some(12.0), None)
++            .size(40.0, 40.0)
++            .radius(20.0)
++            .fill(p.layer1)
++            .border(1.0, p.border)
++            .hover(p.hover)
++            .press(p.pressed)
++            .center()
++            .on_press(|s: &mut S, tx: &mut Tx| super::close(s, tx))
++            .child(rune::icon(&rune_theme_opencode::icons::CLOSE, 18.0).color(p.icon));
++        if let Some(root) = out.first_mut() {
++            *root = std::mem::replace(root, el()).child(close_btn);
++        }
++    }
++    out
+ }
+diff --git a/crates/session-view/src/dock/question/composer_fold.rs b/crates/session-view/src/dock/question/composer_fold.rs
+index 933b9d7..3e703e4 100644
+--- a/crates/session-view/src/dock/question/composer_fold.rs
++++ b/crates/session-view/src/dock/question/composer_fold.rs
+@@ -401,7 +401,7 @@ pub(super) fn header<S: DockHost>(s: &S, p: &Pal, f: &Form, bound: &std::rc::Rc<
+     let fold_btn = if minimized {
+         restore_button::<S>(p, bound, live)
+     } else {
+-        open_fold_button::<S>(p, bound, live, if total > 1 { fold_focused } else { tint || fold_focused })
++        open_fold_button::<S>(p, bound, live, if total > 1 { fold_focused || crate::style::hover_none() } else { tint || fold_focused || crate::style::hover_none() })
+     };
+     let dismiss_btn = dismiss_button::<S>(p, bound, live, total <= 1 && !minimized);
+     let mut actions = header_actions(minimized, fold_focused, dashes, fold_btn, dismiss_btn);
+diff --git a/crates/session-view/src/images/menu.rs b/crates/session-view/src/images/menu.rs
+index 3d33f8e..bdc3ab5 100644
+--- a/crates/session-view/src/images/menu.rs
++++ b/crates/session-view/src/images/menu.rs
+@@ -24,7 +24,7 @@ pub struct MenuAt {
+ 
+ /// The image items, in order, as `(id, title)`.
+ pub fn items() -> [(&'static str, &'static str); 3] {
+-    let open = if cfg!(target_arch = "wasm32") {
++    let open = if cfg!(any(target_arch = "wasm32", target_os = "android")) {
+         opencode_i18n::t!("rune.image.open")
+     } else if cfg!(target_os = "macos") {
+         opencode_i18n::t!("rune.image.revealFinder")
+diff --git a/features/composer-input/src/attachments/mod.rs b/features/composer-input/src/attachments/mod.rs
+index 8f23b9d..2da3fbe 100644
+--- a/features/composer-input/src/attachments/mod.rs
++++ b/features/composer-input/src/attachments/mod.rs
+@@ -557,22 +557,6 @@ pub fn handle_picked_file_handles(
+ /// ⌘U and the + menu's first item: the system's multi-select file picker, then the chosen files.
+ pub fn pick_attachment<H: AttachmentsHost + 'static>(host: &mut H, tx: &mut Tx) {
+     let options = pick_attachment_options(host);
+-    #[cfg(target_os = "android")]
+-    {
+-        tx.pick_files(options, |s: &mut H, result, tx: &mut Tx| match result {
+-            Ok(Some(handles)) => {
+-                for handle in handles {
+-                    match stage_android_handle(&handle) {
+-                        Ok(staged) => handle_picked_attachment(s, Ok(Some(staged)), tx),
+-                        Err(e) => handle_picked_attachment(s, Err(e), tx),
+-                    }
+-                }
+-            }
+-            Ok(None) => handle_picked_attachment(s, Ok(None), tx),
+-            Err(e) => handle_picked_attachment(s, Err(e.to_string()), tx),
+-        });
+-    }
+-    #[cfg(not(target_os = "android"))]
+     tx.pick_files(options, |s: &mut H, result, tx: &mut Tx| {
+         handle_picked_file_handles(s, result.map_err(|e| e.to_string()), tx);
+     });
+diff --git a/features/files/src/download.rs b/features/files/src/download.rs
+index bf44977..6bbc3d6 100644
+--- a/features/files/src/download.rs
++++ b/features/files/src/download.rs
+@@ -23,9 +23,15 @@ const MAX_CONCURRENT_DOWNLOADS: usize = 4;
+ const MAX_SKILL_LIST_BYTES: u64 = 64 << 20;
+ 
+ type DownloadKey = (String, String);
+-type DownloadOutcome = Result<String, DownloadError>;
++type DownloadOutcome = Result<DownloadSuccess, DownloadError>;
+ type DownloadMessage = (DownloadKey, DownloadOutcome);
+ 
++enum DownloadSuccess {
++    Saved(String),
++    #[cfg(target_os = "android")]
++    Bytes { save_name: String, bytes: Vec<u8> },
++}
++
+ enum Reserve {
+     Reserved,
+     Duplicate,
+@@ -180,7 +186,9 @@ pub(crate) fn can_download(host: &dyn FilesHost, sid: &str, path: &str) -> bool
+     if !is_safe_path(path) {
+         return false;
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(target_os = "android")]
++    let _ = (server, directory);
++    #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+     if server.is_local() && !crate::data::is_virtual(path) {
+         let Some(root) = local_workspace_root(host, sid, &directory) else {
+             return false;
+@@ -227,6 +235,13 @@ pub(crate) fn start(
+             .filter(|d| d.content().is_text())
+             .map(|d| d.text().to_owned());
+         if let Some(text) = cached_text {
++            #[cfg(target_os = "android")]
++            {
++                let _ = key;
++                if host.save_downloaded_bytes(save_name.clone(), text.as_bytes().to_vec(), tx) {
++                    return;
++                }
++            }
+             save_bytes(host, key, save_name, text.into_bytes(), tx);
+             return;
+         }
+@@ -264,7 +279,24 @@ pub(crate) fn start(
+         return;
+     }
+     let path_owned = path.to_owned();
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(target_os = "android")]
++    {
++        if crate::data::is_virtual_skill(path) {
++            spawn_native(host, key, tx, move || {
++                download_skill_android_bytes(&server, &directory, &path_owned, &save_name)
++            });
++        } else {
++            let (route, _) = crate::video::remote_read_request(&directory, path);
++            spawn_native(host, key, tx, move || {
++                opencode_kit::async_task::block_on_fast(
++                    server.download_bytes(&route, MAX_DOWNLOAD_BYTES),
++                )
++                .map(|bytes| DownloadSuccess::Bytes { save_name, bytes })
++            });
++        }
++        return;
++    }
++    #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+     if server.is_local() && !crate::data::is_virtual(path) {
+         let Some(root) = local_workspace_root(host, sid, &directory) else {
+             report(
+@@ -378,6 +410,7 @@ fn copy_verified_local(
+         ));
+     }
+     save_download_file(file, save_name, save_name, MAX_DOWNLOAD_BYTES)
++        .map(DownloadSuccess::Saved)
+ }
+ 
+ fn save_bytes<B: AsRef<[u8]> + Send + 'static>(
+@@ -395,7 +428,9 @@ fn save_bytes<B: AsRef<[u8]> + Send + 'static>(
+     }
+     #[cfg(not(target_arch = "wasm32"))]
+     spawn_native(host, key, tx, move || {
+-        save_download_bytes(&save_name, bytes.as_ref()).map_err(DownloadError::Local)
++        save_download_bytes(&save_name, bytes.as_ref())
++            .map(DownloadSuccess::Saved)
++            .map_err(DownloadError::Local)
+     });
+ }
+ 
+@@ -491,7 +526,39 @@ fn download_skill_native(
+     if let Some(route) = direct {
+         match server.download_file(&route, save_name, MAX_DOWNLOAD_BYTES) {
+             Err(DownloadError::Wire(err)) if err.status() == Some(404) => {}
+-            other => return other,
++            other => return other.map(DownloadSuccess::Saved),
++        }
++    }
++    let bytes = opencode_kit::async_task::block_on_fast(
++        server.download_bytes(&list, MAX_SKILL_LIST_BYTES),
++    )?;
++    let body = opencode_kit::servers::fs::find_skill_content_bytes(&bytes, path)
++        .map(String::into_bytes)
++        .ok_or_else(|| skill_not_found(path))?;
++    save_download_bytes(save_name, &body)
++        .map(DownloadSuccess::Saved)
++        .map_err(DownloadError::Local)
++}
++
++#[cfg(target_os = "android")]
++fn download_skill_android_bytes(
++    server: &Server,
++    directory: &str,
++    path: &str,
++    save_name: &str,
++) -> DownloadOutcome {
++    let (direct, list) = crate::data::skill_read_routes(directory, path);
++    if let Some(route) = direct {
++        match opencode_kit::async_task::block_on_fast(
++            server.download_bytes(&route, MAX_DOWNLOAD_BYTES),
++        ) {
++            Err(DownloadError::Wire(err)) if err.status() == Some(404) => {}
++            other => {
++                return other.map(|bytes| DownloadSuccess::Bytes {
++                    save_name: save_name.to_owned(),
++                    bytes,
++                });
++            }
+         }
+     }
+     let bytes = opencode_kit::async_task::block_on_fast(
+@@ -500,7 +567,10 @@ fn download_skill_native(
+     let body = opencode_kit::servers::fs::find_skill_content_bytes(&bytes, path)
+         .map(String::into_bytes)
+         .ok_or_else(|| skill_not_found(path))?;
+-    save_download_bytes(save_name, &body).map_err(DownloadError::Local)
++    Ok(DownloadSuccess::Bytes {
++        save_name: save_name.to_owned(),
++        bytes: body,
++    })
+ }
+ 
+ #[cfg(target_arch = "wasm32")]
+@@ -547,7 +617,7 @@ pub(crate) fn poll(host: &mut dyn FilesHost, tx: &mut Tx) -> bool {
+ fn report(host: &mut dyn FilesHost, outcome: DownloadOutcome, tx: &mut Tx) {
+     tx.instant();
+     match outcome {
+-        Ok(saved) => {
++        Ok(DownloadSuccess::Saved(saved)) => {
+             let label = opencode_kit::path::basename(&saved);
+             let desc = if label.is_empty() {
+                 saved
+@@ -556,6 +626,25 @@ fn report(host: &mut dyn FilesHost, outcome: DownloadOutcome, tx: &mut Tx) {
+             };
+             host.toast_succeed(opencode_i18n::t!("rune.mediaTool.saved").to_owned(), desc);
+         }
++        #[cfg(target_os = "android")]
++        Ok(DownloadSuccess::Bytes { save_name, bytes }) => {
++            if host.save_downloaded_bytes(save_name.clone(), bytes.clone(), tx) {
++                return;
++            }
++            match save_download_bytes(&save_name, &bytes) {
++                Ok(saved) => {
++                    let label = opencode_kit::path::basename(&saved);
++                    let desc = if label.is_empty() { saved } else { label.to_owned() };
++                    host.toast_succeed(opencode_i18n::t!("rune.mediaTool.saved").to_owned(), desc);
++                }
++                Err(msg) => {
++                    host.toast_fail(
++                        opencode_i18n::t!("common.requestFailed").to_owned(),
++                        plain_error(&msg),
++                    );
++                }
++            }
++        }
+         Err(DownloadError::Wire(err)) => {
+             let what = opencode_i18n::t!("common.requestFailed").to_owned();
+             let why = host.format_wire_error(&what, &err);
+diff --git a/features/files/src/viewer.rs b/features/files/src/viewer.rs
+index d69a392..55967cd 100644
+--- a/features/files/src/viewer.rs
++++ b/features/files/src/viewer.rs
+@@ -135,7 +135,9 @@ fn files_main_inner(
+     let lines = picture.is_none()
+         && evicted_picture.is_none()
+         && !ws.videos.contains_key(path)
+-        && !ws.pdfs.contains_key(path);
++        && !ws.pdfs.contains_key(path)
++        && s.plugin_file_viewer(p, session_id, &crate::links::link_directory(s, session_id), path)
++            .is_none();
+     let wrap_on = doc.is_some_and(|d| d.wrap());
+     let find_on = doc.is_some_and(|d| d.find_open());
+     let crumb = files_crumb(p, path, args.proj_title, args.sidebar_open, doc, rendered);
+diff --git a/features/files/src/viewer/inner.rs b/features/files/src/viewer/inner.rs
+index ea419b3..abe5693 100644
+--- a/features/files/src/viewer/inner.rs
++++ b/features/files/src/viewer/inner.rs
+@@ -191,8 +191,8 @@ pub(super) fn files_main_frame(
+         .key("files-toolbar")
+         .w_full()
+         .h(BAR_H)
+-        // The tree toggle floats over the panel's corner; a closed tree's toolbar starts past it.
+-        .pl(if sidebar_open { 12.0 } else { TOGGLE_INSET })
++        // The tree toggle floats over the panel's corner; a closed tree's toolbar starts past it (except narrow).
++        .pl(if sidebar_open || opencode_ui::style::narrow() { 12.0 } else { TOGGLE_INSET })
+         .pr(12.0)
+         .gap(6.0)
+         .center_y()
+diff --git a/features/files/src/viewer/toolbar.rs b/features/files/src/viewer/toolbar.rs
+index b6c4c23..9dc894e 100644
+--- a/features/files/src/viewer/toolbar.rs
++++ b/features/files/src/viewer/toolbar.rs
+@@ -256,26 +256,7 @@ fn open_artifact_menu(
+             tx.instant();
+             match picked {
+                 Some("download") => {
+-                    #[cfg(not(target_os = "android"))]
+                     crate::download::start(h, &sid, &at, &name, source, tx);
+-                    #[cfg(target_os = "android")]
+-                    {
+-                        let Some(text) = h
+-                            .files()
+-                            .sessions
+-                            .get(&sid)
+-                            .and_then(|w| w.docs.get(&at))
+-                            .map(|d| d.text().to_owned())
+-                        else {
+-                            return;
+-                        };
+-                        if h.save_downloaded_bytes(name.clone(), text.as_bytes().to_vec(), tx) {
+-                            return;
+-                        }
+-                        if let Err(e) = opencode_kit::client::save_download(&name, &text) {
+-                            h.toast_fail(opencode_i18n::t!("common.requestFailed").to_owned(), opencode_kit::plain_error::plain_error(&e));
+-                        }
+-                    }
+                 }
+                 Some("mention") => h.mention_file(&at, tx),
+                 Some("mode") => markdown::toggle_rendered(h, &sid, &at, tx),
+diff --git a/features/history/src/message_nav/jump.rs b/features/history/src/message_nav/jump.rs
+index 62b85a2..1e189d9 100644
+--- a/features/history/src/message_nav/jump.rs
++++ b/features/history/src/message_nav/jump.rs
+@@ -731,7 +731,7 @@ pub fn view<H: MessageNavHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> [El; 2]
+     let host: &dyn MessageNavHost = s;
+     let win = dialog_window(cx, host.zoom());
+     let size = DialogSize::Large;
+-    let (w, max_h) = (size.width(win[0]), size.height(win[1]));
++    let (w, max_h) = (size.width(win[0]), dlg::compact_window_height(win[1]).min(size.height(win[1])));
+     let (any, list_rows) = cached_rows(host);
+     let opening = host.jump().machine.opening();
+     let status = host.jump().machine.status().map(|k| opencode_i18n::I18N.text(k));
+diff --git a/features/mcp/src/view.rs b/features/mcp/src/view.rs
+index ed1aede..daeb78b 100644
+--- a/features/mcp/src/view.rs
++++ b/features/mcp/src/view.rs
+@@ -138,7 +138,7 @@ pub fn dialog<H: McpHost + PopupHost + 'static>(s: &H, p: &Pal, win: [f32; 2], h
+     let size = DialogSize::Large;
+     let card = dlg::compact_list_surface(p, "mcp-dialog", opencode_i18n::t!("dialog.mcp.title"))
+         .w(size.width(win[0]))
+-        .max_h(size.height(win[1]))
++        .max_h(dlg::compact_window_height(win[1]).min(size.height(win[1])))
+         .child(body)
+         .modal_tx(true, |s: &mut H, tx| { crate::close_dialog(s, tx); tx.animated(); });
+     ui::modal("mcp", p, card, Some(size.top(win[1])))
+diff --git a/features/narrow/src/host.rs b/features/narrow/src/host.rs
+index cbd12df..96fb977 100644
+--- a/features/narrow/src/host.rs
++++ b/features/narrow/src/host.rs
+@@ -224,4 +224,7 @@ pub trait NarrowHost: opencode_kernel::AppEnv {
+     /// Called when the user explicitly opens the More drawer (`MoreEvent::Open`) so the host can
+     /// synchronously wake dormant or deferred mobile-panel plugins.
+     fn on_narrow_more_open(&mut self) {}
++    fn open_url_external(&mut self, tx: &mut Tx, url: &str) -> bool {
++        harness_log::open_url(tx, url)
++    }
+ }
+diff --git a/features/narrow/src/lib.rs b/features/narrow/src/lib.rs
+index 286d5bb..f39627f 100644
+--- a/features/narrow/src/lib.rs
++++ b/features/narrow/src/lib.rs
+@@ -240,7 +240,7 @@ fn open_edge_panel(host: &mut dyn NarrowHost, tx: &mut Tx) {
+ }
+ 
+ /// Swiping back toward the right edge returns from the replacement panel to the conversation.
+-fn close_edge_panel(host: &mut dyn NarrowHost, tx: &mut Tx) {
++pub fn close_edge_panel(host: &mut dyn NarrowHost, tx: &mut Tx) {
+     let Some(session) = host.active_session_id().map(str::to_owned) else {
+         return;
+     };
+@@ -508,15 +508,11 @@ pub fn key(host: &mut dyn NarrowHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
+         return true;
+     }
+     if host.narrow_state().more.is_open() {
+-        more_drawer(host, MoreEvent::Close, tx);
+-        return true;
+-    }
+-    // Android routes the system Back gesture through Escape. More rows of kind `menu`
+-    // replace the conversation as the active narrow view instead of leaving a drawer open,
+-    // so drawer-only Escape handling would otherwise background the app from Terminal/Files.
+-    #[cfg(target_os = "android")]
+-    if narrow_view(host) != CONVERSATION {
+-        close_edge_panel(host, tx);
++        let nested = matches!(
++            host.narrow_state().more,
++            machine::MoreDrawer::Panel { nested: Some(_), .. }
++        );
++        more_drawer(host, if nested { MoreEvent::Back } else { MoreEvent::Close }, tx);
+         return true;
+     }
+     false
+diff --git a/features/narrow/src/session.rs b/features/narrow/src/session.rs
+index 04d9a58..ab2e5fd 100644
+--- a/features/narrow/src/session.rs
++++ b/features/narrow/src/session.rs
+@@ -139,17 +139,23 @@ fn tabs_memo<H: NarrowHost + 'static>(
+     let has_more = all.iter().any(|v| v.kind != Kind::Tab) || s.has_more_views();
+     let mut h = DefaultHasher::new();
+     (
+-        s.active_server_key(),
+-        id,
+-        shown,
+-        more_open,
+-        has_more,
+-        chrome.hairline.to_bits(),
+-        chrome.bottom,
+-        opencode_ui::style::touch_controls(),
+-        opencode_ui::scroller::device_scale().to_bits(),
+-        (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp()),
+-        opencode_i18n::locale().id(),
++        (
++            s.active_server_key(),
++            id,
++            shown,
++            more_open,
++            has_more,
++            s.layout_has_sidebar(),
++            s.mobile_sidebar_open(),
++        ),
++        (
++            chrome.hairline.to_bits(),
++            chrome.bottom,
++            opencode_ui::style::touch_controls(),
++            opencode_ui::scroller::device_scale().to_bits(),
++            (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp()),
++            opencode_i18n::locale().id(),
++        ),
+     )
+         .hash(&mut h);
+     for v in all.iter().filter(|v| v.kind == Kind::Tab) {
+diff --git a/features/narrow/src/tabs.rs b/features/narrow/src/tabs.rs
+index 7f25bd7..16071b5 100644
+--- a/features/narrow/src/tabs.rs
++++ b/features/narrow/src/tabs.rs
+@@ -64,7 +64,7 @@ fn press_settings(host: &mut dyn NarrowHost, tx: &mut Tx) {
+ 
+ fn press_help(host: &mut dyn NarrowHost, tx: &mut Tx) {
+     crate::tabs_drawer(host, TabsEvent::Close, tx);
+-    harness_log::open_url(tx, "https://opencode.ai/desktop-feedback");
++    host.open_url_external(tx, "https://opencode.ai/desktop-feedback");
+ }
+ 
+ fn pick_tab(host: &mut dyn NarrowHost, uid: &str, tx: &mut Tx) {
+diff --git a/features/panels/src/menus.rs b/features/panels/src/menus.rs
+index 402f353..15e80ad 100644
+--- a/features/panels/src/menus.rs
++++ b/features/panels/src/menus.rs
+@@ -381,7 +381,7 @@ fn launcher_card_shell(
+         .child(left);
+     // Its shortcut as Desktop's neutral `Keybind` chips.
+     let caps = desc.keycaps(host);
+-    if !caps.is_empty() {
++    if !caps.is_empty() && !cfg!(target_os = "android") {
+         card = card.child(keymap::chips(p, caps));
+     }
+     card
+@@ -506,7 +506,7 @@ fn context_menus_inner(host: &dyn PanelsHost, ops: &dyn ContextMenuOps, p: &Pal)
+                 if lit { active_key = Some(key.clone()); }
+                 let mut o = Opt::new(key, desc.title.clone()).role("menuitem").active(lit)
+                     .lead(icon(&desc.icon, popover::SLOT).color(p.icon_muted));
+-                if !caps.is_empty() {
++                if !caps.is_empty() && !cfg!(target_os = "android") {
+                     let tone = if lit { opencode_ui::keycap::Tone::Selected } else { opencode_ui::keycap::Tone::Row };
+                     o = o.trailing(opencode_ui::keycap::chord(p, &caps, opencode_ui::keycap::Size::Md, tone).key("hint"));
+                 }
+diff --git a/features/panels/src/view/strip/trigger.rs b/features/panels/src/view/strip/trigger.rs
+index 19098bd..e7c9605 100644
+--- a/features/panels/src/view/strip/trigger.rs
++++ b/features/panels/src/view/strip/trigger.rs
+@@ -513,7 +513,7 @@ fn build_tab_trigger_inner(p: &Pal, args: TabTriggerArgs<'_>, hooks: &TabTrigger
+     }
+ 
+     let close = entry.tab.can_close().then(|| {
+-        let always_visible = entry.tab.closable == CloseButtonMode::Standard || active;
++        let always_visible = entry.tab.closable == CloseButtonMode::Standard || active || opencode_ui::style::hover_none();
+         let id = pill_key.strip_prefix("side-tab-").unwrap_or(&entry.key);
+         with_prefixed_key("side-tab-close-", id, |k| (hooks.close_btn)(k, always_visible))
+     });
+diff --git a/features/projects/src/remote_picker/view.rs b/features/projects/src/remote_picker/view.rs
+index f2f0393..7ac64f2 100644
+--- a/features/projects/src/remote_picker/view.rs
++++ b/features/projects/src/remote_picker/view.rs
+@@ -197,7 +197,13 @@ fn view_inner(host: &dyn ProjectsHost, p: &Pal, ops: &dyn RemotePickerOps) -> Ve
+ 
+     if let Tree::Browsing(b) = &o.tree {
+         let crumbs = breadcrumbs(&b.root, &o.home);
+-        let mut nav = row().role("navigation").label_static(t!("dialog.directory.breadcrumbs")).center_y().gap(2.0);
++        let mut nav = row()
++            .role("navigation")
++            .label_static(t!("dialog.directory.breadcrumbs"))
++            .w_full()
++            .center_y()
++            .gap(2.0)
++            .scroll_x();
+         for (i, (label, path)) in crumbs.into_iter().enumerate() {
+             if i > 0 {
+                 nav = nav.child(icon(&ic::CHEVRON_RIGHT, 14.0).color(p.faint));
+diff --git a/features/settings/src/pages/servers/inventory.rs b/features/settings/src/pages/servers/inventory.rs
+index 74760b8..ba69726 100644
+--- a/features/settings/src/pages/servers/inventory.rs
++++ b/features/settings/src/pages/servers/inventory.rs
+@@ -19,7 +19,11 @@ pub(crate) fn fallback_own() -> Server {
+     });
+     Server {
+         key: ServerKey::sidecar(),
+-        name: opencode_i18n::t!("server.thisComputer").to_owned(),
++        name: if cfg!(target_os = "android") {
++            opencode_i18n::t!("settings.tab.servers").to_owned()
++        } else {
++            opencode_i18n::t!("server.thisComputer").to_owned()
++        },
+         kind: Kind::Own { address: String::new() },
+         connection: Some(conn),
+         health: None,
+diff --git a/features/settings/src/search/cache.rs b/features/settings/src/search/cache.rs
+index ab28dfc..7ed8a68 100644
+--- a/features/settings/src/search/cache.rs
++++ b/features/settings/src/search/cache.rs
+@@ -182,7 +182,11 @@ fn hash_servers(raw_servers: &[Server], selected_ref: Option<&Server>, active_se
+     } else {
+         // Matches `inventory::list` appending one `fallback_own()` when `servers_inventory` is empty.
+         let fallback_key = ServerKey::sidecar();
+-        let fallback_name = opencode_i18n::t!("server.thisComputer");
++        let fallback_name = if cfg!(target_os = "android") {
++            opencode_i18n::t!("settings.tab.servers")
++        } else {
++            opencode_i18n::t!("server.thisComputer")
++        };
+         1usize.hash(&mut sh);
+         (&fallback_key, fallback_name, true).hash(&mut sh);
+         (&fallback_key, fallback_name, true).hash(&mut sh);
+diff --git a/features/settings/src/search/mod.rs b/features/settings/src/search/mod.rs
+index bedead1..41b7bb6 100644
+--- a/features/settings/src/search/mod.rs
++++ b/features/settings/src/search/mod.rs
+@@ -366,6 +366,22 @@ fn build_index(s: &dyn SettingsHost, inputs: &cache::IndexInputs<'_>) -> Vec<Ent
+             out.push(e);
+         }
+     }
++    #[cfg(target_os = "android")]
++    {
++        let zh = opencode_i18n::locale().id().starts_with("zh");
++        let title = if zh { "检查更新" } else { "Check for updates" };
++        let desc = if zh { "手动检查应用更新并下载新版本" } else { "Check for app updates and download new releases" };
++        out.push(entry(
++            "about:settings-check-updates".to_owned(),
++            &Page::About,
++            title,
++            Page::About.label(),
++            Some("settings-check-updates"),
++            "update release version download upgrade 检查更新",
++            desc,
++            false,
++        ));
++    }
+     out
+ }
+ 
+diff --git a/features/settings/src/shell.rs b/features/settings/src/shell.rs
+index f30bfeb..14f69e3 100644
+--- a/features/settings/src/shell.rs
++++ b/features/settings/src/shell.rs
+@@ -558,12 +558,15 @@ fn press_back(host: &mut dyn SettingsHost, project: bool, tx: &mut Tx) {
+ /// `.settings-back`: the arrow and "Back to app" ("Back to projects" on a project's pages).
+ fn back_button<H: SettingsHost + 'static>(p: &Pal, project: bool) -> El {
+     let words = if project { t!("settings.backToProjects") } else { t!("settings.backToApp") };
+-    row()
++    let mut b = row()
+         .key("settings-back")
+         .role("button")
+         .label(words)
+-        .help(words)
+-        .help_keys([t!("common.key.esc")])
++        .help(words);
++    if !cfg!(target_os = "android") {
++        b = b.help_keys([t!("common.key.esc")]);
++    }
++    b
+         .h(28.0)
+         .px(6.0)
+         .gap(8.0)
+@@ -644,6 +647,18 @@ fn root_nav_item<H: SettingsHost + 'static>(s: &H, p: &Pal, page: &Page, frame:
+ }
+ 
+ fn build_narrow_menu(s: &dyn SettingsHost) -> Menu {
++    if let Page::Project(_, current_tab) = &s.settings_pages().page {
++        let tabs = pages::project::Tab::ALL;
++        return Menu::new(t!("command.category.settings"))
++            .align(rune::Align::End)
++            .gap(8.0)
++            .rows_before_scroll(tabs.len() as f32)
++            .items(tabs.iter().map(|tab| {
++                Item::new(format!("project-tab:{}", tab.id()), tab.label())
++                    .icon(tab.icon())
++                    .checked(*tab == *current_tab)
++            }));
++    }
+     let frame = FrameData::default();
+     let groups = groups_with(s, frame.plugin_pages(s));
+     let selected = s.settings_pages().page.id().to_owned();
+@@ -659,9 +674,15 @@ fn build_narrow_menu(s: &dyn SettingsHost) -> Menu {
+ }
+ 
+ fn pick_narrow_page(host: &mut dyn SettingsHost, picked: Option<&str>, tx: &mut Tx) {
+-    if let Some(id) = picked {
+-        pages::open_page(host, Page::parse(id), tx);
+-    }
++    let Some(id) = picked else { return };
++    if let Some(tab_id) = id.strip_prefix("project-tab:")
++        && let Page::Project(dir, _) = host.settings_pages().page.clone()
++        && let Some(tab) = pages::project::Tab::ALL.iter().copied().find(|t| t.id() == tab_id)
++    {
++        pages::open_page(host, Page::Project(dir, tab), tx);
++        return;
++    }
++    pages::open_page(host, Page::parse(id), tx);
+ }
+ 
+ /// `.settings-mobile-nav`: Back on the bar's start and the open page's menu at its end.
+diff --git a/features/switcher/src/project/view.rs b/features/switcher/src/project/view.rs
+index 35a1e6e..7ba8abc 100644
+--- a/features/switcher/src/project/view.rs
++++ b/features/switcher/src/project/view.rs
+@@ -103,7 +103,7 @@ pub fn view<H: ProjectSwitcherHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> [El
+ #[inline(never)]
+ fn view_inner(host: &dyn ProjectSwitcherHost, ops: &dyn ProjectSwitcherOps, p: &Pal, win: [f32; 2]) -> [El; 2] {
+     let size = DialogSize::Large;
+-    let (w, max_h) = (size.width(win[0]), size.height(win[1]));
++    let (w, max_h) = (size.width(win[0]), dlg::compact_window_height(win[1]).min(size.height(win[1])));
+     let Some(open) = host.project_switcher().state.open_state() else {
+         return [el().key("project-switcher-scrim"), el().key("project-switcher")];
+     };
+diff --git a/features/switcher/src/view/parts.rs b/features/switcher/src/view/parts.rs
+index e72d5e2..3f6054b 100644
+--- a/features/switcher/src/view/parts.rs
++++ b/features/switcher/src/view/parts.rs
+@@ -114,6 +114,10 @@ pub fn relative_time(now: i64, then: i64) -> String {
+ 
+ /// A command's chord as Compact Square keycap chips, and their laid-out width.
+ pub(super) fn command_keys(p: &Pal, e: &Entry, active: bool) -> Option<(El, f32)> {
++    if cfg!(target_os = "android") {
++        let _ = (p, e, active);
++        return None;
++    }
+     // A chord Settings › Shortcuts bound the command shows one keycap per stroke (opencode#64395).
+     let chord = match e.action {
+         Action::Command(id) => opencode_ui::keymap::sequence::first(id),
+diff --git a/features/terminal-surface/src/grid/mod.rs b/features/terminal-surface/src/grid/mod.rs
+index b0b2b7c..455860a 100644
+--- a/features/terminal-surface/src/grid/mod.rs
++++ b/features/terminal-surface/src/grid/mod.rs
+@@ -315,7 +315,7 @@ fn prepare_viewport(
+     let row_offset = crate::retained::visible_row_offset(snap, vis_rows);
+     tab.retained.vis_rows.set(vis_rows);
+     tab.retained.row_offset.set(row_offset);
+-    let ime_pos = (focused && !snap.cursor.password_input)
++    let ime_pos = (focused && (!snap.cursor.password_input || cfg!(target_os = "android") || opencode_ui::style::touch_controls()))
+         .then(|| crate::retained::cursor_ime_cell(snap, vis_rows));
+     tab.retained
+         .note_outer_rendered(tab, snap_gen, snap, ime_pos, a11y_active);
+diff --git a/features/terminal-surface/src/grid/shell.rs b/features/terminal-surface/src/grid/shell.rs
+index 895ea0b..8f32f5b 100644
+--- a/features/terminal-surface/src/grid/shell.rs
++++ b/features/terminal-surface/src/grid/shell.rs
+@@ -327,7 +327,11 @@ pub(super) fn finish_canvas_layer(
+                     .size(cfg.cell_w, cfg.cell_h)
+                     .a11y_hidden()
+                     .ime_cursor()
+-                    .ime_purpose(ImePurpose::Terminal)
++                    .ime_purpose(if snap.cursor.password_input {
++                        ImePurpose::Password
++                    } else {
++                        ImePurpose::Terminal
++                    })
+                     .ime_option_as_alt(host.terminal_option_meta()),
+             )
+             .children(
+diff --git a/features/terminal-surface/src/touch_keys.rs b/features/terminal-surface/src/touch_keys.rs
+index 28eb2de..3347fad 100644
+--- a/features/terminal-surface/src/touch_keys.rs
++++ b/features/terminal-surface/src/touch_keys.rs
+@@ -106,7 +106,7 @@ impl CtrlLatch {
+ /// `Ctrl` latch active.
+ #[inline]
+ pub(crate) fn is_bar_active(host: &dyn TerminalSurfaceHost) -> bool {
+-    opencode_ui::style::touch_controls() && host.narrow_terminal_active()
++    opencode_ui::style::touch_controls() && (host.narrow_terminal_active() || cfg!(target_os = "android"))
+ }
+ 
+ /// Resets [`CtrlLatch`] to [`CtrlLatch::Off`] if active, returning `true` when state changed.
+diff --git a/features/tips/src/queue.rs b/features/tips/src/queue.rs
+index 9d06641..7393b35 100644
+--- a/features/tips/src/queue.rs
++++ b/features/tips/src/queue.rs
+@@ -74,9 +74,9 @@ impl Tip {
+     /// Matches `packages/app/src/tips/model.ts` (`#64583` suppresses Hex on `(hover: none)` devices).
+     fn applies(self, installed: &Installed) -> bool {
+         match self {
+-            Tip::Browse => !installed.browse,
+-            Tip::Hex => !installed.touch && installed.hex == Some(false),
+-            Tip::Mobile => !installed.touch && !cfg!(target_arch = "wasm32"),
++            Tip::Browse => !cfg!(target_os = "android") && !installed.browse,
++            Tip::Hex => !cfg!(target_os = "android") && !installed.touch && installed.hex == Some(false),
++            Tip::Mobile => !cfg!(target_os = "android") && !installed.touch && !cfg!(target_arch = "wasm32"),
+         }
+     }
+ }
+diff --git a/plugins/browser/dialogs_import.js b/plugins/browser/dialogs_import.js
+index 20ba048..4151c59 100644
+--- a/plugins/browser/dialogs_import.js
++++ b/plugins/browser/dialogs_import.js
+@@ -644,6 +644,7 @@ function create(deps) {
+         }
+         _settingsPage = getSettings().create({
+             I18n,
++            App,
+             preferences,
+             updatePreferences: (patch) => {
+                 updatePreferences(patch);
+diff --git a/plugins/browser/init.js b/plugins/browser/init.js
+index 3be8ec7..0700a80 100644
+--- a/plugins/browser/init.js
++++ b/plugins/browser/init.js
+@@ -931,5 +931,7 @@ module.exports = plugin.defineWindow((ctx) => {
+         render: (view, props) => getImportDialogs().renderSettingsPage(view, props),
+     });
+ 
+-    registerMcpTools(ctx, Browser, Layout);
++    if (App.Platform !== "android") {
++        registerMcpTools(ctx, Browser, Layout);
++    }
+ });
+diff --git a/plugins/browser/settings.js b/plugins/browser/settings.js
+index 3c5ffab..7cd7000 100644
+--- a/plugins/browser/settings.js
++++ b/plugins/browser/settings.js
+@@ -248,6 +248,7 @@ settings.create = function (env, refresh) {
+ 
+         // Sound: whether pages the agent opens start muted, and whether pages whose tab isn't
+         // shown play without sound. A tab's own speaker mutes or unmutes it.
++        const isAndroid = env.App != null && env.App.Platform === "android";
+         const soundRow = (id, pref, name) => ui.settingsRow(
+             {
+                 id,
+@@ -263,10 +264,12 @@ settings.create = function (env, refresh) {
+                 },
+             })
+         );
+-        sections.push(ui.settingsList({ key: "settings-browser-sound-section", title: i18n.T("settings.sound.title") }, [
+-            soundRow("settings-browser-mute-agent", "muteAgent", "muteAgent"),
+-            soundRow("settings-browser-mute-hidden", "muteHidden", "muteHidden"),
+-        ]));
++        if (!isAndroid) {
++            sections.push(ui.settingsList({ key: "settings-browser-sound-section", title: i18n.T("settings.sound.title") }, [
++                soundRow("settings-browser-mute-agent", "muteAgent", "muteAgent"),
++                soundRow("settings-browser-mute-hidden", "muteHidden", "muteHidden"),
++            ]));
++        }
+ 
+         // 4. Collapsible Advanced disclosure heading (`settings.tsx:172-198`)
+         const disclosureItems = [
+@@ -332,22 +335,26 @@ settings.create = function (env, refresh) {
+                     })
+                 ));
+             }
+-            advRows.push(ui.settingsRow(
+-                {
+-                    id: "settings-browser-agent-pages",
+-                    title: i18n.T("settings.agentPages.title"),
+-                    description: i18n.T("settings.agentPages.description"),
+-                },
+-                ui.switch({
+-                    key: "settings-browser-agent-pages-switch",
+-                    label: i18n.T("settings.agentPages.title"),
+-                    checked: prefs.agentPages,
+-                    onChange: (event) => {
+-                        env.updatePreferences({ agentPages: event != null && event.checked === true });
++            if (!isAndroid) {
++                advRows.push(ui.settingsRow(
++                    {
++                        id: "settings-browser-agent-pages",
++                        title: i18n.T("settings.agentPages.title"),
++                        description: i18n.T("settings.agentPages.description"),
+                     },
+-                })
+-            ));
+-            sections.push(ui.settingsList({ key: "settings-browser-behavior-section" }, advRows));
++                    ui.switch({
++                        key: "settings-browser-agent-pages-switch",
++                        label: i18n.T("settings.agentPages.title"),
++                        checked: prefs.agentPages,
++                        onChange: (event) => {
++                            env.updatePreferences({ agentPages: event != null && event.checked === true });
++                        },
++                    })
++                ));
++            }
++            if (advRows.length > 0) {
++                sections.push(ui.settingsList({ key: "settings-browser-behavior-section" }, advRows));
++            }
+ 
+             // 4b. Import cookie file (`settings.tsx:230-255`): how the last import ended takes the
+             // description's place, in the danger ink when it failed.
+@@ -381,6 +388,7 @@ settings.create = function (env, refresh) {
+             }
+ 
+             // 4c. Site permissions section (`settings-browser-sites`)
++            if (!isAndroid) {
+             const decisions = env.sitePermissions();
+             const siteRows = [];
+             if (decisions.length === 0) {
+@@ -484,6 +492,7 @@ settings.create = function (env, refresh) {
+                 ui.settingsList({ key: "settings-browser-sites-list", title: i18n.T("settings.sites.title") }, siteRows),
+                 ui.col({ w: "full", gap: 4 }, notes),
+             ]));
++            }
+ 
+             // 4d. Browser data section (`settings-browser-cookies`, UP-117 #65124 confirm before clearing):
+             // how the last clear went, else the cookie count (`settings.tsx:259-268`).
+diff --git a/plugins/btw/panel.js b/plugins/btw/panel.js
+index 3d2efca..f225304 100644
+--- a/plugins/btw/panel.js
++++ b/plugins/btw/panel.js
+@@ -177,7 +177,7 @@ const PROMPT_FOOTER = Object.freeze({
+     mt: 8,
+     gap: 8,
+     align: "center",
+-    revealOnHover: true,
++    revealOnHover: false,
+ });
+ const PROMPT_META = Object.freeze({ key: "btw-question-meta", minW: 0, shrink: true, align: "center" });
+ const ANSWER = Object.freeze({ key: "btw-answer", w: "full", mt: 24, hoverGroup: true });
+@@ -188,7 +188,7 @@ const ANSWER_FOOTER = Object.freeze({
+     mt: 8,
+     gap: 4,
+     align: "center",
+-    revealOnHover: true,
++    revealOnHover: false,
+ });
+ const PANEL = Object.freeze({ key: "session-btw-panel", w: "full", h: "full", fill: "bg-base" });
+ const SCROLL = Object.freeze({
+diff --git a/plugins/review/init.js b/plugins/review/init.js
+index 5ca6b06..f7a3ce0 100644
+--- a/plugins/review/init.js
++++ b/plugins/review/init.js
+@@ -30,6 +30,7 @@ module.exports = plugin.defineWindow((ctx) => {
+     const initialRouted = Sessions.Routed();
+     const env = {
+         I18n,
++        App,
+         Diff: ctx.GetService("Diff"),
+         Layout,
+         Menu: ctx.GetService("Menu"),
+@@ -79,7 +80,7 @@ module.exports = plugin.defineWindow((ctx) => {
+     // Opens the review tab, the side region with it, unless the session has no project (`show`).
+     function show(sid) {
+         const session = sid ? Sessions.Get(sid) : Sessions.Routed();
+-        if (session && session.projectId && !Layout.Narrow()) {
++        if (session && session.projectId) {
+             Layout.OpenPanel(TAB, { sessionId: session.id });
+         }
+     }
+@@ -133,7 +134,7 @@ module.exports = plugin.defineWindow((ctx) => {
+         order: 10,
+         when(sid) {
+             const session = Sessions.Get(sid);
+-            return session != null && session.projectId != null && !Layout.Narrow();
++            return session != null && session.projectId != null;
+         },
+         opened(sid) {
+             return Layout.PanelState(TAB, sid) !== "closed";
+diff --git a/plugins/review/panel.js b/plugins/review/panel.js
+index d48b30a..53f286b 100644
+--- a/plugins/review/panel.js
++++ b/plugins/review/panel.js
+@@ -270,8 +270,8 @@ function disabledArrowColor(env, themeKey) {
+ function arrow(env, view, key, icon, help, go, themeKey) {
+     const props = {
+         key,
+-        w: 36,
+-        h: 28,
++        w: env.App && env.App.Platform === "android" ? 40 : 36,
++        h: env.App && env.App.Platform === "android" ? 36 : 28,
+         radius: 6,
+         center: true,
+         shrink: false,

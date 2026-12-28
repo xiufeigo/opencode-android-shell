@@ -47,6 +47,8 @@ class NativeAudioHost(
     private var recognizer: SpeechRecognizer? = null
     private var dictationStopping = false
     private var lastPartialText = ""
+    @Volatile
+    private var pendingDictationAfterMicPermission = false
 
     // --- Plugin AudioRecord sessions ---
     private class CaptureTask(
@@ -77,83 +79,112 @@ class NativeAudioHost(
 
     // ======================== Dictation ========================
 
+    fun onMicPermissionResult(granted: Boolean) {
+        val shouldStart = pendingDictationAfterMicPermission
+        pendingDictationAfterMicPermission = false
+        if (!shouldStart) return
+        if (granted) {
+            startDictation()
+        } else {
+            onDictationEvent("error", "Microphone permission required")
+        }
+    }
+
     fun startDictation(): Boolean {
         if (!hasMicPermission()) {
-            mainHandler.post { requestMicPermission() }
+            pendingDictationAfterMicPermission = true
+            if (Looper.myLooper() === Looper.getMainLooper()) {
+                requestMicPermission()
+            } else {
+                mainHandler.post { requestMicPermission() }
+            }
             return false
+        }
+        val startOnMain = {
+            try {
+                if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+                    false
+                } else {
+                    recognizer?.destroy()
+                    lastPartialText = ""
+                    dictationStopping = false
+                    val sr = SpeechRecognizer.createSpeechRecognizer(context)
+                    sr.setRecognitionListener(object : RecognitionListener {
+                        override fun onReadyForSpeech(params: Bundle?) {
+                            onDictationEvent("listening", "")
+                        }
+
+                        override fun onBeginningOfSpeech() {}
+                        override fun onRmsChanged(rmsdB: Float) {}
+                        override fun onBufferReceived(buffer: ByteArray?) {}
+                        override fun onEndOfSpeech() {}
+
+                        override fun onError(error: Int) {
+                            val fallback = lastPartialText.trim()
+                            val current = recognizer
+                            recognizer = null
+                            current?.destroy()
+                            if (dictationStopping && fallback.isNotEmpty()) {
+                                onDictationEvent("result", fallback)
+                                return
+                            }
+                            val msg = when (error) {
+                                SpeechRecognizer.ERROR_AUDIO -> "Audio recording error"
+                                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission required"
+                                SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
+                                    "Speech recognition network error"
+                                SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> ""
+                                else -> "Speech recognition failed ($error)"
+                            }
+                            onDictationEvent("error", msg)
+                        }
+
+                        override fun onResults(results: Bundle?) {
+                            val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                            val text = list?.firstOrNull()?.trim().orEmpty().ifEmpty { lastPartialText.trim() }
+                            val current = recognizer
+                            recognizer = null
+                            current?.destroy()
+                            onDictationEvent("result", text)
+                        }
+
+                        override fun onPartialResults(partialResults: Bundle?) {
+                            val list = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                            val text = list?.firstOrNull()?.trim().orEmpty()
+                            if (text.isNotEmpty()) {
+                                lastPartialText = text
+                                onDictationEvent("partial", text)
+                            }
+                        }
+
+                        override fun onEvent(eventType: Int, params: Bundle?) {}
+                    })
+                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(
+                            RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                            RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
+                        )
+                        putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+                        putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                    }
+                    recognizer = sr
+                    sr.startListening(intent)
+                    true
+                }
+            } catch (_: Throwable) {
+                false
+            }
+        }
+        if (Looper.myLooper() === Looper.getMainLooper()) {
+            return startOnMain()
         }
         val ready = AtomicBoolean(false)
         val latch = CountDownLatch(1)
         mainHandler.post {
             try {
-                if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-                    ready.set(false)
-                    latch.countDown()
-                    return@post
-                }
-                recognizer?.destroy()
-                lastPartialText = ""
-                dictationStopping = false
-                val sr = SpeechRecognizer.createSpeechRecognizer(context)
-                sr.setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: Bundle?) {
-                        onDictationEvent("listening", "")
-                    }
-
-                    override fun onBeginningOfSpeech() {}
-                    override fun onRmsChanged(rmsdB: Float) {}
-                    override fun onBufferReceived(buffer: ByteArray?) {}
-                    override fun onEndOfSpeech() {}
-
-                    override fun onError(error: Int) {
-                        val fallback = lastPartialText.trim()
-                        recognizer = null
-                        if (dictationStopping && fallback.isNotEmpty()) {
-                            onDictationEvent("result", fallback)
-                            return
-                        }
-                        val msg = when (error) {
-                            SpeechRecognizer.ERROR_AUDIO -> "Audio recording error"
-                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission required"
-                            SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
-                                "Speech recognition network error"
-                            SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> ""
-                            else -> "Speech recognition failed ($error)"
-                        }
-                        onDictationEvent("error", msg)
-                    }
-
-                    override fun onResults(results: Bundle?) {
-                        val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                        val text = list?.firstOrNull()?.trim().orEmpty().ifEmpty { lastPartialText.trim() }
-                        recognizer = null
-                        onDictationEvent("result", text)
-                    }
-
-                    override fun onPartialResults(partialResults: Bundle?) {
-                        val list = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                        val text = list?.firstOrNull()?.trim().orEmpty()
-                        if (text.isNotEmpty()) {
-                            lastPartialText = text
-                            onDictationEvent("partial", text)
-                        }
-                    }
-
-                    override fun onEvent(eventType: Int, params: Bundle?) {}
-                })
-                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                    putExtra(
-                        RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                        RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
-                    )
-                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                }
-                recognizer = sr
-                sr.startListening(intent)
-                ready.set(true)
-            } catch (_: Throwable) {
-                ready.set(false)
+                ready.set(startOnMain())
             } finally {
                 latch.countDown()
             }

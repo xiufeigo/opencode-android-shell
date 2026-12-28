@@ -14,10 +14,13 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import java.util.Locale
 
 /**
  * Lightweight in-app WebView browser fallback used when Chrome Custom Tabs is unavailable.
@@ -25,8 +28,14 @@ import android.widget.TextView
 class InAppBrowserActivity : Activity() {
 
     private var webView: WebView? = null
+    private var rootView: LinearLayout? = null
+    private var headerView: LinearLayout? = null
+    private var closeBtnView: Button? = null
+    private var openExtBtnView: Button? = null
     private var titleView: TextView? = null
     private var progressBar: ProgressBar? = null
+    private var initialUrl: String = ""
+    private var backCallback: OnBackInvokedCallback? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -34,6 +43,7 @@ class InAppBrowserActivity : Activity() {
         requestWindowFeature(Window.FEATURE_NO_TITLE)
 
         val targetUrl = intent?.getStringExtra(EXTRA_URL)?.trim().orEmpty()
+        initialUrl = targetUrl
         val parsed = Uri.parse(targetUrl)
         val scheme = parsed.scheme?.lowercase()
         if (scheme != "http" && scheme != "https") {
@@ -51,6 +61,7 @@ class InAppBrowserActivity : Activity() {
             setBackgroundColor(bg)
             fitsSystemWindows = true
         }
+        rootView = root
 
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -58,13 +69,16 @@ class InAppBrowserActivity : Activity() {
             setBackgroundColor(barBg)
             setPadding(24, 16, 24, 16)
         }
+        headerView = header
 
+        val zh = isChinese()
         val closeBtn = Button(this).apply {
-            text = "Close"
+            text = if (zh) "关闭" else "Close"
             setTextColor(fg)
             setBackgroundColor(Color.TRANSPARENT)
             setOnClickListener { finish() }
         }
+        closeBtnView = closeBtn
 
         val title = TextView(this).apply {
             this.text = parsed.host ?: targetUrl
@@ -77,13 +91,16 @@ class InAppBrowserActivity : Activity() {
         titleView = title
 
         val openExtBtn = Button(this).apply {
-            text = "Browser"
+            text = if (zh) "浏览器" else "Browser"
             setTextColor(fg)
             setBackgroundColor(Color.TRANSPARENT)
             setOnClickListener {
-                runCatching { startActivity(Intent(Intent.ACTION_VIEW, parsed)) }
+                val live = webView?.url?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+                    ?: initialUrl
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(live))) }
             }
         }
+        openExtBtnView = openExtBtn
 
         header.addView(closeBtn)
         header.addView(title)
@@ -136,7 +153,31 @@ class InAppBrowserActivity : Activity() {
         root.addView(wv)
         setContentView(root)
         SystemBars.apply(window, dark)
+        if (Build.VERSION.SDK_INT >= 33) {
+            val cb = OnBackInvokedCallback {
+                val wv = webView
+                if (wv != null && wv.canGoBack()) {
+                    wv.goBack()
+                } else {
+                    finish()
+                }
+            }
+            backCallback = cb
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                cb,
+            )
+        }
         wv.loadUrl(targetUrl)
+    }
+
+    private fun isChinese(): Boolean {
+        val lang = if (Build.VERSION.SDK_INT >= 24) {
+            resources.configuration.locales[0].language
+        } else {
+            Locale.getDefault().language
+        }
+        return lang.equals("zh", ignoreCase = true)
     }
 
     private fun isDarkMode(): Boolean =
@@ -145,6 +186,14 @@ class InAppBrowserActivity : Activity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         val dark = (newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val bg = if (dark) Color.parseColor("#111113") else Color.parseColor("#FAFAFA")
+        val fg = if (dark) Color.parseColor("#F5F5F7") else Color.parseColor("#111113")
+        val barBg = if (dark) Color.parseColor("#1C1C1F") else Color.parseColor("#F0F0F2")
+        rootView?.setBackgroundColor(bg)
+        headerView?.setBackgroundColor(barBg)
+        closeBtnView?.setTextColor(fg)
+        titleView?.setTextColor(fg)
+        openExtBtnView?.setTextColor(fg)
         SystemBars.apply(window, dark)
     }
 
@@ -160,6 +209,12 @@ class InAppBrowserActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            backCallback?.let {
+                onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it)
+            }
+            backCallback = null
+        }
         webView?.destroy()
         webView = null
         super.onDestroy()

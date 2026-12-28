@@ -117,6 +117,60 @@ internal object NativeServerVaultCodec {
             ?: list.firstOrNull()?.url
         return VaultState(profiles = list, activeUrl = active, signedOut = signedOut)
     }
+
+    fun applySaveOrReplace(
+        state: VaultState,
+        profile: NativeServerProfile,
+        originalUrl: String? = null,
+        keepExistingPasswordIfBlank: Boolean = false,
+        setActive: Boolean = true,
+    ): VaultState {
+        val cleanUrl = NativeServerProfile.normalizeServerUrl(profile.url)
+            ?: throw IllegalArgumentException("Invalid server URL")
+        val oldUrl = originalUrl?.trim()?.takeIf { it.isNotEmpty() }
+            ?.let { NativeServerProfile.normalizeServerUrl(it) }
+        val existing = oldUrl?.let { o -> state.profiles.firstOrNull { it.url == o } }
+            ?: state.profiles.firstOrNull { it.url == cleanUrl }
+        val incomingPassword = profile.password.trim()
+        val finalPassword = if (incomingPassword.isEmpty() && keepExistingPasswordIfBlank && existing != null) {
+            existing.password
+        } else {
+            incomingPassword
+        }
+        val clean = profile.copy(
+            url = cleanUrl,
+            username = profile.username.trim().ifEmpty { NativeServerProfile.DEFAULT_USERNAME },
+            password = finalPassword,
+            displayName = profile.displayName.trim(),
+            headers = NativeServerProfile.sanitizeHeaders(profile.headers),
+        )
+        val updated = if (oldUrl != null) {
+            val idx = state.profiles.indexOfFirst { it.url == oldUrl }
+            if (idx >= 0) {
+                val out = ArrayList<NativeServerProfile>(state.profiles.size)
+                for (i in state.profiles.indices) {
+                    val item = state.profiles[i]
+                    when {
+                        i == idx -> out.add(clean)
+                        item.url == cleanUrl -> Unit
+                        else -> out.add(item)
+                    }
+                }
+                out
+            } else {
+                state.profiles.filterNot { it.url == cleanUrl } + clean
+            }
+        } else {
+            state.profiles.filterNot { it.url == cleanUrl } + clean
+        }
+        val nextActive = when {
+            setActive -> cleanUrl
+            oldUrl != null && state.activeUrl == oldUrl -> cleanUrl
+            else -> state.activeUrl?.takeIf { u -> updated.any { it.url == u } } ?: cleanUrl
+        }
+        val nextSignedOut = if (setActive) false else state.signedOut && updated.isNotEmpty()
+        return VaultState(profiles = updated, activeUrl = nextActive, signedOut = nextSignedOut)
+    }
 }
 
 /**
@@ -139,10 +193,10 @@ object NativeServerStore {
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
 
     private const val LEGACY_FILE = "oc_native_server_secrets"
-    private const val HINT_FILE = "oc_native_launch_hint"
-    private const val HINT_INITIALIZED = "hint_initialized"
-    private const val HINT_HAS_PROFILE = "hint_has_profile"
-    private const val HINT_SIGNED_OUT = "hint_signed_out"
+    private const val HINT_FILE = "oc_native_launch_hint.bin"
+    private const val HINT_TMP_FILE = "oc_native_launch_hint.bin.tmp"
+    private const val HINT_BYTE_READY: Byte = 0x01
+    private const val HINT_BYTE_NEEDS_PAIRING: Byte = 0x02
 
     // Legacy EncryptedSharedPreferences keys (one-time migration only)
     private const val KEY_PROFILES_JSON = "server_profiles_json"
@@ -183,25 +237,38 @@ object NativeServerStore {
 
     /** Fast non-Keystore check of whether the launcher should try auto-connecting. */
     fun peekAutoConnectHint(context: Context): AutoConnectHint {
-        val hint = context.applicationContext.getSharedPreferences(HINT_FILE, Context.MODE_PRIVATE)
-        if (!hint.getBoolean(HINT_INITIALIZED, false)) {
+        val hint = File(context.applicationContext.noBackupFilesDir, HINT_FILE)
+        if (!hint.exists() || hint.length() != 1L) {
             return AutoConnectHint.UNKNOWN
         }
-        return if (hint.getBoolean(HINT_HAS_PROFILE, false) && !hint.getBoolean(HINT_SIGNED_OUT, false)) {
-            AutoConnectHint.LIKELY_READY
-        } else {
-            AutoConnectHint.NEEDS_PAIRING
-        }
+        return runCatching {
+            when (hint.readBytes().firstOrNull()) {
+                HINT_BYTE_READY -> AutoConnectHint.LIKELY_READY
+                HINT_BYTE_NEEDS_PAIRING -> AutoConnectHint.NEEDS_PAIRING
+                else -> AutoConnectHint.UNKNOWN
+            }
+        }.getOrDefault(AutoConnectHint.UNKNOWN)
     }
 
     private fun writeHint(context: Context, hasProfile: Boolean, signedOut: Boolean) {
-        context.applicationContext
-            .getSharedPreferences(HINT_FILE, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(HINT_INITIALIZED, true)
-            .putBoolean(HINT_HAS_PROFILE, hasProfile)
-            .putBoolean(HINT_SIGNED_OUT, signedOut)
-            .apply()
+        val dir = context.applicationContext.noBackupFilesDir
+        if (!dir.exists() && !dir.mkdirs()) return
+        val target = File(dir, HINT_FILE)
+        val tmp = File(dir, HINT_TMP_FILE)
+        val byte = if (hasProfile && !signedOut) HINT_BYTE_READY else HINT_BYTE_NEEDS_PAIRING
+        runCatching {
+            FileOutputStream(tmp).use { fos ->
+                fos.write(byteArrayOf(byte))
+                fos.fd.sync()
+            }
+            if (!tmp.renameTo(target)) {
+                FileOutputStream(target).use { fos ->
+                    fos.write(byteArrayOf(byte))
+                    fos.fd.sync()
+                }
+                tmp.delete()
+            }
+        }
     }
 
     private fun vaultFile(context: Context): File =
@@ -408,22 +475,41 @@ object NativeServerStore {
     /** Returns the active profile for UI prefill. */
     fun loadPrefill(context: Context): NativeServerProfile? = loadActive(context)
 
-    /** Upserts [profile], sets it active, and clears the signed-out flag. */
-    fun save(context: Context, profile: NativeServerProfile) = synchronized(this) {
-        val cleanUrl = NativeServerProfile.normalizeServerUrl(profile.url)
-            ?: throw IllegalArgumentException("Invalid server URL")
-        val clean = profile.copy(
-            url = cleanUrl,
-            username = profile.username.trim().ifEmpty { NativeServerProfile.DEFAULT_USERNAME },
-            password = profile.password.trim(),
-            displayName = profile.displayName.trim(),
-            headers = NativeServerProfile.sanitizeHeaders(profile.headers),
-        )
+    /** Returns the saved profile matching [url], or `null` if not found. */
+    fun findByUrl(context: Context, url: String): NativeServerProfile? = synchronized(this) {
+        val norm = NativeServerProfile.normalizeServerUrl(url) ?: return null
+        readVaultLocked(context).profiles.firstOrNull { it.url == norm }
+    }
+
+    /** Upserts or replaces [profile] in place (when [originalUrl] is provided) and returns the saved profile. */
+    fun saveOrReplace(
+        context: Context,
+        profile: NativeServerProfile,
+        originalUrl: String? = null,
+        keepExistingPasswordIfBlank: Boolean = false,
+        setActive: Boolean = true,
+    ): NativeServerProfile = synchronized(this) {
         val state = readVaultLocked(context)
-        val updated = state.profiles.filterNot { it.url == cleanUrl } + clean
-        writeVaultLocked(
-            context,
-            NativeServerVaultCodec.VaultState(updated, cleanUrl, signedOut = false),
+        val next = NativeServerVaultCodec.applySaveOrReplace(
+            state = state,
+            profile = profile,
+            originalUrl = originalUrl,
+            keepExistingPasswordIfBlank = keepExistingPasswordIfBlank,
+            setActive = setActive,
+        )
+        writeVaultLocked(context, next)
+        val cleanUrl = NativeServerProfile.normalizeServerUrl(profile.url)!!
+        next.profiles.first { it.url == cleanUrl }
+    }
+
+    /** Upserts [profile], sets it active, and clears the signed-out flag. */
+    fun save(context: Context, profile: NativeServerProfile) {
+        saveOrReplace(
+            context = context,
+            profile = profile,
+            originalUrl = null,
+            keepExistingPasswordIfBlank = false,
+            setActive = true,
         )
     }
 

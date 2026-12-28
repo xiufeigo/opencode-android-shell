@@ -50,6 +50,7 @@
   }
   #connect:has(#manual-view:not([hidden]))::before { content: ""; position: fixed; inset: 0; z-index: 15; background: rgb(0 0 0 / 22%); pointer-events: none; }
   #connect:has(#manual-view:not([hidden])) .pair-wrap, #connect:has(#manual-view:not([hidden])) .scan-wrap { pointer-events: none; }
+  #connect:has(#manual-view:not([hidden])) .pair-actions, #connect:has(#manual-view:not([hidden])) .limits, #connect:has(#manual-view:not([hidden])) .saved-servers, #connect:has(#manual-view:not([hidden])) .manage-bar { visibility: hidden; }
   .sheet::before { content: ""; display: block; width: 36px; height: 4px; margin: 0 auto 3px; border-radius: 2px; background: var(--fg3); }
   .sheet-inner { width: 100%; margin: 0 auto; display: grid; }
   .sheet-head { position: relative; min-height: 48px; display: grid; align-items: center; }
@@ -80,10 +81,13 @@
   .add-header { justify-self: start; min-height: 40px; margin: 2px 0 0 4px; padding: 0 6px; border: 0; background: transparent; color: var(--fg2); font-size: 12px; font-weight: 650; }
   .headers-hint { margin-top: 0; }
   #manual-connect { min-height: 50px; margin: 28px 4px 0; border-radius: 8px; border-color: var(--cta); background: var(--cta); color: var(--ctafg); font-size: 15px; font-weight: 650; }
-  .switch-method { min-height: 44px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--fg3); }
+  .switch-method { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: var(--fg3); }
   .switch-method button { height: 40px; padding: 0 4px; border: 0; background: transparent; color: var(--fg); font-size: 12px; font-weight: 650; }
   @media (min-width: 700px) {
     .sheet { left: 50%; right: auto; bottom: 28px; width: min(520px, calc(100% - 40px)); transform: translateX(-50%); border: 1px solid color-mix(in srgb, CanvasText 14%, transparent); border-radius: 18px; }
+  }
+  @media (min-width: 700px) and (max-height: 560px) {
+    .sheet { bottom: 8px; max-height: calc(100% - 16px); }
   }
   @media (pointer: coarse) {
     .pair-actions button, #manual-connect { min-height: 48px; font-size: 16px; }
@@ -182,7 +186,34 @@
 <script type="module">
   const PAGE = JSON.parse(document.querySelector('#page').textContent);
   let messages = PAGE.en ?? {};
-  const say = (key, vars = {}) => (messages[key] ?? PAGE.en?.[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, name) => vars[name] ?? '');
+  const EXTRA_EN = {
+    'common.cancel': 'Cancel',
+    'common.connect': 'Connect',
+    'rune.web.limits': 'Connect directly to a remote OpenCode server over HTTPS or your LAN/Tailscale network.',
+    'rune.web.pair.editServer': 'Edit server',
+    'common.save': 'Save',
+    'common.edit': 'Edit',
+    'common.done': 'Done',
+    'rune.web.pair.keepPasswordPlaceholder': 'Leave blank to keep saved password',
+  };
+  const EXTRA_ZH = {
+    'common.cancel': '取消',
+    'common.connect': '连接',
+    'rune.web.limits': '可通过 HTTPS、局域网或 Tailscale 直接连接远程 OpenCode 服务器。',
+    'rune.web.pair.editServer': '编辑服务器',
+    'common.save': '保存',
+    'common.edit': '编辑',
+    'common.done': '完成',
+    'rune.web.pair.keepPasswordPlaceholder': '留空保留已保存的密码',
+  };
+  let extraMessages = EXTRA_EN;
+  const OVERRIDE_KEYS = new Set(['rune.web.limits']);
+  const say = (key, vars = {}) => {
+    const template = OVERRIDE_KEYS.has(key)
+      ? (extraMessages[key] ?? EXTRA_EN[key] ?? messages[key] ?? PAGE.en?.[key] ?? key)
+      : (messages[key] ?? extraMessages[key] ?? PAGE.en?.[key] ?? EXTRA_EN[key] ?? key);
+    return template.replace(/\{\{(\w+)\}\}/g, (_, name) => vars[name] ?? '');
+  };
   const hostBridge = window.OpenCodeNativePairing;
 
   function localeId() {
@@ -204,11 +235,13 @@
     const meta = (PAGE.locales ?? []).find(([k]) => k === id);
     document.documentElement.lang = meta?.[1] ?? id;
     document.documentElement.dir = meta?.[2] ? 'rtl' : 'ltr';
+    extraMessages = (id === 'zh' || id === 'zht') ? EXTRA_ZH : EXTRA_EN;
     if (id !== 'en') {
       try {
         const response = await fetch(`i18n/${id}.json`);
         if (response.ok) {
-          messages = JSON.parse(await response.text());
+          const parsed = JSON.parse(await response.text());
+          messages = Array.isArray(parsed) ? (parsed[1] || {}) : (parsed || {});
         }
       } catch {}
     }
@@ -241,6 +274,22 @@
     });
   }
 
+  function nativeHttpGetForEdit(url, headers = {}, fallbackSavedUrl, useSavedPassword, username) {
+    if (!hostBridge?.httpGetForEdit) {
+      return nativeHttpGet(url, headers);
+    }
+    return new Promise((resolve) => {
+      const reqId = nextReqId++;
+      pendingHttp.set(reqId, resolve);
+      try {
+        hostBridge.httpGetForEdit(reqId, url, JSON.stringify(headers), fallbackSavedUrl || '', Boolean(useSavedPassword), username || 'opencode');
+      } catch (err) {
+        pendingHttp.delete(reqId);
+        resolve({ ok: false, status: 0, error: String(err), body: '', hasWwwAuth: false });
+      }
+    });
+  }
+
   async function readClipboardText() {
     if (hostBridge?.readClipboard) {
       return hostBridge.readClipboard() || '';
@@ -261,7 +310,16 @@
   const hostOf = at => at.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
   const tidy = pw => pw.replace(/\u2014/g, '--').replace(/[\u2010-\u2013\u2212]/g, '-').replace(/[\s\u00A0\u200B-\u200D\u2060\uFEFF]/g, '').replace(/^["'\u2018\u2019\u201C\u201D`]+|["'\u2018\u2019\u201C\u201D`]+$/g, '');
 
-  const pairState = { mode: 'desktop', method: 'link', connecting: false, stream: null, scanTimer: 0 };
+  const pairState = {
+    mode: 'desktop',
+    method: 'link',
+    connecting: false,
+    stream: null,
+    scanTimer: 0,
+    editingOriginalUrl: null,
+    editingHasPassword: false,
+    directEdit: false,
+  };
   const pairEl = id => document.querySelector(id);
   const pairError = text => { pairEl('#manual-error').textContent = text || ''; };
   const homeError = text => { pairEl('#connect-error').textContent = text || ''; };
@@ -321,16 +379,18 @@
     for (const row of rows) addHeaderRow(row.name, row.value);
   }
 
-  async function knock(server, pw, customHeaders = []) {
+  async function knock(server, pw, customHeaders = [], editAuth = null) {
     const base = server.trim().replace(/\/+$/, '');
     const reqHeaders = {};
     for (const row of usableHeaders(customHeaders)) {
       reqHeaders[row.name] = row.value;
     }
-    if (pw?.trim()) {
+    if (!editAuth && pw?.trim()) {
       reqHeaders.Authorization = basic(pw);
     }
-    const resp = await nativeHttpGet(`${base}/api/info`, reqHeaders);
+    const resp = editAuth
+      ? await nativeHttpGetForEdit(`${base}/api/info`, reqHeaders, editAuth.fallbackSavedUrl, editAuth.useSavedPassword, editAuth.username)
+      : await nativeHttpGet(`${base}/api/info`, reqHeaders);
     if (!resp.status) return 'unreachable';
     if (resp.status === 401) return 'password';
     if (resp.status === 502 || resp.status === 503 || resp.status === 504) return 'unreachable';
@@ -428,24 +488,43 @@
   function setPairingBusy(on) {
     pairState.connecting = on;
     pairEl('#manual-connect').disabled = on;
-    pairEl('#manual-connect').textContent = on ? say('rune.web.pair.connecting') : say(pairState.method === 'link' ? 'rune.web.pair.pair' : 'common.connect');
+    const idleKey = pairState.editingOriginalUrl
+      ? 'common.save'
+      : (pairState.method === 'link' ? 'rune.web.pair.pair' : 'common.connect');
+    pairEl('#manual-connect').textContent = on ? say('rune.web.pair.connecting') : say(idleKey);
   }
 
-  function finishPairing(serverUrl, password, name, headers) {
-    hostBridge.completePairing(JSON.stringify({
+  function finishPairing(serverUrl, password, name, headers, originalUrl = null, keepPassword = false) {
+    const payload = {
       url: serverUrl,
       username: authUser || 'opencode',
       password: password || '',
       name: name || '',
       headers: headers || [],
-    }));
+    };
+    if (originalUrl) {
+      payload.originalUrl = originalUrl;
+      payload.keepPassword = Boolean(keepPassword);
+    }
+    hostBridge.completePairing(JSON.stringify(payload));
   }
 
   function showHome() {
     stopScanner();
+    pairState.editingOriginalUrl = null;
+    pairState.editingHasPassword = false;
+    pairState.directEdit = false;
     pairEl('#scan-view').hidden = true;
     pairEl('#manual-view').hidden = true;
     pairEl('#pair-home').hidden = false;
+  }
+
+  function closeManual() {
+    if (pairState.directEdit) {
+      hostBridge?.closeManager?.();
+      return;
+    }
+    showHome();
   }
 
   function setPairMode(mode) {
@@ -458,14 +537,46 @@
 
   function setPairMethod(method) {
     pairState.method = method;
+    const isEdit = Boolean(pairState.editingOriginalUrl);
     pairEl('#link-group').hidden = method !== 'link';
     pairEl('#address-group').hidden = method !== 'address';
     pairEl('#username-group').hidden = method !== 'address';
     pairEl('#password-group').hidden = method !== 'address';
     pairEl('#headers-group').hidden = method !== 'address';
+    const switchRow = pairEl('.switch-method');
+    if (switchRow) switchRow.hidden = isEdit;
     pairEl('#method-hint').textContent = say(method === 'link' ? 'rune.web.pair.noPairingLink' : 'rune.web.pair.havePairingLink');
     pairEl('#method-switch').textContent = say(method === 'link' ? 'rune.web.pair.useAddress' : 'rune.web.pair.useLink');
-    pairEl('#manual-connect').textContent = say('common.connect');
+    pairEl('#manual-connect').textContent = say(isEdit ? 'common.save' : (method === 'link' ? 'rune.web.pair.pair' : 'common.connect'));
+  }
+
+  function resetManualForAdd() {
+    pairState.editingOriginalUrl = null;
+    pairState.editingHasPassword = false;
+    pairState.directEdit = false;
+    pairEl('#manual-view h2').textContent = say('rune.web.pair.addServer');
+    pairEl('#password').placeholder = say('rune.web.connect.password');
+    pairEl('#pair-link').value = '';
+    pairEl('#server').value = '';
+    pairEl('#username').value = '';
+    pairEl('#password').value = '';
+    pairEl('#server-name').value = '';
+    replaceHeaderRows([]);
+  }
+
+  function openEditSheet(item, direct = false) {
+    pairState.editingOriginalUrl = item?.url || null;
+    pairState.editingHasPassword = Boolean(item?.hasPassword);
+    pairState.directEdit = Boolean(direct);
+    pairEl('#manual-view h2').textContent = say('rune.web.pair.editServer');
+    pairEl('#server').value = item?.url || '';
+    pairEl('#username').value = item?.username && item.username !== 'opencode' ? item.username : '';
+    pairEl('#password').value = '';
+    pairEl('#password').placeholder = say(pairState.editingHasPassword ? 'rune.web.pair.keepPasswordPlaceholder' : 'rune.web.connect.password');
+    pairEl('#server-name').value = item?.displayName || '';
+    replaceHeaderRows(Array.isArray(item?.headers) ? item.headers : []);
+    showManual('address');
+    (pairState.editingHasPassword ? pairEl('#server-name') : pairEl('#password')).focus();
   }
 
   function showManual(method = pairState.method) {
@@ -486,6 +597,8 @@
     try {
       let next, typed = null;
       let headers = [];
+      let keepPassword = false;
+      const editingOriginalUrl = pairState.editingOriginalUrl;
       if (pairState.method === 'link') {
         const raw = pairEl('#pair-link').value;
         const link = parsePairingText(raw);
@@ -497,18 +610,22 @@
         if (link.name && !pairEl('#server-name').value) pairEl('#server-name').value = link.name;
       } else {
         next = normalizeServerAddress(pairEl('#server').value);
-        typed = pairEl('#password').value || null;
+        const typedRaw = pairEl('#password').value;
+        typed = typedRaw || null;
+        keepPassword = Boolean(editingOriginalUrl && !typedRaw.trim() && pairState.editingHasPassword);
         authUser = pairEl('#username').value.trim() || 'opencode';
         headers = collectHeaders();
       }
-      const result = await knockAny(next, typed, headers);
+      const result = keepPassword
+        ? { answer: await knock(next, null, headers, { fallbackSavedUrl: editingOriginalUrl, useSavedPassword: true, username: authUser }), pw: '' }
+        : await knockAny(next, typed, headers);
       if (result.answer !== 'ok') {
         const message = result.answer !== 'password' ? problem(result.answer) : typed ? refused(next, typed) : say('rune.web.connect.needsPassword');
         pairError(pairState.method === 'link' ? `${say('rune.web.pair.redeemed')} ${message}` : message);
         (result.answer === 'password' ? pairEl('#password') : pairState.method === 'link' ? pairEl('#pair-link') : pairEl('#server')).focus();
         return;
       }
-      finishPairing(next, result.pw, pairEl('#server-name').value.trim(), headers);
+      finishPairing(next, result.pw, pairEl('#server-name').value.trim(), headers, editingOriginalUrl, keepPassword);
     } catch (error) {
       const key = {
         invalid: 'rune.web.pair.invalidAddress',
@@ -585,8 +702,8 @@
     pairEl('#copy-command').onclick = () => copyClipboardText('opencode pair --remote');
     pairEl('#scan-code').onclick = () => startScanner();
     pairEl('#scan-cancel').onclick = () => showHome();
-    pairEl('#add-manually').onclick = () => showManual('link');
-    pairEl('#manual-cancel').onclick = () => showHome();
+    pairEl('#add-manually').onclick = () => { resetManualForAdd(); showManual('link'); };
+    pairEl('#manual-cancel').onclick = () => closeManual();
     pairEl('#method-switch').onclick = () => setPairMethod(pairState.method === 'link' ? 'address' : 'link');
     pairEl('#scan-paste').onclick = async () => {
       try {
@@ -612,15 +729,21 @@
     };
     pairEl('#add-header').onclick = () => addHeaderRow().querySelector('.header-name').focus();
     form.addEventListener('click', event => {
-      if (pairEl('#manual-view').hidden || event.target.closest('#manual-view') || event.target.closest('#add-manually')) return;
-      showHome();
+      if (pairEl('#manual-view').hidden || event.target.closest('#manual-view') || event.target.closest('#add-manually') || event.target.closest('#saved-servers')) return;
+      closeManual();
     });
     form.onsubmit = event => { event.preventDefault(); submitManual(); };
   }
 
+  window.__ocStopScanner = stopScanner;
+
   window.__ocHandleBack = () => {
-    if (!pairEl('#scan-view').hidden || !pairEl('#manual-view').hidden) {
+    if (!pairEl('#scan-view').hidden) {
       showHome();
+      return true;
+    }
+    if (!pairEl('#manual-view').hidden) {
+      closeManual();
       return true;
     }
     return false;
@@ -641,6 +764,7 @@
     const manageBar = pairEl('#manage-bar');
     if (manageBar) {
       manageBar.hidden = !state?.manageMode;
+      pairEl('#manage-done').textContent = say('common.done');
       pairEl('#manage-done').onclick = () => hostBridge?.closeManager?.();
     }
     const renderSavedServers = () => {
@@ -666,35 +790,44 @@
         meta.append(title, urlEl);
         const btns = document.createElement('div');
         btns.className = 'saved-btns';
-        const openEdit = () => {
-          pairEl('#server').value = item.url || '';
-          pairEl('#username').value = item.username && item.username !== 'opencode' ? item.username : '';
-          pairEl('#server-name').value = item.displayName || '';
-          replaceHeaderRows(Array.isArray(item.headers) ? item.headers : []);
-          showManual('address');
-          pairEl('#password').focus();
+        const openEdit = (event) => {
+          event?.stopPropagation?.();
+          openEditSheet(item, false);
         };
         const useBtn = document.createElement('button');
         useBtn.type = 'button';
         useBtn.textContent = say('common.connect');
-        useBtn.onclick = async () => {
-          if (item.hasPassword || await knock(item.url, null, item.headers || []) === 'ok') {
-            hostBridge?.selectSavedServer?.(item.url);
-          } else {
-            openEdit();
-            pairError(say('rune.web.connect.needsPassword'));
+        useBtn.onclick = async (event) => {
+          event?.stopPropagation?.();
+          if (useBtn.disabled) return;
+          useBtn.disabled = true;
+          try {
+            if (item.hasPassword) {
+              hostBridge?.selectSavedServer?.(item.url);
+              return;
+            }
+            const answer = await knock(item.url, null, item.headers || []);
+            if (answer === 'ok') {
+              hostBridge?.selectSavedServer?.(item.url);
+            } else {
+              openEditSheet(item, false);
+              pairError(answer === 'password' ? say('rune.web.connect.needsPassword') : problem(answer));
+            }
+          } finally {
+            useBtn.disabled = false;
           }
         };
         const editBtn = document.createElement('button');
         editBtn.type = 'button';
         editBtn.className = 'quiet';
-        editBtn.textContent = 'Edit';
+        editBtn.textContent = say('common.edit');
         editBtn.onclick = openEdit;
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.className = 'quiet';
         delBtn.textContent = '×';
-        delBtn.onclick = () => {
+        delBtn.onclick = (event) => {
+          event?.stopPropagation?.();
           hostBridge?.deleteSavedServer?.(item.url);
           renderSavedServers();
         };
@@ -704,7 +837,15 @@
       }
     };
     renderSavedServers();
-    if (state?.server) {
+    if (state?.editMode && state?.server) {
+      openEditSheet({
+        url: state.server,
+        username: state.username,
+        displayName: state.name,
+        headers: state.headers,
+        hasPassword: state.hasPassword,
+      }, true);
+    } else if (state?.server) {
       pairEl('#server').value = state.server;
       pairEl('#username').value = state.username && state.username !== 'opencode' ? state.username : '';
       pairEl('#server-name').value = state.name || '';
