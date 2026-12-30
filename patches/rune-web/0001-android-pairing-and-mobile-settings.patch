@@ -6505,7 +6505,7 @@ index 70293520..ccbf2bc0 100644
 +    bar.child(if show_back { mobile_back_button::<H>(p, is_project, false) } else { el().size(36.0, 36.0) }).child(actions)
  }
 diff --git a/scripts/web-page.mjs b/scripts/web-page.mjs
-index 68f113ff..61f10842 100644
+index 68f113ff..de1f39e4 100644
 --- a/scripts/web-page.mjs
 +++ b/scripts/web-page.mjs
 @@ -1,11 +1,11 @@
@@ -6557,7 +6557,7 @@ index 68f113ff..61f10842 100644
  const SPLIT_CHUNK_RE = /^[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)?\.[0-9a-f]{12}\.wasm$/
  const splitManifestPath = join(out, "split-manifest.json")
  const chunkLoaderPath = join(out, "chunk-loader.js")
-@@ -179,31 +179,54 @@ if (hasSplit) {
+@@ -179,31 +179,46 @@ if (hasSplit) {
    for (const chunk of splitManifest.chunks ?? []) addChunk(chunk)
    splitChunks.sort()
  }
@@ -6607,15 +6607,9 @@ index 68f113ff..61f10842 100644
 +  throw new Error("apps/web/boot-pairing.js is missing the bounded-response-reader placeholder")
  }
  const bodyJs = readFileSync(join(root, "crates", "ureq-web", "src", "body.js"), "utf8")
-+<<<<<<< ours
-   .replace(/\bexport\s+(?=(?:async\s+)?function\b)/g, "")
- const bootJs = Buffer.from(minifyJs(bootTemplate.replace(BODY_MARKER, () => bodyJs)), "utf8")
-+||||||| base
-+  .replace(/\bexport\s+(?=(?:async\s+)?function\b)/g, "")
-+const bootJs = minifyJs(bootTemplate.replace(BODY_MARKER, () => bodyJs))
-+=======
+-  .replace(/\bexport\s+(?=(?:async\s+)?function\b)/g, "")
+-const bootJs = Buffer.from(minifyJs(bootTemplate.replace(BODY_MARKER, () => bodyJs)), "utf8")
 +const rawBootPairingJs = bootPairingTemplate.replace(BODY_MARKER, () => bodyJs)
-+>>>>>>> theirs
  
  // Hash the Wasm binary together with generated JS bindings (`app.js`, `snippets/**/*.js`),
 -// the boot module, the shell templates, WOFF2 fonts, and lazy Rune Wasm/math assets so
@@ -6623,7 +6617,7 @@ index 68f113ff..61f10842 100644
  // service-worker cache versions stay atomic across updates.
  const sha256Hex = (data) => createHash("sha256").update(data).digest("hex")
  const preDigests = new Map()
-@@ -214,7 +237,15 @@ const hasher = createHash("sha256")
+@@ -214,7 +229,15 @@ const hasher = createHash("sha256")
    .update("\0index.html\0")
    .update(minifyHtml(htmlTemplate.replace(PRELOAD_MARKER, "<link>").replace(WASM_PRELOAD_MARKER, "<meta>")))
    .update("\0boot.js\0")
@@ -6640,19 +6634,13 @@ index 68f113ff..61f10842 100644
    .update("\0warm.js\0")
    .update(warmJs)
    .update("\0sw.js\0")
-@@ -246,10 +277,19 @@ for (const asset of ["manifest.webmanifest", "themes.json"]) {
+@@ -246,10 +269,13 @@ for (const asset of ["manifest.webmanifest", "themes.json"]) {
    if (buf) hasher.update(`\0${asset}\0`).update(buf)
  }
  for (const asset of [
-+<<<<<<< ours
-+||||||| base
-+  "manifest.webmanifest",
-+  "themes.json",
-+=======
 +  "manifest.webmanifest",
 +  "check.js",
 +  "themes.json",
-+>>>>>>> theirs
    "highlights.wasm",
 +  "terminal.wasm",
    "mermaid.wasm",
@@ -6661,21 +6649,14 @@ index 68f113ff..61f10842 100644
    "math/ratex-math.wasm.deflate",
    "math/katex-fonts.pack.deflate",
    "icons/provider-icons.json",
-@@ -287,23 +327,47 @@ const page = {
+@@ -287,23 +313,35 @@ const page = {
  }
  // `</` can't end the script element early: JSON never needs it raw.
  const json = JSON.stringify(page).replaceAll("</", "<\\/")
-+<<<<<<< ours
- // Stamp `?v=${build}` on every build-coupled script, modulepreload, and wasm-bindgen snippet
- // import so an in-process PWA reload never pairs a new Wasm binary with a stale JS module from
- // Blink/WebKit's renderer MemoryCache or an upstream URL-keyed proxy cache.
- const stampedAppJs = Buffer.from(rawAppJs.replace(SNIPPET_IMPORT_RE, `$1?v=${build}$2`), "utf8")
-+||||||| base
-+// Stamp `?v=${build}` on every build-coupled script, modulepreload, and wasm-bindgen snippet
-+// import so an in-process PWA reload never pairs a new Wasm binary with a stale JS module from
-+// Blink/WebKit's renderer MemoryCache or an upstream URL-keyed proxy cache.
-+const stampedAppJs = rawAppJs.replace(SNIPPET_IMPORT_RE, `$1?v=${build}$2`)
-+=======
+-// Stamp `?v=${build}` on every build-coupled script, modulepreload, and wasm-bindgen snippet
+-// import so an in-process PWA reload never pairs a new Wasm binary with a stale JS module from
+-// Blink/WebKit's renderer MemoryCache or an upstream URL-keyed proxy cache.
+-const stampedAppJs = Buffer.from(rawAppJs.replace(SNIPPET_IMPORT_RE, `$1?v=${build}$2`), "utf8")
 +// Stamp `?v=${build}` on every build-coupled script, modulepreload, boot-module import, and
 +// wasm-bindgen snippet import so an in-process PWA reload never pairs a new Wasm binary with a
 +// stale JS module from Blink/WebKit's renderer MemoryCache or an upstream URL-keyed proxy cache.
@@ -6686,7 +6667,6 @@ index 68f113ff..61f10842 100644
 +const stampedBootSwJs = stampBootModules(rawBootSwJs)
 +const stampedBootPairingJs = stampBootModules(rawBootPairingJs)
 +const stampedBootAuthJs = stampBootModules(rawBootAuthJs)
-+>>>>>>> theirs
  const wasmPreload = `<link rel="preload" href="app_bg.wasm?v=${build}" as="fetch" type="application/wasm" crossorigin>`
 -const preloads = snippets
 -  .map((f) => `<link rel="modulepreload" href="${f.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}?v=${build}">`)
@@ -6715,33 +6695,17 @@ index 68f113ff..61f10842 100644
  writeFileSync(join(out, "warm.js"), warmJs)
  for (const [snippet, content] of snippetJs) {
    writeFileSync(join(out, snippet), content)
-@@ -311,13 +375,37 @@ for (const [snippet, content] of snippetJs) {
+@@ -311,13 +349,14 @@ for (const [snippet, content] of snippetJs) {
  if (hasSplit) { writeFileSync(chunkLoaderPath, chunkLoaderJs); writeFileSync(splitManifestPath, splitManifestJson) }
  
  // Compute exact SHA-256 digests strictly for build-coupled JS and Wasm artifacts so `sw.js`
-+<<<<<<< ours
-+// verifies every script/Wasm response before writing it into Cache Storage (preventing
-+// mixed-version installs or pathname-routed cache-miss refills during rolling deploys) while
-+// allowing reverse proxies and CDNs to transform `index.html` (verified by build marker + `?v=`).
-+||||||| base
- // verifies every script/Wasm response before writing it into Cache Storage (preventing
- // mixed-version installs or pathname-routed cache-miss refills during rolling deploys) while
- // allowing reverse proxies and CDNs to transform `index.html` (verified by build marker + `?v=`).
-+const sha256Hex = (data) => createHash("sha256").update(data).digest("hex")
-+=======
-+// verifies every script/Wasm response before writing it into Cache Storage.
-+const sha256Hex = (data) => createHash("sha256").update(data).digest("hex")
-+>>>>>>> theirs
+-// verifies every script/Wasm response before writing it into Cache Storage (preventing
+-// mixed-version installs or pathname-routed cache-miss refills during rolling deploys) while
+-// allowing reverse proxies and CDNs to transform `index.html` (verified by build marker + `?v=`).
  const digests = {
-+<<<<<<< ours
-   "boot.js": sha256Hex(bootJs),
-   "warm.js": sha256Hex(warmJs),
-   "app.js": sha256Hex(stampedAppJs),
-+||||||| base
-+  "boot.js": sha256Hex(Buffer.from(bootJs, "utf8")),
-+  "warm.js": sha256Hex(Buffer.from(warmJs, "utf8")),
-+  "app.js": sha256Hex(Buffer.from(stampedAppJs, "utf8")),
-+=======
+-  "boot.js": sha256Hex(bootJs),
+-  "warm.js": sha256Hex(warmJs),
+-  "app.js": sha256Hex(stampedAppJs),
 +  "boot.js": sha256Hex(Buffer.from(stampedBootJs, "utf8")),
 +  "boot-ui.js": sha256Hex(Buffer.from(stampedBootUiJs, "utf8")),
 +  "boot-sw.js": sha256Hex(Buffer.from(stampedBootSwJs, "utf8")),
@@ -6749,11 +6713,10 @@ index 68f113ff..61f10842 100644
 +  "boot-auth.js": sha256Hex(Buffer.from(stampedBootAuthJs, "utf8")),
 +  "warm.js": sha256Hex(Buffer.from(warmJs, "utf8")),
 +  "app.js": sha256Hex(Buffer.from(stampedAppJs, "utf8")),
-+>>>>>>> theirs
    "app_bg.wasm": sha256Hex(wasm),
  }
  const terminalDigest = preDigests.get("terminal.wasm")
-@@ -331,11 +419,15 @@ if (hasSplit) {
+@@ -331,11 +370,15 @@ if (hasSplit) {
  }
  
  // Keep SHELL minimal: `sw.js` caches `SHELL` and `app_bg.wasm?v=<build>` atomically during install
