@@ -48,6 +48,7 @@ open class RuneActivity : Activity() {
         val pendingShareRequestCodes: HashMap<Int, Long>?,
         val nextShareCodeOffset: Int,
         val pendingCredentialId: Long?,
+        val pendingAuthSession: RuneBrowser.PendingAuthSession?,
         val colorScheme: Int,
     )
 
@@ -63,6 +64,7 @@ open class RuneActivity : Activity() {
     private val photoPickSlots = ShareRequestSlots(REQUEST_CODE_PHOTO_PICK, REQUEST_CODE_PHOTO_PICK_COUNT)
     private var pendingShareRequestId: Long? = null
     private val shareRequestSlots = ShareRequestSlots(REQUEST_CODE_SHARE, REQUEST_CODE_SHARE_COUNT)
+    private var pendingAuthSession: RuneBrowser.PendingAuthSession? = null
     private lateinit var userPresence: RuneUserPresence
     private lateinit var displayFeatures: RuneDisplayFeatures
     private var activityMetaDataLoaded: Boolean = false
@@ -187,6 +189,10 @@ open class RuneActivity : Activity() {
         }
         runeView.onUserPresence = { requestId, reason, cancelLabel, allowDeviceCredential ->
             launchUserPresence(requestId, reason, cancelLabel, allowDeviceCredential)
+        }
+        pendingAuthSession = retained?.pendingAuthSession
+        runeView.onAuthSession = { requestId, url, callbackScheme ->
+            launchAuthSession(requestId, url, callbackScheme)
         }
         val splashView = createSplashView()
         if (splashView == null) {
@@ -316,9 +322,17 @@ open class RuneActivity : Activity() {
             lastLocaleTags = localeTags(resources.configuration)
             runeView.onResume()
         }
+        val pendingAuth = pendingAuthSession
+        if (pendingAuth != null && pendingAuth.paused) {
+            pendingAuthSession = null
+            if (::runeView.isInitialized) runeView.deliverAuthSessionCancelled(pendingAuth.requestId)
+        }
     }
 
     override fun onPause() {
+        if (!isChangingConfigurations) {
+            pendingAuthSession?.paused = true
+        }
         if (::userPresence.isInitialized) {
             userPresence.onPause()
         }
@@ -402,7 +416,32 @@ open class RuneActivity : Activity() {
      */
     protected open fun dispatchViewIntent(intent: Intent?): Boolean {
         if (!::runeView.isInitialized) return false
+        val pendingAuth = pendingAuthSession
+        if (pendingAuth != null &&
+            intent != null &&
+            intent.action == Intent.ACTION_VIEW &&
+            (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0
+        ) {
+            val data = intent.dataString
+            if (data != null && RuneBrowser.matchesCallbackScheme(data, pendingAuth.callbackScheme)) {
+                pendingAuthSession = null
+                runeView.deliverAuthSessionDone(pendingAuth.requestId, data)
+                return true
+            }
+        }
         return runeView.handleViewIntent(intent)
+    }
+
+    /** Launches a Custom Tab for `Tx::open_auth` and tracks it until redirect or return. */
+    protected open fun launchAuthSession(requestId: Long, url: String, callbackScheme: String) {
+        pendingAuthSession = RuneBrowser.PendingAuthSession(requestId, callbackScheme)
+        val err = RuneBrowser.openCustomTab(this, url)
+        if (err != null) {
+            if (pendingAuthSession?.requestId == requestId) {
+                pendingAuthSession = null
+            }
+            runeView.deliverAuthSessionFailed(requestId, err)
+        }
     }
 
     /**
@@ -712,10 +751,13 @@ open class RuneActivity : Activity() {
             photoPickCodes == null &&
             shareId == null &&
             shareCodes == null &&
-            credId == null
+            credId == null &&
+            pendingAuthSession == null
         ) {
             return null
         }
+        val authSession = pendingAuthSession
+        pendingAuthSession = null
         return RetainedInstance(
             hostToken = hostToken,
             pendingPickRequestId = pickId,
@@ -726,6 +768,7 @@ open class RuneActivity : Activity() {
             pendingShareRequestCodes = shareCodes,
             nextShareCodeOffset = shareCodeOffset,
             pendingCredentialId = credId,
+            pendingAuthSession = authSession,
             colorScheme = retainedScheme,
         )
     }
@@ -750,6 +793,7 @@ open class RuneActivity : Activity() {
                 runeView.onShare = null
                 runeView.onShareFinished = null
                 runeView.onUserPresence = null
+                runeView.onAuthSession = null
                 runeView.onBackGestureInterceptChanged = null
                 runeView.onFirstFrameInternal = null
                 runeView.onFirstFrame = null
@@ -769,6 +813,7 @@ open class RuneActivity : Activity() {
             photoPickSlots.clear()
             pendingShareRequestId = null
             shareRequestSlots.clear()
+            pendingAuthSession = null
             if (::userPresence.isInitialized) {
                 userPresence.onDestroy()
             }
@@ -779,6 +824,7 @@ open class RuneActivity : Activity() {
                 runeView.onShare = null
                 runeView.onShareFinished = null
                 runeView.onUserPresence = null
+                runeView.onAuthSession = null
                 runeView.onBackGestureInterceptChanged = null
                 runeView.onFirstFrameInternal = null
                 runeView.onFirstFrame = null

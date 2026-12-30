@@ -1,6 +1,18 @@
-export function hasWebLocks(){try{return typeof navigator!=='undefined'&&!!navigator.locks&&typeof navigator.locks.request==='function';}catch{return false;}}
-export function newAbortController(){try{return typeof AbortController==='function'?new AbortController():undefined;}catch{return undefined;}}
-export function abortController(ac){try{if(ac&&typeof ac.abort==='function')ac.abort();}catch{}}
-export function requestWebLock(name,ac,onSettled){let settled=false;const settle=(granted,release,aborted)=>{if(settled)return;settled=true;onSettled(granted,release,aborted);};const isAborted=(err)=>{try{if(ac&&ac.signal&&ac.signal.aborted)return true;}catch{}
-try{return!!(err&&err.name==='AbortError');}catch{return false;}};try{if(!hasWebLocks()){settle(false,undefined,false);return;}
-const signal=ac&&ac.signal;const opts=signal?{signal}:{};navigator.locks.request(name,opts,()=>new Promise(resolve=>{settle(true,resolve,false);})).catch(err=>{settle(false,undefined,isAborted(err));});}catch(err){settle(false,undefined,isAborted(err));}}
+function reqError(req,ev){try{return req.error??ev?.target?.error??null;}catch{return ev?.target?.error??null;}}
+export function scheduleOnce(win,ms,onFire){try{win.setTimeout(()=>onFire(true),ms);}catch{onFire(false);}}
+export function newErrSlot(){return{has:false,err:null,fallback:null,reqs:[]};}
+export function slotHasError(state){return!!state.has;}
+export function takeSlotError(state){if(!state.has)return undefined;const pair=[state.err,state.fallback];state.has=false;state.err=null;state.fallback=null;return pair;}
+export function clearReqs(state){for(let i=0;i<state.reqs.length;i++){state.reqs[i].onerror=null;}
+state.reqs.length=0;}
+export function watchReq(state,req,fallback){state.reqs.push(req);req.onerror=(ev)=>{req.onerror=null;if(!state.has){state.has=true;state.err=reqError(req,ev);state.fallback=fallback;}};}
+export function attachTx(tx,slot,onDone){let settled=false;let hasErr=false;let firstErr=null;const cleanup=()=>{tx.oncomplete=null;tx.onerror=null;tx.onabort=null;if(slot){slot.has=false;slot.err=null;slot.fallback=null;clearReqs(slot);}};tx.oncomplete=()=>{if(settled)return;settled=true;cleanup();onDone(true,undefined,undefined);};tx.onerror=(ev)=>{const e=ev?.target?.error??tx.error??null;if(slot){if(!slot.has){slot.has=true;slot.err=e;}}else if(!hasErr){hasErr=true;firstErr=e;}};tx.onabort=()=>{if(settled)return;settled=true;const err=(slot&&slot.has?slot.err:(hasErr?firstErr:null))??tx.error??null;const fb=slot&&slot.has?slot.fallback:null;cleanup();onDone(false,err,fb);};}
+export function attachReq(req,onDone){let settled=false;const finish=(ok,payload)=>{if(settled)return;settled=true;req.onsuccess=null;req.onerror=null;onDone(ok,payload);};req.onsuccess=()=>{let val;try{val=req.result;}catch{val=undefined;}
+finish(true,val);};req.onerror=(ev)=>finish(false,reqError(req,ev));}
+export function attachGet(tx,req,onDone){let settled=false;let val=undefined;const finish=(ok)=>{if(settled)return;settled=true;req.onsuccess=null;req.onerror=null;tx.oncomplete=null;tx.onerror=null;tx.onabort=null;onDone(ok?val:undefined);};req.onsuccess=()=>{req.onsuccess=null;req.onerror=null;try{val=req.result;}catch{val=undefined;}};req.onerror=()=>{req.onsuccess=null;req.onerror=null;};tx.oncomplete=()=>finish(true);tx.onabort=()=>finish(false);}
+export function attachGetMany(tx,reqs,onDone){let settled=false;const len=reqs.length;const vals=new Array(len).fill(undefined);const finish=(ok)=>{if(settled)return;settled=true;for(let i=0;i<len;i++){reqs[i].onsuccess=null;reqs[i].onerror=null;}
+tx.oncomplete=null;tx.onerror=null;tx.onabort=null;onDone(ok?vals:undefined);};for(let i=0;i<len;i++){const req=reqs[i];req.onsuccess=()=>{req.onsuccess=null;req.onerror=null;try{vals[i]=req.result;}catch{vals[i]=undefined;}};req.onerror=()=>{req.onsuccess=null;req.onerror=null;};}
+tx.oncomplete=()=>finish(true);tx.onabort=()=>finish(false);}
+export function attachDbLifecycle(db,onEnd){let settled=false;const finish=(versionChange)=>{if(settled)return;settled=true;db.onversionchange=null;db.onclose=null;onEnd(versionChange);};db.onversionchange=()=>finish(true);db.onclose=()=>finish(false);}
+export function attachOpenDb(req,stores,onDone){let settled=false;const finish=(db)=>{if(settled)return;settled=true;req.onupgradeneeded=null;req.onblocked=null;req.onerror=null;req.onsuccess=null;onDone(db);};req.onupgradeneeded=()=>{try{const db=req.result;if(!db)return;for(let i=0;i<stores.length;i++){const name=stores[i];if(!db.objectStoreNames.contains(name)){try{db.createObjectStore(name);}catch{}}}}catch{}};req.onblocked=()=>{if(!settled){console.warn('opencode-storage: IndexedDB open blocked by another tab');}};req.onerror=()=>finish(undefined);req.onsuccess=()=>{let db;try{db=req.result;}catch{db=undefined;}
+finish(db);};}

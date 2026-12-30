@@ -104,6 +104,20 @@ open class RuneView @JvmOverloads constructor(
     private var backGestureInterceptEnabled = false
     private var navMode: Int = NavigationBarMode.UNKNOWN
     private var gesturalObserved: Boolean = false
+    private val deviceSignals = RuneDeviceSignals(
+        context = context,
+        findActivity = { findActivity(context) },
+        onShake = {
+            if (!detached && !destroyed && isAttachedToWindow) {
+                nativeShake()
+            }
+        },
+        onScreenshot = {
+            if (!detached && !destroyed && isAttachedToWindow) {
+                nativeScreenshot()
+            }
+        },
+    )
     private var currentColorScheme: Int = COLOR_SCHEME_SYSTEM
     private var colorSchemeApplied = false
     private var currentPointerIconType: Int = POINTER_ICON_ARROW
@@ -151,9 +165,9 @@ open class RuneView @JvmOverloads constructor(
         }
     }
     private var a11yWakeRunnable: Runnable? = null
-    private val clipboardLazy = lazy { RuneClipboard.getOrCreate(context) }
-    private val credentialsLazy = lazy { RuneCredentials.getOrCreate(context) }
-    private val appWidgetLazy = lazy { RuneAppWidget.getOrCreate(context) }
+    private val clipboardBridge: RuneClipboard by lazy { RuneClipboard.getOrCreate(context) }
+    private val credentialsBridge: RuneCredentials by lazy { RuneCredentials.getOrCreate(context) }
+    private val appWidgetBridge: RuneAppWidget by lazy { RuneAppWidget.getOrCreate(context) }
     private var spellChecker: RuneSpellChecker? = null
     private var pendingSpellLocale: String = ""
     private var selectionOverlay: RuneSelectionOverlay? = null
@@ -312,6 +326,17 @@ open class RuneView @JvmOverloads constructor(
         reason: String,
         cancelLabel: String?,
         allowDeviceCredential: Boolean,
+    ) -> Unit)? = null
+
+    /**
+     * Host launcher invoked on the UI thread when the app calls `Tx::open_auth` /
+     * `Tx::open_auth_with`. Complete the session with [deliverAuthSessionDone],
+     * [deliverAuthSessionCancelled], or [deliverAuthSessionFailed].
+     */
+    var onAuthSession: ((
+        requestId: Long,
+        url: String,
+        callbackScheme: String,
     ) -> Unit)? = null
 
     /**
@@ -2312,13 +2337,13 @@ open class RuneView @JvmOverloads constructor(
     }
 
     /** Called by Rust during [nativeInit] to bind the process-wide clipboard wrapper. */
-    fun getClipboard(): RuneClipboard = clipboardLazy.value
+    fun getClipboard(): RuneClipboard = clipboardBridge
 
     /** Called by Rust during [nativeInit] to bind the process-wide Keystore credential store. */
-    fun getCredentials(): RuneCredentials = credentialsLazy.value
+    fun getCredentials(): RuneCredentials = credentialsBridge
 
     /** Called by Rust during [nativeInit] to bind the process-wide AppWidget refresh bridge. */
-    fun getAppWidget(): RuneAppWidget = appWidgetLazy.value
+    fun getAppWidget(): RuneAppWidget = appWidgetBridge
 
     /**
      * Called by Rust (`rune-spell` Android backend) to dispatch an asynchronous
@@ -2436,6 +2461,15 @@ open class RuneView @JvmOverloads constructor(
         } catch (e: RuntimeException) {
             e.message ?: e.javaClass.simpleName
         }
+    }
+
+    /**
+     * Called by Rust (via JNI) to open an `http:` or `https:` link in a Chrome Custom Tab
+     * (falling back to the default browser when no Custom Tabs provider is installed). Returns
+     * `null` on success, or an error string on failure.
+     */
+    fun openInAppBrowser(url: String): String? {
+        return RuneBrowser.openCustomTab(context, url)
     }
 
     /**
@@ -3032,12 +3066,55 @@ open class RuneView @JvmOverloads constructor(
         nativeUserPresenceResult(requestId, USER_PRESENCE_FAILED, message)
     }
 
+    /** Called by Rust (UI thread) when the app invokes `Tx::open_auth` / `Tx::open_auth_with`. */
+    fun startAuthSession(requestId: Long, url: String, callbackScheme: String) {
+        val launcher = onAuthSession
+        if (launcher == null) {
+            nativeAuthSessionResult(
+                requestId,
+                AUTH_SESSION_FAILED,
+                "no Android auth-session launcher is attached to RuneView",
+            )
+            return
+        }
+        try {
+            launcher(requestId, url, callbackScheme)
+        } catch (t: Throwable) {
+            nativeAuthSessionResult(
+                requestId,
+                AUTH_SESSION_FAILED,
+                t.message ?: t.javaClass.simpleName,
+            )
+        }
+    }
+
+    /** Delivers `AuthResult::Done(callbackUrl)` for [requestId] back to Rust. */
+    fun deliverAuthSessionDone(requestId: Long, callbackUrl: String) {
+        if (detached) return
+        nativeAuthSessionResult(requestId, AUTH_SESSION_DONE, callbackUrl)
+    }
+
+    /** Delivers `AuthResult::Cancelled` for [requestId] back to Rust. */
+    fun deliverAuthSessionCancelled(requestId: Long) {
+        if (detached) return
+        nativeAuthSessionResult(requestId, AUTH_SESSION_CANCELLED, null)
+    }
+
+    /** Delivers `AuthResult::Failed(message)` for [requestId] back to Rust. */
+    fun deliverAuthSessionFailed(requestId: Long, message: String) {
+        if (detached) return
+        nativeAuthSessionResult(requestId, AUTH_SESSION_FAILED, message)
+    }
+
     fun onStart() {
-        if (!detached) nativeStart()
+        if (detached) return
+        deviceSignals.onStart()
+        nativeStart()
     }
 
     fun onResume() {
         if (detached) return
+        deviceSignals.onResume()
         spellChecker?.onResume()
         voteHighRefreshRate(holder.surface)
         registerAccessibilityObservers()
@@ -3062,6 +3139,7 @@ open class RuneView @JvmOverloads constructor(
     }
 
     fun onPause() {
+        deviceSignals.onPause()
         mousePrimaryPressed = false
         clearRefreshRateVote(holder.surface)
         selectionOverlay?.dismissAll()
@@ -3070,6 +3148,7 @@ open class RuneView @JvmOverloads constructor(
     }
 
     fun onStop() {
+        deviceSignals.onStop()
         if (!detached) nativeStop()
     }
 
@@ -3164,6 +3243,19 @@ open class RuneView @JvmOverloads constructor(
         if (detached || backGestureInterceptEnabled == enabled) return
         backGestureInterceptEnabled = enabled
         onBackGestureInterceptChanged?.invoke(enabled)
+    }
+
+    /**
+     * Called by Rust (UI thread) whenever the opt-in device-signal subscription mask changes
+     * (`1 = App::on_shake`, `2 = App::on_screenshot`).
+     */
+    fun setDeviceSignalMask(mask: Int) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { setDeviceSignalMask(mask) }
+            return
+        }
+        if (detached || destroyed) return
+        deviceSignals.setMask(mask)
     }
 
     /**
@@ -3335,6 +3427,7 @@ open class RuneView @JvmOverloads constructor(
 
     private fun teardownViewCallbacks() {
         detached = true
+        deviceSignals.teardown()
         unregisterClockReceiver()
         unregisterComponentCallbacks()
         mousePrimaryPressed = false
@@ -3349,6 +3442,7 @@ open class RuneView @JvmOverloads constructor(
         onShare = null
         onShareFinished = null
         onUserPresence = null
+        onAuthSession = null
         onBackGestureInterceptChanged = null
         onRenderError = null
         onRenderErrorInternal = null
@@ -3521,6 +3615,8 @@ open class RuneView @JvmOverloads constructor(
     private external fun nativeReattach(token: Long): Boolean
     private external fun nativeTrimMemory(level: Int)
     private external fun nativeClockChanged(kind: Int)
+    private external fun nativeShake()
+    private external fun nativeScreenshot()
     private external fun nativeDestroy()
     private external fun nativeConfigureInspectSocket(endpoint: String?)
     private external fun nativeFilePickResult(
@@ -3534,6 +3630,7 @@ open class RuneView @JvmOverloads constructor(
     private external fun nativeFilePickError(requestId: Long, message: String)
     private external fun nativeShareResult(requestId: Long, status: Int, value: String?)
     private external fun nativeUserPresenceResult(requestId: Long, status: Int, message: String?)
+    private external fun nativeAuthSessionResult(requestId: Long, status: Int, value: String?)
     private external fun nativeOpenUrl(url: String): Boolean
     private external fun nativeReceiveShare(
         text: String?,
@@ -3910,6 +4007,9 @@ open class RuneView @JvmOverloads constructor(
         private const val USER_PRESENCE_CANCELLED = 3
         private const val USER_PRESENCE_LOCKED_OUT = 4
         private const val USER_PRESENCE_FAILED = 5
+        private const val AUTH_SESSION_DONE = 0
+        private const val AUTH_SESSION_CANCELLED = 1
+        private const val AUTH_SESSION_FAILED = 2
         /** Upper bound on stream URIs accepted from a single share intent (matches Rust `MAX_SHARED_FILES`). */
         private const val MAX_SHARED_FILES: Int = 256
         private const val NETWORK_KIND_OFFLINE = 1
