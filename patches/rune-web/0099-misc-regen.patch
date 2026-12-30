@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/lib.rs b/apps/desktop/src/lib.rs
-index eb7f824710..6c461d6843 100644
+index d3e62306..3a41a0fc 100644
 --- a/apps/desktop/src/lib.rs
 +++ b/apps/desktop/src/lib.rs
 @@ -261,6 +261,7 @@ pub(crate) use app::{FIXTURE, arg, attended, auto_focus_composer, flag, harness_

@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/shell/narrow.rs b/apps/desktop/src/shell/narrow.rs
-index cb90b95027..6d57a8a6b8 100644
+index cb90b950..6d57a8a6 100644
 --- a/apps/desktop/src/shell/narrow.rs
 +++ b/apps/desktop/src/shell/narrow.rs
 @@ -15,7 +15,7 @@ mod split;
@@ -133,7 +133,7 @@ index cb90b95027..6d57a8a6b8 100644
          more_drawer_impl(self, event, tx);
          #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 diff --git a/apps/desktop/src/shell/nav/layout_state.rs b/apps/desktop/src/shell/nav/layout_state.rs
-index 0d770f0b54..a4a46c3d91 100644
+index 0d770f0b..a4a46c3d 100644
 --- a/apps/desktop/src/shell/nav/layout_state.rs
 +++ b/apps/desktop/src/shell/nav/layout_state.rs
 @@ -156,6 +156,10 @@ pub enum PeekEvent {
@@ -170,7 +170,7 @@ index 0d770f0b54..a4a46c3d91 100644
              (Self::HandingOff { .. }, E::DockClosed) => leaving(false),
 diff --git a/apps/desktop/src/shell/view/mobile_edges.rs b/apps/desktop/src/shell/view/mobile_edges.rs
 new file mode 100644
-index 0000000000..1aff625c0f
+index 00000000..1aff625c
 --- /dev/null
 +++ b/apps/desktop/src/shell/view/mobile_edges.rs
 @@ -0,0 +1,99 @@
@@ -274,10 +274,10 @@ index 0000000000..1aff625c0f
 +        })
 +}
 diff --git a/apps/desktop/src/workspace/servers/registry.rs b/apps/desktop/src/workspace/servers/registry.rs
-index ef0d3e8620..ec3182dd55 100644
+index 1b6a3b5d..6e7d5461 100644
 --- a/apps/desktop/src/workspace/servers/registry.rs
 +++ b/apps/desktop/src/workspace/servers/registry.rs
-@@ -221,8 +221,9 @@ fn build_full_entries(
+@@ -264,8 +264,9 @@ fn build_full_entries(
      has_sidecar: bool,
  ) -> (Vec<Entry>, u64, u64) {
      let mut out = Vec::new();
@@ -288,7 +288,7 @@ index ef0d3e8620..ec3182dd55 100644
          let mut own_http = HttpBase::new(own_base);
          if let Some(auth) = own.and_then(|o| o.auth_header()) {
              own_http = own_http.with_password(auth);
-@@ -230,6 +231,18 @@ fn build_full_entries(
+@@ -273,6 +274,18 @@ fn build_full_entries(
          out.push(sidecar_entry(own_http));
      }
      for x in super::list() {
@@ -308,23 +308,23 @@ index ef0d3e8620..ec3182dd55 100644
          out.push(Entry { conn: x.into_conn(), name });
      }
 diff --git a/apps/web/src/web.rs b/apps/web/src/web.rs
-index aff1bd68af..6a380ac698 100644
+index 0087e30c..80424d22 100644
 --- a/apps/web/src/web.rs
 +++ b/apps/web/src/web.rs
 @@ -11,7 +11,7 @@ use wasm_bindgen::{JsCast, closure::Closure, prelude::wasm_bindgen};
  
  use crate::{browser_history, icons};
  
--#[wasm_bindgen(inline_js = "export function initialPointer() {\n  const hoverNone = matchMedia('(hover: none)').matches;\n  const coarse = matchMedia('(pointer: coarse)').matches;\n  return (hoverNone ? 1 : 0) | (hoverNone && coarse ? 2 : 0);\n}\nexport function initialCpuCanvasOnly() {\n  return !(globalThis.navigator && 'gpu' in globalThis.navigator) || globalThis.RUNE_CPU_FIRST === 'only';\n}\nexport function watchPermanentCpuCanvas(onChange) {\n  const permanentMarks = new Set(['web.gpu.failed', 'web.handover.failed']);\n  let settled = false;\n  let obs = null;\n  const finishPermanent = () => {\n    if (settled) return;\n    settled = true;\n    obs?.disconnect();\n    window.removeEventListener('runegpufallback', onFallback);\n    onChange(true);\n  };\n  const onFallback = () => finishPermanent();\n  window.addEventListener('runegpufallback', onFallback);\n  if (typeof PerformanceObserver !== 'undefined') {\n    obs = new PerformanceObserver(list => {\n      for (const entry of list.getEntries()) {\n        if (settled) return;\n        if (permanentMarks.has(entry.name)) {\n          finishPermanent();\n          return;\n        }\n        if (entry.name === 'web.gpu.lost') {\n          onChange(true);\n        } else if (entry.name === 'web.gpu.restored') {\n          onChange(false);\n        }\n      }\n    });\n    try { obs.observe({ type: 'mark', buffered: true }); } catch {}\n  }\n}\nexport function watchKeyboardDismiss(onDismiss) {\n  let touchDown = 0;\n  window.addEventListener('touchstart', () => { touchDown++; }, { passive: true, capture: true });\n  const end = () => { touchDown = Math.max(0, touchDown - 1); };\n  window.addEventListener('touchend', end, { passive: true, capture: true });\n  window.addEventListener('touchcancel', end, { passive: true, capture: true });\n  window.addEventListener('focusout', ev => {\n    const tag = ev.target?.tagName;\n    if (tag !== 'TEXTAREA' && tag !== 'INPUT') return;\n    queueMicrotask(() => {\n      if (touchDown > 0) return;\n      const a = document.activeElement?.tagName;\n      if (a === 'TEXTAREA' || a === 'INPUT') return;\n      onDismiss();\n    });\n  });\n}\nexport function watchDevicePixelRatio(onChange) {\n  const read = () => {\n    const dpr = window.devicePixelRatio;\n    return typeof dpr === 'number' && Number.isFinite(dpr) && dpr > 0 ? dpr : 0;\n  };\n  let last = read();\n  let media = null;\n  let rafId = 0;\n  const watch = () => {\n    media?.removeEventListener('change', onMediaChange);\n    media = null;\n    if (last <= 0 || typeof matchMedia !== 'function') return;\n    let m = matchMedia(`(resolution: ${last}dppx)`);\n    if (!m.matches) {\n      const wk = matchMedia(`(-webkit-device-pixel-ratio: ${last})`);\n      if (wk.matches) m = wk;\n    }\n    media = m;\n    media.addEventListener('change', onMediaChange, { once: true });\n  };\n  const check = (rewatchIfUnchanged) => {\n    const next = read();\n    if (next === last) {\n      if (rewatchIfUnchanged) watch();\n      return;\n    }\n    last = next;\n    watch();\n    if (next > 0) onChange(next);\n  };\n  const onMediaChange = () => check(true);\n  const onResize = () => {\n    if (rafId) return;\n    rafId = requestAnimationFrame(() => {\n      rafId = 0;\n      check(false);\n    });\n  };\n  watch();\n  window.addEventListener('resize', onResize, { passive: true });\n}\n")]
-+#[wasm_bindgen(inline_js = "export function initialPointer() {\n  const hoverNone = matchMedia('(hover: none)').matches;\n  const coarse = matchMedia('(pointer: coarse)').matches;\n  return (hoverNone ? 1 : 0) | (hoverNone && coarse ? 2 : 0);\n}\nexport function initialCpuCanvasOnly() {\n  return !(globalThis.navigator && 'gpu' in globalThis.navigator) || globalThis.RUNE_CPU_FIRST === 'only';\n}\nexport function watchPermanentCpuCanvas(onChange) {\n  const permanentMarks = new Set(['web.gpu.failed', 'web.handover.failed']);\n  let settled = false;\n  let obs = null;\n  const layerFailedGpuCanvas = () => {\n    const layer = () => {\n      for (const canvas of document.querySelectorAll('canvas')) {\n        if (canvas.style.position !== 'fixed' || canvas.style.inset !== '0px') continue;\n        if (canvas.style.opacity === '0') {\n          // The GPU canvas remains the touch input target even when WebGPU itself failed.\n          // Keep it hit-testable underneath the opaque CPU canvas; hiding it fixes the\n          // black compositor layer but leaves the whole canvas UI unable to receive input.\n          canvas.style.display = 'block';\n          canvas.style.zIndex = '0';\n        } else {\n          canvas.style.zIndex = '2';\n        }\n      }\n    };\n    layer();\n    setTimeout(layer, 0);\n    setTimeout(layer, 250);\n  };\n  const finishPermanent = () => {\n    if (settled) return;\n    settled = true;\n    obs?.disconnect();\n    window.removeEventListener('runegpufallback', onFallback);\n    layerFailedGpuCanvas();\n    onChange(true);\n  };\n  const onFallback = () => finishPermanent();\n  window.addEventListener('runegpufallback', onFallback);\n  if (typeof PerformanceObserver !== 'undefined') {\n    obs = new PerformanceObserver(list => {\n      for (const entry of list.getEntries()) {\n        if (settled) return;\n        if (permanentMarks.has(entry.name)) {\n          finishPermanent();\n          return;\n        }\n        if (entry.name === 'web.gpu.lost') {\n          onChange(true);\n        } else if (entry.name === 'web.gpu.restored') {\n          onChange(false);\n        }\n      }\n    });\n    try { obs.observe({ type: 'mark', buffered: true }); } catch {}\n  }\n}\nexport function watchKeyboardDismiss(onDismiss) {\n  let touchDown = 0;\n  window.addEventListener('touchstart', () => { touchDown++; }, { passive: true, capture: true });\n  const end = () => { touchDown = Math.max(0, touchDown - 1); };\n  window.addEventListener('touchend', end, { passive: true, capture: true });\n  window.addEventListener('touchcancel', end, { passive: true, capture: true });\n  window.addEventListener('focusout', ev => {\n    const tag = ev.target?.tagName;\n    if (tag !== 'TEXTAREA' && tag !== 'INPUT') return;\n    queueMicrotask(() => {\n      if (touchDown > 0) return;\n      const a = document.activeElement?.tagName;\n      if (a === 'TEXTAREA' || a === 'INPUT') return;\n      onDismiss();\n    });\n  });\n}\nexport function watchDevicePixelRatio(onChange) {\n  const read = () => {\n    const dpr = window.devicePixelRatio;\n    return typeof dpr === 'number' && Number.isFinite(dpr) && dpr > 0 ? dpr : 0;\n  };\n  let last = read();\n  let media = null;\n  let rafId = 0;\n  const watch = () => {\n    media?.removeEventListener('change', onMediaChange);\n    media = null;\n    if (last <= 0 || typeof matchMedia !== 'function') return;\n    let m = matchMedia(`(resolution: ${last}dppx)`);\n    if (!m.matches) {\n      const wk = matchMedia(`(-webkit-device-pixel-ratio: ${last})`);\n      if (wk.matches) m = wk;\n    }\n    media = m;\n    media.addEventListener('change', onMediaChange, { once: true });\n  };\n  const check = (rewatchIfUnchanged) => {\n    const next = read();\n    if (next === last) {\n      if (rewatchIfUnchanged) watch();\n      return;\n    }\n    last = next;\n    watch();\n    if (next > 0) onChange(next);\n  };\n  const onMediaChange = () => check(true);\n  const onResize = () => {\n    if (rafId) return;\n    rafId = requestAnimationFrame(() => {\n      rafId = 0;\n      check(false);\n    });\n  };\n  watch();\n  window.addEventListener('resize', onResize, { passive: true });\n}\n")]
+-#[wasm_bindgen(inline_js = "export function initialPointer() {\n  const hoverNone = matchMedia('(hover: none)').matches;\n  const coarse = matchMedia('(pointer: coarse)').matches;\n  const anyFine = matchMedia('(any-pointer: fine)').matches;\n  return (hoverNone ? 1 : 0) | (hoverNone && coarse && !anyFine ? 2 : 0) | (anyFine ? 4 : 0);\n}\nexport function watchAnyPointerFine(onChange) {\n  if (typeof matchMedia !== 'function') return;\n  const m = matchMedia('(any-pointer: fine)');\n  m.addEventListener('change', () => onChange(m.matches));\n}\nexport function initialCpuCanvasOnly() {\n  return !(globalThis.navigator && 'gpu' in globalThis.navigator) || globalThis.RUNE_CPU_FIRST === 'only';\n}\nexport function watchPermanentCpuCanvas(onChange) {\n  const permanentMarks = new Set(['web.gpu.failed', 'web.handover.failed']);\n  let settled = false;\n  let obs = null;\n  const finishPermanent = () => {\n    if (settled) return;\n    settled = true;\n    obs?.disconnect();\n    window.removeEventListener('runegpufallback', onFallback);\n    onChange(true);\n  };\n  const onFallback = () => finishPermanent();\n  window.addEventListener('runegpufallback', onFallback);\n  if (typeof PerformanceObserver !== 'undefined') {\n    obs = new PerformanceObserver(list => {\n      for (const entry of list.getEntries()) {\n        if (settled) return;\n        if (permanentMarks.has(entry.name)) {\n          finishPermanent();\n          return;\n        }\n        if (entry.name === 'web.gpu.lost') {\n          onChange(true);\n        } else if (entry.name === 'web.gpu.restored') {\n          onChange(false);\n        }\n      }\n    });\n    try { obs.observe({ type: 'mark', buffered: true }); } catch {}\n  }\n}\nexport function watchKeyboardDismiss(onDismiss) {\n  let touchDown = 0;\n  window.addEventListener('touchstart', () => { touchDown++; }, { passive: true, capture: true });\n  const end = () => { touchDown = Math.max(0, touchDown - 1); };\n  window.addEventListener('touchend', end, { passive: true, capture: true });\n  window.addEventListener('touchcancel', end, { passive: true, capture: true });\n  window.addEventListener('focusout', ev => {\n    const tag = ev.target?.tagName;\n    if (tag !== 'TEXTAREA' && tag !== 'INPUT') return;\n    queueMicrotask(() => {\n      if (touchDown > 0) return;\n      const a = document.activeElement?.tagName;\n      if (a === 'TEXTAREA' || a === 'INPUT') return;\n      onDismiss();\n    });\n  });\n}\nexport function watchDevicePixelRatio(onChange) {\n  const read = () => {\n    const dpr = window.devicePixelRatio;\n    return typeof dpr === 'number' && Number.isFinite(dpr) && dpr > 0 ? dpr : 0;\n  };\n  let last = read();\n  let media = null;\n  let rafId = 0;\n  const watch = () => {\n    media?.removeEventListener('change', onMediaChange);\n    media = null;\n    if (last <= 0 || typeof matchMedia !== 'function') return;\n    let m = matchMedia(`(resolution: ${last}dppx)`);\n    if (!m.matches) {\n      const wk = matchMedia(`(-webkit-device-pixel-ratio: ${last})`);\n      if (wk.matches) m = wk;\n    }\n    media = m;\n    media.addEventListener('change', onMediaChange, { once: true });\n  };\n  const check = (rewatchIfUnchanged) => {\n    const next = read();\n    if (next === last) {\n      if (rewatchIfUnchanged) watch();\n      return;\n    }\n    last = next;\n    watch();\n    if (next > 0) onChange(next);\n  };\n  const onMediaChange = () => check(true);\n  const onResize = () => {\n    if (rafId) return;\n    rafId = requestAnimationFrame(() => {\n      rafId = 0;\n      check(false);\n    });\n  };\n  watch();\n  window.addEventListener('resize', onResize, { passive: true });\n}\n")]
++#[wasm_bindgen(inline_js = "export function initialPointer() {\n  const hoverNone = matchMedia('(hover: none)').matches;\n  const coarse = matchMedia('(pointer: coarse)').matches;\n  const anyFine = matchMedia('(any-pointer: fine)').matches;\n  return (hoverNone ? 1 : 0) | (hoverNone && coarse && !anyFine ? 2 : 0) | (anyFine ? 4 : 0);\n}\nexport function watchAnyPointerFine(onChange) {\n  if (typeof matchMedia !== 'function') return;\n  const m = matchMedia('(any-pointer: fine)');\n  m.addEventListener('change', () => onChange(m.matches));\n}\nexport function initialCpuCanvasOnly() {\n  return !(globalThis.navigator && 'gpu' in globalThis.navigator) || globalThis.RUNE_CPU_FIRST === 'only';\n}\nexport function watchPermanentCpuCanvas(onChange) {\n  const permanentMarks = new Set(['web.gpu.failed', 'web.handover.failed']);\n  let settled = false;\n  let obs = null;\n  const layerFailedGpuCanvas = () => {\n    const layer = () => {\n      for (const canvas of document.querySelectorAll('canvas')) {\n        if (canvas.style.position !== 'fixed' || canvas.style.inset !== '0px') continue;\n        if (canvas.style.opacity === '0') {\n          // The GPU canvas remains the touch input target even when WebGPU itself failed.\n          // Keep it hit-testable underneath the opaque CPU canvas; hiding it fixes the\n          // black compositor layer but leaves the whole canvas UI unable to receive input.\n          canvas.style.display = 'block';\n          canvas.style.zIndex = '0';\n        } else {\n          canvas.style.zIndex = '2';\n        }\n      }\n    };\n    layer();\n    setTimeout(layer, 0);\n    setTimeout(layer, 250);\n  };\n  const finishPermanent = () => {\n    if (settled) return;\n    settled = true;\n    obs?.disconnect();\n    window.removeEventListener('runegpufallback', onFallback);\n    layerFailedGpuCanvas();\n    onChange(true);\n  };\n  const onFallback = () => finishPermanent();\n  window.addEventListener('runegpufallback', onFallback);\n  if (typeof PerformanceObserver !== 'undefined') {\n    obs = new PerformanceObserver(list => {\n      for (const entry of list.getEntries()) {\n        if (settled) return;\n        if (permanentMarks.has(entry.name)) {\n          finishPermanent();\n          return;\n        }\n        if (entry.name === 'web.gpu.lost') {\n          onChange(true);\n        } else if (entry.name === 'web.gpu.restored') {\n          onChange(false);\n        }\n      }\n    });\n    try { obs.observe({ type: 'mark', buffered: true }); } catch {}\n  }\n}\nexport function watchKeyboardDismiss(onDismiss) {\n  let touchDown = 0;\n  window.addEventListener('touchstart', () => { touchDown++; }, { passive: true, capture: true });\n  const end = () => { touchDown = Math.max(0, touchDown - 1); };\n  window.addEventListener('touchend', end, { passive: true, capture: true });\n  window.addEventListener('touchcancel', end, { passive: true, capture: true });\n  window.addEventListener('focusout', ev => {\n    const tag = ev.target?.tagName;\n    if (tag !== 'TEXTAREA' && tag !== 'INPUT') return;\n    queueMicrotask(() => {\n      if (touchDown > 0) return;\n      const a = document.activeElement?.tagName;\n      if (a === 'TEXTAREA' || a === 'INPUT') return;\n      onDismiss();\n    });\n  });\n}\nexport function watchDevicePixelRatio(onChange) {\n  const read = () => {\n    const dpr = window.devicePixelRatio;\n    return typeof dpr === 'number' && Number.isFinite(dpr) && dpr > 0 ? dpr : 0;\n  };\n  let last = read();\n  let media = null;\n  let rafId = 0;\n  const watch = () => {\n    media?.removeEventListener('change', onMediaChange);\n    media = null;\n    if (last <= 0 || typeof matchMedia !== 'function') return;\n    let m = matchMedia(`(resolution: ${last}dppx)`);\n    if (!m.matches) {\n      const wk = matchMedia(`(-webkit-device-pixel-ratio: ${last})`);\n      if (wk.matches) m = wk;\n    }\n    media = m;\n    media.addEventListener('change', onMediaChange, { once: true });\n  };\n  const check = (rewatchIfUnchanged) => {\n    const next = read();\n    if (next === last) {\n      if (rewatchIfUnchanged) watch();\n      return;\n    }\n    last = next;\n    watch();\n    if (next > 0) onChange(next);\n  };\n  const onMediaChange = () => check(true);\n  const onResize = () => {\n    if (rafId) return;\n    rafId = requestAnimationFrame(() => {\n      rafId = 0;\n      check(false);\n    });\n  };\n  watch();\n  window.addEventListener('resize', onResize, { passive: true });\n}\n")]
  extern "C" {
      #[wasm_bindgen(js_name = initialPointer)]
      fn initial_pointer() -> u32;
 diff --git a/crates/opencode-i18n/locales/rune/am.json b/crates/opencode-i18n/locales/rune/am.json
-index 73997f78ca..149fc6d5de 100644
+index 7450aae3..85143159 100644
 --- a/crates/opencode-i18n/locales/rune/am.json
 +++ b/crates/opencode-i18n/locales/rune/am.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "ወደ ክፍል ጨምር",
    "rune.sidebar.unsentDraft": "ያልተላከ ረቂቅ",
    "rune.settings.appearance.row.screenReader.title": "ስክሪን አንባቢ",
@@ -406,10 +406,10 @@ index 73997f78ca..149fc6d5de 100644
 +  "rune.web.stay.yes": "እንደገቡ ይቆዩ"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ar.json b/crates/opencode-i18n/locales/rune/ar.json
-index 9db9c39d20..829e621421 100644
+index 0b501ab8..f7ce4ee4 100644
 --- a/crates/opencode-i18n/locales/rune/ar.json
 +++ b/crates/opencode-i18n/locales/rune/ar.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "إضافة إلى قسم",
    "rune.sidebar.unsentDraft": "مسودة غير مرسلة",
    "rune.settings.appearance.row.screenReader.title": "قارئ الشاشة",
@@ -491,10 +491,10 @@ index 9db9c39d20..829e621421 100644
 +  "rune.web.stay.yes": "البقاء مسجّلاً"
  }
 diff --git a/crates/opencode-i18n/locales/rune/az.json b/crates/opencode-i18n/locales/rune/az.json
-index 413a790e3b..856636d547 100644
+index 7ad6d890..abb8aac5 100644
 --- a/crates/opencode-i18n/locales/rune/az.json
 +++ b/crates/opencode-i18n/locales/rune/az.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Bölməyə əlavə et",
    "rune.sidebar.unsentDraft": "Göndərilməmiş qaralama",
    "rune.settings.appearance.row.screenReader.title": "Ekran oxuyucusu",
@@ -576,10 +576,10 @@ index 413a790e3b..856636d547 100644
 +  "rune.web.stay.yes": "Daxil olmuş qal"
  }
 diff --git a/crates/opencode-i18n/locales/rune/bg.json b/crates/opencode-i18n/locales/rune/bg.json
-index 15e17e2630..6b8b697b82 100644
+index 54d81a53..5fe67b9b 100644
 --- a/crates/opencode-i18n/locales/rune/bg.json
 +++ b/crates/opencode-i18n/locales/rune/bg.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Добавяне към секция",
    "rune.sidebar.unsentDraft": "Неизпратена чернова",
    "rune.settings.appearance.row.screenReader.title": "Екранен четец",
@@ -661,10 +661,10 @@ index 15e17e2630..6b8b697b82 100644
 +  "rune.web.stay.yes": "Остани влязъл"
  }
 diff --git a/crates/opencode-i18n/locales/rune/bn.json b/crates/opencode-i18n/locales/rune/bn.json
-index 841d7beb4c..7c14f214b2 100644
+index bf44b288..27875897 100644
 --- a/crates/opencode-i18n/locales/rune/bn.json
 +++ b/crates/opencode-i18n/locales/rune/bn.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "সেকশনে যোগ করুন",
    "rune.sidebar.unsentDraft": "অপ্রেরিত খসড়া",
    "rune.settings.appearance.row.screenReader.title": "স্ক্রিন রিডার",
@@ -746,10 +746,10 @@ index 841d7beb4c..7c14f214b2 100644
 +  "rune.web.stay.yes": "সাইন ইন থাকুন"
  }
 diff --git a/crates/opencode-i18n/locales/rune/br.json b/crates/opencode-i18n/locales/rune/br.json
-index 4cf0837530..96cefa1a9c 100644
+index b6f73640..f664adbe 100644
 --- a/crates/opencode-i18n/locales/rune/br.json
 +++ b/crates/opencode-i18n/locales/rune/br.json
-@@ -797,5 +797,79 @@
+@@ -800,5 +800,79 @@
    "rune.sections.addTo": "Adicionar à seção",
    "rune.sidebar.unsentDraft": "Rascunho não enviado",
    "rune.settings.appearance.row.screenReader.title": "Leitor de tela",
@@ -831,10 +831,10 @@ index 4cf0837530..96cefa1a9c 100644
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/bs.json b/crates/opencode-i18n/locales/rune/bs.json
-index 78796c7f68..7c6cfee02d 100644
+index 1d836703..8d732f6f 100644
 --- a/crates/opencode-i18n/locales/rune/bs.json
 +++ b/crates/opencode-i18n/locales/rune/bs.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Dodaj u sekciju",
    "rune.sidebar.unsentDraft": "Neposlana skica",
    "rune.settings.appearance.row.screenReader.title": "Čitač ekrana",
@@ -916,10 +916,10 @@ index 78796c7f68..7c6cfee02d 100644
 +  "rune.web.stay.yes": "Ostani prijavljen"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ca.json b/crates/opencode-i18n/locales/rune/ca.json
-index 393d461462..71a7b0952a 100644
+index 53415ece..051866ba 100644
 --- a/crates/opencode-i18n/locales/rune/ca.json
 +++ b/crates/opencode-i18n/locales/rune/ca.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Afegeix a una secció",
    "rune.sidebar.unsentDraft": "Esborrany no enviat",
    "rune.settings.appearance.row.screenReader.title": "Lector de pantalla",
@@ -1001,10 +1001,10 @@ index 393d461462..71a7b0952a 100644
 +  "rune.web.stay.yes": "Mantén la sessió"
  }
 diff --git a/crates/opencode-i18n/locales/rune/cs.json b/crates/opencode-i18n/locales/rune/cs.json
-index a178366f14..d5f853f849 100644
+index c525bdf9..72cce6b0 100644
 --- a/crates/opencode-i18n/locales/rune/cs.json
 +++ b/crates/opencode-i18n/locales/rune/cs.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Přidat do sekce",
    "rune.sidebar.unsentDraft": "Neodeslaný koncept",
    "rune.settings.appearance.row.screenReader.title": "Čtečka obrazovky",
@@ -1086,10 +1086,10 @@ index a178366f14..d5f853f849 100644
 +  "rune.web.stay.yes": "Zůstat přihlášen"
  }
 diff --git a/crates/opencode-i18n/locales/rune/da.json b/crates/opencode-i18n/locales/rune/da.json
-index 7a39f978cf..f57c1d9bf9 100644
+index f20a5e92..30af5755 100644
 --- a/crates/opencode-i18n/locales/rune/da.json
 +++ b/crates/opencode-i18n/locales/rune/da.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Føj til sektion",
    "rune.sidebar.unsentDraft": "Ikke-sendt kladde",
    "rune.settings.appearance.row.screenReader.title": "Skærmlæser",
@@ -1171,10 +1171,10 @@ index 7a39f978cf..f57c1d9bf9 100644
 +  "rune.web.stay.yes": "Forbliv logget ind"
  }
 diff --git a/crates/opencode-i18n/locales/rune/de.json b/crates/opencode-i18n/locales/rune/de.json
-index 4de52fdcc0..ad25b82fb9 100644
+index a06f9888..1afc8670 100644
 --- a/crates/opencode-i18n/locales/rune/de.json
 +++ b/crates/opencode-i18n/locales/rune/de.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Zu Abschnitt hinzufügen",
    "rune.sidebar.unsentDraft": "Nicht gesendeter Entwurf",
    "rune.settings.appearance.row.screenReader.title": "Screenreader",
@@ -1256,10 +1256,10 @@ index 4de52fdcc0..ad25b82fb9 100644
 +  "rune.web.stay.yes": "Angemeldet bleiben"
  }
 diff --git a/crates/opencode-i18n/locales/rune/dv.json b/crates/opencode-i18n/locales/rune/dv.json
-index a7ce50cd9e..96ee614df7 100644
+index afc8b11b..70308092 100644
 --- a/crates/opencode-i18n/locales/rune/dv.json
 +++ b/crates/opencode-i18n/locales/rune/dv.json
-@@ -275,5 +275,68 @@
+@@ -278,5 +278,68 @@
    "rune.sections.addTo": "ސެކްޝަނަށް އިތުރުކުރޭ",
    "rune.sidebar.unsentDraft": "ނުފޮނުވި ޑްރާފްޓް",
    "rune.settings.appearance.row.screenReader.title": "ސްކްރީން ރީޑަރ",
@@ -1330,10 +1330,10 @@ index a7ce50cd9e..96ee614df7 100644
 +  "rune.web.connect.server": "ސަރވަރ އެޑްރެސް"
  }
 diff --git a/crates/opencode-i18n/locales/rune/dz.json b/crates/opencode-i18n/locales/rune/dz.json
-index 08535a2921..48514194ab 100644
+index 9a42d921..32df5cf5 100644
 --- a/crates/opencode-i18n/locales/rune/dz.json
 +++ b/crates/opencode-i18n/locales/rune/dz.json
-@@ -240,5 +240,68 @@
+@@ -243,5 +243,68 @@
    "rune.sections.addTo": "དབྱེ་ཚན་ནང་ཁ་སྐོང་འབད",
    "rune.sidebar.unsentDraft": "མ་གཏང་བའི་ཟིན་བྲིས།",
    "rune.settings.appearance.row.screenReader.title": "གསལ་གཞི་ལྷག་བྱེད།",
@@ -1404,10 +1404,10 @@ index 08535a2921..48514194ab 100644
 +  "rune.web.connect.server": "སར་བར་ཁ་བྱང་།"
  }
 diff --git a/crates/opencode-i18n/locales/rune/el.json b/crates/opencode-i18n/locales/rune/el.json
-index 996d9bef11..431ea9918f 100644
+index 2c07168a..01eac607 100644
 --- a/crates/opencode-i18n/locales/rune/el.json
 +++ b/crates/opencode-i18n/locales/rune/el.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Προσθήκη σε ενότητα",
    "rune.sidebar.unsentDraft": "Μη απεσταλμένο πρόχειρο",
    "rune.settings.appearance.row.screenReader.title": "Αναγνώστης οθόνης",
@@ -1489,10 +1489,10 @@ index 996d9bef11..431ea9918f 100644
 +  "rune.web.stay.yes": "Παραμονή σύνδεσης"
  }
 diff --git a/crates/opencode-i18n/locales/rune/en.json b/crates/opencode-i18n/locales/rune/en.json
-index 2da0f4a7af..2402dc0fb0 100644
+index 7429199d..257bb4b4 100644
 --- a/crates/opencode-i18n/locales/rune/en.json
 +++ b/crates/opencode-i18n/locales/rune/en.json
-@@ -885,5 +885,83 @@
+@@ -906,5 +906,83 @@
    "rune.settings.followUp.unbound": "Choose whether to queue follow-ups or steer the current turn.",
    "rune.settings.shortcuts.promptNeedsModifier": "Use a modifier key, Enter, or a function key for prompt shortcuts.",
    "rune.settings.appearance.row.screenReader.title": "Screen reader",
@@ -1578,10 +1578,10 @@ index 2da0f4a7af..2402dc0fb0 100644
 +  "rune.web.pair.havePairingLink": "Have a pairing link?"
  }
 diff --git a/crates/opencode-i18n/locales/rune/es.json b/crates/opencode-i18n/locales/rune/es.json
-index aae29fc370..32e93e34fe 100644
+index 3b03494b..ed33d648 100644
 --- a/crates/opencode-i18n/locales/rune/es.json
 +++ b/crates/opencode-i18n/locales/rune/es.json
-@@ -561,5 +561,79 @@
+@@ -564,5 +564,79 @@
    "rune.sections.addTo": "Añadir a sección",
    "rune.sidebar.unsentDraft": "Borrador sin enviar",
    "rune.settings.appearance.row.screenReader.title": "Lector de pantalla",
@@ -1663,10 +1663,10 @@ index aae29fc370..32e93e34fe 100644
 +  "rune.web.stay.yes": "Mantener sesión"
  }
 diff --git a/crates/opencode-i18n/locales/rune/et.json b/crates/opencode-i18n/locales/rune/et.json
-index d04eab0adc..b51ab5b6d8 100644
+index fc73a46d..983f5b20 100644
 --- a/crates/opencode-i18n/locales/rune/et.json
 +++ b/crates/opencode-i18n/locales/rune/et.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Lisa jaotisesse",
    "rune.sidebar.unsentDraft": "Saatmata mustand",
    "rune.settings.appearance.row.screenReader.title": "Ekraanilugeja",
@@ -1748,10 +1748,10 @@ index d04eab0adc..b51ab5b6d8 100644
 +  "rune.web.stay.yes": "Jää sisselogituks"
  }
 diff --git a/crates/opencode-i18n/locales/rune/fa.json b/crates/opencode-i18n/locales/rune/fa.json
-index 49afdf35a5..b22ca617ce 100644
+index 8c5d1f05..6df62432 100644
 --- a/crates/opencode-i18n/locales/rune/fa.json
 +++ b/crates/opencode-i18n/locales/rune/fa.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "افزودن به بخش",
    "rune.sidebar.unsentDraft": "پیش‌نویس فرستاده‌نشده",
    "rune.settings.appearance.row.screenReader.title": "صفحه‌خوان",
@@ -1833,10 +1833,10 @@ index 49afdf35a5..b22ca617ce 100644
 +  "rune.web.stay.yes": "وارد بمانید"
  }
 diff --git a/crates/opencode-i18n/locales/rune/fi.json b/crates/opencode-i18n/locales/rune/fi.json
-index ae1ec6caf2..436146ed01 100644
+index 0752c158..88fb2d23 100644
 --- a/crates/opencode-i18n/locales/rune/fi.json
 +++ b/crates/opencode-i18n/locales/rune/fi.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Lisää osioon",
    "rune.sidebar.unsentDraft": "Lähettämätön luonnos",
    "rune.settings.appearance.row.screenReader.title": "Näytönlukija",
@@ -1918,10 +1918,10 @@ index ae1ec6caf2..436146ed01 100644
 +  "rune.web.stay.yes": "Pysy kirjautuneena"
  }
 diff --git a/crates/opencode-i18n/locales/rune/fo.json b/crates/opencode-i18n/locales/rune/fo.json
-index 630aa69d28..2fb8c2a2da 100644
+index d6a27b2a..fd35b48a 100644
 --- a/crates/opencode-i18n/locales/rune/fo.json
 +++ b/crates/opencode-i18n/locales/rune/fo.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Legg í part",
    "rune.sidebar.unsentDraft": "Ósent uppskot",
    "rune.settings.appearance.row.screenReader.title": "Skíggjalesari",
@@ -2003,10 +2003,10 @@ index 630aa69d28..2fb8c2a2da 100644
 +  "rune.web.stay.yes": "Verða verandi innritaður"
  }
 diff --git a/crates/opencode-i18n/locales/rune/fr.json b/crates/opencode-i18n/locales/rune/fr.json
-index 477aab3c15..6a465253ab 100644
+index e0861ac4..144b0537 100644
 --- a/crates/opencode-i18n/locales/rune/fr.json
 +++ b/crates/opencode-i18n/locales/rune/fr.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Ajouter à une section",
    "rune.sidebar.unsentDraft": "Brouillon non envoyé",
    "rune.settings.appearance.row.screenReader.title": "Lecteur d’écran",
@@ -2088,10 +2088,10 @@ index 477aab3c15..6a465253ab 100644
 +  "rune.web.stay.yes": "Rester connecté"
  }
 diff --git a/crates/opencode-i18n/locales/rune/he.json b/crates/opencode-i18n/locales/rune/he.json
-index 441441f0c7..8871484036 100644
+index 710dfaae..92d5c2e7 100644
 --- a/crates/opencode-i18n/locales/rune/he.json
 +++ b/crates/opencode-i18n/locales/rune/he.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "הוספה למקטע",
    "rune.sidebar.unsentDraft": "טיוטה שלא נשלחה",
    "rune.settings.appearance.row.screenReader.title": "קורא מסך",
@@ -2173,10 +2173,10 @@ index 441441f0c7..8871484036 100644
 +  "rune.web.stay.yes": "להישאר מחוברים"
  }
 diff --git a/crates/opencode-i18n/locales/rune/hi.json b/crates/opencode-i18n/locales/rune/hi.json
-index 69913b4c4e..fab5f516e6 100644
+index 86e508c4..7e1edebd 100644
 --- a/crates/opencode-i18n/locales/rune/hi.json
 +++ b/crates/opencode-i18n/locales/rune/hi.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "अनुभाग में जोड़ें",
    "rune.sidebar.unsentDraft": "बिना भेजा गया ड्राफ़्ट",
    "rune.settings.appearance.row.screenReader.title": "स्क्रीन रीडर",
@@ -2258,10 +2258,10 @@ index 69913b4c4e..fab5f516e6 100644
 +  "rune.web.stay.yes": "साइन इन रहें"
  }
 diff --git a/crates/opencode-i18n/locales/rune/hr.json b/crates/opencode-i18n/locales/rune/hr.json
-index ac64403fd9..d34ef4444e 100644
+index 36571761..de9e79e9 100644
 --- a/crates/opencode-i18n/locales/rune/hr.json
 +++ b/crates/opencode-i18n/locales/rune/hr.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Dodaj u odjeljak",
    "rune.sidebar.unsentDraft": "Neposlana skica",
    "rune.settings.appearance.row.screenReader.title": "Čitač zaslona",
@@ -2343,10 +2343,10 @@ index ac64403fd9..d34ef4444e 100644
 +  "rune.web.stay.yes": "Ostani prijavljen"
  }
 diff --git a/crates/opencode-i18n/locales/rune/hu.json b/crates/opencode-i18n/locales/rune/hu.json
-index 91a5b691ab..947e562dfe 100644
+index 0b07f8cc..a4c70fba 100644
 --- a/crates/opencode-i18n/locales/rune/hu.json
 +++ b/crates/opencode-i18n/locales/rune/hu.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Hozzáadás szakaszhoz",
    "rune.sidebar.unsentDraft": "Elküldetlen piszkozat",
    "rune.settings.appearance.row.screenReader.title": "Képernyőolvasó",
@@ -2428,10 +2428,10 @@ index 91a5b691ab..947e562dfe 100644
 +  "rune.web.stay.yes": "Bejelentkezve marad"
  }
 diff --git a/crates/opencode-i18n/locales/rune/hy.json b/crates/opencode-i18n/locales/rune/hy.json
-index 0ca5991f11..a753659ec5 100644
+index acb6f7ea..c66a3739 100644
 --- a/crates/opencode-i18n/locales/rune/hy.json
 +++ b/crates/opencode-i18n/locales/rune/hy.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Ավելացնել բաժին",
    "rune.sidebar.unsentDraft": "Չուղարկված սևագիր",
    "rune.settings.appearance.row.screenReader.title": "Էկրան ընթերցող",
@@ -2513,10 +2513,10 @@ index 0ca5991f11..a753659ec5 100644
 +  "rune.web.stay.yes": "Մնալ մուտք գործած"
  }
 diff --git a/crates/opencode-i18n/locales/rune/id.json b/crates/opencode-i18n/locales/rune/id.json
-index 60efe05340..7afba2f0b9 100644
+index a339815f..70668bb0 100644
 --- a/crates/opencode-i18n/locales/rune/id.json
 +++ b/crates/opencode-i18n/locales/rune/id.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Tambahkan ke bagian",
    "rune.sidebar.unsentDraft": "Draf belum terkirim",
    "rune.settings.appearance.row.screenReader.title": "Pembaca layar",
@@ -2598,10 +2598,10 @@ index 60efe05340..7afba2f0b9 100644
 +  "rune.web.stay.yes": "Tetap masuk"
  }
 diff --git a/crates/opencode-i18n/locales/rune/is.json b/crates/opencode-i18n/locales/rune/is.json
-index bb93ceef94..c373966ef5 100644
+index b6a32d29..55cbe303 100644
 --- a/crates/opencode-i18n/locales/rune/is.json
 +++ b/crates/opencode-i18n/locales/rune/is.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Bæta í hluta",
    "rune.sidebar.unsentDraft": "Ósent uppkast",
    "rune.settings.appearance.row.screenReader.title": "Skjálesari",
@@ -2683,10 +2683,10 @@ index bb93ceef94..c373966ef5 100644
 +  "rune.web.stay.yes": "Vera áfram innskráð(ur)"
  }
 diff --git a/crates/opencode-i18n/locales/rune/it.json b/crates/opencode-i18n/locales/rune/it.json
-index d94d362618..b898d897ed 100644
+index f038a8b1..33176a6f 100644
 --- a/crates/opencode-i18n/locales/rune/it.json
 +++ b/crates/opencode-i18n/locales/rune/it.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Aggiungi alla sezione",
    "rune.sidebar.unsentDraft": "Bozza non inviata",
    "rune.settings.appearance.row.screenReader.title": "Screen reader",
@@ -2768,10 +2768,10 @@ index d94d362618..b898d897ed 100644
 +  "rune.web.stay.yes": "Resta connesso"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ja.json b/crates/opencode-i18n/locales/rune/ja.json
-index 792b054430..64efa8315d 100644
+index a51be43e..75bdf93c 100644
 --- a/crates/opencode-i18n/locales/rune/ja.json
 +++ b/crates/opencode-i18n/locales/rune/ja.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "セクションに追加",
    "rune.sidebar.unsentDraft": "送信されていない下書き",
    "rune.settings.appearance.row.screenReader.title": "スクリーンリーダー",
@@ -2853,10 +2853,10 @@ index 792b054430..64efa8315d 100644
 +  "rune.web.stay.yes": "サインインしたままにする"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ka.json b/crates/opencode-i18n/locales/rune/ka.json
-index 56a4498ce0..38e11836aa 100644
+index 1a8301f5..9f21ccb4 100644
 --- a/crates/opencode-i18n/locales/rune/ka.json
 +++ b/crates/opencode-i18n/locales/rune/ka.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "სექციაში დამატება",
    "rune.sidebar.unsentDraft": "გაუგზავნელი მონახაზი",
    "rune.settings.appearance.row.screenReader.title": "ეკრანის წამკითხველი",
@@ -2938,10 +2938,10 @@ index 56a4498ce0..38e11836aa 100644
 +  "rune.web.stay.yes": "დარჩით შესული"
  }
 diff --git a/crates/opencode-i18n/locales/rune/km.json b/crates/opencode-i18n/locales/rune/km.json
-index 7997f30f0b..350e40fddd 100644
+index 5c3f39f5..ba9370ee 100644
 --- a/crates/opencode-i18n/locales/rune/km.json
 +++ b/crates/opencode-i18n/locales/rune/km.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "បន្ថែមទៅផ្នែក",
    "rune.sidebar.unsentDraft": "សេចក្តីព្រាងមិនបានផ្ញើ",
    "rune.settings.appearance.row.screenReader.title": "កម្មវិធីអានអេក្រង់",
@@ -3023,10 +3023,10 @@ index 7997f30f0b..350e40fddd 100644
 +  "rune.web.stay.yes": "បន្តចូល"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ko.json b/crates/opencode-i18n/locales/rune/ko.json
-index 40630556be..195d011fcf 100644
+index b5bce947..57e9552a 100644
 --- a/crates/opencode-i18n/locales/rune/ko.json
 +++ b/crates/opencode-i18n/locales/rune/ko.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "섹션에 추가",
    "rune.sidebar.unsentDraft": "전송되지 않은 초안",
    "rune.settings.appearance.row.screenReader.title": "스크린 리더",
@@ -3108,10 +3108,10 @@ index 40630556be..195d011fcf 100644
 +  "rune.web.stay.yes": "로그인 유지"
  }
 diff --git a/crates/opencode-i18n/locales/rune/lo.json b/crates/opencode-i18n/locales/rune/lo.json
-index 17ace0e559..8aefa5bf3e 100644
+index 0578d27e..9cfd7b0b 100644
 --- a/crates/opencode-i18n/locales/rune/lo.json
 +++ b/crates/opencode-i18n/locales/rune/lo.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "ເພີ່ມໃສ່ພາກສ່ວນ",
    "rune.sidebar.unsentDraft": "ສະບັບຮ່າງທີ່ບໍ່ໄດ້ສົ່ງ",
    "rune.settings.appearance.row.screenReader.title": "ໂປຣແກຣມອ່ານໜ້າຈໍ",
@@ -3193,10 +3193,10 @@ index 17ace0e559..8aefa5bf3e 100644
 +  "rune.web.stay.yes": "ເຂົ້າສູ່ລະບົບຄ້າງໄວ້"
  }
 diff --git a/crates/opencode-i18n/locales/rune/lt.json b/crates/opencode-i18n/locales/rune/lt.json
-index 4c06253e7e..b4641285f2 100644
+index 571324c6..b2b7cd09 100644
 --- a/crates/opencode-i18n/locales/rune/lt.json
 +++ b/crates/opencode-i18n/locales/rune/lt.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Pridėti į skiltį",
    "rune.sidebar.unsentDraft": "Neišsiųstas juodraštis",
    "rune.settings.appearance.row.screenReader.title": "Ekrano skaitytuvas",
@@ -3278,10 +3278,10 @@ index 4c06253e7e..b4641285f2 100644
 +  "rune.web.stay.yes": "Likti prisijungus"
  }
 diff --git a/crates/opencode-i18n/locales/rune/lv.json b/crates/opencode-i18n/locales/rune/lv.json
-index eafb4ec389..d151556f4a 100644
+index e3d8901e..fa34a3e4 100644
 --- a/crates/opencode-i18n/locales/rune/lv.json
 +++ b/crates/opencode-i18n/locales/rune/lv.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Pievienot sadaļai",
    "rune.sidebar.unsentDraft": "Nenosūtīts melnraksts",
    "rune.settings.appearance.row.screenReader.title": "Ekrāna lasītājs",
@@ -3363,10 +3363,10 @@ index eafb4ec389..d151556f4a 100644
 +  "rune.web.stay.yes": "Palikt pierakstītam"
  }
 diff --git a/crates/opencode-i18n/locales/rune/mk.json b/crates/opencode-i18n/locales/rune/mk.json
-index ce1b2c6c22..6ec788fd7d 100644
+index bb7cf79c..b9e2dee4 100644
 --- a/crates/opencode-i18n/locales/rune/mk.json
 +++ b/crates/opencode-i18n/locales/rune/mk.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Додај во секција",
    "rune.sidebar.unsentDraft": "Неиспратен нацрт",
    "rune.settings.appearance.row.screenReader.title": "Читач на екран",
@@ -3448,10 +3448,10 @@ index ce1b2c6c22..6ec788fd7d 100644
 +  "rune.web.stay.yes": "Останете најавени"
  }
 diff --git a/crates/opencode-i18n/locales/rune/mn.json b/crates/opencode-i18n/locales/rune/mn.json
-index fce2c593f5..64fcaeee46 100644
+index cd8cf970..812778fc 100644
 --- a/crates/opencode-i18n/locales/rune/mn.json
 +++ b/crates/opencode-i18n/locales/rune/mn.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Хэсэгт нэмэх",
    "rune.sidebar.unsentDraft": "Илгээгээгүй ноорог",
    "rune.settings.appearance.row.screenReader.title": "Дэлгэц уншигч",
@@ -3533,10 +3533,10 @@ index fce2c593f5..64fcaeee46 100644
 +  "rune.web.stay.yes": "Нэвтэрсэн хэвээр байх"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ms.json b/crates/opencode-i18n/locales/rune/ms.json
-index c662bf529e..dabeef3d14 100644
+index 87d075a9..e388f249 100644
 --- a/crates/opencode-i18n/locales/rune/ms.json
 +++ b/crates/opencode-i18n/locales/rune/ms.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Tambah ke bahagian",
    "rune.sidebar.unsentDraft": "Draf belum dihantar",
    "rune.settings.appearance.row.screenReader.title": "Pembaca skrin",
@@ -3618,10 +3618,10 @@ index c662bf529e..dabeef3d14 100644
 +  "rune.web.stay.yes": "Kekal log masuk"
  }
 diff --git a/crates/opencode-i18n/locales/rune/my.json b/crates/opencode-i18n/locales/rune/my.json
-index 4d58b7fed8..e07ad1a407 100644
+index d7580c8d..e77c4408 100644
 --- a/crates/opencode-i18n/locales/rune/my.json
 +++ b/crates/opencode-i18n/locales/rune/my.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "ကဏ္ဍသို့ ထည့်ရန်",
    "rune.sidebar.unsentDraft": "မပို့ရသေးသော မူကြမ်း",
    "rune.settings.appearance.row.screenReader.title": "မျက်နှာပြင်ဖတ်စက်",
@@ -3703,10 +3703,10 @@ index 4d58b7fed8..e07ad1a407 100644
 +  "rune.web.stay.yes": "ဝင်ထားဆဲ ရှိမည်"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ne.json b/crates/opencode-i18n/locales/rune/ne.json
-index 267b0d0d1e..ba3edaa2c7 100644
+index 65fabc57..1f234982 100644
 --- a/crates/opencode-i18n/locales/rune/ne.json
 +++ b/crates/opencode-i18n/locales/rune/ne.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "खण्डमा थप्नुहोस्",
    "rune.sidebar.unsentDraft": "नपठाइएको मस्यौदा",
    "rune.settings.appearance.row.screenReader.title": "स्क्रिन रिडर",
@@ -3788,10 +3788,10 @@ index 267b0d0d1e..ba3edaa2c7 100644
 +  "rune.web.stay.yes": "साइन इन रहनुहोस्"
  }
 diff --git a/crates/opencode-i18n/locales/rune/nl.json b/crates/opencode-i18n/locales/rune/nl.json
-index 2ff950ea46..0e6ad51ea8 100644
+index ef920f21..fe67a3a1 100644
 --- a/crates/opencode-i18n/locales/rune/nl.json
 +++ b/crates/opencode-i18n/locales/rune/nl.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Aan sectie toevoegen",
    "rune.sidebar.unsentDraft": "Niet-verzonden concept",
    "rune.settings.appearance.row.screenReader.title": "Schermlezer",
@@ -3873,10 +3873,10 @@ index 2ff950ea46..0e6ad51ea8 100644
 +  "rune.web.stay.yes": "Ingelogd blijven"
  }
 diff --git a/crates/opencode-i18n/locales/rune/no.json b/crates/opencode-i18n/locales/rune/no.json
-index 3ab76a6dc4..288b4e4211 100644
+index 6089ed8a..6ae071ce 100644
 --- a/crates/opencode-i18n/locales/rune/no.json
 +++ b/crates/opencode-i18n/locales/rune/no.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Legg til i seksjon",
    "rune.sidebar.unsentDraft": "Ikke-sendt utkast",
    "rune.settings.appearance.row.screenReader.title": "Skjermleser",
@@ -3958,10 +3958,10 @@ index 3ab76a6dc4..288b4e4211 100644
 +  "rune.web.stay.yes": "Forbli pålogget"
  }
 diff --git a/crates/opencode-i18n/locales/rune/pa.json b/crates/opencode-i18n/locales/rune/pa.json
-index 7a7e2ca796..f2e803f7f4 100644
+index aac08b6e..b8544035 100644
 --- a/crates/opencode-i18n/locales/rune/pa.json
 +++ b/crates/opencode-i18n/locales/rune/pa.json
-@@ -149,33 +149,33 @@
+@@ -150,33 +150,33 @@
    "rune.message.quote": "حوالہ دیو",
    "rune.notice.backgroundShell": "پچھوکڑ شیل",
    "rune.openIn.failed": "کھولیا نئیں جا سکیا",
@@ -4022,7 +4022,7 @@ index 7a7e2ca796..f2e803f7f4 100644
    "rune.queue.changeFailed": "قطار نئیں بدلی جا سکی",
    "rune.queue.label": "قطار وچ پرامپٹ",
    "rune.review.noGit": "Git ریپوزٹری نئیں",
-@@ -288,8 +288,8 @@
+@@ -291,8 +291,8 @@
    "rune.web.loading": "لوڈ ہو رہیا اے…",
    "rune.web.needsWasm": "⁦OpenCode⁩ ورتن لئی اپنا براؤزر اپڈیٹ کرو: ⁦Chrome⁩ یا ⁦Edge 114⁩، ‏⁦Firefox 112⁩، ‏⁦Safari 17.4⁩ یا نواں۔ ⁦iPhone⁩ تے ⁦iPad⁩ اُتے ہر براؤزر لئی ⁦iOS 17.4⁩ چاہیدا اے۔",
    "rune.web.signOut": "سائن آؤٹ",
@@ -4033,7 +4033,7 @@ index 7a7e2ca796..f2e803f7f4 100644
    "rune.activity.read": "پڑھیا",
    "rune.outbox.retryNow": "ہن فیر کوشش کرو",
    "rune.outbox.editInComposer": "کمپوزر وچ ترمیم کرو",
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "سیکشن وچ شامل کرو",
    "rune.sidebar.unsentDraft": "نہ گھلیا مسودہ",
    "rune.settings.appearance.row.screenReader.title": "سکرین ریڈر",
@@ -4115,10 +4115,10 @@ index 7a7e2ca796..f2e803f7f4 100644
 +  "rune.web.stay.yes": "سائن ان رہو"
  }
 diff --git a/crates/opencode-i18n/locales/rune/pl.json b/crates/opencode-i18n/locales/rune/pl.json
-index 48617af239..abd12ebdec 100644
+index d52bb7df..1dfbf68f 100644
 --- a/crates/opencode-i18n/locales/rune/pl.json
 +++ b/crates/opencode-i18n/locales/rune/pl.json
-@@ -402,5 +402,79 @@
+@@ -405,5 +405,79 @@
    "rune.sections.addTo": "Dodaj do sekcji",
    "rune.sidebar.unsentDraft": "Niewysłana wersja robocza",
    "rune.settings.appearance.row.screenReader.title": "Czytnik ekranu",
@@ -4200,10 +4200,10 @@ index 48617af239..abd12ebdec 100644
 +  "rune.web.stay.yes": "Pozostań zalogowany"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ro.json b/crates/opencode-i18n/locales/rune/ro.json
-index 63de7ef9ec..80729b8a42 100644
+index 942bb5d8..1c17a6a8 100644
 --- a/crates/opencode-i18n/locales/rune/ro.json
 +++ b/crates/opencode-i18n/locales/rune/ro.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Adaugă în secțiune",
    "rune.sidebar.unsentDraft": "Ciornă netrimisă",
    "rune.settings.appearance.row.screenReader.title": "Cititor de ecran",
@@ -4285,10 +4285,10 @@ index 63de7ef9ec..80729b8a42 100644
 +  "rune.web.stay.yes": "Rămâi conectat"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ru.json b/crates/opencode-i18n/locales/rune/ru.json
-index 84dce9db37..c7e4dc8f12 100644
+index 2714250e..c2f25ad5 100644
 --- a/crates/opencode-i18n/locales/rune/ru.json
 +++ b/crates/opencode-i18n/locales/rune/ru.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Добавить в раздел",
    "rune.sidebar.unsentDraft": "Неотправленный черновик",
    "rune.settings.appearance.row.screenReader.title": "Программа чтения с экрана",
@@ -4370,10 +4370,10 @@ index 84dce9db37..c7e4dc8f12 100644
 +  "rune.web.stay.yes": "Оставаться в системе"
  }
 diff --git a/crates/opencode-i18n/locales/rune/si.json b/crates/opencode-i18n/locales/rune/si.json
-index fa4b85f640..bcc0b45684 100644
+index ef34a580..dea23253 100644
 --- a/crates/opencode-i18n/locales/rune/si.json
 +++ b/crates/opencode-i18n/locales/rune/si.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "කොටසට එක් කරන්න",
    "rune.sidebar.unsentDraft": "නොයැවූ කෙටුම්පත",
    "rune.settings.appearance.row.screenReader.title": "තිර කියවනය",
@@ -4455,10 +4455,10 @@ index fa4b85f640..bcc0b45684 100644
 +  "rune.web.stay.yes": "පුරනය වී සිටින්න"
  }
 diff --git a/crates/opencode-i18n/locales/rune/sk.json b/crates/opencode-i18n/locales/rune/sk.json
-index f319a0e2b5..ab0a4e7e5e 100644
+index e5374d07..4a930fb4 100644
 --- a/crates/opencode-i18n/locales/rune/sk.json
 +++ b/crates/opencode-i18n/locales/rune/sk.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Pridať do sekcie",
    "rune.sidebar.unsentDraft": "Neodoslaný koncept",
    "rune.settings.appearance.row.screenReader.title": "Čítačka obrazovky",
@@ -4540,10 +4540,10 @@ index f319a0e2b5..ab0a4e7e5e 100644
 +  "rune.web.stay.yes": "Zostať prihlásený"
  }
 diff --git a/crates/opencode-i18n/locales/rune/sl.json b/crates/opencode-i18n/locales/rune/sl.json
-index b0c61e4bb8..e8fb9a7623 100644
+index c79774fc..099b5f6b 100644
 --- a/crates/opencode-i18n/locales/rune/sl.json
 +++ b/crates/opencode-i18n/locales/rune/sl.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Dodaj v razdelek",
    "rune.sidebar.unsentDraft": "Neposlani osnutek",
    "rune.settings.appearance.row.screenReader.title": "Bralnik zaslona",
@@ -4625,10 +4625,10 @@ index b0c61e4bb8..e8fb9a7623 100644
 +  "rune.web.stay.yes": "Ostani prijavljen"
  }
 diff --git a/crates/opencode-i18n/locales/rune/sq.json b/crates/opencode-i18n/locales/rune/sq.json
-index a373b88b2a..3a99a784ef 100644
+index 764bfd8c..560e75da 100644
 --- a/crates/opencode-i18n/locales/rune/sq.json
 +++ b/crates/opencode-i18n/locales/rune/sq.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Shto në seksion",
    "rune.sidebar.unsentDraft": "Skicë e padërguar",
    "rune.settings.appearance.row.screenReader.title": "Lexuesi i ekranit",
@@ -4710,10 +4710,10 @@ index a373b88b2a..3a99a784ef 100644
 +  "rune.web.stay.yes": "Qëndro i identifikuar"
  }
 diff --git a/crates/opencode-i18n/locales/rune/sr.json b/crates/opencode-i18n/locales/rune/sr.json
-index ee4ad102f0..24fa425941 100644
+index 5289070c..adc529d2 100644
 --- a/crates/opencode-i18n/locales/rune/sr.json
 +++ b/crates/opencode-i18n/locales/rune/sr.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Додај у одељак",
    "rune.sidebar.unsentDraft": "Непослата скица",
    "rune.settings.appearance.row.screenReader.title": "Читач екрана",
@@ -4795,10 +4795,10 @@ index ee4ad102f0..24fa425941 100644
 +  "rune.web.stay.yes": "Остани пријављен"
  }
 diff --git a/crates/opencode-i18n/locales/rune/sv.json b/crates/opencode-i18n/locales/rune/sv.json
-index 193cc35137..ef223db32d 100644
+index a867c0b3..a570b930 100644
 --- a/crates/opencode-i18n/locales/rune/sv.json
 +++ b/crates/opencode-i18n/locales/rune/sv.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Lägg till i sektion",
    "rune.sidebar.unsentDraft": "Ej skickat utkast",
    "rune.settings.appearance.row.screenReader.title": "Skärmläsare",
@@ -4880,10 +4880,10 @@ index 193cc35137..ef223db32d 100644
 +  "rune.web.stay.yes": "Förbli inloggad"
  }
 diff --git a/crates/opencode-i18n/locales/rune/tg.json b/crates/opencode-i18n/locales/rune/tg.json
-index 124e95fbaf..50c15690d6 100644
+index ec728a50..7c1dd95f 100644
 --- a/crates/opencode-i18n/locales/rune/tg.json
 +++ b/crates/opencode-i18n/locales/rune/tg.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Илова кардан ба бахш",
    "rune.sidebar.unsentDraft": "Сиёҳнависи нафиристода",
    "rune.settings.appearance.row.screenReader.title": "Хонандаи экран",
@@ -4965,10 +4965,10 @@ index 124e95fbaf..50c15690d6 100644
 +  "rune.web.stay.yes": "Ворид монед"
  }
 diff --git a/crates/opencode-i18n/locales/rune/th.json b/crates/opencode-i18n/locales/rune/th.json
-index 923bcb1fd7..203ee1ed88 100644
+index 612c3d3e..f1802dd6 100644
 --- a/crates/opencode-i18n/locales/rune/th.json
 +++ b/crates/opencode-i18n/locales/rune/th.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "เพิ่มไปยังส่วน",
    "rune.sidebar.unsentDraft": "ฉบับร่างที่ยังไม่ได้ส่ง",
    "rune.settings.appearance.row.screenReader.title": "โปรแกรมอ่านหน้าจอ",
@@ -5050,10 +5050,10 @@ index 923bcb1fd7..203ee1ed88 100644
 +  "rune.web.stay.yes": "ลงชื่อเข้าใช้ค้างไว้"
  }
 diff --git a/crates/opencode-i18n/locales/rune/tk.json b/crates/opencode-i18n/locales/rune/tk.json
-index 4e5ab1ee53..8625a08f0a 100644
+index 3ea77805..58969169 100644
 --- a/crates/opencode-i18n/locales/rune/tk.json
 +++ b/crates/opencode-i18n/locales/rune/tk.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Bölüme goş",
    "rune.sidebar.unsentDraft": "Iberilmedik garalama",
    "rune.settings.appearance.row.screenReader.title": "Ekran okyjysy",
@@ -5135,10 +5135,10 @@ index 4e5ab1ee53..8625a08f0a 100644
 +  "rune.web.stay.yes": "Girilen ýagdaýda gal"
  }
 diff --git a/crates/opencode-i18n/locales/rune/tr.json b/crates/opencode-i18n/locales/rune/tr.json
-index 554815c781..bb88f9a000 100644
+index 205a95df..60311cb0 100644
 --- a/crates/opencode-i18n/locales/rune/tr.json
 +++ b/crates/opencode-i18n/locales/rune/tr.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Bölüme ekle",
    "rune.sidebar.unsentDraft": "Gönderilmemiş taslak",
    "rune.settings.appearance.row.screenReader.title": "Ekran okuyucu",
@@ -5220,10 +5220,10 @@ index 554815c781..bb88f9a000 100644
 +  "rune.web.stay.yes": "Oturum açık kalsın"
  }
 diff --git a/crates/opencode-i18n/locales/rune/uk.json b/crates/opencode-i18n/locales/rune/uk.json
-index 28d1aa3725..e33188022d 100644
+index 24583680..e0a90c80 100644
 --- a/crates/opencode-i18n/locales/rune/uk.json
 +++ b/crates/opencode-i18n/locales/rune/uk.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Додати в розділ",
    "rune.sidebar.unsentDraft": "Ненадіслана чернетка",
    "rune.settings.appearance.row.screenReader.title": "Програма читання з екрана",
@@ -5305,10 +5305,10 @@ index 28d1aa3725..e33188022d 100644
 +  "rune.web.stay.yes": "Залишатися в системі"
  }
 diff --git a/crates/opencode-i18n/locales/rune/ur.json b/crates/opencode-i18n/locales/rune/ur.json
-index fefa4d930b..2527d9b899 100644
+index f19ec60a..07dbfef3 100644
 --- a/crates/opencode-i18n/locales/rune/ur.json
 +++ b/crates/opencode-i18n/locales/rune/ur.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "سیکشن میں شامل کریں",
    "rune.sidebar.unsentDraft": "نہ بھیجا گیا مسودہ",
    "rune.settings.appearance.row.screenReader.title": "اسکرین ریڈر",
@@ -5390,10 +5390,10 @@ index fefa4d930b..2527d9b899 100644
 +  "rune.web.stay.yes": "سائن ان رہیں"
  }
 diff --git a/crates/opencode-i18n/locales/rune/uz.json b/crates/opencode-i18n/locales/rune/uz.json
-index f3166eaf1f..6bc6e2069e 100644
+index d4f2e8c1..88417293 100644
 --- a/crates/opencode-i18n/locales/rune/uz.json
 +++ b/crates/opencode-i18n/locales/rune/uz.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Boʻlimga qoʻshish",
    "rune.sidebar.unsentDraft": "Yuborilmagan qoralama",
    "rune.settings.appearance.row.screenReader.title": "Ekran o‘quvchi",
@@ -5475,10 +5475,10 @@ index f3166eaf1f..6bc6e2069e 100644
 +  "rune.web.stay.yes": "Tizimda qolish"
  }
 diff --git a/crates/opencode-i18n/locales/rune/vi.json b/crates/opencode-i18n/locales/rune/vi.json
-index f99b8107bf..0318429b64 100644
+index c8bd204f..cbcaf11b 100644
 --- a/crates/opencode-i18n/locales/rune/vi.json
 +++ b/crates/opencode-i18n/locales/rune/vi.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "Thêm vào phần",
    "rune.sidebar.unsentDraft": "Bản nháp chưa gửi",
    "rune.settings.appearance.row.screenReader.title": "Trình đọc màn hình",
@@ -5560,10 +5560,10 @@ index f99b8107bf..0318429b64 100644
 +  "rune.web.stay.yes": "Duy trì đăng nhập"
  }
 diff --git a/crates/opencode-i18n/locales/rune/zh.json b/crates/opencode-i18n/locales/rune/zh.json
-index 1a233bde77..33810add6e 100644
+index 3ec85188..b2330397 100644
 --- a/crates/opencode-i18n/locales/rune/zh.json
 +++ b/crates/opencode-i18n/locales/rune/zh.json
-@@ -611,5 +611,79 @@
+@@ -614,5 +614,79 @@
    "rune.sections.addTo": "添加到分组",
    "rune.sidebar.unsentDraft": "未发送的草稿",
    "rune.settings.appearance.row.screenReader.title": "屏幕阅读器",
@@ -5645,10 +5645,10 @@ index 1a233bde77..33810add6e 100644
 +  "rune.web.stay.yes": "保持登录"
  }
 diff --git a/crates/opencode-i18n/locales/rune/zht.json b/crates/opencode-i18n/locales/rune/zht.json
-index e2cda7863f..eef881e2f0 100644
+index d5152d41..5aed5d10 100644
 --- a/crates/opencode-i18n/locales/rune/zht.json
 +++ b/crates/opencode-i18n/locales/rune/zht.json
-@@ -400,5 +400,79 @@
+@@ -403,5 +403,79 @@
    "rune.sections.addTo": "新增至區段",
    "rune.sidebar.unsentDraft": "未傳送的草稿",
    "rune.settings.appearance.row.screenReader.title": "螢幕閱讀器",
@@ -5730,7 +5730,7 @@ index e2cda7863f..eef881e2f0 100644
 +  "rune.web.stay.yes": "保持登入"
  }
 diff --git a/features/narrow/src/host.rs b/features/narrow/src/host.rs
-index acd9a4edf4..cbd12df5e7 100644
+index acd9a4ed..cbd12df5 100644
 --- a/features/narrow/src/host.rs
 +++ b/features/narrow/src/host.rs
 @@ -159,6 +159,28 @@ pub trait NarrowHost: opencode_kernel::AppEnv {
@@ -5763,7 +5763,7 @@ index acd9a4edf4..cbd12df5e7 100644
      fn open_settings(&mut self) {}
      /// Starts a new session (from the tabs drawer).
 diff --git a/features/narrow/src/lib.rs b/features/narrow/src/lib.rs
-index 6f91f2dae2..3ddd361647 100644
+index 6f91f2da..3ddd3616 100644
 --- a/features/narrow/src/lib.rs
 +++ b/features/narrow/src/lib.rs
 @@ -22,9 +22,9 @@ use rune::{Key, KeyEvent, Tx, WakeKey};
@@ -5929,7 +5929,7 @@ index 6f91f2dae2..3ddd361647 100644
          tabs_drawer(host, TabsEvent::Changed { open: false }, tx);
          return true;
 diff --git a/features/narrow/src/machine.rs b/features/narrow/src/machine.rs
-index 2dd5bf4cf5..cf7ae19efe 100644
+index 2dd5bf4c..cf7ae19e 100644
 --- a/features/narrow/src/machine.rs
 +++ b/features/narrow/src/machine.rs
 @@ -314,6 +314,76 @@ impl MoreDrawer {
@@ -6010,7 +6010,7 @@ index 2dd5bf4cf5..cf7ae19efe 100644
  // Presence
  
 diff --git a/features/narrow/src/session.rs b/features/narrow/src/session.rs
-index c0b18bfc9f..c73ac1d69e 100644
+index c0b18bfc..c73ac1d6 100644
 --- a/features/narrow/src/session.rs
 +++ b/features/narrow/src/session.rs
 @@ -192,20 +192,23 @@ fn tabs<H: NarrowHost + 'static>(s: &H, p: &Pal, id: &str, shown: &str, chrome:
@@ -6073,10 +6073,10 @@ index c0b18bfc9f..c73ac1d69e 100644
  }
  
 diff --git a/features/settings/src/lib.rs b/features/settings/src/lib.rs
-index 8f7e77953c..f0fa8c8687 100644
+index 7d5f8367..bb542823 100644
 --- a/features/settings/src/lib.rs
 +++ b/features/settings/src/lib.rs
-@@ -641,6 +641,9 @@ fn open_settings_inner(
+@@ -647,6 +647,9 @@ fn open_settings_inner(
          let now = host.clock();
          host.settings_pages_mut().wordmark.activate(true, now);
      }
@@ -6086,7 +6086,7 @@ index 8f7e77953c..f0fa8c8687 100644
  }
  
  /// Closes Settings, clears search / capture / focus, and notifies `OverlayStack` (no-op in a Settings window).
-@@ -737,12 +740,24 @@ pub fn settings_key(host: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) ->
+@@ -743,12 +746,24 @@ pub fn settings_key(host: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) ->
              pages::open_page(host, pages::Page::Projects, tx);
              return true;
          }
@@ -6112,10 +6112,10 @@ index 8f7e77953c..f0fa8c8687 100644
  pub fn back_to_app(host: &mut dyn SettingsHost, tx: &mut Tx) {
      if host.is_settings_window() { return; }
 diff --git a/features/settings/src/pages/mod.rs b/features/settings/src/pages/mod.rs
-index de2902bd94..9a96257700 100644
+index 808bbf14..99e9f3ae 100644
 --- a/features/settings/src/pages/mod.rs
 +++ b/features/settings/src/pages/mod.rs
-@@ -39,10 +39,43 @@ use crate::host::SettingsHost;
+@@ -40,10 +40,43 @@ use crate::host::SettingsHost;
  
  pub use route::{ExtensionsTab, Page};
  
@@ -6159,7 +6159,7 @@ index de2902bd94..9a96257700 100644
      /// Models' search (`settings-filter-search`).
      pub search: TextEdit,
      /// Providers folded shut on Models.
-@@ -211,6 +244,7 @@ pub fn open_page(host: &mut dyn SettingsHost, page: Page, tx: &mut Tx) {
+@@ -212,6 +245,7 @@ pub fn open_page(host: &mut dyn SettingsHost, page: Page, tx: &mut Tx) {
      tx.scroll_to_instant("settings", 0.0, 0.0);
      crate::search::leave(host);
      let about = page == Page::About;
@@ -6167,7 +6167,7 @@ index de2902bd94..9a96257700 100644
      show_page(host, page);
      if about {
          let now = host.clock();
-@@ -226,20 +260,27 @@ pub fn header(p: &Pal, title: &str, description: &str) -> El {
+@@ -227,20 +261,27 @@ pub fn header(p: &Pal, title: &str, description: &str) -> El {
  /// [`header`] with the page's actions at its end, on the title's line.
  #[inline(never)]
  pub fn header_with(p: &Pal, title: &str, description: &str, actions: Option<El>) -> El {
@@ -6197,15 +6197,15 @@ index de2902bd94..9a96257700 100644
 -                .shrink()
 -                .min_w(0.0)
 -                .gap(4.0)
--                .child(text(title.to_owned()).role("heading").level(1).font(TITLE).color(p.text))
+-                .child(text(title).role("heading").level(1).font(TITLE).color(p.text))
 -                // `SettingsLayout` draws no description line for a page without one (a plugin's).
--                .children((!description.is_empty()).then(|| text(description.to_owned()).font(DESCRIPTION).color(p.muted).w_full().wrap())),
+-                .children((!description.is_empty()).then(|| text(description).font(DESCRIPTION).color(p.muted).w_full().wrap())),
 -        )
-+.child(copy)
++        .child(copy)
          .children(actions.map(|a| row().key("settings-tab-header-actions").h(20.0).gap(8.0).center_y().self_start().child(a)))
  }
  
-@@ -287,10 +328,11 @@ pub fn page(p: &Pal, key: &str, header: El, body: El) -> El {
+@@ -288,10 +329,11 @@ pub fn page(p: &Pal, key: &str, header: El, body: El) -> El {
  /// [`page`]; `sectioned` gives the body Desktop's `settings-tab-body--sectioned` 32 pt top.
  #[inline(never)]
  pub fn page_with(p: &Pal, key: &str, header: El, body: El, sectioned: bool) -> El {
@@ -6218,8 +6218,8 @@ index de2902bd94..9a96257700 100644
 +        .h(fade_h)
          .gradient(p.bg_base, p.bg_base.alpha(0.0));
      col()
-         .key(key.to_owned())
-@@ -301,8 +343,10 @@ pub fn page_with(p: &Pal, key: &str, header: El, body: El, sectioned: bool) -> E
+         .key(key)
+@@ -302,8 +344,10 @@ pub fn page_with(p: &Pal, key: &str, header: El, body: El, sectioned: bool) -> E
                  .key("settings-tab-header-band")
                  .w_full()
                  .pt(if crate::compact() { 12.0 } else { 48.0 })
@@ -6231,10 +6231,10 @@ index de2902bd94..9a96257700 100644
                  .child(fade),
          )
 diff --git a/features/settings/src/pages/projects.rs b/features/settings/src/pages/projects.rs
-index bd71b5c0b0..445f0f9f3b 100644
+index f32c051d..698c514f 100644
 --- a/features/settings/src/pages/projects.rs
 +++ b/features/settings/src/pages/projects.rs
-@@ -147,7 +147,7 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn ProjectsOps, p: &Pal) -> El {
+@@ -222,7 +222,7 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn ProjectsOps, p: &Pal) -> El {
      let rest: Vec<&Project> = others.iter().copied().filter(hit).collect();
      let add = (!(used.is_empty() && others.is_empty())).then(|| ops.header_add_button(p));
      let actions = match (add, ops.switcher(p)) {
@@ -6242,9 +6242,9 @@ index bd71b5c0b0..445f0f9f3b 100644
 +        (Some(a), Some(sw)) => Some(row().gap(8.0).center_y().flex_wrap().child(a).child(sw)),
          (a, sw) => a.or(sw),
      };
-     let mut head = col().w_full().gap(24.0).child(header_with(p, t!("settings.projects.title"), t!("settings.projects.description"), actions));
+     let mut head = col().w_full().gap(24.0).child(header_with_op(p, t!("settings.projects.title"), t!("settings.projects.description"), actions));
 diff --git a/features/settings/src/shell.rs b/features/settings/src/shell.rs
-index e7d80ce5aa..e083703b6f 100644
+index 70293520..ccbf2bc0 100644
 --- a/features/settings/src/shell.rs
 +++ b/features/settings/src/shell.rs
 @@ -1,4 +1,4 @@
@@ -6316,7 +6316,7 @@ index e7d80ce5aa..e083703b6f 100644
      }
      // `settings.css` (opencode#65998): at 1008+ Settings lines up with Home's 1056 box centred
      // with 24 of padding each side (256 rail, content 28 past it and -4 into the end gutter so
-@@ -522,7 +549,7 @@ fn press_back(host: &mut dyn SettingsHost, project: bool, tx: &mut Tx) {
+@@ -523,7 +550,7 @@ fn press_back(host: &mut dyn SettingsHost, project: bool, tx: &mut Tx) {
      tx.instant();
      if project {
          pages::open_page(host, Page::Projects, tx);
@@ -6325,7 +6325,7 @@ index e7d80ce5aa..e083703b6f 100644
          crate::back_to_app(host, tx);
      }
  }
-@@ -550,6 +577,71 @@ fn back_button<H: SettingsHost + 'static>(p: &Pal, project: bool) -> El {
+@@ -551,6 +578,71 @@ fn back_button<H: SettingsHost + 'static>(p: &Pal, project: bool) -> El {
          .child(text(words).font(BACK).color(p.muted).group_color(p.text))
  }
  
@@ -6397,7 +6397,7 @@ index e7d80ce5aa..e083703b6f 100644
  fn build_narrow_menu(s: &dyn SettingsHost) -> Menu {
      let frame = FrameData::default();
      let groups = groups_with(s, frame.plugin_pages(s));
-@@ -571,24 +663,81 @@ fn pick_narrow_page(host: &mut dyn SettingsHost, picked: Option<&str>, tx: &mut
+@@ -572,24 +664,81 @@ fn pick_narrow_page(host: &mut dyn SettingsHost, picked: Option<&str>, tx: &mut
      }
  }
  
@@ -6486,7 +6486,7 @@ index e7d80ce5aa..e083703b6f 100644
          .press(p.pressed)
          .menu_button("settings-mobile-menu", |s: &mut H, tx: &mut Tx| {
              let menu = build_narrow_menu(s);
-@@ -601,16 +750,5 @@ fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32,
+@@ -602,16 +751,5 @@ fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32,
          .center_y()
          .gap(8.0)
          .child(trigger);
@@ -6505,7 +6505,7 @@ index e7d80ce5aa..e083703b6f 100644
 +    bar.child(if show_back { mobile_back_button::<H>(p, is_project, false) } else { el().size(36.0, 36.0) }).child(actions)
  }
 diff --git a/scripts/web-page.mjs b/scripts/web-page.mjs
-index f8285ef784..6b4feacd9b 100644
+index 68f113ff..de1f39e4 100644
 --- a/scripts/web-page.mjs
 +++ b/scripts/web-page.mjs
 @@ -1,11 +1,11 @@
@@ -6592,7 +6592,7 @@ index f8285ef784..6b4feacd9b 100644
 +  const stamped = `<link rel="modulepreload" href="${name}?v=__BUILD__">`
 +  htmlTemplate = htmlTemplate.replace(marker, () => stamped)
  }
- const warmJs = minifyJs(readFileSync(join(root, "apps", "web", "warm.js"), "utf8"))
+ const warmJs = Buffer.from(minifyJs(readFileSync(join(root, "apps", "web", "warm.js"), "utf8")), "utf8")
  const swTemplate = minifyJs(readFileSync(join(root, "apps", "web", "sw.js"), "utf8"))
 -const bootTemplate = readFileSync(join(root, "apps", "web", "boot.js"), "utf8")
 -if (!bootTemplate.includes(BODY_MARKER)) {
@@ -6608,16 +6608,16 @@ index f8285ef784..6b4feacd9b 100644
  }
  const bodyJs = readFileSync(join(root, "crates", "ureq-web", "src", "body.js"), "utf8")
 -  .replace(/\bexport\s+(?=(?:async\s+)?function\b)/g, "")
--const bootJs = minifyJs(bootTemplate.replace(BODY_MARKER, () => bodyJs))
+-const bootJs = Buffer.from(minifyJs(bootTemplate.replace(BODY_MARKER, () => bodyJs)), "utf8")
 +const rawBootPairingJs = bootPairingTemplate.replace(BODY_MARKER, () => bodyJs)
  
  // Hash the Wasm binary together with generated JS bindings (`app.js`, `snippets/**/*.js`),
 -// the boot module, the shell templates, WOFF2 fonts, and lazy Rune Wasm/math assets so
 +// the boot modules, the shell templates, WOFF2 fonts, and lazy Rune Wasm/math assets so
  // service-worker cache versions stay atomic across updates.
- const hasher = createHash("sha256")
-   .update(wasm)
-@@ -212,7 +227,15 @@ const hasher = createHash("sha256")
+ const sha256Hex = (data) => createHash("sha256").update(data).digest("hex")
+ const preDigests = new Map()
+@@ -214,7 +229,15 @@ const hasher = createHash("sha256")
    .update("\0index.html\0")
    .update(minifyHtml(htmlTemplate.replace(PRELOAD_MARKER, "<link>").replace(WASM_PRELOAD_MARKER, "<meta>")))
    .update("\0boot.js\0")
@@ -6634,12 +6634,13 @@ index f8285ef784..6b4feacd9b 100644
    .update("\0warm.js\0")
    .update(warmJs)
    .update("\0sw.js\0")
-@@ -236,11 +259,12 @@ for (const asset of ["themes.json", "manifest.webmanifest"]) {
+@@ -246,10 +269,13 @@ for (const asset of ["manifest.webmanifest", "themes.json"]) {
+   if (buf) hasher.update(`\0${asset}\0`).update(buf)
  }
  for (const asset of [
-   "manifest.webmanifest",
++  "manifest.webmanifest",
 +  "check.js",
-   "themes.json",
++  "themes.json",
    "highlights.wasm",
 +  "terminal.wasm",
    "mermaid.wasm",
@@ -6648,17 +6649,18 @@ index f8285ef784..6b4feacd9b 100644
    "math/ratex-math.wasm.deflate",
    "math/katex-fonts.pack.deflate",
    "icons/provider-icons.json",
-@@ -276,23 +300,35 @@ const page = {
+@@ -287,23 +313,35 @@ const page = {
  }
  // `</` can't end the script element early: JSON never needs it raw.
  const json = JSON.stringify(page).replaceAll("</", "<\\/")
 -// Stamp `?v=${build}` on every build-coupled script, modulepreload, and wasm-bindgen snippet
 -// import so an in-process PWA reload never pairs a new Wasm binary with a stale JS module from
 -// Blink/WebKit's renderer MemoryCache or an upstream URL-keyed proxy cache.
+-const stampedAppJs = Buffer.from(rawAppJs.replace(SNIPPET_IMPORT_RE, `$1?v=${build}$2`), "utf8")
 +// Stamp `?v=${build}` on every build-coupled script, modulepreload, boot-module import, and
 +// wasm-bindgen snippet import so an in-process PWA reload never pairs a new Wasm binary with a
 +// stale JS module from Blink/WebKit's renderer MemoryCache or an upstream URL-keyed proxy cache.
- const stampedAppJs = rawAppJs.replace(SNIPPET_IMPORT_RE, `$1?v=${build}$2`)
++const stampedAppJs = rawAppJs.replace(SNIPPET_IMPORT_RE, `$1?v=${build}$2`)
 +const stampBootModules = (source) => source.replace(BOOT_MODULE_RE, `$1?v=${build}$2`)
 +const stampedBootJs = stampBootModules(rawBootJs)
 +const stampedBootUiJs = stampBootModules(rawBootUiJs)
@@ -6693,26 +6695,28 @@ index f8285ef784..6b4feacd9b 100644
  writeFileSync(join(out, "warm.js"), warmJs)
  for (const [snippet, content] of snippetJs) {
    writeFileSync(join(out, snippet), content)
-@@ -300,12 +336,14 @@ for (const [snippet, content] of snippetJs) {
+@@ -311,13 +349,14 @@ for (const [snippet, content] of snippetJs) {
  if (hasSplit) { writeFileSync(chunkLoaderPath, chunkLoaderJs); writeFileSync(splitManifestPath, splitManifestJson) }
  
  // Compute exact SHA-256 digests strictly for build-coupled JS and Wasm artifacts so `sw.js`
 -// verifies every script/Wasm response before writing it into Cache Storage (preventing
 -// mixed-version installs or pathname-routed cache-miss refills during rolling deploys) while
 -// allowing reverse proxies and CDNs to transform `index.html` (verified by build marker + `?v=`).
-+// verifies every script/Wasm response before writing it into Cache Storage.
- const sha256Hex = (data) => createHash("sha256").update(data).digest("hex")
  const digests = {
--  "boot.js": sha256Hex(Buffer.from(bootJs, "utf8")),
+-  "boot.js": sha256Hex(bootJs),
+-  "warm.js": sha256Hex(warmJs),
+-  "app.js": sha256Hex(stampedAppJs),
 +  "boot.js": sha256Hex(Buffer.from(stampedBootJs, "utf8")),
 +  "boot-ui.js": sha256Hex(Buffer.from(stampedBootUiJs, "utf8")),
 +  "boot-sw.js": sha256Hex(Buffer.from(stampedBootSwJs, "utf8")),
 +  "boot-pairing.js": sha256Hex(Buffer.from(stampedBootPairingJs, "utf8")),
 +  "boot-auth.js": sha256Hex(Buffer.from(stampedBootAuthJs, "utf8")),
-   "warm.js": sha256Hex(Buffer.from(warmJs, "utf8")),
-   "app.js": sha256Hex(Buffer.from(stampedAppJs, "utf8")),
++  "warm.js": sha256Hex(Buffer.from(warmJs, "utf8")),
++  "app.js": sha256Hex(Buffer.from(stampedAppJs, "utf8")),
    "app_bg.wasm": sha256Hex(wasm),
-@@ -329,11 +367,15 @@ if (hasSplit) {
+ }
+ const terminalDigest = preDigests.get("terminal.wasm")
+@@ -331,11 +370,15 @@ if (hasSplit) {
  }
  
  // Keep SHELL minimal: `sw.js` caches `SHELL` and `app_bg.wasm?v=<build>` atomically during install

@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/surfaces/egg.rs b/apps/desktop/src/surfaces/egg.rs
-index 541bddd..62f1e37 100644
+index 541bddd2..62f1e37d 100644
 --- a/apps/desktop/src/surfaces/egg.rs
 +++ b/apps/desktop/src/surfaces/egg.rs
 @@ -35,7 +35,7 @@ pub(crate) fn wordmark_rect([x, y, w, h]: [u8; 4]) -> (f32, f32, f32, f32, bool)
@@ -32,7 +32,7 @@ index 541bddd..62f1e37 100644
 +#[cfg(not(desktop_host))]
  pub use web::*;
 diff --git a/apps/desktop/src/surfaces/files/mod.rs b/apps/desktop/src/surfaces/files/mod.rs
-index e13a197..abc079a 100644
+index 0b3a4cda..4cd3bd35 100644
 --- a/apps/desktop/src/surfaces/files/mod.rs
 +++ b/apps/desktop/src/surfaces/files/mod.rs
 @@ -12,11 +12,11 @@ pub(crate) use self::pose::{
@@ -104,7 +104,7 @@ index e13a197..abc079a 100644
          {
              let _ = with_current;
              Vec::new()
-@@ -494,6 +506,20 @@ impl FilesHost for App {
+@@ -501,6 +513,20 @@ impl FilesHost for App {
          pose::html_owns_pose(self, sid, path)
      }
  
@@ -125,7 +125,7 @@ index e13a197..abc079a 100644
      fn pdf_file_viewer(
          &self,
          p: &Pal,
-@@ -509,7 +535,7 @@ impl FilesHost for App {
+@@ -516,7 +542,7 @@ impl FilesHost for App {
          !data::is_outside(path) && App::opens_as_page_for_session(self, self.active_session_id(), path)
      }
  
@@ -134,7 +134,7 @@ index e13a197..abc079a 100644
      fn try_open_outside_html(&mut self, sid: &str, path: &str, tx: &mut Tx) -> bool {
          let Some((url, spec)) = self.outside_html_preview(sid, path) else { return false };
          self.show_pane_tab(tx, |s| {
-@@ -540,7 +566,6 @@ impl FilesHost for App {
+@@ -547,7 +573,6 @@ impl FilesHost for App {
          });
      }
  
@@ -142,7 +142,7 @@ index e13a197..abc079a 100644
      fn review_file_status(&self, sid: &str, path: &str) -> Option<FileStatus> {
          let live_base = self.live_server_ref().map(|s| s.base.as_str());
          self.kernel
-@@ -579,6 +604,61 @@ impl FilesHost for App {
+@@ -586,6 +611,61 @@ impl FilesHost for App {
              crate::quote::quote_selected_from(self, selected, crate::quote::file_source(path), false, None, tx);
          }
      }
@@ -204,7 +204,7 @@ index e13a197..abc079a 100644
  }
  
  fn dep_files_tree_sid(dep: &crate::plugin_host::cx::Dep) -> Option<&str> {
-@@ -787,3 +867,719 @@ impl Feature<App> for FilesFeature {
+@@ -794,3 +874,759 @@ impl Feature<App> for FilesFeature {
              .after("review.poll");
      }
  }
@@ -255,21 +255,26 @@ index e13a197..abc079a 100644
 +
 +#[cfg(target_os = "android")]
 +async fn fetch_remote_binary_bytes(server: &Server, directory: &str, path: &str) -> Result<Vec<u8>, WireError> {
-+    let (dir, rel) = if opencode_kit::path::is_absolute(path) {
-+        let folder = opencode_kit::path::parent(path);
-+        (if folder.is_empty() { "/" } else { folder }, opencode_kit::path::basename(path))
++    let url = if crate::files::data::is_machine_file(path) {
++        let (route, _) = crate::files::video::remote_read_request(directory, path);
++        route
 +    } else {
-+        (directory, path)
++        let (dir, rel) = if opencode_kit::path::is_absolute(path) {
++            let folder = opencode_kit::path::parent(path);
++            (if folder.is_empty() { "/" } else { folder }, opencode_kit::path::basename(path))
++        } else {
++            (directory, path)
++        };
++        let encoded_path = rel
++            .split('/')
++            .map(encode_query_component)
++            .collect::<Vec<_>>()
++            .join("/");
++        format!(
++            "/api/fs/read/{encoded_path}?location%5Bdirectory%5D={}",
++            encode_query_component(dir)
++        )
 +    };
-+    let encoded_path = rel
-+        .split('/')
-+        .map(encode_query_component)
-+        .collect::<Vec<_>>()
-+        .join("/");
-+    let url = format!(
-+        "/api/fs/read/{encoded_path}?location%5Bdirectory%5D={}",
-+        encode_query_component(dir)
-+    );
 +    server.get_bytes(&url).await
 +}
 +
@@ -312,12 +317,20 @@ index e13a197..abc079a 100644
 +
 +#[cfg(target_os = "android")]
 +static DOC_PREVIEW_CACHE: std::sync::LazyLock<
-+    std::sync::Mutex<std::collections::HashMap<String, std::sync::Arc<DocPreviewState>>>,
++    std::sync::Mutex<std::collections::HashMap<String, (u64, std::sync::Arc<DocPreviewState>)>>,
 +> = std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
 +
 +#[cfg(target_os = "android")]
-+fn doc_preview_key(sid: &str, dir: &str, path: &str) -> String {
-+    format!("{sid}:{dir}:{path}")
++static DOC_PREVIEW_TICK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
++
++#[cfg(target_os = "android")]
++fn doc_preview_key(server: &str, sid: &str, dir: &str, path: &str) -> String {
++    format!("{server}\0{sid}\0{dir}\0{path}")
++}
++
++#[cfg(target_os = "android")]
++fn doc_preview_server_key(s: &App, sid: &str) -> String {
++    s.browser_server_for_session(Some(sid)).as_str().to_owned()
 +}
 +
 +#[cfg(target_os = "android")]
@@ -381,16 +394,18 @@ index e13a197..abc079a 100644
 +    let mut guard = DOC_PREVIEW_CACHE
 +        .lock()
 +        .unwrap_or_else(std::sync::PoisonError::into_inner);
-+    if !guard.contains_key(&key) && guard.len() >= 12 {
++    if !guard.contains_key(&key) && guard.len() >= 16 {
 +        if let Some(evict_key) = guard
 +            .iter()
-+            .find(|(_, v)| !matches!(***v, DocPreviewState::Loading))
++            .filter(|(_, (_, v))| !matches!(**v, DocPreviewState::Loading))
++            .min_by_key(|(_, (tick, _))| *tick)
 +            .map(|(k, _)| k.clone())
 +        {
 +            guard.remove(&evict_key);
 +        }
 +    }
-+    guard.insert(key, std::sync::Arc::new(state));
++    let tick = DOC_PREVIEW_TICK.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++    guard.insert(key, (tick, std::sync::Arc::new(state)));
 +}
 +
 +#[cfg(target_os = "android")]
@@ -399,14 +414,16 @@ index e13a197..abc079a 100644
 +    if !is_inline_doc_ext(&ext) {
 +        return;
 +    }
-+    let key = doc_preview_key(sid, directory, path);
++    let server = doc_preview_server_key(s, sid);
++    let key = doc_preview_key(&server, sid, directory, path);
 +    {
-+        let guard = DOC_PREVIEW_CACHE
++        let mut guard = DOC_PREVIEW_CACHE
 +            .lock()
 +            .unwrap_or_else(std::sync::PoisonError::into_inner);
-+        if let Some(existing) = guard.get(&key)
++        if let Some((tick, existing)) = guard.get_mut(&key)
 +            && !matches!(**existing, DocPreviewState::Error { .. })
 +        {
++            *tick = DOC_PREVIEW_TICK.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 +            return;
 +        }
 +    }
@@ -419,7 +436,8 @@ index e13a197..abc079a 100644
 +    if !is_inline_doc_ext(&ext) {
 +        return;
 +    }
-+    let key = doc_preview_key(&sid, &directory, &path);
++    let server = doc_preview_server_key(s, &sid);
++    let key = doc_preview_key(&server, &sid, &directory, &path);
 +    cache_doc_preview(key.clone(), DocPreviewState::Loading);
 +    s.touch_files();
 +    s.job_async(move |srv| async move {
@@ -522,12 +540,16 @@ index e13a197..abc079a 100644
 +    };
 +
 +    if is_inline_doc_ext(&ext) {
-+        let cache_key = doc_preview_key(sid, directory, path);
++        let server = doc_preview_server_key(app, sid);
++        let cache_key = doc_preview_key(&server, sid, directory, path);
 +        let cached = DOC_PREVIEW_CACHE
 +            .lock()
 +            .unwrap_or_else(std::sync::PoisonError::into_inner)
-+            .get(&cache_key)
-+            .cloned();
++            .get_mut(&cache_key)
++            .map(|(tick, state)| {
++                *tick = DOC_PREVIEW_TICK.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++                state.clone()
++            });
 +
 +        let status_badge = match cached.as_deref() {
 +            Some(DocPreviewState::Loading) => "Loading preview...".to_owned(),
@@ -694,13 +716,22 @@ index e13a197..abc079a 100644
 +            )
 +            .child(rune::el().w_full().h(1.0).fill(p.border));
 +
++        let zh = opencode_i18n::locale().id().starts_with("zh");
++        let stage_w = {
++            let measured = app.files().stage_size.get()[0];
++            if measured.is_finite() && measured > 80.0 {
++                (measured - 24.0).clamp(240.0, 680.0)
++            } else {
++                600.0
++            }
++        };
 +        let body_content: El = match cached.as_deref() {
 +            Some(DocPreviewState::Loading) => rune::col()
 +                .w_full()
 +                .center()
 +                .padding(24.0)
 +                .gap(8.0)
-+                .child(rune::text("Rendering document preview...".to_owned()).font(opencode_ui::style::UI).color(p.muted)),
++                .child(rune::text(if zh { "正在渲染文档预览…" } else { "Rendering document preview..." }.to_owned()).font(opencode_ui::style::UI).color(p.muted)),
 +            Some(DocPreviewState::Pdf { total_pages, pages, .. }) => {
 +                let mut col_pages = rune::col()
 +                    .w_full()
@@ -708,7 +739,7 @@ index e13a197..abc079a 100644
 +                    .padding(12.0)
 +                    .gap(12.0);
 +                for (idx, (w, h, surface)) in pages.iter().enumerate() {
-+                    let card_h = (600.0 * (*h as f32 / (*w).max(1) as f32)).clamp(220.0, 920.0);
++                    let card_h = (stage_w * (*h as f32 / (*w).max(1) as f32)).clamp(180.0, 960.0);
 +                    col_pages = col_pages.child(
 +                        rune::col()
 +                            .key(format!("android-pdf-page-{idx}"))
@@ -725,19 +756,28 @@ index e13a197..abc079a 100644
 +                                    .native_surface(surface, rune::SurfaceFit::Fit),
 +                            )
 +                            .child(
-+                                rune::text(format!("Page {} / {}", idx + 1, total_pages))
-+                                    .font(opencode_ui::style::UI_SMALL)
-+                                    .color(p.muted),
++                                rune::text(if zh {
++                                    format!("第 {} / {} 页", idx + 1, total_pages)
++                                } else {
++                                    format!("Page {} / {}", idx + 1, total_pages)
++                                })
++                                .font(opencode_ui::style::UI_SMALL)
++                                .color(p.muted),
 +                            ),
 +                    );
 +                }
 +                if *total_pages as usize > pages.len() {
-+                    col_pages = col_pages.child(
-+                        rune::text(format!(
++                    let notice = if zh {
++                        format!("内联预览仅显示前 {} / {} 页，点击“打开”或“另存为”查看完整文档。", pages.len(), total_pages)
++                    } else {
++                        format!(
 +                            "Showing first {} of {} pages inline. Use Open app or Save As for the full document.",
 +                            pages.len(),
 +                            total_pages
-+                        ))
++                        )
++                    };
++                    col_pages = col_pages.child(
++                        rune::text(notice)
 +                        .font(opencode_ui::style::UI_SMALL)
 +                        .color(p.muted),
 +                    );
@@ -925,19 +965,16 @@ index e13a197..abc079a 100644
 +    )
 +}
 diff --git a/apps/desktop/src/surfaces/files/pdf/view.rs b/apps/desktop/src/surfaces/files/pdf/view.rs
-index ac578c5..4bc7f23 100644
+index eea25ad7..25846128 100644
 --- a/apps/desktop/src/surfaces/files/pdf/view.rs
 +++ b/apps/desktop/src/surfaces/files/pdf/view.rs
-@@ -10,20 +10,20 @@ use rune::{Align, El, Tx, col, el, icon, row, text};
+@@ -10,18 +10,18 @@ use rune::{Align, El, Tx, col, el, icon, row, text};
  use rune_kit::ButtonVariant;
  use rune_theme_opencode::icons as ic;
  
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
  use browser_pane::{ENGINE_DOWNLOAD_MB, EngineStatus};
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- use rune_kit::Loader;
  
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
@@ -955,7 +992,7 @@ index ac578c5..4bc7f23 100644
  const PDF_PROGRESS_KEYS: ProgressKeys = ProgressKeys {
      card: "files-pdf-installing",
      mb: "files-pdf-dl-mb",
-@@ -62,7 +62,7 @@ pub fn view(
+@@ -60,7 +60,7 @@ pub fn view(
          .child(inner)
  }
  
@@ -964,7 +1001,7 @@ index ac578c5..4bc7f23 100644
  fn view_inner(
      app: &App,
      p: &Pal,
-@@ -77,7 +77,7 @@ fn view_inner(
+@@ -75,7 +75,7 @@ fn view_inner(
      fallback_card(app, p, path, &ic::OUTLINE_HEXAGONAL_WARNING, title, detail, None)
  }
  
@@ -973,7 +1010,7 @@ index ac578c5..4bc7f23 100644
  fn view_inner(
      app: &App,
      p: &Pal,
-@@ -255,8 +255,7 @@ fn fallback_card(
+@@ -253,8 +253,7 @@ fn fallback_card(
          .child(card)
  }
  
@@ -984,7 +1021,7 @@ index ac578c5..4bc7f23 100644
      s.composer.focused = false;
      s.kernel.slots.get_mut(&crate::panels::SIDE).focus.focus();
 diff --git a/apps/desktop/src/surfaces/files/reply.rs b/apps/desktop/src/surfaces/files/reply.rs
-index 1fc6c00..77a9876 100644
+index 1fc6c008..e67edf6d 100644
 --- a/apps/desktop/src/surfaces/files/reply.rs
 +++ b/apps/desktop/src/surfaces/files/reply.rs
 @@ -161,13 +161,10 @@ fn web_url(href: &str) -> bool {
@@ -1004,12 +1041,21 @@ index 1fc6c00..77a9876 100644
      non_local || non_sidecar
  }
  
+@@ -193,7 +190,7 @@ fn is_playable_media(path: &str, allow_audio: bool) -> bool {
+ /// The path a Play control shows for `href`, and how to check its file is there, both decided
+ /// from the text alone.
+ fn media_preview(app: &App, session: Option<&str>, href: &str, allow_audio: bool) -> Option<(String, MediaProbe)> {
+-    if !cfg!(any(target_os = "macos", target_os = "windows")) { return None; }
++    if !cfg!(any(target_os = "macos", target_os = "windows", target_os = "android")) { return None; }
+     let resolved = target(app, session, href, TargetMode::Display)?;
+     let remote = is_remote_session(app, session);
+     match resolved.link {
 @@ -329,7 +326,7 @@ pub(crate) fn media_version(app: &App, session: &str) -> u64 {
      })
  }
  
 -#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
++#[cfg(any(desktop_host, target_os = "android"))]
  fn keep_reply_temp_media(temp: opencode_kit::client::TempMediaFile) -> Option<String> {
      use std::collections::VecDeque;
      use std::sync::{Mutex, OnceLock};
@@ -1018,7 +1064,7 @@ index 1fc6c00..77a9876 100644
  /// on Windows) accept a canonical filesystem path rather than an open file descriptor or handle,
  /// so returning the verified canonical local regular file path here is the playback boundary.
 -#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
++#[cfg(any(desktop_host, target_os = "android"))]
  struct AuthMediaCandidate {
      req: String,
      ext: String,
@@ -1027,25 +1073,31 @@ index 1fc6c00..77a9876 100644
  }
  
 -#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
++#[cfg(any(desktop_host, target_os = "android"))]
  enum DownloadedReplyMedia {
      Stream(String),
      Temp(opencode_kit::client::TempMediaFile),
-@@ -401,7 +398,7 @@ enum DownloadedReplyMedia {
+@@ -401,12 +398,12 @@ enum DownloadedReplyMedia {
  
  enum MediaResolution {
      Ready(String),
 -    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
++    #[cfg(any(desktop_host, target_os = "android"))]
      AuthDownload(AuthMediaCandidate),
  }
  
+ fn try_load_media(app: &App, session: Option<&str>, href: &str, allow_audio: bool) -> Result<MediaResolution, LoadMediaError> {
+-    if !cfg!(any(target_os = "macos", target_os = "windows")) {
++    if !cfg!(any(target_os = "macos", target_os = "windows", target_os = "android")) {
+         return Err(LoadMediaError::Other(t!("rune.files.link.outside").to_owned()));
+     }
+     let Some(resolved) = target(app, session, href, TargetMode::MediaClick) else {
 @@ -419,7 +416,7 @@ fn try_load_media(app: &App, session: Option<&str>, href: &str, allow_audio: boo
              if remote || is_machine {
                  return match app.live_server() {
                      Some(srv) if srv.has_auth() => {
 -                        #[cfg(not(target_arch = "wasm32"))]
-+                        #[cfg(desktop_host)]
++                        #[cfg(any(desktop_host, target_os = "android"))]
                          {
                              let (req, ext) = video::remote_read_request(&resolved.dir, &path);
                              Ok(MediaResolution::AuthDownload(AuthMediaCandidate {
@@ -1054,7 +1106,7 @@ index 1fc6c00..77a9876 100644
                              }))
                          }
 -                        #[cfg(target_arch = "wasm32")]
-+                        #[cfg(not(desktop_host))]
++                        #[cfg(not(any(desktop_host, target_os = "android")))]
                          {
                              Err(LoadMediaError::NotFound(t!("rune.files.link.notFound").to_owned()))
                          }
@@ -1063,31 +1115,46 @@ index 1fc6c00..77a9876 100644
  }
  
 -#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
++#[cfg(any(desktop_host, target_os = "android"))]
  fn spawn_auth_media_load(
      app: &App,
      kind: session_view::media::ClipKind,
-@@ -542,7 +539,7 @@ pub(crate) fn load_video(
+@@ -537,12 +534,12 @@ pub(crate) fn load_video(
+     token: u64,
+     href: &str,
+ ) -> session_view::media::ReplyMediaLoad {
+-    if !cfg!(any(target_os = "macos", target_os = "windows")) {
++    if !cfg!(any(target_os = "macos", target_os = "windows", target_os = "android")) {
+         return session_view::media::ReplyMediaLoad::Failed;
      }
      match try_load_media(app, Some(&key.0), href, false) {
          Ok(MediaResolution::Ready(src)) => session_view::media::ReplyMediaLoad::Ready(src),
 -        #[cfg(not(target_arch = "wasm32"))]
-+        #[cfg(desktop_host)]
++        #[cfg(any(desktop_host, target_os = "android"))]
          Ok(MediaResolution::AuthDownload(cand)) => {
              spawn_auth_media_load(
                  app,
+@@ -565,7 +562,7 @@ pub(crate) fn load_video(
+ 
+ /// Verifies and resolves an inline-code video or audio target strictly on explicit user click
+ /// (`opencode#68464`), trying `folder` and project-lookup candidates in order.
+-#[cfg(any(target_os = "macos", target_os = "windows"))]
++#[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
+ #[allow(clippy::too_many_arguments)]
+ pub(crate) fn load_media(
+     app: &mut App,
 @@ -579,12 +576,12 @@ pub(crate) fn load_media(
      let sid = resolve_session(app, Some(&key.0)).map(str::to_owned);
      let dir = sid.as_deref().map(|id| super::app_link_directory(app, id));
      let mut best_err: Option<LoadMediaError> = None;
 -    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
++    #[cfg(any(desktop_host, target_os = "android"))]
      let mut auth_candidates: Vec<AuthMediaCandidate> = Vec::new();
      for cand in session_view::media::parse::candidate_paths(dir.as_deref(), path, folder, lookup) {
          match try_load_media(app, sid.as_deref(), &cand, true) {
              Ok(MediaResolution::Ready(src)) => return session_view::media::ReplyMediaLoad::Ready(src),
 -            #[cfg(not(target_arch = "wasm32"))]
-+            #[cfg(desktop_host)]
++            #[cfg(any(desktop_host, target_os = "android"))]
              Ok(MediaResolution::AuthDownload(dl)) => auth_candidates.push(dl),
              Err(err) => {
                  // Keep the first specific policy/path refusal instead of letting later fallback
@@ -1096,12 +1163,21 @@ index 1fc6c00..77a9876 100644
          }
      }
 -    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
++    #[cfg(any(desktop_host, target_os = "android"))]
      if !auth_candidates.is_empty() {
          spawn_auth_media_load(
              app,
+@@ -615,7 +612,7 @@ pub(crate) fn load_media(
+     session_view::media::ReplyMediaLoad::Failed
+ }
+ 
+-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
++#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "android")))]
+ #[allow(clippy::too_many_arguments)]
+ pub(crate) fn load_media(
+     _app: &mut App,
 diff --git a/apps/desktop/src/surfaces/files/reply/visibility.rs b/apps/desktop/src/surfaces/files/reply/visibility.rs
-index 89bcb43..831bbcf 100644
+index 89bcb437..088dc216 100644
 --- a/apps/desktop/src/surfaces/files/reply/visibility.rs
 +++ b/apps/desktop/src/surfaces/files/reply/visibility.rs
 @@ -9,7 +9,7 @@ enum VisibilitySurfaces {
@@ -1109,7 +1185,7 @@ index 89bcb43..831bbcf 100644
      /// Outcome is determined by host state plus `workspace_panes.browser` and `mcp_calls`
      /// (built-in `browser:<id>` active tab).
 -    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
++    #[cfg(any(desktop_host, target_os = "android"))]
      BrowserOnly,
      /// Outcome falls back to `resolve_side_region()` or `side_wide()`, so `surfaces_version`
      /// must be hashed.
@@ -1118,7 +1194,7 @@ index 89bcb43..831bbcf 100644
          return VisibilitySurfaces::Full;
      };
 -    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
++    #[cfg(any(desktop_host, target_os = "android"))]
      if other.half.is_builtin(crate::surfaces::browser::PLUGIN)
          && plugins.mcp_calls.borrow().is_empty()
          && other.adopted_script().is_some()
@@ -1127,7 +1203,7 @@ index 89bcb43..831bbcf 100644
          VisibilitySurfaces::Bypass => return None,
          VisibilitySurfaces::None => ((0, 0), 0usize, 0u64),
 -        #[cfg(not(target_arch = "wasm32"))]
-+        #[cfg(desktop_host)]
++        #[cfg(any(desktop_host, target_os = "android"))]
          VisibilitySurfaces::BrowserOnly => (
              (
                  Tracked::id(&app.workspace_panes.browser),
@@ -1136,12 +1212,12 @@ index 89bcb43..831bbcf 100644
      use std::hash::{Hash, Hasher};
      use crate::plugin_host::ui::{panel_cache::{ListedKeyRef, deps_may_reenter}, surfaces::stamp_surface_deps};
 -    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
++    #[cfg(any(desktop_host, target_os = "android"))]
      if other.half.is_builtin(crate::surfaces::browser::PLUGIN) && plugins.mcp_calls.borrow().is_empty()
          && other.adopted_script().is_some()
          && let Ok(id) = tab_id.parse::<u64>()
 diff --git a/apps/desktop/src/surfaces/updater.rs b/apps/desktop/src/surfaces/updater.rs
-index 14763b6..d4981c3 100644
+index 14763b60..17954fed 100644
 --- a/apps/desktop/src/surfaces/updater.rs
 +++ b/apps/desktop/src/surfaces/updater.rs
 @@ -5,7 +5,7 @@
@@ -1153,7 +1229,7 @@ index 14763b6..d4981c3 100644
  pub use opencode_feature_updater::{
      BuildInfo, DiagnosticSnapshot, Polled, StateView, Updater, UpdaterConfig, UpdaterHost,
      arm_relaunch_on_quit, diagnostic_snapshot, finish_quit, flush_quit_timing, handoff_quit,
-@@ -13,32 +13,240 @@ pub use opencode_feature_updater::{
+@@ -13,32 +13,265 @@ pub use opencode_feature_updater::{
      read_store_diagnostic_with, shared_enabled, supports_install_on_quit, wake_seq,
  };
  
@@ -1254,14 +1330,17 @@ index 14763b6..d4981c3 100644
 +        }
 +    }
 +
-+    fn current_version() -> &'static str {
++    fn current_version() -> String {
++        if let Some(ver) = super::android_app_version() {
++            return ver;
++        }
 +        if let Some(tag) = crate::updater::build_commit()
 +            && let Some(ver) = super::option_env_android_version()
 +        {
 +            let _ = tag;
-+            return ver;
++            return ver.to_owned();
 +        }
-+        crate::updater::build_version()
++        crate::updater::build_version().to_owned()
 +    }
 +
 +    pub(crate) fn check_with<F>(s: &App, on_done: F)
@@ -1278,14 +1357,15 @@ index 14763b6..d4981c3 100644
 +            st.rev = st.rev.saturating_add(1);
 +        }
 +        let deliver = s.deliverer();
-+        let current = current_version().to_owned();
++        let current = current_version();
 +        let arch = std::env::consts::ARCH.to_owned();
 +        let _ = rune::task::spawn("android-github-updater", move || {
 +            let outcome: Result<(&'static str, Option<String>, Option<String>), String> = (|| {
-+                let agent: ureq::Agent = net_trust::agent_config()
-+                    .timeout_global(Some(Duration::from_secs(10)))
-+                    .build()
-+                    .into();
++                let agent = net_trust::build_agent(
++                    net_trust::with_external_buffers(net_trust::agent_config())
++                        .timeout_global(Some(Duration::from_secs(10)))
++                        .build(),
++                );
 +                let mut resp = agent
 +                    .get(LATEST_RELEASE_API)
 +                    .header("Accept", "application/vnd.github+json")
@@ -1348,6 +1428,27 @@ index 14763b6..d4981c3 100644
 +}
 +
 +#[cfg(target_os = "android")]
++static ANDROID_APP_VERSION: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
++
++#[cfg(target_os = "android")]
++pub fn set_android_app_version(version: String) {
++    let trimmed = version.trim();
++    if !trimmed.is_empty() {
++        *ANDROID_APP_VERSION
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(trimmed.to_owned());
++    }
++}
++
++#[cfg(target_os = "android")]
++pub(crate) fn android_app_version() -> Option<String> {
++    ANDROID_APP_VERSION
++        .lock()
++        .unwrap_or_else(std::sync::PoisonError::into_inner)
++        .clone()
++}
++
++#[cfg(target_os = "android")]
 +const fn option_env_android_version() -> Option<&'static str> {
 +    match option_env!("OPENCODE_RUNE_VERSION") {
 +        Some(v) if !v.is_empty() => Some(v),
@@ -1403,7 +1504,7 @@ index 14763b6..d4981c3 100644
  #[path = "updater_progress.rs"]
  mod progress;
  
-@@ -58,6 +266,27 @@ pub(crate) struct WebUpdatePill {
+@@ -58,6 +291,27 @@ pub(crate) struct WebUpdatePill {
      pub busy: bool,
  }
  
@@ -1431,7 +1532,7 @@ index 14763b6..d4981c3 100644
  /// A button of the toast a check someone asked for ends in (`updater_progress.rs`).
  #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
  #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-@@ -94,9 +323,13 @@ pub(crate) fn msg(key: &str, fallback: &str) -> String {
+@@ -94,9 +348,13 @@ pub(crate) fn msg(key: &str, fallback: &str) -> String {
      crate::plugin_host::sources::builtin_message("updater", lang, key).unwrap_or(fallback).to_owned()
  }
  
@@ -1446,7 +1547,7 @@ index 14763b6..d4981c3 100644
          phase: UpdaterPhase::parse(view.phase).unwrap_or(UpdaterPhase::Error),
          version: view.version,
          progress: view.progress,
-@@ -113,7 +346,20 @@ fn state_from_view(view: StateView) -> UpdaterState {
+@@ -113,7 +371,20 @@ fn state_from_view(view: StateView) -> UpdaterState {
  /// Where the updater stands, as a typed contract `UpdaterState` (`None` when unavailable).
  #[cfg(not(target_arch = "wasm32"))]
  pub fn state_record(s: &App) -> Option<UpdaterState> {
@@ -1468,7 +1569,7 @@ index 14763b6..d4981c3 100644
  }
  
  /// Where the updater stands, as the `UpdaterState` plugin record (`Data::Nil` when unavailable).
-@@ -125,31 +371,61 @@ pub fn state_data(s: &App) -> Data {
+@@ -125,31 +396,61 @@ pub fn state_data(s: &App) -> Data {
  /// `Updater:CheckAsync()`: checks now and completes `done` with the `UpdaterState` record.
  #[cfg(not(target_arch = "wasm32"))]
  pub fn check_async(s: &App, done: TypedCompleter<UpdaterState>) {
@@ -1533,7 +1634,7 @@ index 14763b6..d4981c3 100644
  impl Drop for DialogGuard {
      fn drop(&mut self) {
          CHECK_DIALOG_ACTIVE.store(false, std::sync::atomic::Ordering::Release);
-@@ -162,7 +438,7 @@ impl Drop for DialogGuard {
+@@ -162,7 +463,7 @@ impl Drop for DialogGuard {
  /// window showing (macOS keeps running after the last one closes), the outcome is a native OS
  /// dialog, as official reports it (`packages/gui-plugins/src/updater/main.ts:69-128`).
  pub fn check_with_dialog(s: &mut App) {
@@ -1542,12 +1643,48 @@ index 14763b6..d4981c3 100644
      {
          use std::sync::atomic::Ordering;
          use opencode_feature_updater::dialog;
-@@ -249,17 +525,17 @@ pub fn check_with_dialog(s: &mut App) {
+@@ -249,17 +550,53 @@ pub fn check_with_dialog(s: &mut App) {
              }
          });
      }
 -    #[cfg(target_arch = "wasm32")]
-+    #[cfg(not(desktop_host))]
++    #[cfg(target_os = "android")]
++    {
++        android_updater::check_with(s, |app, tx, phase, ver, err| {
++            let zh = opencode_i18n::locale().id().starts_with("zh");
++            match phase {
++                "download-required" => {
++                    let v = ver.unwrap_or_default();
++                    let title = if zh { "发现新版本" } else { "Update Available" };
++                    let desc = if zh {
++                        format!("OpenCode {v} 已可下载。")
++                    } else {
++                        format!("OpenCode {v} is available to download.")
++                    };
++                    crate::status_toast::say(app, title, desc);
++                }
++                "up-to-date" => {
++                    let v = ver.unwrap_or_default();
++                    let title = if zh { "已是最新版本" } else { "Up to Date" };
++                    let desc = if zh {
++                        format!("当前已是最新版本 ({v})。")
++                    } else {
++                        format!("You're up to date ({v}).")
++                    };
++                    crate::status_toast::say(app, title, desc);
++                }
++                _ => {
++                    let title = if zh { "检查更新失败" } else { "Update Check Failed" };
++                    let desc = err.unwrap_or_else(|| {
++                        if zh { "无法连接到 GitHub Releases。" } else { "Failed to check GitHub Releases." }.to_owned()
++                    });
++                    crate::status_toast::fail(app, title, desc);
++                }
++            }
++            tx.instant();
++        });
++    }
++    #[cfg(all(not(desktop_host), not(target_os = "android")))]
      let _ = s;
  }
  
@@ -1564,7 +1701,7 @@ index 14763b6..d4981c3 100644
  thread_local! {
      static AUTO_CHECK_STORE_VER: std::cell::Cell<u64> = const { std::cell::Cell::new(u64::MAX) };
      static INSTALL_ON_QUIT_STORE_VER: std::cell::Cell<u64> = const { std::cell::Cell::new(u64::MAX) };
-@@ -279,7 +555,7 @@ fn parse_bool_pref(raw: &str) -> Option<bool> {
+@@ -279,7 +616,7 @@ fn parse_bool_pref(raw: &str) -> Option<bool> {
  /// Syncs `plugin.updater` / `autoCheck` (`{"enabled": bool}` or bool, default `true`) into
  /// `opencode_feature_updater::set_auto_check` whenever the store version changes
  /// (`packages/gui-plugins/src/updater/main.ts:33-40`, `opencode#68277`).
@@ -1573,7 +1710,7 @@ index 14763b6..d4981c3 100644
  pub(crate) fn sync_auto_check_pref() {
      let ver = crate::plugin_host::services::store::store_version("updater", "autoCheck");
      let changed = AUTO_CHECK_STORE_VER.with(|v| {
-@@ -302,7 +578,7 @@ pub(crate) fn sync_auto_check_pref() {
+@@ -302,7 +639,7 @@ pub(crate) fn sync_auto_check_pref() {
  /// Syncs `plugin.updater` / `installOnQuit` (`{"enabled": bool}` or bool, default `false`) into
  /// `opencode_feature_updater::set_install_on_quit` whenever the store version changes
  /// (`packages/gui-plugins/src/updater/main.ts:33-68`, `opencode#66501`).
@@ -1582,7 +1719,7 @@ index 14763b6..d4981c3 100644
  pub(crate) fn sync_install_on_quit_pref() {
      let ver = crate::plugin_host::services::store::store_version("updater", "installOnQuit");
      let changed = INSTALL_ON_QUIT_STORE_VER.with(|v| {
-@@ -325,20 +601,29 @@ pub(crate) fn sync_install_on_quit_pref() {
+@@ -325,20 +662,47 @@ pub(crate) fn sync_install_on_quit_pref() {
  /// Starts the update service after the first frame when this build updates itself.
  #[cfg(not(target_arch = "wasm32"))]
  pub fn start_if_packaged(s: &mut App) {
@@ -1594,7 +1731,25 @@ index 14763b6..d4981c3 100644
 +        sync_auto_check_pref();
 +        opencode_feature_updater::start_if_packaged(s);
 +    }
-+    #[cfg(not(desktop_host))]
++    #[cfg(target_os = "android")]
++    {
++        android_updater::check_with(s, |app, tx, phase, ver, _err| {
++            if phase != "download-required" {
++                return;
++            }
++            let zh = opencode_i18n::locale().id().starts_with("zh");
++            let v = ver.unwrap_or_default();
++            let title = if zh { "发现新版本" } else { "Update Available" };
++            let desc = if zh {
++                format!("OpenCode {v} 已可下载。")
++            } else {
++                format!("OpenCode {v} is available to download.")
++            };
++            crate::status_toast::say(app, title, desc);
++            tx.instant();
++        });
++    }
++    #[cfg(all(not(desktop_host), not(target_os = "android")))]
 +    let _ = s;
  }
  
@@ -1617,7 +1772,7 @@ index 14763b6..d4981c3 100644
      {
          let _ = s;
          0
-@@ -347,11 +632,16 @@ pub(crate) fn revision(s: &App) -> u64 {
+@@ -347,11 +711,16 @@ pub(crate) fn revision(s: &App) -> u64 {
  
  /// Untracked revision of the updater service for stamp hashing (`0` on `wasm32`).
  pub(crate) fn revision_untracked(s: &App) -> u64 {
@@ -1636,7 +1791,7 @@ index 14763b6..d4981c3 100644
      {
          let _ = s;
          0
-@@ -361,11 +651,11 @@ pub(crate) fn revision_untracked(s: &App) -> u64 {
+@@ -361,11 +730,11 @@ pub(crate) fn revision_untracked(s: &App) -> u64 {
  /// Moves as a check someone waits on stages its release (`0` on `wasm32`): only Settings ›
  /// Updates redraws on it; the progress toast and pill follow the updater's poll themselves.
  pub(crate) fn progress_revision_untracked(s: &App) -> u64 {
@@ -1650,7 +1805,7 @@ index 14763b6..d4981c3 100644
      {
          let _ = s;
          0
-@@ -374,45 +664,24 @@ pub(crate) fn progress_revision_untracked(s: &App) -> u64 {
+@@ -374,45 +743,24 @@ pub(crate) fn progress_revision_untracked(s: &App) -> u64 {
  
  /// The titlebar pill's words while a check someone asked for runs on behind its closed toast.
  pub(crate) fn progress_pill(app: &App) -> Option<String> {
@@ -1660,13 +1815,12 @@ index 14763b6..d4981c3 100644
          progress::pill_label(app)
      }
 -    #[cfg(target_arch = "wasm32")]
-+    #[cfg(not(desktop_host))]
-     {
-         let _ = app;
-         None
-     }
- }
- 
+-    {
+-        let _ = app;
+-        None
+-    }
+-}
+-
 -/// The browser / PWA titlebar pill while a newer service-worker build is ready or reloading.
 -pub(crate) fn web_update_pill(app: &App) -> Option<WebUpdatePill> {
 -    #[cfg(target_arch = "wasm32")]
@@ -1674,12 +1828,13 @@ index 14763b6..d4981c3 100644
 -        web::pill(app)
 -    }
 -    #[cfg(not(target_arch = "wasm32"))]
--    {
--        let _ = app;
--        None
--    }
--}
--
++    #[cfg(not(desktop_host))]
+     {
+         let _ = app;
+         None
+     }
+ }
+ 
 -/// The browser / PWA update titlebar pill was pressed: apply the waiting service worker.
 -pub(crate) fn web_update_pill_pressed(s: &mut App, tx: &mut Tx) {
 -    #[cfg(target_arch = "wasm32")]
@@ -1701,7 +1856,7 @@ index 14763b6..d4981c3 100644
      {
          let _ = app;
          None
-@@ -421,35 +690,35 @@ pub(crate) fn progress_summary(app: &App) -> Option<String> {
+@@ -421,35 +769,35 @@ pub(crate) fn progress_summary(app: &App) -> Option<String> {
  
  /// The progress pill was pressed: the check's toast shows again.
  pub(crate) fn progress_pill_pressed(s: &mut App, tx: &mut Tx) {
@@ -1747,15 +1902,21 @@ index 14763b6..d4981c3 100644
      {
          MenuItem::Check
      }
-@@ -478,6 +747,7 @@ fn sanitize_label(raw: &str) -> String {
+@@ -478,14 +826,21 @@ fn sanitize_label(raw: &str) -> String {
  #[cfg(not(target_arch = "wasm32"))]
  pub(crate) fn run_menu(s: &mut App) {
      match menu_item() {
 +        #[cfg(desktop_host)]
          MenuItem::Restart(_) | MenuItem::Download(_) if !opencode_feature_updater::is_suppressed() => progress::install(s),
++        #[cfg(target_os = "android")]
++        MenuItem::Download(_) => {
++            if let Err(err) = android_updater::open_download() {
++                crate::status_toast::fail(s, "Update", err);
++            }
++        }
          _ => check_with_dialog(s),
      }
-@@ -485,7 +755,7 @@ pub(crate) fn run_menu(s: &mut App) {
+ }
  
  /// Staged or required update version string while an update pill is shown (`None` otherwise or on `wasm32`).
  pub(crate) fn pending_version_untracked(s: &App) -> Option<String> {
@@ -1764,7 +1925,7 @@ index 14763b6..d4981c3 100644
      {
          s.kernel.slots.untracked(&UPDATER).service().and_then(|svc| match &svc.borrow().snapshot().state {
              opencode_feature_updater::machine::View::Ready(v)
-@@ -494,7 +764,14 @@ pub(crate) fn pending_version_untracked(s: &App) -> Option<String> {
+@@ -494,7 +849,14 @@ pub(crate) fn pending_version_untracked(s: &App) -> Option<String> {
              _ => None,
          })
      }
@@ -1780,7 +1941,7 @@ index 14763b6..d4981c3 100644
      {
          let _ = s;
          None
-@@ -565,7 +842,7 @@ pub(crate) fn settle_whats_new() -> bool { whats_new_needed(true) }
+@@ -565,7 +927,7 @@ pub(crate) fn settle_whats_new() -> bool { whats_new_needed(true) }
  
  /// Running version shown in Settings › About (bundle version once reported, else build version).
  pub(crate) fn display_version(s: &App) -> String {
@@ -1789,16 +1950,21 @@ index 14763b6..d4981c3 100644
      {
          let updater = s.kernel.slots.get(&UPDATER);
          if updater.version.is_empty() {
-@@ -574,7 +851,7 @@ pub(crate) fn display_version(s: &App) -> String {
+@@ -574,7 +936,12 @@ pub(crate) fn display_version(s: &App) -> String {
              updater.version.clone()
          }
      }
 -    #[cfg(target_arch = "wasm32")]
-+    #[cfg(not(desktop_host))]
++    #[cfg(target_os = "android")]
++    {
++        let _ = s;
++        android_app_version().unwrap_or_else(|| build_version().to_owned())
++    }
++    #[cfg(all(not(desktop_host), not(target_os = "android")))]
      {
          let _ = s;
          build_version().to_owned()
-@@ -633,7 +910,7 @@ fn request_update_quit(on_decision: Box<dyn FnOnce(bool) + Send>) -> bool {
+@@ -633,7 +1000,7 @@ fn request_update_quit(on_decision: Box<dyn FnOnce(bool) + Send>) -> bool {
  
  /// Configures the extracted updater crate with desktop's provenance and updates path.
  pub fn init() {
@@ -1807,7 +1973,7 @@ index 14763b6..d4981c3 100644
      opencode_feature_updater::configure(UpdaterConfig {
          build: BuildInfo {
              channel: build_channel(),
-@@ -651,11 +928,7 @@ pub fn init() {
+@@ -651,11 +1018,7 @@ pub fn init() {
      });
  }
  
@@ -1820,7 +1986,7 @@ index 14763b6..d4981c3 100644
  #[derive(Clone, Debug, Default, PartialEq, Eq)]
  enum InstalledNoticeState {
      #[default]
-@@ -663,19 +936,19 @@ enum InstalledNoticeState {
+@@ -663,19 +1026,19 @@ enum InstalledNoticeState {
      Announced { version: String },
  }
  
@@ -1843,7 +2009,7 @@ index 14763b6..d4981c3 100644
  fn step_installed_notice(
      state: &mut InstalledNoticeState,
      event: InstalledNoticeEvent<'_>,
-@@ -710,13 +983,13 @@ fn step_installed_notice(
+@@ -710,13 +1073,13 @@ fn step_installed_notice(
      }
  }
  
@@ -1860,7 +2026,7 @@ index 14763b6..d4981c3 100644
  impl UpdaterHost for App {
      fn updater(&self) -> &Updater {
          self.kernel.slots.get(&UPDATER)
-@@ -732,10 +1005,10 @@ impl UpdaterHost for App {
+@@ -732,10 +1095,10 @@ impl UpdaterHost for App {
  }
  
  /// Kernel feature registration for the self-updater.

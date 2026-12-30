@@ -1,182 +1,5 @@
-diff --git a/apps/android/src/lib.rs b/apps/android/src/lib.rs
-index 184a605..6b8cb2f 100644
---- a/apps/android/src/lib.rs
-+++ b/apps/android/src/lib.rs
-@@ -46,6 +46,7 @@ mod jni_host {
-         render_pdf_preview: jmethodID,
-         extract_office_text: jmethodID,
-         open_server_manager: jmethodID,
-+        delete_saved_server: jmethodID,
-         secret_get: jmethodID,
-         secret_set: jmethodID,
-         secret_delete: jmethodID,
-@@ -399,6 +400,7 @@ mod jni_host {
-                     get_method(env, cls, c"renderNativePdfPreview", c"([B)[B")?,
-                     get_method(env, cls, c"extractNativeOfficeText", c"(Ljava/lang/String;[B)Ljava/lang/String;")?,
-                     get_method(env, cls, c"openNativeServerManager", c"(Ljava/lang/String;)V")?,
-+                    get_method(env, cls, c"deleteNativeSavedServer", c"(Ljava/lang/String;)Ljava/lang/String;")?,
-                     get_method(env, cls, c"nativeHostSecretGet", c"(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;")?,
-                     get_method(env, cls, c"nativeHostSecretSet", c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z")?,
-                     get_method(env, cls, c"nativeHostSecretDelete", c"(Ljava/lang/String;Ljava/lang/String;)Z")?,
-@@ -428,6 +430,7 @@ mod jni_host {
-                 render_pdf_preview,
-                 extract_office_text,
-                 open_server_manager,
-+                delete_saved_server,
-                 secret_get,
-                 secret_set,
-                 secret_delete,
-@@ -465,6 +468,7 @@ mod jni_host {
-                 render_pdf_preview,
-                 extract_office_text,
-                 open_server_manager,
-+                delete_saved_server,
-                 secret_get,
-                 secret_set,
-                 secret_delete,
-@@ -672,10 +676,14 @@ mod jni_host {
-         _activity: jobject,
-         servers_json: jstring,
-         switch_selected: jboolean,
-+        edited_from_url: jstring,
-+        edited_to_url: jstring,
-     ) {
--        // SAFETY: `env` and `servers_json` are valid JNI arguments.
-+        // SAFETY: `env` and Java String parameters are valid JNI arguments.
-         unsafe {
-             let Some(raw) = from_jstring(env, servers_json) else { return };
-+            let edited_from = from_jstring(env, edited_from_url).filter(|s| !s.trim().is_empty());
-+            let edited_to = from_jstring(env, edited_to_url).filter(|s| !s.trim().is_empty());
-             let entries = parse_servers_json(&raw);
-             let primary = PRIMARY_SERVER_URL
-                 .lock()
-@@ -688,7 +696,21 @@ mod jni_host {
-                 .clone();
-             if let Some(h) = handle {
-                 h.update_if(move |s, tx| {
--                    web_api::sync_android_servers(s, &primary, entries, switch, tx);
-+                    let (next_primary, is_empty) = web_api::sync_android_servers(
-+                        s,
-+                        &primary,
-+                        entries,
-+                        switch,
-+                        edited_from.as_deref(),
-+                        edited_to.as_deref(),
-+                        tx,
-+                    );
-+                    if !next_primary.is_empty() {
-+                        set_primary_server_url(next_primary);
-+                    }
-+                    if is_empty {
-+                        trigger_sign_out();
-+                    }
-                     true
-                 });
-             }
-@@ -929,6 +951,43 @@ mod jni_host {
-         });
-     }
- 
-+    pub fn delete_saved_server_json(url: &str) -> Option<String> {
-+        with_cb(|env, cb| {
-+            // SAFETY: `cb.delete_saved_server` matches `(String)Ljava/lang/String;`.
-+            unsafe {
-+                let jurl = to_jstring(env, url);
-+                let args = [jval_obj(jurl)];
-+                let call = (**env).CallObjectMethodA?;
-+                let res = call(env, cb.activity, cb.delete_saved_server, args.as_ptr());
-+                delete_local_ref(env, jurl);
-+                if clear_exception(env) || res.is_null() {
-+                    return None;
-+                }
-+                let out = from_jstring(env, res as jstring);
-+                delete_local_ref(env, res);
-+                out
-+            }
-+        })
-+        .flatten()
-+    }
-+
-+    pub fn delete_android_server(s: &mut opencode_desktop::App, url: &str, tx: &mut rune::Tx) {
-+        let Some(raw) = delete_saved_server_json(url) else { return };
-+        let entries = parse_servers_json(&raw);
-+        let primary = PRIMARY_SERVER_URL
-+            .lock()
-+            .unwrap_or_else(std::sync::PoisonError::into_inner)
-+            .clone();
-+        let (next_primary, is_empty) =
-+            web_api::sync_android_servers(s, &primary, entries, false, None, None, tx);
-+        if !next_primary.is_empty() {
-+            set_primary_server_url(next_primary);
-+        }
-+        if is_empty {
-+            trigger_sign_out();
-+        }
-+    }
-+
-     pub fn set_keep_screen_on(on: bool) {
-         with_cb(|env, cb| {
-             // SAFETY: `cb.set_keep_screen_on` matches `(Z)V`.
-@@ -1365,6 +1424,9 @@ mod android {
-         rune::tooling::Args::parse_from(args.clone());
- 
-         let server = web_api::arg("--server").unwrap_or_else(|| opencode_kit::client::DEFAULT_SERVER.to_owned());
-+        if let Some(app_version) = config.remove("app_version") {
-+            web_api::set_android_app_version(app_version);
-+        }
-         crate::jni_host::set_primary_server_url(server.clone());
-         if let Some(username) = config.remove("username") {
-             opencode_kit::local_service::remember_page_username(&server, &username);
-@@ -1407,6 +1469,7 @@ mod android {
-         web_api::set_pdf_preview_handler(crate::jni_host::render_pdf_preview);
-         web_api::set_office_text_handler(crate::jni_host::extract_office_text);
-         web_api::set_server_manager_handler(crate::jni_host::open_server_manager);
-+        web_api::set_server_delete_handler(crate::jni_host::delete_android_server);
- 
-         web_api::init_features();
-         web_api::storage_start();
-@@ -1449,7 +1512,11 @@ mod android {
-             handle.update_if(move |s, tx| {
-                 let mut changed = web_api::launch_ready(s, tx);
-                 if !servers.is_empty() {
--                    web_api::sync_android_servers(s, &primary, servers, false, tx);
-+                    let (next_primary, _) =
-+                        web_api::sync_android_servers(s, &primary, servers, false, None, None, tx);
-+                    if !next_primary.is_empty() {
-+                        crate::jni_host::set_primary_server_url(next_primary);
-+                    }
-                     changed = true;
-                 }
-                 if let Some(url) = link {
-diff --git a/apps/desktop/src/dialogs/settings/feature.rs b/apps/desktop/src/dialogs/settings/feature.rs
-index 05d1041..872770f 100644
---- a/apps/desktop/src/dialogs/settings/feature.rs
-+++ b/apps/desktop/src/dialogs/settings/feature.rs
-@@ -270,6 +270,7 @@ impl Feature<App> for SettingsFeature {
-             .when(|s: &App| s.can_pop_out_settings()),
-         );
-         // Flips Text rendering from the palette, to compare renderers on the same screen.
-+        #[cfg(not(target_os = "android"))]
-         builder.add_command(CommandEntry::<App>::from_key(
-             "text-rendering.cycle",
-             opencode_i18n::key!("rune.textRendering.cycle"),
-diff --git a/apps/desktop/src/dialogs/settings/mod.rs b/apps/desktop/src/dialogs/settings/mod.rs
-index 7deaafa..80bfce9 100644
---- a/apps/desktop/src/dialogs/settings/mod.rs
-+++ b/apps/desktop/src/dialogs/settings/mod.rs
-@@ -417,6 +417,10 @@ impl SettingsHost for App {
-         self.appearance_state.icons.view(&crate::icons::palette(p), project, size)
-     }
- 
-+    fn can_reveal_projects(&self) -> bool {
-+        !cfg!(target_os = "android") && matches!(&*self.source, crate::Source::Live { server, .. } if server.is_local())
-+    }
-+
-     fn reveal_label(&self) -> &'static str {
-         crate::view::location_card::reveal_label()
-     }
 diff --git a/apps/desktop/src/dialogs/settings/split.rs b/apps/desktop/src/dialogs/settings/split.rs
-index 878b5e8..dda0b82 100644
+index 878b5e8c..ca8b6eb7 100644
 --- a/apps/desktop/src/dialogs/settings/split.rs
 +++ b/apps/desktop/src/dialogs/settings/split.rs
 @@ -196,7 +196,10 @@ pub(crate) async fn load_settings_module() -> SettingsModule {
@@ -190,298 +13,19 @@ index 878b5e8..dda0b82 100644
          about_info: about_info_impl,
          on_wordmark_tick: trace_about_wordmark,
          mcp_row_trailing: |s, p, dir, srv| crate::mcp::view::trailing(s, p, dir, srv),
-diff --git a/apps/desktop/src/dialogs/settings/updater_fallback.rs b/apps/desktop/src/dialogs/settings/updater_fallback.rs
-index 3682bb8..b69ad90 100644
---- a/apps/desktop/src/dialogs/settings/updater_fallback.rs
-+++ b/apps/desktop/src/dialogs/settings/updater_fallback.rs
-@@ -85,18 +85,45 @@ fn log_omission(app: &App, no_plugins: bool, disabled: bool) {
- #[cfg(not(target_arch = "wasm32"))]
- fn msg(key: &str, fallback: &str) -> String {
-     let lang = opencode_i18n::locale().id();
--    crate::plugin_host::sources::builtin_message("updater", lang, key)
--        .unwrap_or(fallback)
--        .to_owned()
-+    if let Some(text) = crate::plugin_host::sources::builtin_message("updater", lang, key) {
-+        return text.to_owned();
-+    }
-+    #[cfg(target_os = "android")]
-+    if lang.starts_with("zh") {
-+        let zh = match key {
-+            "section.title" => Some("更新"),
-+            "check.title" => Some("检查更新"),
-+            "check.description" => Some("手动检查应用更新并下载新版本"),
-+            "check.unavailable" => Some("当前构建通过外部方式更新。"),
-+            "action.checkNow" => Some("立即检查"),
-+            "action.checking" => Some("正在检查…"),
-+            "action.downloading" => Some("正在下载…"),
-+            "action.installRestart" => Some("安装并重启"),
-+            "action.download" => Some("下载 OpenCode"),
-+            "action.installing" => Some("正在安装…"),
-+            "action.unavailable" => Some("无法检查更新"),
-+            "toast.latest.title" => Some("已是最新版本"),
-+            "toast.latest.description" => Some("当前已是最新版本 ({{version}})。"),
-+            "dialog.available.title" => Some("发现新版本"),
-+            "dialog.available.message" => Some("OpenCode {{version}} 已可下载。"),
-+            "dialog.checkFailed.message" => Some("检查更新失败。"),
-+            "common.requestFailed" => Some("请求失败"),
-+            _ => None,
-+        };
-+        if let Some(text) = zh {
-+            return text.to_owned();
-+        }
-+    }
-+    fallback.to_owned()
+@@ -549,6 +552,7 @@ pub(crate) fn open_page(s: &mut App, pg: pages::Page, tx: &mut Tx) {
  }
  
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- #[derive(serde::Deserialize)]
- struct EnabledPref {
-     enabled: Option<bool>,
- }
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- fn parse_bool_pref(raw: &str) -> Option<bool> {
-     match raw.trim_matches([' ', '\t', '\n', '\r']) {
-         "true" => Some(true),
-@@ -105,7 +132,7 @@ fn parse_bool_pref(raw: &str) -> Option<bool> {
-     }
- }
- 
--#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
- fn release_notes_enabled() -> bool {
-     crate::plugin_host::stores::text("updater", "plugin.updater", "releaseNotes")
-         .and_then(|raw| parse_bool_pref(&raw))
-@@ -174,9 +201,6 @@ fn view(app: &App, p: &Pal) -> El {
-         ),
-         Some(_) => ("action.checkNow", "Check now", "check.description", "Manually check for updates and install if available", Some("check")),
-     };
--    let notes_on = release_notes_enabled();
--    let notes_title = msg("releaseNotes.title", "Release notes");
--    let notes_desc = msg("releaseNotes.description", "Show What's New popups after updates");
-     let check_title = msg("check.title", "Check for updates");
-     // While a download or staging step runs, the row shows version/bytes beside the button's loader.
-     let summary = crate::updater::progress_summary(app);
-@@ -189,12 +213,6 @@ fn view(app: &App, p: &Pal) -> El {
-     let busy = matches!(phase, Some("checking" | "downloading" | "installing"));
-     let section_title = msg("section.title", "Updates");
- 
--    let notes_control = crate::settings::switch(p, "release-notes-switch", notes_on).on_press(move |s: &mut App| {
--        let next = !notes_on;
--        crate::plugin_host::stores::set("plugin.updater", "releaseNotes", format!("{{\"enabled\":{next}}}"));
--        crate::plugin_host::services::store::store_changed("updater", "releaseNotes");
--        rune::Tracked::touch(&s.plugins);
--    });
-     let kit = opencode_ui::palette::kit(p);
-     let mut btn = opencode_ui::widgets::button(btn_label.clone(), rune_kit::ButtonVariant::Neutral).disabled(run.is_none());
-     if busy {
-@@ -210,15 +228,28 @@ fn view(app: &App, p: &Pal) -> El {
-     }
-     let button = btn.build(&kit).key("check-updates-button");
- 
--    let notes_row = crate::settings::setting(p, "settings-release-notes", &notes_title, &notes_desc, notes_control);
-     let check_row = if tabular_desc {
-         crate::settings::setting_tabular(p, "settings-check-updates", &check_title, &check_desc, button)
-     } else {
-         crate::settings::setting(p, "settings-check-updates", &check_title, &check_desc, button)
-     };
--    let lit_notes = crate::settings::search::reveal_of(app, "settings-release-notes");
-     let lit_check = crate::settings::search::reveal_of(app, "settings-check-updates");
--    let mut rows = vec![crate::settings::pages::revealed(p, lit_notes, 20.0, notes_row)];
-+    let mut rows = Vec::new();
-+    #[cfg(not(target_os = "android"))]
-+    {
-+        let notes_on = release_notes_enabled();
-+        let notes_title = msg("releaseNotes.title", "Release notes");
-+        let notes_desc = msg("releaseNotes.description", "Show What's New popups after updates");
-+        let notes_control = crate::settings::switch(p, "release-notes-switch", notes_on).on_press(move |s: &mut App| {
-+            let next = !notes_on;
-+            crate::plugin_host::stores::set("plugin.updater", "releaseNotes", format!("{{\"enabled\":{next}}}"));
-+            crate::plugin_host::services::store::store_changed("updater", "releaseNotes");
-+            rune::Tracked::touch(&s.plugins);
-+        });
-+        let notes_row = crate::settings::setting(p, "settings-release-notes", &notes_title, &notes_desc, notes_control);
-+        let lit_notes = crate::settings::search::reveal_of(app, "settings-release-notes");
-+        rows.push(crate::settings::pages::revealed(p, lit_notes, 20.0, notes_row));
-+    }
-     #[cfg(desktop_host)]
-     {
-         let pref_disabled = phase.is_none() || phase == Some("disabled");
-diff --git a/apps/desktop/src/lib.rs b/apps/desktop/src/lib.rs
-index 3f5f8c2..722fa0a 100644
---- a/apps/desktop/src/lib.rs
-+++ b/apps/desktop/src/lib.rs
-@@ -1052,6 +1052,32 @@ pub mod web_api {
-         }
-     }
- 
-+    #[cfg(target_os = "android")]
-+    static SERVER_DELETE_HANDLER: std::sync::Mutex<Option<fn(&mut App, &str, &mut Tx)>> =
-+        std::sync::Mutex::new(None);
-+
-+    #[cfg(target_os = "android")]
-+    pub fn set_server_delete_handler(handler: fn(&mut App, &str, &mut Tx)) {
-+        *SERVER_DELETE_HANDLER
-+            .lock()
-+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(handler);
-+    }
-+
-+    #[cfg(target_os = "android")]
-+    pub(crate) fn delete_android_server(s: &mut App, url: &str, tx: &mut Tx) {
-+        let h = *SERVER_DELETE_HANDLER
-+            .lock()
-+            .unwrap_or_else(std::sync::PoisonError::into_inner);
-+        if let Some(f) = h {
-+            f(s, url, tx);
-+        }
-+    }
-+
-+    #[cfg(target_os = "android")]
-+    pub fn set_android_app_version(version: String) {
-+        crate::updater::set_android_app_version(version);
-+    }
-+
-     #[cfg(target_os = "android")]
-     pub type AndroidServerEntry = crate::servers::AndroidServerEntry;
- 
-@@ -1061,14 +1087,18 @@ pub mod web_api {
-         primary_url: &str,
-         entries: Vec<AndroidServerEntry>,
-         switch_selected: bool,
-+        edited_from: Option<&str>,
-+        edited_to: Option<&str>,
-         tx: &mut Tx,
--    ) {
--        let target = crate::servers::replace_android_list(s, primary_url, entries);
-+    ) -> (String, bool) {
-+        let (effective_primary, target, is_empty) =
-+            crate::servers::replace_android_list(s, primary_url, entries, edited_from, edited_to, tx);
-         if switch_selected && let Some(key) = target {
-             tx.instant();
-             s.close_settings();
-             crate::servers::runtime::switch(s, &key);
-         }
-+        (effective_primary, is_empty)
-     }
- 
-     pub fn dismiss_touch_keyboard(s: &mut App) -> bool {
-diff --git a/apps/desktop/src/shell/commands/mod.rs b/apps/desktop/src/shell/commands/mod.rs
-index 79c1314..6b4c05f 100644
---- a/apps/desktop/src/shell/commands/mod.rs
-+++ b/apps/desktop/src/shell/commands/mod.rs
-@@ -404,7 +404,7 @@ pub fn register_shell_commands(b: &mut KernelBuilder<App>) {
-         .when(|s| !s.window.is_settings()),
-     );
-     // Beyond Desktop, which forgets a closed window: the newest one kept opens again.
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     b.add_command(CommandEntry::<App>::from_key(
-         "reopen-window",
-         opencode_i18n::key!("rune.command.window.reopenClosed"),
-@@ -432,7 +432,7 @@ pub fn register_shell_commands(b: &mut KernelBuilder<App>) {
-         .slash("feedback"),
-     );
-     // Desktop's `logs.export` (`shell/commands/desktop.tsx`), beside the app menu's Export Logs….
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
-     b.add_command(CommandEntry::<App>::from_key(
-         "logs.export",
-         opencode_i18n::key!("command.logs.export"),
-diff --git a/apps/desktop/src/shell/menus/app_menu.rs b/apps/desktop/src/shell/menus/app_menu.rs
-index 59297ad..5d7da12 100644
---- a/apps/desktop/src/shell/menus/app_menu.rs
-+++ b/apps/desktop/src/shell/menus/app_menu.rs
-@@ -257,9 +257,27 @@ const PLUGIN: &str = "app-menu-plugin-";
- 
- /// The menu as it stands: a command's item is disabled while the command can't run. Plugins'
- /// items honor optional `after` placement hints or follow each submenu's own after a separator.
-+fn android_hidden(act: Act) -> bool {
-+    matches!(
-+        act,
-+        Act::NewWindow
-+            | Act::CloseWindow
-+            | Act::CloseAll
-+            | Act::Quit
-+            | Act::DevTools
-+            | Act::FullScreen
-+            | Act::Minimize
-+            | Act::Maximize
-+    )
-+}
-+
- fn menu(s: &App) -> Menu {
-     let plugin_items = crate::plugin_host::menubar_items_in(Some(s));
--    let menus = MENUS.iter().enumerate().map(|(m, (name, title, rows))| {
-+    let menus = MENUS
-+        .iter()
-+        .enumerate()
-+        .filter(|(_, (name, _, _))| !(cfg!(target_os = "android") && *name == "Window"))
-+        .map(|(m, (name, title, rows))| {
-         let title = opencode_i18n::I18N.text(*title);
-         let theirs: Vec<_> = plugin_items.iter().filter(|e| e.menu.eq_ignore_ascii_case(name)).collect();
-         let mut placed = vec![false; theirs.len()];
-@@ -299,11 +317,25 @@ fn menu(s: &App) -> Menu {
-             }
-         };
-         let mut sub = Menu::new(title);
-+        let mut has_items = false;
-+        let mut pending_sep = false;
-         for (r, row) in rows.iter().enumerate() {
-             match row {
--                None => sub = sub.separator(),
-+                None => {
-+                    if has_items {
-+                        pending_sep = true;
-+                    }
-+                }
-                 Some((row_title, act, keys)) => {
-+                    if cfg!(target_os = "android") && android_hidden(*act) {
-+                        continue;
-+                    }
-+                    if pending_sep {
-+                        sub = sub.separator();
-+                        pending_sep = false;
-+                    }
-                     sub = sub.item(Item::new(id(m, r), opencode_i18n::I18N.text(*row_title)).keycaps(caps(*keys)).shortcut(label(*keys)).enabled(enabled(s, *act)));
-+                    has_items = true;
-                     let slug = act_slug(*act);
-                     for (idx, entry) in theirs.iter().enumerate() {
-                         if !placed[idx]
-@@ -386,6 +418,9 @@ fn find(id: &str) -> Option<Act> {
- }
- 
- fn label(keys: Keys) -> String {
-+    if cfg!(target_os = "android") {
-+        return String::new();
-+    }
-     match keys {
-         Keys::None => String::new(),
-         Keys::Command(bind) => bind.label(),
-@@ -395,6 +430,9 @@ fn label(keys: Keys) -> String {
- }
- 
- fn caps(keys: Keys) -> Vec<String> {
-+    if cfg!(target_os = "android") {
-+        return Vec::new();
-+    }
-     match keys {
-         Keys::None => Vec::new(),
-         Keys::Command(bind) => bind.keycaps(),
-@@ -443,6 +481,7 @@ pub(crate) fn run(s: &mut App, act: Act, tx: &mut Tx) {
-         Act::NewSession => s.new_session(tx),
-         Act::Settings => {
-             tx.instant();
-+            s.close_mobile_sidebar(tx);
-             s.open_settings();
-         }
-         Act::NewWindow => {
+ pub(crate) fn open_settings_on_server(s: &mut App, server: ServerKey, pg: pages::Page, tx: &mut Tx) {
++    s.close_mobile_sidebar(tx);
+     if let Some(m) = ready_module(s) { (m.open_settings_on_server_tx)(s, server, pg, tx); return; }
+     begin_open_deferred(s, pg.clone(), Some(server.clone()), tx.focused().map(str::to_owned));
+     enqueue_and_start(s, PendingSettingsAction::OpenOnServer { server, page: pg }, Some(tx));
 diff --git a/apps/desktop/src/shell/navigation/list.rs b/apps/desktop/src/shell/navigation/list.rs
-index e50c3e1..df8a1d3 100644
+index a118b30a..a464178e 100644
 --- a/apps/desktop/src/shell/navigation/list.rs
 +++ b/apps/desktop/src/shell/navigation/list.rs
-@@ -272,28 +272,67 @@ pub fn view(s: &App, p: &Pal) -> El {
+@@ -281,28 +281,67 @@ pub fn view(s: &App, p: &Pal) -> El {
      let auto_active = *rune::Tracked::untracked(&s.route) == Route::Automations && !s.settings_open();
      let home_active = s.home_shown();
      let search_label = s.search_label();
@@ -569,10 +113,10 @@ index e50c3e1..df8a1d3 100644
      let shelf_idx = settings.running_tray().then_some(list_view.shelf_idx).flatten();
      let lines = if settings.running_tray() { &list_view.lines_shelf.0 } else { &list_view.lines_inline.0 };
 diff --git a/apps/desktop/src/shell/navigation/row.rs b/apps/desktop/src/shell/navigation/row.rs
-index 9d815f3..009b55b 100644
+index 814eff58..91cc623c 100644
 --- a/apps/desktop/src/shell/navigation/row.rs
 +++ b/apps/desktop/src/shell/navigation/row.rs
-@@ -157,7 +157,10 @@ fn render_draft_row_inner(p: &Pal, uid: &str, id: &str, title: String, selected:
+@@ -163,7 +163,10 @@ fn render_draft_row_inner(p: &Pal, uid: &str, id: &str, title: String, selected:
                  .fill(if selected { p.pressed } else { Color::TRANSPARENT })
                  .hover(if selected { p.pressed } else { p.hover })
                  .focus_inset(p)
@@ -584,7 +128,7 @@ index 9d815f3..009b55b 100644
                  .closable_tab(move |s: &mut App, tx: &mut Tx| {
                      let before = (*s.route).clone();
                      super::archive::select_next_if_current(s, &close_uid, tx);
-@@ -468,6 +471,7 @@ fn render_session_row(
+@@ -482,6 +485,7 @@ fn render_session_row(
                      }
                      use crate::session_menu::SessionMenuHost as _;
                      s.open_session(&srv_open, &id_open, tx);
@@ -592,295 +136,8 @@ index 9d815f3..009b55b 100644
                  })
                  .on_hover_change(move |s: &mut App, inside, tx: &mut Tx| {
                      tx.live_only();
-diff --git a/apps/desktop/src/shell/tabs/actions.rs b/apps/desktop/src/shell/tabs/actions.rs
-index 046c8ce..ab6df77 100644
---- a/apps/desktop/src/shell/tabs/actions.rs
-+++ b/apps/desktop/src/shell/tabs/actions.rs
-@@ -794,7 +794,7 @@ impl App {
-     /// keyboard shortcuts (⌥↑/⌥↓, ⌃Tab, ⌘1–⌘9, ⌥⇧↑/⌥⇧↓) always match the visible sidebar order.
-     /// The Sidebar sorted by Manual is side tabs (`NavSurface::Tabs` in the vertical layout).
-     pub(crate) fn nav_surface(&self) -> NavSurface {
--        if self.narrow() { return NavSurface::Narrow; }
-+        if self.narrow() && !self.shows_sidebar() { return NavSurface::Narrow; }
-         if self.settings.new_navigation.recent_list() { NavSurface::Sessions } else { NavSurface::Tabs }
-     }
- 
-diff --git a/apps/desktop/src/shell/view/home.rs b/apps/desktop/src/shell/view/home.rs
-index 9a2ba95..eb13390 100644
---- a/apps/desktop/src/shell/view/home.rs
-+++ b/apps/desktop/src/shell/view/home.rs
-@@ -197,9 +197,6 @@ pub(crate) fn home(s: &App, p: &Pal, [panel_w, panel_h]: [f32; 2], window: [f32;
-     let grid_max = if scope { SCOPED_MAX } else { GRID_MAX };
-     let grid_w = panel.min(grid_max) - 2.0 * pad;
-     let column_w = if tier == Tier::Wide && !scope { (grid_w - PROJECTS_W - GRID_GAP).min(SESSIONS_MAX) } else { grid_w };
--    if tier == Tier::Narrow {
--        return mobile_home(s, p, s.home_selected(), column_w, window_h);
--    }
-     // Isolate `home-grid` (projects column, search, grouped session rows) from raw `panel_w`
-     // above `grid_max`: wide-window sidebar toggles still update `gutter_end` on the outer
-     // scroller while reusing the entire `home-grid` subtree untouched.
-@@ -213,7 +210,7 @@ pub(crate) fn home(s: &App, p: &Pal, [panel_w, panel_h]: [f32; 2], window: [f32;
-     );
-     let grid = rune::region_with("home-grid", grid_inputs, || {
-         let selected = s.home_selected();
--        let sessions = sessions_column(s, p, selected, tier, scope, column_w, window_h, false);
-+        let sessions = sessions_column(s, p, selected, tier, scope, column_w, window_h);
-         match tier {
-             _ if scope => col().key("home-grid").w_full().max_w(SCOPED_MAX).px(pad).child(sessions),
-             Tier::Wide => row().key("home-grid").w_full().max_w(GRID_MAX).px(pad).gap(GRID_GAP).child(projects::column(s, p, selected, true, panel_h)).child(sessions),
-@@ -251,70 +248,32 @@ pub(crate) fn home(s: &App, p: &Pal, [panel_w, panel_h]: [f32; 2], window: [f32;
-     if tier == Tier::Narrow {
-         // `relative z-40 -mb-3 shrink-0 px-3 pt-3`.
-         // Stacks over the Home scroller only, not over the shell's drawer scrim.
--        page = page.child(row().key("home-projects-bar").w_full().px(12.0).pt(12.0).mb(-12.0).child(projects::dropdown_trigger(s, p, s.home_selected())).paint_order(1));
-+        let trigger = el()
-+            .grow(1.0)
-+            .shrink()
-+            .min_w(0.0)
-+            .child(projects::dropdown_trigger(s, p, s.home_selected()));
-+        let bar = row()
-+            .key("home-projects-bar")
-+            .w_full()
-+            .px(12.0)
-+            .pt(12.0)
-+            .mb(-12.0)
-+            .center_y()
-+            .children((s.narrow() && s.shows_sidebar()).then(|| super::sidebar::collapsed_slot(s, p)))
-+            .child(trigger)
-+            .paint_order(1);
-+        page = page.child(bar);
-     }
-     // The scroller takes what the dropdown and the foot leave; the provider tip floats over its foot (#64885).
-     page = page.child(col().key("home-body").w_full().grow(1.0).shrink().min_h(0.0).child(scroller).children(tip::tip(s, p)));
--    if tier == Tier::Medium {
-+    if tier == Tier::Medium || (tier == Tier::Narrow && !s.shows_sidebar()) {
-         // `hidden shrink-0 px-3 py-2 md:block lg:hidden`: a row, Settings and Help at its ends.
-         page = page.child(projects::utility(p, false).key("home-utility-foot").px(12.0).py(8.0));
-     }
-     page
- }
- 
--/// Mobile Home follows `main`'s static navigation rather than a desktop project dropdown:
--/// vertical utility rows, then projects with the selected one's sessions expanded inline.
--fn mobile_home(s: &App, p: &Pal, selected: Option<&model::Project>, width: f32, window_h: f32) -> El {
--    // A fresh pairing can have sessions before any project is marked as used.
--    // Keep the server's sessions reachable when no project row can host them.
--    let mut expanded = false;
--    let mut list = projects::mobile_list(s, p, selected, width, |project| {
--        expanded = true;
--        sessions_column(s, p, Some(project), Tier::Narrow, false, width, window_h, true)
--    });
--    if !expanded && !s.home_groups(selected).is_empty() {
--        list = list.child(sessions_column(s, p, selected, Tier::Narrow, false, width, window_h, true));
--    }
--    let viewport = col().w_full().shrink().min_h(0.0).clip_soft(0.0);
--    let scroller = session_view::scroller::scroller("home").build::<App>(p, viewport, list).grow(1.0);
--    let mut page = col().key("home-mobile-navigation").w_full().grow(1.0);
--    if s.shows_sidebar() {
--        let header = row()
--            .key("home-mobile-header")
--            .w_full()
--            .h(48.0)
--            .px(12.0)
--            .center_y()
--            .child(super::sidebar::collapsed_slot(s, p))
--            .child(spacer())
--            .child(
--                el().key("home-mobile-settings")
--                    .role("button")
--                    .label_static(t!("sidebar.settings"))
--                    .help(t!("sidebar.settings"))
--                    .size(28.0, 28.0)
--                    .radius(6.0)
--                    .focus_inset(p)
--                    .center()
--                    .hover(p.hover)
--                    .press(p.pressed)
--                    .hover_motion(INSTANT, INSTANT)
--                    .on_press(|s: &mut App, tx: &mut Tx| {
--                        if !s.settings_open() {
--                            s.toggle_settings(tx);
--                        }
--                    })
--                    .child(icon(&ic::SETTINGS_GEAR, 16.0).color(p.icon_muted)),
--            );
--        page = page.child(header).child(scroller);
--    } else {
--        page = page
--            .child(scroller)
--            .child(projects::utility(p, false).key("home-utility-foot").px(12.0).py(8.0));
--    }
--    page
--}
--
- /// How far in from the page's end the sessions column's gutter ends: the grid is centred at most
- /// `grid_max` wide, the column ends `pad` in from it, and its 12 pt track lies past the column
- /// (`-mr-3`).
-@@ -323,7 +282,7 @@ fn gutter_end(panel: f32, grid_max: f32, pad: f32) -> f32 {
- }
- 
- /// `HomeSessionsView`: the sticky search header, then the sessions grouped by day.
--fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Tier, scoped: bool, width: f32, window_h: f32, inline: bool) -> El {
-+fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Tier, scoped: bool, width: f32, window_h: f32) -> El {
-     let show_project = selected.is_none();
-     let can_create = selected.is_some() || !s.used_projects().is_empty() || s.home_folder().is_some();
-     let open = s.kernel.slots.get(&crate::restore::RESTORE).inbox.home_automations;
-@@ -338,9 +297,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
-     let home_main = crate::plugin_host::home_main_slots(s, p);
-     let show_new_btn = !groups.is_empty() && can_create;
-     header = header.child(search::field(s, p, selected, width, window_h, tier == Tier::Narrow, scoped));
--    if inline {
--        header = el();
--    } else if show_new_btn && home_main.is_empty() {
-+    if show_new_btn && home_main.is_empty() {
-         // `absolute right-0 top-[108px] z-20`: on the first group's line, staying while the list
-         // scrolls, under the search's results (`z-30`), and after the search in Tab order, as in
-         // Desktop's DOM. `right-0` is physical, so it stays on the right right to left as well.
-@@ -357,7 +314,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
-     let has_items = groups.iter().any(|g| !g.rows.is_empty() || !g.folds.is_empty());
-     let mut list = col().key("groups").w_full().on_hover_change(|s: &mut App, inside, tx: &mut Tx| s.hold_home_order(inside, tx));
-     if has_items { list = list.role("list"); }
--    if count > 0 { list = list.pt(tier.pick(4.0, 12.0)).pb(if inline { 8.0 } else { 64.0 }); }
-+    if count > 0 { list = list.pt(tier.pick(4.0, 12.0)).pb(64.0); }
-     // Headers and rows are siblings, as Desktop's are, so a stuck header stays until the next
-     // one, drawn over it, takes its place; its title fades out as that one comes up
-     // (`packages/app/src/home/scroll.ts`: `fadeEnd = stickyTop + 16` over 16, opencode#64665).
-@@ -386,10 +343,8 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
-         // `sticky h-7 ps-1.5 md:ps-3`, the label `text-muted [font-weight:440]`.
-         // A list item too: `groups` is a list, which may only hold list items.
-         let mut head = with_prefixed_key("h-", title, |k| row().key(k)).role("listitem").w_full().h(28.0).pl(tier.pick(6.0, 12.0)).center_y()
--            .fill(p.bg_base).child(text(title).font(HOME).color(p.muted));
--        if !inline {
--            head = head.sticky_top(tier.header_top()).stuck_fade(16.0, 16.0);
--            if n == 0 {
-+            .fill(p.bg_base).sticky_top(tier.header_top()).stuck_fade(16.0, 16.0).child(text(title).font(HOME).color(p.muted));
-+        if n == 0 {
-             // Only the first header carries `.home-session-group-header::before` and `::after`
-             // (`packages/app/src/home/sessions/view.tsx` `elevated={index === 0}`,
-             // `index.css:208-245`): a 12 pt cover above and 16 pt eased gradient below. It stays
-@@ -397,7 +352,6 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
-             head = head
-                 .child(el().key("cover").absolute(0.0, -12.0).w_full().h(12.0).fill(p.bg_base))
-                 .child(el().key("shade").absolute(0.0, 28.0).w_full().h(16.0).linear_gradient(std::f32::consts::PI, session_view::style::eased_fade(p.bg_base)));
--            }
-         }
-         // `gap-px pt-2 md:pt-4`, `mb-6` but the last. Rows are the list's own children, so one
-         // that changes day glides to its new group rather than leaving one and entering another.
-@@ -422,7 +376,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
-             list = list.child(fold::view(p, title, f, open, folded, tier).role("listitem").mb(1.0));
-         }
-         if n + 1 < count {
--            list = list.child(with_prefixed_key("end-", title, |k| el().key(k)).w_full().h(if inline { 12.0 } else { 23.0 }));
-+            list = list.child(with_prefixed_key("end-", title, |k| el().key(k)).w_full().h(23.0));
-         }
-     }
-     if let (Some(first), Some(last)) = (first_stop, last_stop) {
-@@ -493,7 +447,7 @@ fn sessions_column(s: &App, p: &Pal, selected: Option<&model::Project>, tier: Ti
-     } else {
-         list
-     };
--    let column = if inline { col().key("home-column").w_full() } else { col().key("home-column").grow(1.0).shrink().min_w(0.0) };
-+    let column = col().key("home-column").grow(1.0).shrink().min_w(0.0);
-     let column = if tier == Tier::Wide { column.max_w(SESSIONS_MAX) } else { column };
-     column
-         .child(header)
-@@ -669,7 +623,7 @@ fn no_server_home(s: &App, p: &Pal) -> El {
-         (None, crate::Source::Fixture) => opencode_kit::client::DEFAULT_SERVER,
-     };
-     // Only the local default is a server to start; any other address is one to reach.
--    let local = addr == opencode_kit::client::DEFAULT_SERVER;
-+    let local = !cfg!(target_os = "android") && addr == opencode_kit::client::DEFAULT_SERVER;
-     let checking = crate::launch::checking(s);
-     let copy_key = "no-server-copy";
-     let cmd_row = row()
-@@ -794,17 +748,26 @@ fn no_servers_connected_home(s: &App, p: &Pal) -> El {
-     let kit = &crate::palette::kit(p);
-     let add = crate::widgets::button(t!("dialog.server.add.button"), ButtonVariant::Contrast)
-         .icon(&ic::PLUS)
--        .on_press(|s: &mut App, tx: &mut Tx| crate::servers::dialog::open(s, None, tx))
-+        .on_press(|s: &mut App, tx: &mut Tx| {
-+            #[cfg(target_os = "android")]
-+            if crate::web_api::open_android_server_manager(None) {
-+                return;
-+            }
-+            crate::servers::dialog::open(s, None, tx);
-+        })
-         .build(kit)
-         .key("no-servers-add");
--    let mut enable = crate::widgets::button(t!("rune.server.menu.enableLocal"), ButtonVariant::Neutral)
--        .disabled(forced)
--        .on_press(|s: &mut App, tx: &mut Tx| s.set_disable_local_server(false, tx))
--        .build(kit)
--        .key("no-servers-enable-local");
--    if forced {
--        enable = enable.help(t!("rune.settings.servers.localForcedDisabled"));
--    }
-+    let enable = (!cfg!(target_os = "android")).then(|| {
-+        let mut btn = crate::widgets::button(t!("rune.server.menu.enableLocal"), ButtonVariant::Neutral)
-+            .disabled(forced)
-+            .on_press(|s: &mut App, tx: &mut Tx| s.set_disable_local_server(false, tx))
-+            .build(kit)
-+            .key("no-servers-enable-local");
-+        if forced {
-+            btn = btn.help(t!("rune.settings.servers.localForcedDisabled"));
-+        }
-+        btn
-+    });
-     let desc = if forced { t!("rune.home.noServers.forcedDescription") } else { t!("rune.home.noServers.description") };
-     let card = col()
-         .key("no-servers-connected")
-@@ -822,7 +785,7 @@ fn no_servers_connected_home(s: &App, p: &Pal) -> El {
-                 .child(text(t!("rune.home.noServers.title")).font(H2).color(p.text))
-                 .child(text(desc).font(PROMPT).color(p.muted).wrap()),
-         )
--        .child(row().w_full().gap(8.0).center_y().child(add).child(enable));
-+        .child(row().w_full().gap(8.0).center_y().child(add).children(enable));
-     let scroller = session_view::scroller::scroller("home").build::<App>(
-         p,
-         col().grow(1.0).w_full().clip_soft(0.0),
-diff --git a/apps/desktop/src/shell/view/home/projects.rs b/apps/desktop/src/shell/view/home/projects.rs
-index 4fbde5c..ea3971f 100644
---- a/apps/desktop/src/shell/view/home/projects.rs
-+++ b/apps/desktop/src/shell/view/home/projects.rs
-@@ -71,27 +71,6 @@ pub(super) fn column(s: &App, p: &Pal, selected: Option<&model::Project>, wide:
-     c.mt(56.0).pt(52.0).sticky_top(56.0).child(utility(p, true).mt(16.0).mb(32.0))
- }
- 
--/// Static mobile project navigation. The selected project keeps its sessions directly below it,
--/// as `main`'s `sessionExpansion` does; no desktop dropdown or second project page is involved.
--pub(super) fn mobile_list(s: &App, p: &Pal, selected: Option<&model::Project>, width: f32, mut expand: impl FnMut(&model::Project) -> El) -> El {
--    let used = s.used_projects();
--    let top_pad = if s.shows_sidebar() { 4.0 } else { 10.0 };
--    if used.is_empty() {
--        let add = nav_row(p, "home-mobile-add-project", &ic::FOLDER_ADD_LEFT, t!("home.project.add")).w_full();
--        return col().key("home-mobile-projects").w_full().px(12.0).pt(top_pad).child(add.on_press(|s: &mut App, tx: &mut Tx| add_project(s, tx)));
--    }
--    let server = crate::servers::runtime::active(s);
--    let mut rows = col().key("home-mobile-projects").w_full().px(12.0).pt(top_pad).gap(4.0);
--    for proj in used {
--        let active = selected.is_some_and(|sel| sel.id == proj.id && sel.directory == proj.directory);
--        rows = rows.child(project_row(s, p, server, proj, active, width));
--        if active {
--            rows = rows.child(expand(proj));
--        }
--    }
--    rows.child(nav_row(p, "home-mobile-add-project", &ic::FOLDER_ADD_LEFT, t!("home.project.add")).w_full().on_press(|s: &mut App, tx: &mut Tx| add_project(s, tx)))
--}
--
- /// `HomeUtilityNav`: Automations, Settings and Help. Under the projects (`lg:flex-col lg:pr-3`, full-width
- /// rows `gap-1`), or along Home's foot, one at each end.
- pub(super) fn utility(p: &Pal, stacked: bool) -> El {
-@@ -296,7 +275,7 @@ fn open_project_menu_in(s: &mut App, id: &str, dir: Option<&str>, anchor: String
-     let Some(proj) = find_project(s, id, dir).cloned() else { return };
-     let server = crate::servers::runtime::active(s).clone();
-     let unread = project_unread(s, &proj).next().is_some();
--    let local = matches!(&*s.source, crate::Source::Live { server, .. } if server.is_local());
-+    let local = !cfg!(target_os = "android") && matches!(&*s.source, crate::Source::Live { server, .. } if server.is_local());
-     // `ProjectMenuItems` (`home/projects/menu.tsx:28-64`): New session, View history (when
-     // project navigation is on), Import session, Edit project, Reveal in ..., Clear notifications,
-     // separator, Close.
 diff --git a/apps/desktop/src/shell/view/home/servers.rs b/apps/desktop/src/shell/view/home/servers.rs
-index 06fd89b..285b722 100644
+index e2fb2715..6df80590 100644
 --- a/apps/desktop/src/shell/view/home/servers.rs
 +++ b/apps/desktop/src/shell/view/home/servers.rs
 @@ -234,11 +234,22 @@ fn authenticate(s: &mut App, key: &ServerKey, tx: &mut Tx) -> bool {
@@ -932,7 +189,7 @@ index 06fd89b..285b722 100644
              tx.instant();
              s.set_server_hidden_tx(&key, true, tx);
 diff --git a/apps/desktop/src/shell/view/location_card.rs b/apps/desktop/src/shell/view/location_card.rs
-index 19b9811..e6a2858 100644
+index 19b9811f..e6a28589 100644
 --- a/apps/desktop/src/shell/view/location_card.rs
 +++ b/apps/desktop/src/shell/view/location_card.rs
 @@ -519,7 +519,7 @@ fn show(s: &mut App, info: &opencode_kit::model::SessionInfo, tx: &mut Tx) {
@@ -944,156 +201,8 @@ index 19b9811..e6a2858 100644
          folder = folder.item(Item::new("reveal", reveal_label()).icon(&ic::OUTLINE_ARROW_UP_RIGHT));
      }
      // The file plugin's row (`session.location.path.menu`): Open in the chosen app.
-diff --git a/apps/desktop/src/shell/view/server_unavailable.rs b/apps/desktop/src/shell/view/server_unavailable.rs
-index 3673047..8718a96 100644
---- a/apps/desktop/src/shell/view/server_unavailable.rs
-+++ b/apps/desktop/src/shell/view/server_unavailable.rs
-@@ -207,7 +207,13 @@ impl Recovery {
- 
-     fn run(&self, s: &mut App, tx: &mut Tx) {
-         match self {
--            Self::EditSaved(url) => crate::servers::dialog::open(s, Some(url), tx),
-+            Self::EditSaved(url) => {
-+                #[cfg(target_os = "android")]
-+                if crate::web_api::open_android_server_manager(Some(url)) {
-+                    return;
-+                }
-+                crate::servers::dialog::open(s, Some(url), tx);
-+            }
-             Self::PageSignIn => {
-                 if crate::servers::registry::list(s).len() > 1 {
-                     crate::servers::dialog::open_page_server(s, tx);
-@@ -338,6 +344,12 @@ pub fn signed_out_status(p: &Pal, server: &ServerKey) -> El {
- 
- /// The `servers.json` address of server `key`, when it was added by address.
- fn saved_url(key: &ServerKey) -> Option<String> {
-+    #[cfg(target_os = "android")]
-+    if key.is_sidecar() {
-+        return crate::servers::runtime::own_server()
-+            .map(|s| s.base)
-+            .filter(|u| !u.is_empty());
-+    }
-     crate::servers::list().into_iter().find(|x| opencode_servers::ServerConn::http_server(&x.url).is_some_and(|c| c.key() == *key)).map(|x| x.url)
- }
- 
-diff --git a/apps/desktop/src/shell/view/session/host.rs b/apps/desktop/src/shell/view/session/host.rs
-index 7c050b3..ae335c5 100644
---- a/apps/desktop/src/shell/view/session/host.rs
-+++ b/apps/desktop/src/shell/view/session/host.rs
-@@ -403,6 +403,12 @@ impl session_view::TimelineHost for App {
-         crate::open_in::open_external(tx, url);
-     }
-     fn open_file(&mut self, path: std::path::PathBuf) {
-+        #[cfg(target_os = "android")]
-+        {
-+            let _ = crate::web_api::open_android_file_path(&path.to_string_lossy());
-+            return;
-+        }
-+        #[cfg(not(target_os = "android"))]
-         crate::open_in::reveal_abs(self, path.to_string_lossy().into_owned());
-     }
-     fn reveal_file(&mut self, path: &std::path::Path) -> bool {
-diff --git a/apps/desktop/src/shell/view/sidebar.rs b/apps/desktop/src/shell/view/sidebar.rs
-index ead2eb5..22d3527 100644
---- a/apps/desktop/src/shell/view/sidebar.rs
-+++ b/apps/desktop/src/shell/view/sidebar.rs
-@@ -347,7 +347,6 @@ pub(super) fn region_inputs(s: &App, p: &Pal) -> impl std::hash::Hash {
-             crate::servers::runtime::servers_semantic_digest(),
-             crate::servers::runtime::snaps_digest(s),
-             crate::servers::health::version(),
--            super::server_status::version(),
-             crate::servers::runtime::sidecar_stamp(),
-             crate::plugin_host::server_sources::version(),
-             crate::projects::home::store_version(),
-@@ -381,7 +380,7 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
-     let has_actions = s.nav_surface() != crate::tabs::actions::NavSurface::Sessions;
-     let header_slots = crate::plugin_host::sidebar_header_slots(s, p);
-     let has_native_header = chrome.sidebar_header() && !mobile_header;
--    let compact_header = has_native_header && chrome.lights_end == 0.0 && has_actions;
-+    let compact_header = has_native_header && chrome.lights_end == 0.0;
-     let header_in_row = (has_native_header || mobile_header) && !header_slots.is_empty();
-     let header_standalone = !has_native_header && !mobile_header && !header_slots.is_empty();
-     let mut header_slots_iter = Some(header_slots);
-@@ -418,50 +417,44 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
-             }
-             Some(col().key("sidebar-actions").w_full().gap(3.0).children(rows))
-         } else {
-+            let search_label = s.search_label();
-             let actions_inputs = (
-                 (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp()),
-                 opencode_i18n::locale().id(),
-                 session_view::scroller::device_scale().to_bits(),
-                 crate::keymap::overrides::version(),
-                 (home, automations_open, settings_open),
-+                search_label,
-             );
-             Some(rune::region_with("sidebar-actions", actions_inputs, || {
-                 col()
-                     .key("sidebar-actions")
-                     .w_full()
-                     .gap(3.0)
--                    .children(actions(p, home, automations_open, s.search_label()))
-+                    .children(actions(p, home, automations_open, search_label))
-             }))
-         }
-     } else {
-         None
--    };    col()
-+    };
-+    col()
-         .key("sidebar-contents")
-         .w_full()
-         .grow(1.0)
-         .min_h(0.0)
--        .pt(if mobile_header || compact_header { 10.0 } else { top })
-+        .pt(if compact_header { 18.0 } else if mobile_header { 10.0 } else { top })
-         .pl(INSET_START)
-         .pr(if peek_shown { INSET_END + GAP_ROOM } else { INSET_END })
-         .pb(10.0)
--        .children((mobile_header && !has_actions).then(|| {
-+        .children((!has_actions && header_in_row).then(|| {
-             row()
--                .key("sidebar-mobile-header")
-+                .key("plugin-sidebar-header")
-                 .w_full()
--                .h(28.0)
-+                .min_h(28.0)
-                 .mb(4.0)
-                 .gap(4.0)
-                 .center_y()
--                .child(spacer())
--                .children(header_in_row.then(|| {
--                    row()
--                        .key("plugin-sidebar-header")
--                        .gap(4.0)
--                        .center_y()
--                        .children(header_slots_iter.take().unwrap_or_default())
--                }))
--                .child(crate::app_menu::compact_button(s, p))
--                .child(toggle_button(s, p, s.mobile_sidebar_open(), false))
-+                .children(header_slots_iter.take().unwrap_or_default())
-         }))
-         // Shares the session header's 48px centre line with the traffic lights; drags the window.
-         // A titlebar row above holds the toggle instead (`titlebar.tsx` on Windows).
-@@ -477,7 +470,6 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
-                 .children(header_slots_iter.take().unwrap_or_default())
-         }))
-         .children(action_rows.take())
--        .child(super::server_status::section(s, p))
-         .children({
-             let sections = crate::plugin_host::sidebar_section_slots(s, p);
-             (!sections.is_empty()).then(|| col().key("plugin-sidebar-sections").w_full().mt(10.0).gap(8.0).children(sections))
-@@ -501,7 +493,7 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
-             })
-         })
-         .children(crate::plugin_host::sidebar_items(s, p))
--        .children(mobile_header.then(|| mobile_footer(s, p)))
-+        .children((cfg!(target_os = "android") || mobile_header).then(|| mobile_footer(s, p)))
- }
- 
- fn mobile_footer(s: &App, p: &Pal) -> El {
 diff --git a/apps/desktop/src/shell/view/sidebar/pinned_area/split.rs b/apps/desktop/src/shell/view/sidebar/pinned_area/split.rs
-index c2ba4f0..ae8e0f1 100644
+index c2ba4f04..ae8e0f19 100644
 --- a/apps/desktop/src/shell/view/sidebar/pinned_area/split.rs
 +++ b/apps/desktop/src/shell/view/sidebar/pinned_area/split.rs
 @@ -364,6 +364,7 @@ fn vertical_session(s: &App, p: &Pal, r: &PinRef, nav_order: &[&str], ctx: Verti
@@ -1105,7 +214,7 @@ index c2ba4f0..ae8e0f1 100644
              // A middle click unpins it and closes its tab (`onMiddleClick`, opencode#66265).
              .closable_tab(move |s: &mut App, tx: &mut Tx| pins::close(s, &pin_close, tx))
 diff --git a/apps/desktop/src/shell/view/sidebar/project_head.rs b/apps/desktop/src/shell/view/sidebar/project_head.rs
-index f172c12..2a3e23f 100644
+index f172c125..2a3e23f9 100644
 --- a/apps/desktop/src/shell/view/sidebar/project_head.rs
 +++ b/apps/desktop/src/shell/view/sidebar/project_head.rs
 @@ -61,7 +61,7 @@ pub(crate) fn new_button(p: &Pal, size: f32, server: ServerKey, project: Project
@@ -1118,7 +227,7 @@ index f172c12..2a3e23f 100644
  
  /// Opens project group `g`'s menu at `at`.
 diff --git a/apps/desktop/src/shell/view/sidebar/sections/row.rs b/apps/desktop/src/shell/view/sidebar/sections/row.rs
-index 7d98ee2..f5e6f38 100644
+index 7d98ee26..f5e6f380 100644
 --- a/apps/desktop/src/shell/view/sidebar/sections/row.rs
 +++ b/apps/desktop/src/shell/view/sidebar/sections/row.rs
 @@ -699,7 +699,10 @@ fn build_tab_row(
@@ -1133,84 +242,8 @@ index 7d98ee2..f5e6f38 100644
              .on_double_press(move |s: &mut App, tx: &mut Tx| {
                  tx.instant();
                  s.begin_rename(&target);
-diff --git a/apps/desktop/src/surfaces/updater.rs b/apps/desktop/src/surfaces/updater.rs
-index d4981c3..ba1760c 100644
---- a/apps/desktop/src/surfaces/updater.rs
-+++ b/apps/desktop/src/surfaces/updater.rs
-@@ -104,14 +104,17 @@ mod android_updater {
-         }
-     }
- 
--    fn current_version() -> &'static str {
-+    fn current_version() -> String {
-+        if let Some(ver) = super::android_app_version() {
-+            return ver;
-+        }
-         if let Some(tag) = crate::updater::build_commit()
-             && let Some(ver) = super::option_env_android_version()
-         {
-             let _ = tag;
--            return ver;
-+            return ver.to_owned();
-         }
--        crate::updater::build_version()
-+        crate::updater::build_version().to_owned()
-     }
- 
-     pub(crate) fn check_with<F>(s: &App, on_done: F)
-@@ -128,7 +131,7 @@ mod android_updater {
-             st.rev = st.rev.saturating_add(1);
-         }
-         let deliver = s.deliverer();
--        let current = current_version().to_owned();
-+        let current = current_version();
-         let arch = std::env::consts::ARCH.to_owned();
-         let _ = rune::task::spawn("android-github-updater", move || {
-             let outcome: Result<(&'static str, Option<String>, Option<String>), String> = (|| {
-@@ -197,6 +200,27 @@ mod android_updater {
-     }
- }
- 
-+#[cfg(target_os = "android")]
-+static ANDROID_APP_VERSION: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
-+
-+#[cfg(target_os = "android")]
-+pub fn set_android_app_version(version: String) {
-+    let trimmed = version.trim();
-+    if !trimmed.is_empty() {
-+        *ANDROID_APP_VERSION
-+            .lock()
-+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(trimmed.to_owned());
-+    }
-+}
-+
-+#[cfg(target_os = "android")]
-+pub(crate) fn android_app_version() -> Option<String> {
-+    ANDROID_APP_VERSION
-+        .lock()
-+        .unwrap_or_else(std::sync::PoisonError::into_inner)
-+        .clone()
-+}
-+
- #[cfg(target_os = "android")]
- const fn option_env_android_version() -> Option<&'static str> {
-     match option_env!("OPENCODE_RUNE_VERSION") {
-@@ -851,7 +875,12 @@ pub(crate) fn display_version(s: &App) -> String {
-             updater.version.clone()
-         }
-     }
--    #[cfg(not(desktop_host))]
-+    #[cfg(target_os = "android")]
-+    {
-+        let _ = s;
-+        android_app_version().unwrap_or_else(|| build_version().to_owned())
-+    }
-+    #[cfg(all(not(desktop_host), not(target_os = "android")))]
-     {
-         let _ = s;
-         build_version().to_owned()
 diff --git a/apps/desktop/src/workspace/projects.rs b/apps/desktop/src/workspace/projects.rs
-index 7161fd3..5bb49d9 100644
+index 7161fd3b..5bb49d92 100644
 --- a/apps/desktop/src/workspace/projects.rs
 +++ b/apps/desktop/src/workspace/projects.rs
 @@ -510,7 +510,63 @@ pub(crate) fn open_folder_dialog_impl(options: FileDialogOptions, tx: &mut Tx, o
@@ -1277,142 +310,8 @@ index 7161fd3..5bb49d9 100644
      tx.open_file(options, move |s: &mut App, result, tx| {
          on_done(s, result.map_err(|e| e.to_string()), tx);
      });
-diff --git a/apps/desktop/src/workspace/servers/mod.rs b/apps/desktop/src/workspace/servers/mod.rs
-index 8f9964a..dc6026c 100644
---- a/apps/desktop/src/workspace/servers/mod.rs
-+++ b/apps/desktop/src/workspace/servers/mod.rs
-@@ -443,24 +443,83 @@ pub(crate) fn dev_fallback_server() -> opencode_kit::client::Server {
- #[cfg(target_os = "android")]
- /// Synchronizes the encrypted Android server list in memory (never persisting plaintext
- /// passwords into SQLite) and registers custom username/password/headers per server base.
--pub fn replace_android_list(s: &mut App, primary_url: &str, entries: Vec<AndroidServerEntry>) -> Option<opencode_kit::servers::ServerKey> {
--    let primary_norm = pairing::normalize(primary_url).unwrap_or_else(|| primary_url.trim_end_matches('/').to_owned());
-+/// Returns `(effective_primary_url, switch_key, is_empty)`.
-+pub fn replace_android_list(
-+    s: &mut App,
-+    primary_url: &str,
-+    entries: Vec<AndroidServerEntry>,
-+    edited_from: Option<&str>,
-+    edited_to: Option<&str>,
-+    tx: &mut rune::Tx,
-+) -> (String, Option<opencode_kit::servers::ServerKey>, bool) {
-+    let norm = |raw: &str| pairing::normalize(raw).unwrap_or_else(|| raw.trim_end_matches('/').to_owned());
-+    let primary_norm = norm(primary_url);
-+    let edited_from_norm = edited_from.map(str::trim).filter(|u| !u.is_empty()).map(norm);
-+    let edited_to_norm = edited_to.map(str::trim).filter(|u| !u.is_empty()).map(norm);
-+
-+    let mut normalized: Vec<(String, AndroidServerEntry)> = Vec::with_capacity(entries.len());
-+    for e in entries {
-+        let Some(url) = pairing::normalize(&e.url) else { continue };
-+        normalized.push((url, e));
-+    }
-+    if normalized.is_empty() {
-+        let old_secondary = with(|r| {
-+            r.loaded = true;
-+            std::mem::take(&mut r.list)
-+        });
-+        registry::set_android_primary_name(None);
-+        changed();
-+        for old in old_secondary {
-+            let old_key = key_for_url(&old.url);
-+            s.remove_server_tabs_everywhere(&old_key, tx);
-+        }
-+        return (String::new(), None, true);
-+    }
-+
-+    let effective_primary = if let (Some(from), Some(to)) = (edited_from_norm.as_deref(), edited_to_norm.as_deref())
-+        && !primary_norm.is_empty()
-+        && from.trim_end_matches('/') == primary_norm.trim_end_matches('/')
-+        && normalized.iter().any(|(u, _)| u.trim_end_matches('/') == to.trim_end_matches('/'))
-+    {
-+        to.to_owned()
-+    } else if !primary_norm.is_empty()
-+        && normalized.iter().any(|(u, _)| u.trim_end_matches('/') == primary_norm.trim_end_matches('/'))
-+    {
-+        primary_norm.clone()
-+    } else {
-+        normalized
-+            .iter()
-+            .find(|(_, e)| e.select)
-+            .or_else(|| normalized.first())
-+            .map(|(u, _)| u.clone())
-+            .unwrap_or_default()
-+    };
-+
-     let mut secondary = Vec::new();
-     let mut switch_key = None;
-     let mut primary_name: Option<String> = None;
-+    let mut primary_server: Option<opencode_kit::client::Server> = None;
- 
--    for e in entries {
--        let Some(url) = pairing::normalize(&e.url) else { continue };
-+    for (url, e) in normalized {
-         let user = e.username.trim();
-+        let pass = e.password.trim();
-         if !user.is_empty() {
-             opencode_kit::local_service::remember_page_username(&url, user);
-         }
--        let pass = e.password.trim();
-         opencode_kit::local_service::remember_page_password(&url, pass);
-         opencode_kit::local_service::remember_page_headers(&url, e.headers);
-         let name = (!e.name.trim().is_empty()).then(|| e.name.trim().to_owned());
--        if url.trim_end_matches('/') == primary_norm.trim_end_matches('/') {
-+        if url.trim_end_matches('/') == effective_primary.trim_end_matches('/') {
-             primary_name = name;
-+            let http = opencode_kit::servers::HttpBase {
-+                url: url.clone(),
-+                username: (!user.is_empty()).then(|| user.to_owned()),
-+                password: (!pass.is_empty()).then(|| pass.to_owned()),
-+            };
-+            let srv = http
-+                .apply_auth(opencode_kit::client::Server::anonymous(&url))
-+                .with_remote_files();
-+            primary_server = Some(srv);
-             if e.select {
-                 switch_key = Some(opencode_kit::servers::ServerKey::sidecar());
-             }
-@@ -479,14 +538,35 @@ pub fn replace_android_list(s: &mut App, primary_url: &str, entries: Vec<Android
-         });
-     }
- 
-+    if let Some(ref srv) = primary_server {
-+        runtime::set_sidecar(srv);
-+    }
-     registry::set_android_primary_name(primary_name);
--    with(|r| {
-+    let old_secondary = with(|r| {
-         r.loaded = true;
--        r.list = secondary;
-+        std::mem::replace(&mut r.list, secondary.clone())
-     });
-     changed();
--    let _ = s;
--    switch_key
-+
-+    // Clean up tabs/caches for removed, replaced, or promoted-to-primary secondary URLs.
-+    for old in old_secondary {
-+        let still_secondary = secondary
-+            .iter()
-+            .any(|cur| cur.url.trim_end_matches('/') == old.url.trim_end_matches('/'));
-+        if !still_secondary {
-+            let old_key = key_for_url(&old.url);
-+            s.remove_server_tabs_everywhere(&old_key, tx);
-+        }
-+    }
-+
-+    runtime::poll(s, tx);
-+    health::nudge(s, &opencode_kit::servers::ServerKey::sidecar(), tx);
-+    if let Some(ref key) = switch_key
-+        && !key.is_sidecar()
-+    {
-+        health::nudge(s, key, tx);
-+    }
-+    (effective_primary, switch_key, false)
- }
- 
- #[cfg(target_os = "android")]
 diff --git a/apps/desktop/src/workspace/servers/remove.rs b/apps/desktop/src/workspace/servers/remove.rs
-index e8951b7..dac727c 100644
+index e8951b7f..dac727c7 100644
 --- a/apps/desktop/src/workspace/servers/remove.rs
 +++ b/apps/desktop/src/workspace/servers/remove.rs
 @@ -138,10 +138,18 @@ pub(crate) fn dispatch_impl(s: &mut App, event: Event, tx: &mut Tx) {
@@ -1462,21 +361,8 @@ index e8951b7..dac727c 100644
      dispatch(s, Event::Asked { url: url.to_owned(), label }, tx);
  }
  
-diff --git a/crates/opencode-kit/src/client.rs b/crates/opencode-kit/src/client.rs
-index 7d6d406..2265830 100644
---- a/crates/opencode-kit/src/client.rs
-+++ b/crates/opencode-kit/src/client.rs
-@@ -477,7 +477,7 @@ impl Server {
- 
-     /// The server shares this machine's filesystem, so a local path means the same file there.
-     pub fn is_local(&self) -> bool {
--        !self.remote_files && crate::servers::loopback_origin(&self.base).is_some()
-+        !cfg!(target_os = "android") && !self.remote_files && crate::servers::loopback_origin(&self.base).is_some()
-     }
- 
-     pub async fn get(&self, path: &str) -> Result<Value, WireError> {
 diff --git a/crates/opencode-servers/src/registry.rs b/crates/opencode-servers/src/registry.rs
-index 9a4d93d..e0feecf 100644
+index 9a4d93dd..e0feecfa 100644
 --- a/crates/opencode-servers/src/registry.rs
 +++ b/crates/opencode-servers/src/registry.rs
 @@ -82,6 +82,9 @@ impl ServerConn {
@@ -1500,7 +386,7 @@ index 9a4d93d..e0feecf 100644
              return true;
          }
 diff --git a/crates/opencode-ui/src/keymap/mod.rs b/crates/opencode-ui/src/keymap/mod.rs
-index 2cf892b..8c7b836 100644
+index 2cf892be..8c7b8367 100644
 --- a/crates/opencode-ui/src/keymap/mod.rs
 +++ b/crates/opencode-ui/src/keymap/mod.rs
 @@ -265,7 +265,11 @@ fn table() -> Vec<Binding> {
@@ -1517,7 +403,7 @@ index 2cf892b..8c7b836 100644
          row(Home, "home.toggle", key!("home.title"), General, on("mod+b").on(Windows, "alt+home").on(Linux, "alt+home")),
          row(Sidebar, "sidebar.toggle", key!("command.sidebar.toggle"), General, on("mod+shift+b")),
 diff --git a/crates/session-view/src/host.rs b/crates/session-view/src/host.rs
-index 8d6f1dd..b14d5c7 100644
+index 4370967d..999fcb40 100644
 --- a/crates/session-view/src/host.rs
 +++ b/crates/session-view/src/host.rs
 @@ -112,7 +112,7 @@ pub trait TimelineHost: Sized + 'static {
@@ -1557,9 +443,18 @@ index 8d6f1dd..b14d5c7 100644
          {
              let _ = tx;
 diff --git a/crates/session-view/src/images/menu.rs b/crates/session-view/src/images/menu.rs
-index 4cb52c6..3d33f8e 100644
+index 4cb52c6e..bdc3ab50 100644
 --- a/crates/session-view/src/images/menu.rs
 +++ b/crates/session-view/src/images/menu.rs
+@@ -24,7 +24,7 @@ pub struct MenuAt {
+ 
+ /// The image items, in order, as `(id, title)`.
+ pub fn items() -> [(&'static str, &'static str); 3] {
+-    let open = if cfg!(target_arch = "wasm32") {
++    let open = if cfg!(any(target_arch = "wasm32", target_os = "android")) {
+         opencode_i18n::t!("rune.image.open")
+     } else if cfg!(target_os = "macos") {
+         opencode_i18n::t!("rune.image.revealFinder")
 @@ -99,7 +99,7 @@ mod ops {
  
      impl<S: TimelineHost> MenuOps for S {
@@ -1600,7 +495,7 @@ index 4cb52c6..3d33f8e 100644
  fn write_saved_image(path: &Path, bytes: &[u8]) {
      if let Err(e) = std::fs::write(path, bytes) {
 diff --git a/crates/session-view/src/timeline/attachments.rs b/crates/session-view/src/timeline/attachments.rs
-index 44ce2a7..ab9e2e1 100644
+index 44ce2a74..ab9e2e18 100644
 --- a/crates/session-view/src/timeline/attachments.rs
 +++ b/crates/session-view/src/timeline/attachments.rs
 @@ -202,7 +202,7 @@ fn open<S: TimelineHost>(s: &mut S, f: &Attachment, tx: &mut Tx) {
@@ -1634,7 +529,7 @@ index 44ce2a7..ab9e2e1 100644
      tx.save_file(options, |_: &mut S, _, _| {});
  }
 diff --git a/features/projects/src/remote_picker/mod.rs b/features/projects/src/remote_picker/mod.rs
-index a3aad7a..39eab18 100644
+index a3aad7ab..39eab188 100644
 --- a/features/projects/src/remote_picker/mod.rs
 +++ b/features/projects/src/remote_picker/mod.rs
 @@ -275,7 +275,7 @@ pub fn pick_settling(host: &mut dyn ProjectsHost, server: &ServerKey, title: Str
@@ -1647,7 +542,7 @@ index a3aad7a..39eab18 100644
              || entry.as_ref().map_or_else(
                  || server.is_sidecar() && own.as_deref().is_none_or(|url| url.is_empty() || opencode_kit::servers::loopback_origin(url).is_some()),
 diff --git a/features/settings/src/host.rs b/features/settings/src/host.rs
-index 963364d..52c0e7c 100644
+index 963364d4..52c0e7c4 100644
 --- a/features/settings/src/host.rs
 +++ b/features/settings/src/host.rs
 @@ -322,6 +322,9 @@ pub trait SettingsHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback +
@@ -1661,7 +556,7 @@ index 963364d..52c0e7c 100644
          if cfg!(target_os = "macos") {
              opencode_i18n::t!("session.header.reveal.finder")
 diff --git a/features/settings/src/pages/appearance.rs b/features/settings/src/pages/appearance.rs
-index 9f4dc54..3fee1f6 100644
+index 9f4dc54c..3fee1f6f 100644
 --- a/features/settings/src/pages/appearance.rs
 +++ b/features/settings/src/pages/appearance.rs
 @@ -243,15 +243,17 @@ const SMOOTH_TIMELINE: PreferenceRow = PreferenceRow::switch(
@@ -1830,7 +725,7 @@ index 9f4dc54..3fee1f6 100644
      if s.renderer_override().is_some() || s.settings().renderer == s.launch_renderer() {
          return None;
 diff --git a/features/settings/src/pages/experimental.rs b/features/settings/src/pages/experimental.rs
-index 72ccb32..2cf7da8 100644
+index 9306eed8..38cddcc9 100644
 --- a/features/settings/src/pages/experimental.rs
 +++ b/features/settings/src/pages/experimental.rs
 @@ -44,12 +44,12 @@ pub fn step_mcp_apps(state: &mut McpAppsState, event: McpAppsEvent) {
@@ -1849,7 +744,7 @@ index 72ccb32..2cf7da8 100644
          s.can_write() && s.mcp_apps_flag(&s.active_server_key()).is_some()
      }
 diff --git a/features/settings/src/pages/general.rs b/features/settings/src/pages/general.rs
-index f529f7d..2dde6fc 100644
+index f529f7dc..2dde6fc3 100644
 --- a/features/settings/src/pages/general.rs
 +++ b/features/settings/src/pages/general.rs
 @@ -152,6 +152,7 @@ pub(crate) const MAIN_PREFERENCES: &[PreferenceRow] = &[
@@ -1875,7 +770,7 @@ index f529f7d..2dde6fc 100644
          .keywords("background service server quit exit close stop")
          .omit_search_description(),
 diff --git a/features/settings/src/pages/project/menu.rs b/features/settings/src/pages/project/menu.rs
-index db1aa0d..156ae43 100644
+index db1aa0dc..156ae43d 100644
 --- a/features/settings/src/pages/project/menu.rs
 +++ b/features/settings/src/pages/project/menu.rs
 @@ -35,7 +35,7 @@ fn build_options_menu(s: &dyn SettingsHost, used: bool, unread: bool, row_menu:
@@ -1888,7 +783,7 @@ index db1aa0d..156ae43 100644
      if used {
          menu = menu.separator().item(Item::new("close", t!("common.close")));
 diff --git a/features/settings/src/pages/servers.rs b/features/settings/src/pages/servers.rs
-index 0be8f51..3c98f1c 100644
+index 66617e3c..7c720e79 100644
 --- a/features/settings/src/pages/servers.rs
 +++ b/features/settings/src/pages/servers.rs
 @@ -443,9 +443,10 @@ fn build_server_menu(s: &dyn SettingsHost, server_key: &ServerKey, http_url: Opt
@@ -1957,7 +852,7 @@ index 0be8f51..3c98f1c 100644
  }
  
 diff --git a/features/settings/src/pages/servers/unavailable.rs b/features/settings/src/pages/servers/unavailable.rs
-index 1b07fbe..548dbcb 100644
+index 1b07fbea..548dbcb4 100644
 --- a/features/settings/src/pages/servers/unavailable.rs
 +++ b/features/settings/src/pages/servers/unavailable.rs
 @@ -112,6 +112,8 @@ fn view_inner(
@@ -1970,7 +865,7 @@ index 1b07fbe..548dbcb 100644
          };
          let make_retry = |variant: ButtonVariant| {
 diff --git a/features/settings/src/pages/timeline.rs b/features/settings/src/pages/timeline.rs
-index 82494a2..cc757e3 100644
+index 82494a26..cc757e32 100644
 --- a/features/settings/src/pages/timeline.rs
 +++ b/features/settings/src/pages/timeline.rs
 @@ -100,7 +100,7 @@ pub(crate) const PREFERENCES: &[PreferenceRow] = &[
@@ -1982,69 +877,8 @@ index 82494a2..cc757e3 100644
      PreferenceRow::choice::<crate::FileLinks>(
          PreferencePage::General,
          PreferenceKey::new("settings-file-links", "settings-file-links-select"),
-diff --git a/features/settings/src/search/mod.rs b/features/settings/src/search/mod.rs
-index 8624670..bedead1 100644
---- a/features/settings/src/search/mod.rs
-+++ b/features/settings/src/search/mod.rs
-@@ -309,6 +309,7 @@ fn build_index(s: &dyn SettingsHost, inputs: &cache::IndexInputs<'_>) -> Vec<Ent
-             "mcp apps interactive views ui tools widgets",
-         );
-     }
-+    #[cfg(not(target_os = "android"))]
-     add(Page::Experimental, "record-glitches", key!("rune.settings.developer.rewind.title"), Some(key!("rune.settings.developer.title")), None, "glitch record frames developer");
-     for (tab, id, title, keywords) in [
-         (ExtensionsTab::Mcps, "mcps", t!("settings.extensions.tab.mcps"), "model context protocol tools"),
-@@ -487,8 +488,9 @@ const CUSTOM_ROWS: &[Row] = &[
-     (Page::Appearance, "settings-code-font", key!("settings.general.row.font.title"), None, None, "code typeface"),
-     (Page::Appearance, "settings-terminal-font", key!("settings.general.row.terminalFont.title"), None, None, "terminal typeface"),
-     (Page::Appearance, "settings-zoom", key!("settings.appearance.row.zoom.title"), None, None, "scale size text font larger bigger accessibility"),
-+    #[cfg(not(target_os = "android"))]
-     (Page::Appearance, "settings-text-renderer", key!("rune.textRendering.title"), None, Some(key!("rune.textRendering.description")), "font antialiasing smoothing windfoil directwrite cleartype retina"),
--    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
-     (Page::Appearance, "settings-renderer", key!("rune.renderer.title"), None, Some(key!("rune.renderer.description")), "graphics gpu cpu software hardware acceleration memory remote desktop rdp vm restart"),
-     #[cfg(target_arch = "wasm32")]
-     (Page::Appearance, "settings-renderer", key!("rune.renderer.title"), None, Some(key!("rune.renderer.description.web")), "graphics gpu cpu software hardware acceleration memory webgpu canvas reload"),
-diff --git a/features/settings/src/shell.rs b/features/settings/src/shell.rs
-index 05326f7..f30bfeb 100644
---- a/features/settings/src/shell.rs
-+++ b/features/settings/src/shell.rs
-@@ -599,7 +599,7 @@ fn narrow_root<H: SettingsHost + 'static>(s: &H, p: &Pal, height: f32) -> El {
-     if searching {
-         return body;
-     }
--    for (g, group) in groups(s).into_iter().enumerate() {
-+    for (g, group) in groups_with(s, frame.plugin_pages(s)).into_iter().enumerate() {
-         let len = group.len();
-         let mut card = col()
-             .key(format!("settings-mobile-group-{g}"))
-@@ -621,7 +621,7 @@ fn narrow_root<H: SettingsHost + 'static>(s: &H, p: &Pal, height: f32) -> El {
- 
- /// A root row inside a grouped rounded card: 50 points high, its icon and name, then chevron.
- fn root_nav_item<H: SettingsHost + 'static>(s: &H, p: &Pal, page: &Page, frame: &FrameData) -> El {
--    let label = label(s, page);
-+    let label = label_with(s, page, frame);
-     let to = page.clone();
-     row()
-         .key(format!("settings-mobile-{}", page.id()))
-@@ -678,7 +678,7 @@ fn mobile_back_button<H: SettingsHost + 'static>(p: &Pal, project: bool, root: b
-     el().key("settings-back")
-         .role("button")
-         .label(words)
--        .help(format!("{words} Esc"))
-+        .help(if cfg!(target_os = "android") { words.to_owned() } else { format!("{words} Esc") })
-         .size(36.0, 36.0)
-         .radius(18.0)
-         .center()
-@@ -751,5 +751,5 @@ fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32,
-         .center_y()
-         .gap(8.0)
-         .child(trigger);
--    bar.child(if show_back { mobile_back_button::<H>(p, is_project, false) } else { el().size(36.0, 36.0) }).child(actions)
-+    bar.child(if show_back { mobile_back_button::<H>(p, is_project, !s.narrow()) } else { el().size(36.0, 36.0) }).child(actions)
- }
 diff --git a/features/switcher/src/servers.rs b/features/switcher/src/servers.rs
-index 89371b2..88465b9 100644
+index 89371b24..88465b99 100644
 --- a/features/switcher/src/servers.rs
 +++ b/features/switcher/src/servers.rs
 @@ -257,7 +257,7 @@ impl Remote {

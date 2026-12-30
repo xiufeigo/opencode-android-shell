@@ -2,8 +2,8 @@
   "schema": 1,
   "repository": "https://github.com/anomalyco/opencode",
   "workspace": "packages/desktop",
-  "tag": "v2.6.7",
-  "version": "2.6.7",
-  "commitsAhead": 517,
-  "commit": "bdb35640f351ff677b51a1e748a77f3a67415327"
+  "tag": "v2.7.0",
+  "version": "2.7.0",
+  "commitsAhead": 0,
+  "commit": "0bca64a044e2313bc4120aabb9b7eef995dcee1c"
 }

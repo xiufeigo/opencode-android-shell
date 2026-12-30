@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/surfaces/terminal/mod.rs b/apps/desktop/src/surfaces/terminal/mod.rs
-index 08f1da3..0c48ae0 100644
+index 08f1da35..0c48ae0f 100644
 --- a/apps/desktop/src/surfaces/terminal/mod.rs
 +++ b/apps/desktop/src/surfaces/terminal/mod.rs
 @@ -223,6 +223,17 @@ impl TerminalSurfaceHost for App {
@@ -21,7 +21,7 @@ index 08f1da3..0c48ae0 100644
      }
  
 diff --git a/features/narrow/src/lib.rs b/features/narrow/src/lib.rs
-index 6f91f2d..286d5bb 100644
+index 6f91f2da..f39627fc 100644
 --- a/features/narrow/src/lib.rs
 +++ b/features/narrow/src/lib.rs
 @@ -22,9 +22,9 @@ use rune::{Key, KeyEvent, Tx, WakeKey};
@@ -114,7 +114,7 @@ index 6f91f2d..286d5bb 100644
 +}
 +
 +/// Swiping back toward the right edge returns from the replacement panel to the conversation.
-+fn close_edge_panel(host: &mut dyn NarrowHost, tx: &mut Tx) {
++pub fn close_edge_panel(host: &mut dyn NarrowHost, tx: &mut Tx) {
 +    let Some(session) = host.active_session_id().map(str::to_owned) else {
 +        return;
 +    };
@@ -183,7 +183,7 @@ index 6f91f2d..286d5bb 100644
      narrow(host) && (view || tabs || more)
  }
  
-@@ -425,6 +499,10 @@ pub fn key(host: &mut dyn NarrowHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
+@@ -425,12 +499,20 @@ pub fn key(host: &mut dyn NarrowHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
      if ev.key != Key::Escape || !narrow(host) {
          return false;
      }
@@ -194,18 +194,14 @@ index 6f91f2d..286d5bb 100644
      if host.narrow_state().tabs.is_open() {
          tabs_drawer(host, TabsEvent::Changed { open: false }, tx);
          return true;
-@@ -433,6 +511,14 @@ pub fn key(host: &mut dyn NarrowHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
-         more_drawer(host, MoreEvent::Close, tx);
+     }
+     if host.narrow_state().more.is_open() {
+-        more_drawer(host, MoreEvent::Close, tx);
++        let nested = matches!(
++            host.narrow_state().more,
++            machine::MoreDrawer::Panel { nested: Some(_), .. }
++        );
++        more_drawer(host, if nested { MoreEvent::Back } else { MoreEvent::Close }, tx);
          return true;
      }
-+    // Android routes the system Back gesture through Escape. More rows of kind `menu`
-+    // replace the conversation as the active narrow view instead of leaving a drawer open,
-+    // so drawer-only Escape handling would otherwise background the app from Terminal/Files.
-+    #[cfg(target_os = "android")]
-+    if narrow_view(host) != CONVERSATION {
-+        close_edge_panel(host, tx);
-+        return true;
-+    }
      false
- }
- 

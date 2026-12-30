@@ -1,1 +1,1 @@
-export function revokeObjectUrlLater(url){setTimeout(()=>URL.revokeObjectURL(url),60000);}
+const IDS=new WeakMap();let next=0;export function watchController(c,onAbort){const sig=c.signal;if(sig&&sig.aborted)return 0;let id=IDS.get(c);if(id)return id;next=(next+1)>>>0||1;id=next;IDS.set(c,id);if(sig)sig.addEventListener('abort',()=>onAbort(id),{once:true});return id;}

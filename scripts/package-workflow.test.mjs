@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
-import { existsSync, readFileSync, statSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { runBestEffortCleanup, safeAdbLabel } from "./rune-android/smoke.mjs"
 
 const root = new URL("..", import.meta.url)
@@ -151,14 +151,15 @@ test("nativeapp performance optimization invariants hold", () => {
   assert.match(smoke, /OpenCodeRuneActivity/)
   assert.equal(smoke.includes(":rune"), false, "smoke.mjs must target main process, not :rune")
 
-  const perfPatchUrl = new URL("patches/rune-android/0100-android-perf.patch", root)
-  assert.equal(existsSync(perfPatchUrl), true, "patches/rune-android/0100-android-perf.patch must exist")
-  const perfPatch = readFileSync(perfPatchUrl, "utf8")
-  assert.match(perfPatch, /opt-level = 3/)
-  assert.match(perfPatch, /g_any_key_deleted/)
-  assert.match(perfPatch, /#\[cfg\(not\(target_arch = "wasm32"\)\)\]/)
-  assert.match(perfPatch, /--icf=safe/)
-  assert.match(perfPatch, /max-page-size=16384/)
+  const perfSeries = readdirSync(new URL("patches/rune-android", root))
+    .filter((name) => name.endsWith(".patch"))
+    .map((name) => readFileSync(new URL(`patches/rune-android/${name}`, root), "utf8"))
+    .join("\n")
+  assert.match(perfSeries, /opt-level = 3/)
+  assert.match(perfSeries, /g_any_key_deleted/)
+  assert.match(perfSeries, /#\[cfg\(not\(target_arch = "wasm32"\)\)\]/)
+  assert.match(perfSeries, /--icf=safe/)
+  assert.match(perfSeries, /max-page-size=16384/)
 })
 
 test("smoke script cleanup preserves primary errors and redacts adb command labels", async () => {

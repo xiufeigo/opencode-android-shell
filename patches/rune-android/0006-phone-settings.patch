@@ -1,5 +1,5 @@
 diff --git a/features/settings/src/lib.rs b/features/settings/src/lib.rs
-index 7d5f836..94e569f 100644
+index 7d5f8367..94e569fa 100644
 --- a/features/settings/src/lib.rs
 +++ b/features/settings/src/lib.rs
 @@ -631,6 +631,7 @@ fn open_settings_inner(
@@ -72,7 +72,7 @@ index 7d5f836..94e569f 100644
      close_settings(host);
      host.restore_focus_after_settings_close(tx);
 diff --git a/features/settings/src/pages/mod.rs b/features/settings/src/pages/mod.rs
-index 808bbf1..70f77c2 100644
+index 808bbf14..70f77c2a 100644
 --- a/features/settings/src/pages/mod.rs
 +++ b/features/settings/src/pages/mod.rs
 @@ -40,10 +40,43 @@ use crate::host::SettingsHost;
@@ -192,7 +192,7 @@ index 808bbf1..70f77c2 100644
                  .child(fade),
          )
 diff --git a/features/settings/src/pages/projects.rs b/features/settings/src/pages/projects.rs
-index f32c051..698c514 100644
+index f32c051d..698c514f 100644
 --- a/features/settings/src/pages/projects.rs
 +++ b/features/settings/src/pages/projects.rs
 @@ -222,7 +222,7 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn ProjectsOps, p: &Pal) -> El {
@@ -205,10 +205,52 @@ index f32c051..698c514 100644
      };
      let mut head = col().w_full().gap(24.0).child(header_with_op(p, t!("settings.projects.title"), t!("settings.projects.description"), actions));
 diff --git a/features/settings/src/search/mod.rs b/features/settings/src/search/mod.rs
-index 30ec7a1..8624670 100644
+index 30ec7a1a..41b7bb64 100644
 --- a/features/settings/src/search/mod.rs
 +++ b/features/settings/src/search/mod.rs
-@@ -633,6 +633,9 @@ pub fn reveal(s: &mut dyn SettingsHost, e: &Entry, tx: &mut Tx) {
+@@ -309,6 +309,7 @@ fn build_index(s: &dyn SettingsHost, inputs: &cache::IndexInputs<'_>) -> Vec<Ent
+             "mcp apps interactive views ui tools widgets",
+         );
+     }
++    #[cfg(not(target_os = "android"))]
+     add(Page::Experimental, "record-glitches", key!("rune.settings.developer.rewind.title"), Some(key!("rune.settings.developer.title")), None, "glitch record frames developer");
+     for (tab, id, title, keywords) in [
+         (ExtensionsTab::Mcps, "mcps", t!("settings.extensions.tab.mcps"), "model context protocol tools"),
+@@ -365,6 +366,22 @@ fn build_index(s: &dyn SettingsHost, inputs: &cache::IndexInputs<'_>) -> Vec<Ent
+             out.push(e);
+         }
+     }
++    #[cfg(target_os = "android")]
++    {
++        let zh = opencode_i18n::locale().id().starts_with("zh");
++        let title = if zh { "检查更新" } else { "Check for updates" };
++        let desc = if zh { "手动检查应用更新并下载新版本" } else { "Check for app updates and download new releases" };
++        out.push(entry(
++            "about:settings-check-updates".to_owned(),
++            &Page::About,
++            title,
++            Page::About.label(),
++            Some("settings-check-updates"),
++            "update release version download upgrade 检查更新",
++            desc,
++            false,
++        ));
++    }
+     out
+ }
+ 
+@@ -487,8 +504,9 @@ const CUSTOM_ROWS: &[Row] = &[
+     (Page::Appearance, "settings-code-font", key!("settings.general.row.font.title"), None, None, "code typeface"),
+     (Page::Appearance, "settings-terminal-font", key!("settings.general.row.terminalFont.title"), None, None, "terminal typeface"),
+     (Page::Appearance, "settings-zoom", key!("settings.appearance.row.zoom.title"), None, None, "scale size text font larger bigger accessibility"),
++    #[cfg(not(target_os = "android"))]
+     (Page::Appearance, "settings-text-renderer", key!("rune.textRendering.title"), None, Some(key!("rune.textRendering.description")), "font antialiasing smoothing windfoil directwrite cleartype retina"),
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+     (Page::Appearance, "settings-renderer", key!("rune.renderer.title"), None, Some(key!("rune.renderer.description")), "graphics gpu cpu software hardware acceleration memory remote desktop rdp vm restart"),
+     #[cfg(target_arch = "wasm32")]
+     (Page::Appearance, "settings-renderer", key!("rune.renderer.title"), None, Some(key!("rune.renderer.description.web")), "graphics gpu cpu software hardware acceleration memory webgpu canvas reload"),
+@@ -633,6 +651,9 @@ pub fn reveal(s: &mut dyn SettingsHost, e: &Entry, tx: &mut Tx) {
  
  fn reveal_entry(s: &mut dyn SettingsHost, e: &Entry, tx: &mut Tx) {
      tx.instant();
@@ -218,7 +260,7 @@ index 30ec7a1..8624670 100644
      let moved = e.server.as_ref().is_some_and(|server| *server != s.settings_pages().server.key);
      if let Some(server) = &e.server {
          s.settings_pages_mut().server.key = server.clone();
-@@ -692,7 +695,8 @@ pub fn key(s: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
+@@ -692,7 +713,8 @@ pub fn key(s: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
      if focused && s.settings_pages().find.query.is_composing() {
          return false;
      }
