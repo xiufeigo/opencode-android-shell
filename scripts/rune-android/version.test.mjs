@@ -181,7 +181,11 @@ test("CLI writes all expected keys to --github-output and supports --next", () =
     assert.equal(map.version_code, "26122703")
     assert.equal(map.is_release_tag, "true")
     assert.equal(map.tag, "v20261227.3")
-    assert.equal(map.upstream_tag, "v2.6.7+517")
+    const expectedPin = JSON.parse(fs.readFileSync(new URL("../../nativeapp/upstream-rune-android.json", import.meta.url), "utf8"))
+    const expectedTag = Number(expectedPin.commitsAhead || 0) > 0 && expectedPin.tag
+      ? `${expectedPin.tag}+${expectedPin.commitsAhead}`
+      : String(expectedPin.tag || expectedPin.version || "")
+    assert.equal(map.upstream_tag, expectedTag)
     assert.match(map.upstream_commit_short, /^[0-9a-f]{8}$/)
 
     const exactPinPath = path.join(tmpDir, "pin-exact.json")
