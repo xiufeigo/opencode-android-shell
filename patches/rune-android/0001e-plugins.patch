@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/plugin_host/aux_windows/host.rs b/apps/desktop/src/plugin_host/aux_windows/host.rs
-index 68fefdc..175a64b 100644
+index 82efc604..d5570b42 100644
 --- a/apps/desktop/src/plugin_host/aux_windows/host.rs
 +++ b/apps/desktop/src/plugin_host/aux_windows/host.rs
 @@ -5,17 +5,17 @@
@@ -51,9 +51,9 @@ index 68fefdc..175a64b 100644
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
      pub live_scale: f32,
- }
- 
-@@ -69,7 +69,7 @@ pub struct AuxEditorsSlot {
+     #[cfg(not(target_arch = "wasm32"))]
+     pub families: (String, String),
+@@ -71,7 +71,7 @@ pub struct AuxEditorsSlot {
  pub static AUX_EDITORS: opencode_kernel::Slot<AuxEditorsSlot> = opencode_kernel::Slot::new();
  
  type PendingForwardMap = FxHashMap<u64, Vec<(Rc<str>, crate::plugin_host::cx::Request)>>;
@@ -62,7 +62,7 @@ index 68fefdc..175a64b 100644
  type PendingAuxSubmit = FxHashMap<u64, (u64, rune_psychoscript::Press)>;
  
  thread_local! {
-@@ -79,16 +79,16 @@ thread_local! {
+@@ -81,16 +81,16 @@ thread_local! {
      static AUX_RENDER_CTX: RefCell<Option<(AppHandle<App>, Option<rune::Waker>)>> = const { RefCell::new(None) };
      /// UI-thread fallback queue for any `cx::Request`s raised outside the native event router.
      static PENDING_FORWARD: RefCell<PendingForwardMap> = RefCell::new(FxHashMap::default());
@@ -82,7 +82,7 @@ index 68fefdc..175a64b 100644
  pub fn get_or_seed_aux_editor<'a>(
      app: &'a mut App,
      plugin: &str,
-@@ -130,7 +130,7 @@ pub fn get_or_seed_aux_editor<'a>(
+@@ -132,7 +132,7 @@ pub fn get_or_seed_aux_editor<'a>(
  }
  
  /// Forwards the shadow `TextEdit` state back to the owning parent window's `EditorStore`.
@@ -91,7 +91,7 @@ index 68fefdc..175a64b 100644
  pub fn sync_aux_editor_to_parent(aux: &mut App, plugin: &str, index: usize) {
      let Some(parent) = parent_app(aux) else { return };
      let Some(entry) = aux
-@@ -159,7 +159,7 @@ pub fn sync_aux_editor_to_parent(aux: &mut App, plugin: &str, index: usize) {
+@@ -161,7 +161,7 @@ pub fn sync_aux_editor_to_parent(aux: &mut App, plugin: &str, index: usize) {
  }
  
  /// Forwards a submit event from an auxiliary window's shadow editor to the owning parent window.
@@ -100,7 +100,7 @@ index 68fefdc..175a64b 100644
  pub fn submit_aux_editor_to_parent(
      aux: &mut App,
      plugin: &str,
-@@ -183,7 +183,7 @@ pub fn submit_aux_editor_to_parent(
+@@ -185,7 +185,7 @@ pub fn submit_aux_editor_to_parent(
  }
  
  /// Forwards a handed `KeyPressed` chord from an auxiliary window's shadow editor to the parent.
@@ -109,7 +109,7 @@ index 68fefdc..175a64b 100644
  pub fn key_aux_editor_to_parent(aux: &mut App, plugin: &str, index: usize, name: &str) {
      let Some(parent) = parent_app(aux) else { return };
      let plugin = plugin.to_owned();
-@@ -203,7 +203,7 @@ pub(super) fn put_mailbox(mailbox_key: u64, tree: El) {
+@@ -205,7 +205,7 @@ pub(super) fn put_mailbox(mailbox_key: u64, tree: El) {
  }
  
  /// Takes the pending `El` subtree for `mailbox_key`, if one is waiting.
@@ -118,7 +118,7 @@ index 68fefdc..175a64b 100644
  fn take_mailbox(mailbox_key: u64) -> Option<El> {
      MAILBOX.with(|m| m.borrow_mut().remove(&mailbox_key))
  }
-@@ -254,7 +254,7 @@ pub fn parent_app(app: &App) -> Option<AppHandle<App>> {
+@@ -256,7 +256,7 @@ pub fn parent_app(app: &App) -> Option<AppHandle<App>> {
  }
  
  /// Current DPI scale of an auxiliary window (live, updated from `Cx::env().scale`).
@@ -127,7 +127,7 @@ index 68fefdc..175a64b 100644
  pub fn aux_live_scale(app: &App) -> f32 {
      app.kernel
          .slots
-@@ -266,7 +266,7 @@ pub fn aux_live_scale(app: &App) -> f32 {
+@@ -268,7 +268,7 @@ pub fn aux_live_scale(app: &App) -> f32 {
  }
  
  /// Records which embed tab currently has keyboard/IME focus inside an auxiliary window.
@@ -136,24 +136,32 @@ index 68fefdc..175a64b 100644
  pub fn set_aux_focused_embed(app: &mut App, tab_id: Option<u64>) {
      let changed = app
          .kernel
-@@ -307,14 +307,14 @@ pub fn forward_requests(app: &mut App) {
+@@ -309,21 +309,21 @@ pub fn forward_requests(app: &mut App) {
  }
  
- /// Minimal `poll` for auxiliary windows: stays completely idle unless woken by parent updates.
+ /// Stores the auxiliary window's waker so renderer-tier changes can wake [`poll_aux`].
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
- pub(super) fn poll_aux(s: &mut App, now: f64, _tx: &mut Tx) -> bool {
+ fn setup_aux(s: &mut App, waker: rune::Waker) {
+     *s.waker = Some(waker);
+ }
+ 
+ /// Minimal `poll` for auxiliary windows: stays idle unless woken by parent updates or a
+ /// renderer-tier transition that changes GPU-gated text rendering.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(desktop_host)]
+ pub(super) fn poll_aux(s: &mut App, now: f64, tx: &mut Tx) -> bool {
      *s.clock = now;
-     false
+     crate::text_rendering::poll(s, tx)
  }
  
  /// View function for a lightweight plugin auxiliary window.
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
  pub(super) fn view(s: &App, cx: &mut Cx<App>) -> El {
+     crate::text_rendering::note_renderer(s, cx.renderer_kind(), cx.render_tier());
      let _render_tier = opencode_ui::style::enter_render_tier(cx.render_tier());
-     let _system_accent = opencode_ui::enter_system_accent(cx.core.system_accent);
-@@ -414,7 +414,7 @@ pub(super) fn view(s: &App, cx: &mut Cx<App>) -> El {
+@@ -424,7 +424,7 @@ pub(super) fn view(s: &App, cx: &mut Cx<App>) -> El {
  }
  
  /// Parameters needed to spawn a native auxiliary OS window.
@@ -162,7 +170,7 @@ index 68fefdc..175a64b 100644
  pub(super) struct SpawnParams {
      pub mailbox_key: u64,
      pub parent_app: AppHandle<App>,
-@@ -437,7 +437,7 @@ pub(super) struct SpawnParams {
+@@ -449,7 +449,7 @@ pub(super) struct SpawnParams {
      pub generation: u64,
  }
  
@@ -171,7 +179,7 @@ index 68fefdc..175a64b 100644
  fn on_aux_focus(s: &mut App, focused: bool, _: &mut Tx) {
      let Some(cfg) = s.kernel.slots.try_untracked(&AUX_HOST).and_then(|slot| slot.config.as_ref()) else {
          return;
-@@ -451,7 +451,7 @@ fn on_aux_focus(s: &mut App, focused: bool, _: &mut Tx) {
+@@ -463,7 +463,7 @@ fn on_aux_focus(s: &mut App, focused: bool, _: &mut Tx) {
      });
  }
  
@@ -180,7 +188,7 @@ index 68fefdc..175a64b 100644
  fn on_aux_close(s: &mut App, _: &mut Tx) {
      let Some(cfg) = s.kernel.slots.try_untracked(&AUX_HOST).and_then(|slot| slot.config.as_ref()) else {
          return;
-@@ -465,7 +465,7 @@ fn on_aux_close(s: &mut App, _: &mut Tx) {
+@@ -477,7 +477,7 @@ fn on_aux_close(s: &mut App, _: &mut Tx) {
      });
  }
  
@@ -189,7 +197,7 @@ index 68fefdc..175a64b 100644
  fn on_aux_ime(s: &mut App, ime: &rune::Ime, _: &mut Tx) -> bool {
      let Some(cfg) = s.kernel.slots.try_untracked(&AUX_HOST).and_then(|slot| slot.config.as_ref()) else {
          return false;
-@@ -488,7 +488,7 @@ fn on_aux_ime(s: &mut App, ime: &rune::Ime, _: &mut Tx) -> bool {
+@@ -500,7 +500,7 @@ fn on_aux_ime(s: &mut App, ime: &rune::Ime, _: &mut Tx) -> bool {
  }
  
  /// Spawns a lightweight native auxiliary Rune window and returns `(WindowHandle, AppHandle<App>)`.
@@ -199,10 +207,10 @@ index 68fefdc..175a64b 100644
      let SpawnParams {
          mailbox_key,
 diff --git a/apps/desktop/src/plugin_host/bridge/requests/dispatch.rs b/apps/desktop/src/plugin_host/bridge/requests/dispatch.rs
-index 002326e..7f62479 100644
+index 3fd7e597..bc463653 100644
 --- a/apps/desktop/src/plugin_host/bridge/requests/dispatch.rs
 +++ b/apps/desktop/src/plugin_host/bridge/requests/dispatch.rs
-@@ -456,23 +456,65 @@ pub(super) fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request,
+@@ -456,51 +456,120 @@ pub(super) fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request,
              });
          }
          Request::PickFile { options, multiple, done } => {
@@ -285,8 +293,22 @@ index 002326e..7f62479 100644
              }
          }
          Request::PickDirectory { options, done } => {
-@@ -482,25 +524,44 @@ pub(super) fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request,
-             });
+-            let done = RefCell::new(Some(done));
+-            tx.open_folder(options, move |_: &mut App, res, _: &mut Tx| {
+-                finish_once(&done, res.ok().flatten().map_or(Data::Nil, path_data));
+-            });
++            #[cfg(target_os = "android")]
++            {
++                let _ = options;
++                done.complete(Data::Nil);
++            }
++            #[cfg(not(target_os = "android"))]
++            {
++                let done = RefCell::new(Some(done));
++                tx.open_folder(options, move |_: &mut App, res, _: &mut Tx| {
++                    finish_once(&done, res.ok().flatten().map_or(Data::Nil, path_data));
++                });
++            }
          }
          Request::SaveFileAs { options, bytes, done } => {
 -            let payload = RefCell::new(Some((bytes, done)));
@@ -348,7 +370,7 @@ index 002326e..7f62479 100644
          Request::EditorChanged(index) => crate::plugin_host::input_changed(app, plugin, index, tx),
          Request::Dev { name, value } => services::diag::apply(app, &name, value, tx),
 diff --git a/apps/desktop/src/plugin_host/bridge/servers.rs b/apps/desktop/src/plugin_host/bridge/servers.rs
-index e1a0e2f..e835d6d 100644
+index e1a0e2f4..e835d6d9 100644
 --- a/apps/desktop/src/plugin_host/bridge/servers.rs
 +++ b/apps/desktop/src/plugin_host/bridge/servers.rs
 @@ -114,6 +114,7 @@ pub fn read_own_version(app: &mut App) {
@@ -369,7 +391,7 @@ index e1a0e2f..e835d6d 100644
      crate::plugin_host::tasks::run_health_async(async move {
          let version = server.get_json_with("/api/info", parse_info_version_bytes).await.ok().flatten();
 diff --git a/apps/desktop/src/plugin_host/native/browser.rs b/apps/desktop/src/plugin_host/native/browser.rs
-index 7547209..b4be2de 100644
+index 7547209e..b4be2dec 100644
 --- a/apps/desktop/src/plugin_host/native/browser.rs
 +++ b/apps/desktop/src/plugin_host/native/browser.rs
 @@ -4,7 +4,7 @@
@@ -645,10 +667,10 @@ index 7547209..b4be2de 100644
          .workspace_panes
 diff --git a/apps/desktop/src/plugin_host/native/browser/android.rs b/apps/desktop/src/plugin_host/native/browser/android.rs
 new file mode 100644
-index 0000000..d5d4a9a
+index 00000000..03dff622
 --- /dev/null
 +++ b/apps/desktop/src/plugin_host/native/browser/android.rs
-@@ -0,0 +1,958 @@
+@@ -0,0 +1,964 @@
 +//! Android `Browser` JS service backed by [`crate::surfaces::browser::remote`].
 +//! Implements the `Browser` and `BrowserTab` surface expected by built-in `plugins/browser`
 +//! (multi-tab, navigation, find-in-page, zoom, device viewport presets, inspect-to-chat, site
@@ -969,6 +991,12 @@ index 0000000..d5d4a9a
 +            Ok(app.browser_tab_external_url(id).is_some())
 +        })?;
 +        Ok(Val::bool(v))
++    });
++    method(ctx, obj, "OpenExternally", move |ctx, _| {
++        later_tab(ctx, id, "BrowserTab.OpenExternally", |s, id, tx| {
++            s.open_browser_tab_externally(id, tx);
++        })?;
++        Ok(Val::UNDEFINED)
 +    });
 +    method(ctx, obj, "LoadError", move |ctx, _| {
 +        let err = read_tab(id, "BrowserTab.LoadError", |app, id| {
@@ -1608,7 +1636,7 @@ index 0000000..d5d4a9a
 +    crate::surfaces::browser::remote::remote_ime(app, ime)
 +}
 diff --git a/apps/desktop/src/plugin_host/native/browser/scope.rs b/apps/desktop/src/plugin_host/native/browser/scope.rs
-index 37f04bf..c7f8542 100644
+index 37f04bfc..c7f85429 100644
 --- a/apps/desktop/src/plugin_host/native/browser/scope.rs
 +++ b/apps/desktop/src/plugin_host/native/browser/scope.rs
 @@ -114,7 +114,7 @@ impl TabScope {
@@ -1621,7 +1649,7 @@ index 37f04bf..c7f8542 100644
              let suppressed = match &self.tool_caller {
                  Some(caller_opt) => crate::surfaces::browser::rpc::is_mcp_browser_suppressed(
 diff --git a/apps/desktop/src/plugin_host/native/files.rs b/apps/desktop/src/plugin_host/native/files.rs
-index 01d0be0..38dd5d4 100644
+index d386f15f..4e609f8d 100644
 --- a/apps/desktop/src/plugin_host/native/files.rs
 +++ b/apps/desktop/src/plugin_host/native/files.rs
 @@ -60,11 +60,11 @@ pub(crate) fn on_open_picker_impl(app: &mut App, sid: &str, query: String, focus
@@ -1669,7 +1697,7 @@ index 01d0be0..38dd5d4 100644
              match app.resolve_workspace_file_target(&sid, &path, true) {
                  crate::browser::preview::PreviewTarget::Preview { display_url, spec } => {
 diff --git a/apps/desktop/src/plugin_host/native/open_in.rs b/apps/desktop/src/plugin_host/native/open_in.rs
-index 37e35a8..665a9ad 100644
+index 37e35a86..665a9ad5 100644
 --- a/apps/desktop/src/plugin_host/native/open_in.rs
 +++ b/apps/desktop/src/plugin_host/native/open_in.rs
 @@ -5,17 +5,17 @@
@@ -1695,7 +1723,7 @@ index 37e35a8..665a9ad 100644
      let key = intern(a.string("key").unwrap_or("open-in"));
      let path = a.string("path").unwrap_or_default().to_owned();
 diff --git a/apps/desktop/src/plugin_host/native/tree.rs b/apps/desktop/src/plugin_host/native/tree.rs
-index 0c93fef..9eef355 100644
+index 0c93fef6..9eef3557 100644
 --- a/apps/desktop/src/plugin_host/native/tree.rs
 +++ b/apps/desktop/src/plugin_host/native/tree.rs
 @@ -544,7 +544,7 @@ fn workspace(app: &App, p: &Pal, sid: &str, narrow: bool, width: f32, kinds: Rc<
@@ -1717,7 +1745,7 @@ index 0c93fef..9eef355 100644
          let _ = app.kernel.slots.get(&crate::open_in::OPEN_IN).options();
      }
 diff --git a/apps/desktop/src/plugin_host/runtime/app_half.rs b/apps/desktop/src/plugin_host/runtime/app_half.rs
-index f92fb12..4f375fe 100644
+index f92fb127..4f375fe0 100644
 --- a/apps/desktop/src/plugin_host/runtime/app_half.rs
 +++ b/apps/desktop/src/plugin_host/runtime/app_half.rs
 @@ -7,7 +7,7 @@ use std::cell::{Cell, RefCell};
@@ -1891,7 +1919,7 @@ index f92fb12..4f375fe 100644
                  a.updater_rev.set(updater_rev);
                  if let Some(sig) = a.half.signal(vm, "Updater.StateChanged") {
 diff --git a/apps/desktop/src/plugin_host/runtime/lifecycle/signals.rs b/apps/desktop/src/plugin_host/runtime/lifecycle/signals.rs
-index e11e547..1357e7d 100644
+index e11e547b..1357e7d1 100644
 --- a/apps/desktop/src/plugin_host/runtime/lifecycle/signals.rs
 +++ b/apps/desktop/src/plugin_host/runtime/lifecycle/signals.rs
 @@ -129,7 +129,7 @@ fn build_event_val(hctx: &mut HostCtx<'_>, srv: &str, ty: &str, data: &Value) ->
@@ -1928,7 +1956,7 @@ index e11e547..1357e7d 100644
              tx.wake_after(std::time::Duration::ZERO);
          }
 diff --git a/apps/desktop/src/plugin_host/runtime/memory/mod.rs b/apps/desktop/src/plugin_host/runtime/memory/mod.rs
-index 4e2ea22..c15f808 100644
+index 4e2ea222..c15f8084 100644
 --- a/apps/desktop/src/plugin_host/runtime/memory/mod.rs
 +++ b/apps/desktop/src/plugin_host/runtime/memory/mod.rs
 @@ -15,7 +15,7 @@ use gc_state::{
@@ -1984,7 +2012,7 @@ index 4e2ea22..c15f808 100644
      opencode_storage::count_sqlite_memory();
      procwatch::alloc::sites::contribute("plugin-vms", || {
 diff --git a/apps/desktop/src/plugin_host/runtime/plugin.rs b/apps/desktop/src/plugin_host/runtime/plugin.rs
-index 11259a5..cc6f830 100644
+index 11259a52..19fcc9cd 100644
 --- a/apps/desktop/src/plugin_host/runtime/plugin.rs
 +++ b/apps/desktop/src/plugin_host/runtime/plugin.rs
 @@ -111,7 +111,7 @@ pub struct Half {
@@ -2001,7 +2029,7 @@ index 11259a5..cc6f830 100644
      /// What the half holds of the host's process-wide services (display locks, prompt
      /// listeners), by VM, let go with the half.
 -    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
++    #[cfg(any(desktop_host, target_os = "android"))]
      pub held: RefCell<Vec<(u64, crate::plugin_host::services::Held)>>,
      /// Bumped when anything a surface may read from this half changes outside a render.
      pub epoch: Cell<u64>,
@@ -2017,13 +2045,13 @@ index 11259a5..cc6f830 100644
              host_window_closed_seq: Cell::new(crate::plugin_host::services::app_meta::host_window_closed_seq()),
              workspace_removed_seq: Cell::new(crate::plugin_host::services::app_meta::workspace_removed_seq()),
 -            #[cfg(not(target_arch = "wasm32"))]
-+            #[cfg(desktop_host)]
++            #[cfg(any(desktop_host, target_os = "android"))]
              held: RefCell::default(),
              epoch: Cell::new(0),
              seen: RefCell::default(),
 diff --git a/apps/desktop/src/plugin_host/runtime/poll_state/quiescence.rs b/apps/desktop/src/plugin_host/runtime/poll_state/quiescence.rs
 new file mode 100644
-index 0000000..f1795d4
+index 00000000..f1795d4e
 --- /dev/null
 +++ b/apps/desktop/src/plugin_host/runtime/poll_state/quiescence.rs
 @@ -0,0 +1,765 @@
@@ -2793,7 +2821,7 @@ index 0000000..f1795d4
 +    slot.clean_cert.set(None);
 +}
 diff --git a/apps/desktop/src/plugin_host/runtime/sources.rs b/apps/desktop/src/plugin_host/runtime/sources.rs
-index 6a2c409..7872ffd 100644
+index 6a2c4096..7872ffd5 100644
 --- a/apps/desktop/src/plugin_host/runtime/sources.rs
 +++ b/apps/desktop/src/plugin_host/runtime/sources.rs
 @@ -439,16 +439,31 @@ fn embedded_builtins() -> &'static [EmbeddedBuiltin] {
@@ -2865,7 +2893,7 @@ index 6a2c409..7872ffd 100644
              return Some(found);
          }
 diff --git a/apps/desktop/src/plugin_host/runtime/sync.rs b/apps/desktop/src/plugin_host/runtime/sync.rs
-index 01b4c47..ef45906 100644
+index 01b4c474..ef459064 100644
 --- a/apps/desktop/src/plugin_host/runtime/sync.rs
 +++ b/apps/desktop/src/plugin_host/runtime/sync.rs
 @@ -22,7 +22,7 @@
@@ -2897,7 +2925,7 @@ index 01b4c47..ef45906 100644
  mod imp {
      use std::cell::RefCell;
 diff --git a/apps/desktop/src/plugin_host/services/app.rs b/apps/desktop/src/plugin_host/services/app.rs
-index d537a4f..a001c1a 100644
+index d537a4f8..a001c1a3 100644
 --- a/apps/desktop/src/plugin_host/services/app.rs
 +++ b/apps/desktop/src/plugin_host/services/app.rs
 @@ -217,7 +217,7 @@ impl app_binding::Service for AppHost {
@@ -2930,7 +2958,7 @@ index d537a4f..a001c1a 100644
          } else if cfg!(target_os = "windows") {
              "windows"
 diff --git a/apps/desktop/src/plugin_host/services/browser_contract.rs b/apps/desktop/src/plugin_host/services/browser_contract.rs
-index a5829a8..c34b0ed 100644
+index a5829a8a..c34b0ed9 100644
 --- a/apps/desktop/src/plugin_host/services/browser_contract.rs
 +++ b/apps/desktop/src/plugin_host/services/browser_contract.rs
 @@ -29,7 +29,7 @@ use super::super::cx::{self, Dep};
@@ -2992,7 +3020,7 @@ index a5829a8..c34b0ed 100644
              let _ = (&ctx, &v_get);
              Ok(Val::NULL)
 diff --git a/apps/desktop/src/plugin_host/services/mod.rs b/apps/desktop/src/plugin_host/services/mod.rs
-index 1fc5bf3..494f5fe 100644
+index 1fc5bf3a..28825be1 100644
 --- a/apps/desktop/src/plugin_host/services/mod.rs
 +++ b/apps/desktop/src/plugin_host/services/mod.rs
 @@ -7,7 +7,7 @@
@@ -3009,7 +3037,7 @@ index 1fc5bf3..494f5fe 100644
  pub(crate) mod office;
  mod plugins;
 -#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
++#[cfg(any(desktop_host, target_os = "android"))]
  pub mod power;
 -#[cfg(not(target_arch = "wasm32"))]
 +#[cfg(desktop_host)]
@@ -3032,7 +3060,7 @@ index 1fc5bf3..494f5fe 100644
  pub(crate) use watch::{CachedSessionSweep, SessionInputs};
  
 -#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
++#[cfg(any(desktop_host, target_os = "android"))]
  pub use opencode_plugin_runtime::contribs::Held;
  
  /// Per-VM cache of built host service objects, stored in `Session` user data. Keyed by host
@@ -3049,11 +3077,22 @@ index 1fc5bf3..494f5fe 100644
      workspace::reap(half, keep_vm);
      app_meta::reap_plugin_badge(Rc::as_ptr(&half.token) as usize, keep_vm);
 -    #[cfg(not(target_arch = "wasm32"))]
-+    #[cfg(desktop_host)]
++    #[cfg(any(desktop_host, target_os = "android"))]
      {
          let gone: Vec<Held> = {
              let mut held = half.held.borrow_mut();
-@@ -156,21 +157,22 @@ pub fn get_service(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str) -> JsResult
+@@ -101,7 +102,10 @@ pub fn reap(half: &Half, keep_vm: Option<u64>) {
+         for h in gone {
+             match h {
+                 Held::Power(id) => power::release(id),
++                #[cfg(desktop_host)]
+                 Held::Askpass(id) => askpass::close(id),
++                #[cfg(not(desktop_host))]
++                Held::Askpass(_) => {}
+             }
+         }
+     }
+@@ -156,21 +160,22 @@ pub fn get_service(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str) -> JsResult
          "Secrets" => secrets::build(ctx, vmx, obj)?,
          "WebSocket" => websocket::build(ctx, vmx, obj)?,
          "Plugins" => plugins::build(ctx, vmx, obj)?,
@@ -3063,7 +3102,7 @@ index 1fc5bf3..494f5fe 100644
          "Store" | "Contracts" | "Console" => store::build(ctx, vmx, name, obj)?,
          "Diagnostics" => diag::build(ctx, vmx, obj)?,
 -        #[cfg(not(target_arch = "wasm32"))]
-+        #[cfg(desktop_host)]
++        #[cfg(any(desktop_host, target_os = "android"))]
          "Power" => power::build(ctx, vmx, obj)?,
 +        #[cfg(desktop_host)]
          "Qr" => qr::build(ctx, vmx, obj)?,
@@ -3080,12 +3119,12 @@ index 1fc5bf3..494f5fe 100644
          "Updater" => updater::build(ctx, vmx, obj)?,
          "Images" => images::build(ctx, vmx, obj)?,
          "Video" => video::build(ctx, vmx, obj)?,
-@@ -178,9 +180,9 @@ pub fn get_service(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str) -> JsResult
+@@ -178,9 +183,9 @@ pub fn get_service(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str) -> JsResult
          #[cfg(all(feature = "office", not(target_arch = "wasm32")))]
          "Office" => office::build(ctx, vmx, obj)?,
          "Diff" | "Terminal" | "Composer" => super::native::build(ctx, vmx, name, obj)?,
 -        #[cfg(not(target_arch = "wasm32"))]
-+        #[cfg(desktop_host)]
++        #[cfg(any(desktop_host, target_os = "android"))]
          "Browser" | "Embeds" => super::native::build(ctx, vmx, name, obj)?,
 -        #[cfg(not(target_arch = "wasm32"))]
 +        #[cfg(desktop_host)]
@@ -3093,7 +3132,7 @@ index 1fc5bf3..494f5fe 100644
          "Timeline" => timeline::build(ctx, vmx, obj)?,
          "Comments" => comments::build(ctx, vmx, obj)?,
 diff --git a/apps/desktop/src/plugin_host/services/process.rs b/apps/desktop/src/plugin_host/services/process.rs
-index 4acaf90..673b618 100644
+index 4acaf90c..673b6186 100644
 --- a/apps/desktop/src/plugin_host/services/process.rs
 +++ b/apps/desktop/src/plugin_host/services/process.rs
 @@ -10,15 +10,15 @@ use crate::plugin_host::vm::Vmx;
@@ -3124,7 +3163,7 @@ index 4acaf90..673b618 100644
      #[cfg(windows)]
      {
 diff --git a/apps/desktop/src/plugin_host/services/session.rs b/apps/desktop/src/plugin_host/services/session.rs
-index 670a000..7e7c0d3 100644
+index 670a0004..7e7c0d30 100644
 --- a/apps/desktop/src/plugin_host/services/session.rs
 +++ b/apps/desktop/src/plugin_host/services/session.rs
 @@ -728,7 +728,7 @@ fn own_server_version(app: &App) -> Option<String> {
@@ -3137,46 +3176,64 @@ index 670a000..7e7c0d3 100644
          return crate::servers::sidecar::cached_cli_version();
      }
 diff --git a/apps/desktop/src/plugin_host/services/watch/dispatch.rs b/apps/desktop/src/plugin_host/services/watch/dispatch.rs
-index 6ff00a1..3101467 100644
+index 6ff00a16..cfafa4f8 100644
 --- a/apps/desktop/src/plugin_host/services/watch/dispatch.rs
 +++ b/apps/desktop/src/plugin_host/services/watch/dispatch.rs
-@@ -10,7 +10,7 @@ use super::{
+@@ -10,8 +10,10 @@ use super::{
  use crate::App;
  use crate::plugin_host::fire_named;
  use crate::plugin_host::services::{self, app_meta, map, session};
 -#[cfg(not(target_arch = "wasm32"))]
+-use crate::plugin_host::{aux_windows, native};
 +#[cfg(desktop_host)]
- use crate::plugin_host::{aux_windows, native};
++use crate::plugin_host::aux_windows;
++#[cfg(any(desktop_host, target_os = "android"))]
++use crate::plugin_host::native;
  
  /// Updates `seen[name]` in place without cloning `name` when already present.
-@@ -31,7 +31,7 @@ fn update_seen(seen: &mut HashMap<String, u64>, name: &str, v: u64) -> bool {
+ /// Returns `true` only when `name` was already recorded with a different value.
+@@ -31,7 +33,7 @@ fn update_seen(seen: &mut HashMap<String, u64>, name: &str, v: u64) -> bool {
  
  /// Reconciles `prefix + id` keys in `seen` against live `items`, pushing `(signal, id)` into
  /// `to_fire` (closed entries first, then new or changed entries) while reusing `key_buf`.
 -#[cfg(not(target_arch = "wasm32"))]
-+#[cfg(desktop_host)]
++#[cfg(any(desktop_host, target_os = "android"))]
  fn diff_prefixed(
      seen: &mut HashMap<String, u64>,
      signal: &str,
-@@ -167,7 +167,7 @@ pub fn fire_watched(app: &App, i: usize, vm: u64) -> bool {
+@@ -167,7 +169,7 @@ pub fn fire_watched(app: &App, i: usize, vm: u64) -> bool {
                      continue;
                  }
                  // Each page whose address, title or loading moved, or that closed, by its id.
 -                #[cfg(not(target_arch = "wasm32"))]
-+                #[cfg(desktop_host)]
++                #[cfg(any(desktop_host, target_os = "android"))]
                  if name == "Browser.Changed" {
                      const PREFIX: &str = "Browser.Changed:";
                      let include_find = half.is_builtin("browser");
-@@ -222,7 +222,7 @@ pub fn fire_watched(app: &App, i: usize, vm: u64) -> bool {
+@@ -222,8 +224,8 @@ pub fn fire_watched(app: &App, i: usize, vm: u64) -> bool {
                      }
                      continue;
                  }
 -                #[cfg(not(target_arch = "wasm32"))]
-+                #[cfg(desktop_host)]
-                 if name == "Embeds.Changed" || name == "Windows.Changed" {
+-                if name == "Embeds.Changed" || name == "Windows.Changed" {
++                #[cfg(any(desktop_host, target_os = "android"))]
++                if name == "Embeds.Changed" || (cfg!(desktop_host) && name == "Windows.Changed") {
                      let is_embeds = name == "Embeds.Changed";
                      let prefix = if is_embeds { "Embeds.Changed:" } else { "Windows.Changed:" };
-@@ -296,7 +296,7 @@ pub fn sync_editor_watches(app: &App, p: &crate::plugin_host::Plugin, index: usi
+                     let has_live = if is_embeds {
+@@ -237,7 +239,10 @@ pub fn fire_watched(app: &App, i: usize, vm: u64) -> bool {
+                     let items = if is_embeds {
+                         native::embeds::changes(app, &half.id)
+                     } else {
+-                        aux_windows::changes(app, &half.id)
++                        #[cfg(desktop_host)]
++                        { aux_windows::changes(app, &half.id) }
++                        #[cfg(not(desktop_host))]
++                        { Vec::new() }
+                     };
+                     diff_prefixed(&mut seen, name, prefix, items, key_buf, &mut to_fire);
+                     continue;
+@@ -296,7 +301,7 @@ pub fn sync_editor_watches(app: &App, p: &crate::plugin_host::Plugin, index: usi
      if let Some(v) = observe_version(app, &p.half.id, &changed) {
          update_seen(&mut seen, &changed, v);
      }
@@ -3185,7 +3242,7 @@ index 6ff00a1..3101467 100644
      if p.half.is_builtin("browser")
          && index == 0
          && let Some(v) = observe_version(app, &p.half.id, "Browser.AddressSelectionChanged")
-@@ -321,14 +321,14 @@ pub fn baseline(app: &App, half: &crate::plugin_host::Half, name: &str) {
+@@ -321,14 +326,14 @@ pub fn baseline(app: &App, half: &crate::plugin_host::Half, name: &str) {
          return;
      }
      let mut seen = half.seen.borrow_mut();
@@ -3203,7 +3260,7 @@ index 6ff00a1..3101467 100644
          for (id, v) in aux_windows::changes(app, &half.id) {
              seen.entry(format!("Windows.Changed:{id}")).or_insert(v);
 diff --git a/apps/desktop/src/plugin_host/ui/nodes/field.rs b/apps/desktop/src/plugin_host/ui/nodes/field.rs
-index 6f77d5f..a074771 100644
+index 6f77d5f7..a0747711 100644
 --- a/apps/desktop/src/plugin_host/ui/nodes/field.rs
 +++ b/apps/desktop/src/plugin_host/ui/nodes/field.rs
 @@ -159,7 +159,7 @@ pub(in crate::plugin_host::ui) fn edit_target<'a>(
@@ -3254,10 +3311,10 @@ index 6f77d5f..a074771 100644
      cx::with_app(|app| {
          let editors = rune::Tracked::untracked(&app.plugins).editors.borrow();
 diff --git a/apps/desktop/src/plugin_host/ui/panels.rs b/apps/desktop/src/plugin_host/ui/panels.rs
-index ecaf5c2..0cc7d43 100644
+index 8f5481f7..53612190 100644
 --- a/apps/desktop/src/plugin_host/ui/panels.rs
 +++ b/apps/desktop/src/plugin_host/ui/panels.rs
-@@ -441,9 +441,9 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
+@@ -438,9 +438,9 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
          if let Some(nd) = nested_data {
              hash_json(nd, &mut ph);
          }
@@ -3269,7 +3326,7 @@ index ecaf5c2..0cc7d43 100644
          let track_surface = (ctx.visible && !ctx.mobile)
              .then(|| (plugins.renders.get(), crate::surfaces::browser::poll::begin_panel_surface_render()));
          let body = render_lazy(app, p, i, surface, &f, ph.finish(), || {
-@@ -466,7 +466,7 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
+@@ -463,7 +463,7 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
              }
              data
          });
@@ -3278,7 +3335,7 @@ index ecaf5c2..0cc7d43 100644
          if let Some((renders_before, guard)) = track_surface {
              if plugins.renders.get() != renders_before {
                  guard.finish(
-@@ -484,7 +484,7 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
+@@ -486,7 +486,7 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
          } else {
              ["plugin-", ctx.plugin, "-", &spec_id, "-", instance]
          };
@@ -3287,7 +3344,7 @@ index ecaf5c2..0cc7d43 100644
          let review_bar = if ctx.plugin == crate::surfaces::browser::PLUGIN
              && plugins.is_builtin_plugin(ctx.plugin)
              && ctx.visible
-@@ -496,7 +496,7 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
+@@ -498,7 +498,7 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
          } else {
              None
          };
@@ -3296,17 +3353,17 @@ index ecaf5c2..0cc7d43 100644
          let review_bar: Option<El> = None;
          // Keep layout/clip modifiers off `body`'s `memo_with_hash` placeholder so Rune's
          // `same_root_el` flattened-node reuse succeeds on hits. The `"panel-body"` `col()` wrapper
-@@ -642,7 +642,7 @@ pub fn focused(app: &mut App, plugin: &str, session: &str, tab: &str, restored:
- 
+@@ -645,7 +645,7 @@ pub fn focused(app: &mut App, plugin: &str, session: &str, tab: &str, restored:
  /// Tab `tab` left `session`'s strip: its panel's `onClose` runs.
  pub fn closed(app: &mut App, plugin: &str, session: &str, tab: &str, tx: &mut Tx) {
+     if plugin == "btw" { crate::plugin_host::native::thread::close(app, tab, tx); }
 -    #[cfg(not(target_arch = "wasm32"))]
 +    #[cfg(desktop_host)]
      if plugin == crate::surfaces::browser::PLUGIN
          && let Ok(id) = tab.parse::<u64>()
      {
 diff --git a/apps/desktop/src/plugin_host/ui/slots/pills.rs b/apps/desktop/src/plugin_host/ui/slots/pills.rs
-index a66d572..d643439 100644
+index a66d572b..d643439b 100644
 --- a/apps/desktop/src/plugin_host/ui/slots/pills.rs
 +++ b/apps/desktop/src/plugin_host/ui/slots/pills.rs
 @@ -103,6 +103,7 @@ fn titlebar_pills(app: &App, p: &Pal, vertical: bool, always_only: bool) -> Vec<
@@ -3318,7 +3375,7 @@ index a66d572..d643439 100644
          let icon = (&titlebar_pill::DOWNLOAD).into();
          let pill = titlebar_pill::Pill {
 diff --git a/apps/desktop/src/plugin_host/ui/surfaces.rs b/apps/desktop/src/plugin_host/ui/surfaces.rs
-index 40d2701..03488da 100644
+index 40d2701b..03488daf 100644
 --- a/apps/desktop/src/plugin_host/ui/surfaces.rs
 +++ b/apps/desktop/src/plugin_host/ui/surfaces.rs
 @@ -131,7 +131,7 @@ pub(in crate::plugin_host) fn render_opt_lazy_impl(app: &App, p: &Pal, i: usize,

@@ -1,6 +1,6 @@
 diff --git a/apps/android/Cargo.toml b/apps/android/Cargo.toml
 new file mode 100644
-index 0000000..0d6b248
+index 00000000..60cc54b2
 --- /dev/null
 +++ b/apps/android/Cargo.toml
 @@ -0,0 +1,30 @@
@@ -26,7 +26,7 @@ index 0000000..0d6b248
 +opencode-plugin-runtime = { path = "../../crates/opencode-plugin-runtime" }
 +opencode-storage = { path = "../../crates/opencode-storage" }
 +opencode-ui = { path = "../../crates/opencode-ui" }
-+rune = { workspace = true, features = ["avif"] }
++rune = { workspace = true }
 +serde_json = { workspace = true }
 +
 +[build-dependencies]
@@ -36,10 +36,10 @@ index 0000000..0d6b248
 +workspace = true
 diff --git a/apps/android/build.rs b/apps/android/build.rs
 new file mode 100644
-index 0000000..09ad66b
+index 00000000..dc8ea572
 --- /dev/null
 +++ b/apps/android/build.rs
-@@ -0,0 +1,26 @@
+@@ -0,0 +1,30 @@
 +fn main() {
 +    println!("cargo:rerun-if-changed=build.rs");
 +    println!("cargo:rerun-if-changed=src/tls_mux.c");
@@ -50,12 +50,16 @@ index 0000000..09ad66b
 +    cc::Build::new()
 +        .file("src/tls_mux.c")
 +        .flag("-fvisibility=hidden")
-+        .flag("-O2")
++        .flag("-O3")
 +        .compile("rune_android_tls_mux");
 +
 +    // Android's linker supports APS2 from API 23. Packing .rela.dyn keeps both
 +    // prebuilt libraries below GitHub's 100 MiB limit without dropping unwind tables.
 +    println!("cargo:rustc-cdylib-link-arg=-Wl,--pack-dyn-relocs=android");
++    // Drop unreachable sections, fold identical safe code/rodata, and keep 16 KiB ELF alignment.
++    println!("cargo:rustc-cdylib-link-arg=-Wl,--gc-sections");
++    println!("cargo:rustc-cdylib-link-arg=-Wl,--icf=safe");
++    println!("cargo:rustc-cdylib-link-arg=-Wl,-z,max-page-size=16384");
 +
 +    for sym in [
 +        "pthread_key_create",
@@ -68,10 +72,10 @@ index 0000000..09ad66b
 +}
 diff --git a/apps/android/src/lib.rs b/apps/android/src/lib.rs
 new file mode 100644
-index 0000000..03adb90
+index 00000000..07a5ab92
 --- /dev/null
 +++ b/apps/android/src/lib.rs
-@@ -0,0 +1,1466 @@
+@@ -0,0 +1,1572 @@
 +//! Native Android entry for OpenCode (Rune): compiles `opencode-desktop` as a remote-only
 +//! shared library (`libopencode_android.so`) loaded by `dev.rune.RuneActivity`.
 +
@@ -120,6 +124,7 @@ index 0000000..03adb90
 +        render_pdf_preview: jmethodID,
 +        extract_office_text: jmethodID,
 +        open_server_manager: jmethodID,
++        delete_saved_server: jmethodID,
 +        secret_get: jmethodID,
 +        secret_set: jmethodID,
 +        secret_delete: jmethodID,
@@ -453,7 +458,7 @@ index 0000000..03adb90
 +                        env,
 +                        cls,
 +                        c"postNativeNotification",
-+                        c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
++                        c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z",
 +                    )?,
 +                    get_method(env, cls, c"cancelNativeNotification", c"(Ljava/lang/String;)V")?,
 +                    get_method(env, cls, c"startNativeDictation", c"()Z")?,
@@ -473,6 +478,7 @@ index 0000000..03adb90
 +                    get_method(env, cls, c"renderNativePdfPreview", c"([B)[B")?,
 +                    get_method(env, cls, c"extractNativeOfficeText", c"(Ljava/lang/String;[B)Ljava/lang/String;")?,
 +                    get_method(env, cls, c"openNativeServerManager", c"(Ljava/lang/String;)V")?,
++                    get_method(env, cls, c"deleteNativeSavedServer", c"(Ljava/lang/String;)Ljava/lang/String;")?,
 +                    get_method(env, cls, c"nativeHostSecretGet", c"(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;")?,
 +                    get_method(env, cls, c"nativeHostSecretSet", c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z")?,
 +                    get_method(env, cls, c"nativeHostSecretDelete", c"(Ljava/lang/String;Ljava/lang/String;)Z")?,
@@ -502,6 +508,7 @@ index 0000000..03adb90
 +                render_pdf_preview,
 +                extract_office_text,
 +                open_server_manager,
++                delete_saved_server,
 +                secret_get,
 +                secret_set,
 +                secret_delete,
@@ -539,6 +546,7 @@ index 0000000..03adb90
 +                render_pdf_preview,
 +                extract_office_text,
 +                open_server_manager,
++                delete_saved_server,
 +                secret_get,
 +                secret_set,
 +                secret_delete,
@@ -574,6 +582,17 @@ index 0000000..03adb90
 +    }
 +
 +    #[unsafe(no_mangle)]
++    pub unsafe extern "system" fn Java_com_xiufeigo_opencodeshell_nativeapp_OpenCodeRuneActivity_nativeOnNetworkChanged(
++        _env: *mut JNIEnv,
++        _activity: jobject,
++    ) {
++        opencode_kit::client::Server::wake_reconnects();
++        opencode_kit::client::verify_streams();
++        web_api::on_android_network_changed();
++        wake_app();
++    }
++
++    #[unsafe(no_mangle)]
 +    pub unsafe extern "system" fn Java_com_xiufeigo_opencodeshell_nativeapp_OpenCodeRuneActivity_nativeOnNotificationAction(
 +        env: *mut JNIEnv,
 +        _activity: jobject,
@@ -581,6 +600,7 @@ index 0000000..03adb90
 +        decision: jstring,
 +        session: jstring,
 +        server: jstring,
++        request_id: jstring,
 +        plugin_id: jstring,
 +        callback_id: jstring,
 +    ) {
@@ -588,20 +608,30 @@ index 0000000..03adb90
 +        unsafe {
 +            let mut info = Vec::new();
 +            let id_str = from_jstring(env, id).unwrap_or_default();
-+            if let Some(d) = from_jstring(env, decision).filter(|s| !s.is_empty()) {
-+                info.push(("decision".into(), d));
++            let decision_str = from_jstring(env, decision).unwrap_or_default();
++            let req_str = from_jstring(env, request_id).unwrap_or_default();
++            let pid_str = from_jstring(env, plugin_id).unwrap_or_default();
++            let cid_str = from_jstring(env, callback_id).unwrap_or_default();
++            if !decision_str.is_empty() {
++                info.push(("kind".into(), "permission".into()));
++                info.push(("rune.action".into(), decision_str));
++                if !req_str.is_empty() {
++                    info.push(("request".into(), req_str));
++                }
++            } else if !pid_str.is_empty() || !cid_str.is_empty() {
++                info.push(("kind".into(), "plugin".into()));
++                if !pid_str.is_empty() {
++                    info.push(("plugin_id".into(), pid_str));
++                }
++                if !cid_str.is_empty() {
++                    info.push(("callback_id".into(), cid_str));
++                }
 +            }
 +            if let Some(s) = from_jstring(env, session).filter(|s| !s.is_empty()) {
 +                info.push(("session".into(), s));
 +            }
 +            if let Some(sv) = from_jstring(env, server).filter(|s| !s.is_empty()) {
 +                info.push(("server".into(), sv));
-+            }
-+            if let Some(pid) = from_jstring(env, plugin_id).filter(|s| !s.is_empty()) {
-+                info.push(("plugin".into(), pid));
-+            }
-+            if let Some(cid) = from_jstring(env, callback_id).filter(|s| !s.is_empty()) {
-+                info.push(("callback".into(), cid));
 +            }
 +            web_api::on_notification_action(&web_api::Click { id: id_str, info });
 +            wake_app();
@@ -657,12 +687,22 @@ index 0000000..03adb90
 +            if len <= 0 {
 +                return;
 +            }
-+            let mut buf = vec![0i16; len as usize];
-+            get_reg(env, samples, 0, len, buf.as_mut_ptr());
-+            if clear_exception(env) {
-+                return;
++            let count = len as usize;
++            let mut stack_buf = [0i16; 1024];
++            if count <= stack_buf.len() {
++                get_reg(env, samples, 0, len, stack_buf.as_mut_ptr());
++                if clear_exception(env) {
++                    return;
++                }
++                session.push_i16(&stack_buf[..count]);
++            } else {
++                let mut buf = vec![0i16; count];
++                get_reg(env, samples, 0, len, buf.as_mut_ptr());
++                if clear_exception(env) {
++                    return;
++                }
++                session.push_i16(&buf);
 +            }
-+            session.push_i16(&buf);
 +        }
 +    }
 +
@@ -736,10 +776,14 @@ index 0000000..03adb90
 +        _activity: jobject,
 +        servers_json: jstring,
 +        switch_selected: jboolean,
++        edited_from_url: jstring,
++        edited_to_url: jstring,
 +    ) {
-+        // SAFETY: `env` and `servers_json` are valid JNI arguments.
++        // SAFETY: `env` and Java String parameters are valid JNI arguments.
 +        unsafe {
 +            let Some(raw) = from_jstring(env, servers_json) else { return };
++            let edited_from = from_jstring(env, edited_from_url).filter(|s| !s.trim().is_empty());
++            let edited_to = from_jstring(env, edited_to_url).filter(|s| !s.trim().is_empty());
 +            let entries = parse_servers_json(&raw);
 +            let primary = PRIMARY_SERVER_URL
 +                .lock()
@@ -752,7 +796,21 @@ index 0000000..03adb90
 +                .clone();
 +            if let Some(h) = handle {
 +                h.update_if(move |s, tx| {
-+                    web_api::sync_android_servers(s, &primary, entries, switch, tx);
++                    let (next_primary, is_empty) = web_api::sync_android_servers(
++                        s,
++                        &primary,
++                        entries,
++                        switch,
++                        edited_from.as_deref(),
++                        edited_to.as_deref(),
++                        tx,
++                    );
++                    if !next_primary.is_empty() {
++                        set_primary_server_url(next_primary);
++                    }
++                    if is_empty {
++                        trigger_sign_out();
++                    }
 +                    true
 +                });
 +            }
@@ -993,6 +1051,43 @@ index 0000000..03adb90
 +        });
 +    }
 +
++    pub fn delete_saved_server_json(url: &str) -> Option<String> {
++        with_cb(|env, cb| {
++            // SAFETY: `cb.delete_saved_server` matches `(String)Ljava/lang/String;`.
++            unsafe {
++                let jurl = to_jstring(env, url);
++                let args = [jval_obj(jurl)];
++                let call = (**env).CallObjectMethodA?;
++                let res = call(env, cb.activity, cb.delete_saved_server, args.as_ptr());
++                delete_local_ref(env, jurl);
++                if clear_exception(env) || res.is_null() {
++                    return None;
++                }
++                let out = from_jstring(env, res as jstring);
++                delete_local_ref(env, res);
++                out
++            }
++        })
++        .flatten()
++    }
++
++    pub fn delete_android_server(s: &mut opencode_desktop::App, url: &str, tx: &mut rune::Tx) {
++        let Some(raw) = delete_saved_server_json(url) else { return };
++        let entries = parse_servers_json(&raw);
++        let primary = PRIMARY_SERVER_URL
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner)
++            .clone();
++        let (next_primary, is_empty) =
++            web_api::sync_android_servers(s, &primary, entries, false, None, None, tx);
++        if !next_primary.is_empty() {
++            set_primary_server_url(next_primary);
++        }
++        if is_empty {
++            trigger_sign_out();
++        }
++    }
++
 +    pub fn set_keep_screen_on(on: bool) {
 +        with_cb(|env, cb| {
 +            // SAFETY: `cb.set_keep_screen_on` matches `(Z)V`.
@@ -1054,6 +1149,14 @@ index 0000000..03adb90
 +
 +        fn post_raw(&mut self, id: &str, title: &str, body: &str, info: &[(&str, &str)]) -> bool {
 +            let lookup = |k: &str| info.iter().find(|(ik, _)| *ik == k).map(|(_, v)| *v).unwrap_or("");
++            let plugin_id = {
++                let p = lookup("plugin_id");
++                if p.is_empty() { lookup("plugin") } else { p }
++            };
++            let callback_id = {
++                let c = lookup("callback_id");
++                if c.is_empty() { lookup("callback") } else { c }
++            };
 +            post_raw_impl(
 +                id,
 +                title,
@@ -1062,10 +1165,9 @@ index 0000000..03adb90
 +                lookup("session"),
 +                lookup("server"),
 +                "",
-+                lookup("plugin"),
-+                lookup("callback"),
-+            );
-+            true
++                plugin_id,
++                callback_id,
++            )
 +        }
 +    }
 +
@@ -1080,9 +1182,9 @@ index 0000000..03adb90
 +        request_id: &str,
 +        plugin_id: &str,
 +        callback_id: &str,
-+    ) {
++    ) -> bool {
 +        with_cb(|env, cb| {
-+            // SAFETY: `cb.post_notification` matches 9 String args -> V.
++            // SAFETY: `cb.post_notification` matches 9 String args -> Z.
 +            unsafe {
 +                let args = [
 +                    jval_obj(to_jstring(env, id)),
@@ -1095,12 +1197,12 @@ index 0000000..03adb90
 +                    jval_obj(to_jstring(env, plugin_id)),
 +                    jval_obj(to_jstring(env, callback_id)),
 +                ];
-+                if let Some(call) = (**env).CallVoidMethodA {
-+                    call(env, cb.activity, cb.post_notification, args.as_ptr());
-+                    clear_exception(env);
-+                }
++                let Some(call) = (**env).CallBooleanMethodA else { return false };
++                let ok = call(env, cb.activity, cb.post_notification, args.as_ptr());
++                !clear_exception(env) && ok != JNI_FALSE
 +            }
-+        });
++        })
++        .unwrap_or(false)
 +    }
 +
 +    pub struct JniSecretsBackend;
@@ -1429,6 +1531,9 @@ index 0000000..03adb90
 +        rune::tooling::Args::parse_from(args.clone());
 +
 +        let server = web_api::arg("--server").unwrap_or_else(|| opencode_kit::client::DEFAULT_SERVER.to_owned());
++        if let Some(app_version) = config.remove("app_version") {
++            web_api::set_android_app_version(app_version);
++        }
 +        crate::jni_host::set_primary_server_url(server.clone());
 +        if let Some(username) = config.remove("username") {
 +            opencode_kit::local_service::remember_page_username(&server, &username);
@@ -1471,6 +1576,7 @@ index 0000000..03adb90
 +        web_api::set_pdf_preview_handler(crate::jni_host::render_pdf_preview);
 +        web_api::set_office_text_handler(crate::jni_host::extract_office_text);
 +        web_api::set_server_manager_handler(crate::jni_host::open_server_manager);
++        web_api::set_server_delete_handler(crate::jni_host::delete_android_server);
 +
 +        web_api::init_features();
 +        web_api::storage_start();
@@ -1513,7 +1619,11 @@ index 0000000..03adb90
 +            handle.update_if(move |s, tx| {
 +                let mut changed = web_api::launch_ready(s, tx);
 +                if !servers.is_empty() {
-+                    web_api::sync_android_servers(s, &primary, servers, false, tx);
++                    let (next_primary, _) =
++                        web_api::sync_android_servers(s, &primary, servers, false, None, None, tx);
++                    if !next_primary.is_empty() {
++                        crate::jni_host::set_primary_server_url(next_primary);
++                    }
 +                    changed = true;
 +                }
 +                if let Some(url) = link {
@@ -1540,10 +1650,10 @@ index 0000000..03adb90
 +rune::android_main!(android::start);
 diff --git a/apps/android/src/tls_mux.c b/apps/android/src/tls_mux.c
 new file mode 100644
-index 0000000..5820a00
+index 00000000..aba81801
 --- /dev/null
 +++ b/apps/android/src/tls_mux.c
-@@ -0,0 +1,255 @@
+@@ -0,0 +1,278 @@
 +#include <errno.h>
 +#include <pthread.h>
 +#include <stdatomic.h>
@@ -1559,6 +1669,11 @@ index 0000000..5820a00
 + * Linked with `-Wl,--wrap=pthread_key_create,...`, this multiplexer consumes exactly ONE real
 + * Bionic pthread_key_t for the entire cdylib and serves up to MAX_VKEYS (4096) virtual keys
 + * numbered 1..=MAX_VKEYS (never 0, preserving Rust LazyKey's non-zero sentinel invariant).
++ *
++ * Fast path: ThreadTls uses Structure-of-Arrays (vals / gens) for L1 density. While no key
++ * has ever been deleted (`g_any_key_deleted == 0`, the common case for static thread_local!s),
++ * `pthread_getspecific` reads `t->vals[idx]` with zero acquire barriers and zero global
++ * `g_slots` loads. Do NOT use C `_Thread_local` / `__thread` here (API 26 emutls recursion).
 + */
 +
 +#define MAX_VKEYS 4096
@@ -1581,19 +1696,16 @@ index 0000000..5820a00
 +} SlotMeta;
 +
 +typedef struct {
-+    void *val;
-+    uint32_t gen;
-+} ThreadEntry;
-+
-+typedef struct {
 +    size_t cap;
-+    ThreadEntry *entries;
++    void **vals;
++    uint32_t *gens;
 +} ThreadTls;
 +
 +static pthread_once_t g_once = PTHREAD_ONCE_INIT;
 +static pthread_key_t g_master_key;
 +static int g_master_err = 0;
 +static _Atomic int g_master_ready = 0;
++static _Atomic uint32_t g_any_key_deleted = 0;
 +
 +static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 +static SlotMeta g_slots[MAX_VKEYS];
@@ -1612,12 +1724,12 @@ index 0000000..5820a00
 +        int called = 0;
 +        size_t cap = t->cap;
 +        for (size_t idx = 0; idx < cap; idx++) {
-+            void *val = t->entries[idx].val;
-+            uint32_t egen = t->entries[idx].gen;
++            void *val = t->vals[idx];
++            uint32_t egen = t->gens[idx];
 +            if (!val || egen == 0) {
 +                continue;
 +            }
-+            t->entries[idx].val = NULL;
++            t->vals[idx] = NULL;
 +
 +            uint32_t cur_gen = atomic_load_explicit(&g_slots[idx].gen, memory_order_acquire);
 +            uintptr_t fn_addr = atomic_load_explicit(&g_slots[idx].dtor, memory_order_acquire);
@@ -1633,7 +1745,8 @@ index 0000000..5820a00
 +    }
 +
 +    __real_pthread_setspecific(g_master_key, NULL);
-+    free(t->entries);
++    free(t->vals);
++    free(t->gens);
 +    free(t);
 +}
 +
@@ -1650,6 +1763,11 @@ index 0000000..5820a00
 +    pthread_once(&g_once, init_master_key_once);
 +    return atomic_load_explicit(&g_master_ready, memory_order_acquire) ? 0
 +           : (g_master_err != 0 ? g_master_err : EAGAIN);
++}
++
++__attribute__((constructor))
++static void tls_mux_ctor(void) {
++    (void)ensure_master_key();
 +}
 +
 +TLS_HIDDEN int __wrap_pthread_key_create(pthread_key_t *key, void (*destructor)(void *)) {
@@ -1700,6 +1818,7 @@ index 0000000..5820a00
 +        pthread_mutex_unlock(&g_lock);
 +        return EINVAL;
 +    }
++    atomic_store_explicit(&g_any_key_deleted, 1, memory_order_release);
 +    g_slots[idx].in_use = 0;
 +    uint32_t gen = atomic_load_explicit(&g_slots[idx].gen, memory_order_relaxed) + 1;
 +    if (gen == 0) {
@@ -1712,28 +1831,33 @@ index 0000000..5820a00
 +}
 +
 +TLS_HIDDEN void *__wrap_pthread_getspecific(pthread_key_t key) {
-+    if (key < 1 || key > MAX_VKEYS) {
++    size_t idx = (size_t)key - 1;
++    if (__builtin_expect(idx >= MAX_VKEYS, 0)) {
 +        return NULL;
 +    }
-+    if (!atomic_load_explicit(&g_master_ready, memory_order_acquire)) {
++    if (__builtin_expect(!atomic_load_explicit(&g_master_ready, memory_order_relaxed), 0)) {
 +        return NULL;
 +    }
 +
 +    ThreadTls *t = (ThreadTls *)__real_pthread_getspecific(g_master_key);
-+    size_t idx = (size_t)(key - 1);
-+    if (!t || idx >= t->cap) {
++    if (__builtin_expect(!t || idx >= t->cap, 0)) {
 +        return NULL;
++    }
++
++    if (__builtin_expect(!atomic_load_explicit(&g_any_key_deleted, memory_order_relaxed), 1)) {
++        return t->vals[idx];
 +    }
 +
 +    uint32_t cur_gen = atomic_load_explicit(&g_slots[idx].gen, memory_order_acquire);
-+    if (cur_gen == 0 || t->entries[idx].gen != cur_gen) {
++    if (cur_gen == 0 || t->gens[idx] != cur_gen) {
 +        return NULL;
 +    }
-+    return t->entries[idx].val;
++    return t->vals[idx];
 +}
 +
 +TLS_HIDDEN int __wrap_pthread_setspecific(pthread_key_t key, const void *value) {
-+    if (key < 1 || key > MAX_VKEYS) {
++    size_t idx = (size_t)key - 1;
++    if (__builtin_expect(idx >= MAX_VKEYS, 0)) {
 +        return EINVAL;
 +    }
 +    int rc = ensure_master_key();
@@ -1741,7 +1865,6 @@ index 0000000..5820a00
 +        return rc;
 +    }
 +
-+    size_t idx = (size_t)(key - 1);
 +    uint32_t cur_gen = atomic_load_explicit(&g_slots[idx].gen, memory_order_acquire);
 +    if (cur_gen == 0) {
 +        return EINVAL;
@@ -1763,15 +1886,19 @@ index 0000000..5820a00
 +        if (!t) {
 +            return ENOMEM;
 +        }
-+        t->entries = (ThreadEntry *)calloc(cap, sizeof(ThreadEntry));
-+        if (!t->entries) {
++        t->vals = (void **)calloc(cap, sizeof(void *));
++        t->gens = (uint32_t *)calloc(cap, sizeof(uint32_t));
++        if (!t->vals || !t->gens) {
++            free(t->vals);
++            free(t->gens);
 +            free(t);
 +            return ENOMEM;
 +        }
 +        t->cap = cap;
 +        rc = __real_pthread_setspecific(g_master_key, t);
 +        if (rc != 0) {
-+            free(t->entries);
++            free(t->vals);
++            free(t->gens);
 +            free(t);
 +            return rc;
 +        }
@@ -1786,16 +1913,22 @@ index 0000000..5820a00
 +        if (new_cap > MAX_VKEYS) {
 +            new_cap = MAX_VKEYS;
 +        }
-+        ThreadEntry *next = (ThreadEntry *)realloc(t->entries, new_cap * sizeof(ThreadEntry));
-+        if (!next) {
++        void **next_vals = (void **)realloc(t->vals, new_cap * sizeof(void *));
++        if (!next_vals) {
 +            return ENOMEM;
 +        }
-+        memset(next + t->cap, 0, (new_cap - t->cap) * sizeof(ThreadEntry));
-+        t->entries = next;
++        t->vals = next_vals;
++        uint32_t *next_gens = (uint32_t *)realloc(t->gens, new_cap * sizeof(uint32_t));
++        if (!next_gens) {
++            return ENOMEM;
++        }
++        t->gens = next_gens;
++        memset(t->vals + t->cap, 0, (new_cap - t->cap) * sizeof(void *));
++        memset(t->gens + t->cap, 0, (new_cap - t->cap) * sizeof(uint32_t));
 +        t->cap = new_cap;
 +    }
 +
-+    t->entries[idx].val = (void *)value;
-+    t->entries[idx].gen = cur_gen;
++    t->vals[idx] = (void *)value;
++    t->gens[idx] = cur_gen;
 +    return 0;
 +}

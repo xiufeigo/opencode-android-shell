@@ -1,5 +1,5 @@
 diff --git a/crates/opencode-kit/src/client.rs b/crates/opencode-kit/src/client.rs
-index 7c3df2d..7d6d406 100644
+index 7c3df2dd..355271a2 100644
 --- a/crates/opencode-kit/src/client.rs
 +++ b/crates/opencode-kit/src/client.rs
 @@ -276,6 +276,7 @@ pub struct Server {
@@ -78,7 +78,7 @@ index 7c3df2d..7d6d406 100644
      }
  
      /// Joins `self.base` (without surrounding whitespace, `#fragment`, or trailing `/`) with
-@@ -378,7 +420,23 @@ impl Server {
+@@ -378,7 +420,50 @@ impl Server {
  
      /// Uses `password` (a token from a connect link, say) in place of the one `new` found.
      pub fn with_password(self, password: &str) -> Server {
@@ -93,17 +93,53 @@ index 7c3df2d..7d6d406 100644
 +
 +    /// Replaces the server's custom request headers after validating and filtering protected names.
 +    pub fn with_headers(mut self, headers: Vec<(String, String)>) -> Server {
-+        self.extra_headers = crate::local_service::sanitize_custom_headers(headers);
++        let next = crate::local_service::sanitize_custom_headers(headers);
++        if self.extra_headers != next {
++            self.extra_headers = next;
++            self.agent = std::sync::Arc::new(std::sync::OnceLock::new());
++            self.transport = std::sync::Arc::default();
++        }
 +        self
 +    }
 +
 +    /// Additional sanitized HTTP headers attached to every request for this server.
 +    pub fn extra_headers(&self) -> &[(String, String)] {
 +        &self.extra_headers
++    }
++
++    /// Canonical credential key combining `Authorization` and sanitized `extra_headers` for
++    /// cache isolation across servers or header updates.
++    pub(crate) fn cache_auth_key(&self) -> Option<String> {
++        if self.auth.is_none() && self.extra_headers.is_empty() {
++            return None;
++        }
++        let mut out = String::new();
++        if let Some(auth) = &self.auth {
++            out.push_str(auth);
++        }
++        if !self.extra_headers.is_empty() {
++            out.push('\0');
++            for (k, v) in &self.extra_headers {
++                out.push_str(k);
++                out.push('\x1f');
++                out.push_str(v);
++                out.push('\x1e');
++            }
++        }
++        Some(out)
      }
  
      /// The `Authorization` header value this connection sends, if any.
-@@ -772,6 +830,62 @@ impl Server {
+@@ -419,7 +504,7 @@ impl Server {
+ 
+     /// The server shares this machine's filesystem, so a local path means the same file there.
+     pub fn is_local(&self) -> bool {
+-        !self.remote_files && crate::servers::loopback_origin(&self.base).is_some()
++        !cfg!(target_os = "android") && !self.remote_files && crate::servers::loopback_origin(&self.base).is_some()
+     }
+ 
+     pub async fn get(&self, path: &str) -> Result<Value, WireError> {
+@@ -772,6 +857,62 @@ impl Server {
          out.extend(self.pending_forms(session).await.unwrap_or_default());
          out
      }
@@ -167,7 +203,7 @@ index 7c3df2d..7d6d406 100644
  
  /// Non-blocking approximate heap bytes retained by the native shared SSE reactor's active stream
 diff --git a/crates/opencode-kit/src/client/http.rs b/crates/opencode-kit/src/client/http.rs
-index b19b5dc..e035621 100644
+index b19b5dcc..e035621c 100644
 --- a/crates/opencode-kit/src/client/http.rs
 +++ b/crates/opencode-kit/src/client/http.rs
 @@ -586,6 +586,16 @@ impl Server {
@@ -188,7 +224,7 @@ index b19b5dc..e035621 100644
              #[cfg(not(target_arch = "wasm32"))]
              {
 diff --git a/crates/opencode-kit/src/client/preview.rs b/crates/opencode-kit/src/client/preview.rs
-index 77ca9f5..db2337e 100644
+index 77ca9f58..db2337e9 100644
 --- a/crates/opencode-kit/src/client/preview.rs
 +++ b/crates/opencode-kit/src/client/preview.rs
 @@ -389,6 +389,11 @@ impl Server {
@@ -216,7 +252,7 @@ index 77ca9f5..db2337e 100644
                  req = req.header("Range", r);
              }
 diff --git a/crates/opencode-kit/src/client/sse/dial.rs b/crates/opencode-kit/src/client/sse/dial.rs
-index 2773aca..e51b983 100644
+index 2773aca2..e51b9832 100644
 --- a/crates/opencode-kit/src/client/sse/dial.rs
 +++ b/crates/opencode-kit/src/client/sse/dial.rs
 @@ -106,6 +106,15 @@ pub(in crate::client) fn dial_sse(server: &Server) -> Result<ConnectedSse, WireE
@@ -236,7 +272,7 @@ index 2773aca..e51b983 100644
      write_all_deadline(&mut transport, req.as_bytes(), deadline)?;
  
 diff --git a/crates/opencode-kit/src/client/streams.rs b/crates/opencode-kit/src/client/streams.rs
-index 2b7bf59..fca28ec 100644
+index 2b7bf59c..fca28ec0 100644
 --- a/crates/opencode-kit/src/client/streams.rs
 +++ b/crates/opencode-kit/src/client/streams.rs
 @@ -232,6 +232,9 @@ fn answers(server: &Server) -> Result<bool, WireError> {
@@ -250,7 +286,7 @@ index 2b7bf59..fca28ec 100644
          .map(|resp| (200..300).contains(&resp.status().as_u16()))
          .map_err(|e| WireError::new("GET", "/api/info", transport(e)))
 diff --git a/crates/opencode-kit/src/lib.rs b/crates/opencode-kit/src/lib.rs
-index e8a3fda..e874d35 100644
+index e8a3fda0..e874d352 100644
 --- a/crates/opencode-kit/src/lib.rs
 +++ b/crates/opencode-kit/src/lib.rs
 @@ -24,6 +24,8 @@ pub mod project;
@@ -263,7 +299,7 @@ index e8a3fda..e874d35 100644
  mod session_ops;
  pub mod wire_error;
 diff --git a/crates/opencode-kit/src/local_service.rs b/crates/opencode-kit/src/local_service.rs
-index e8d4456..e2157c1 100644
+index e8d44561..e2157c16 100644
 --- a/crates/opencode-kit/src/local_service.rs
 +++ b/crates/opencode-kit/src/local_service.rs
 @@ -135,6 +135,10 @@ fn local_port(base: &str) -> Option<u16> {
@@ -443,7 +479,7 @@ index e8d4456..e2157c1 100644
 -
 diff --git a/crates/opencode-kit/src/release.rs b/crates/opencode-kit/src/release.rs
 new file mode 100644
-index 0000000..3ebb718
+index 00000000..3ebb718b
 --- /dev/null
 +++ b/crates/opencode-kit/src/release.rs
 @@ -0,0 +1,122 @@
@@ -571,10 +607,10 @@ index 0000000..3ebb718
 +}
 diff --git a/crates/opencode-kit/src/server_monitor.rs b/crates/opencode-kit/src/server_monitor.rs
 new file mode 100644
-index 0000000..25e1d9f
+index 00000000..e5ea5710
 --- /dev/null
 +++ b/crates/opencode-kit/src/server_monitor.rs
-@@ -0,0 +1,640 @@
+@@ -0,0 +1,646 @@
 +//! Pure server latency & connection route model modeled after `anomalyco/opencode-android`
 +//! (`ConnectionHealth`, `BeatShape`, `ConnectionRoute`).
 +
@@ -605,6 +641,9 @@ index 0000000..25e1d9f
 +
 +fn gauss(x: f32, s: f32) -> f32 {
 +    let ratio = x / s;
++    if (abs(ratio) > 4.0) {
++        return 0.0;
++    }
 +    return exp(-0.5 * ratio * ratio);
 +}
 +
@@ -645,8 +684,8 @@ index 0000000..25e1d9f
 +fn sample_column(tw: f32, span: f32, is_offline: f32, beat_count: u32) -> vec2<f32> {
 +    var best = 0.0;
 +    var max_warm = 0.0;
-+    for (var k = 0u; k < 8u; k = k + 1u) {
-+        let s = eval_signal(tw + (f32(k) / 8.0) * span, is_offline, beat_count);
++    for (var k = 0u; k < 4u; k = k + 1u) {
++        let s = eval_signal(tw + (f32(k) / 4.0) * span, is_offline, beat_count);
 +        if (abs(s.x) > abs(best)) {
 +            best = s.x;
 +        }
@@ -710,6 +749,9 @@ index 0000000..25e1d9f
 +
 +    let ctr = origin + (cell + 0.5) * pitch;
 +    let dist_px = length(pos_px - ctr);
++    if (dist_px > 0.78 * pitch) {
++        return rune_from_srgb(bg);
++    }
 +
 +    // Side & vertical box fade so dots gently dissolve near edges
 +    let pt_dp = ctr / sc;
@@ -735,7 +777,7 @@ index 0000000..25e1d9f
 +    var led_p = 0.0;
 +    var fresh = 0.0;
 +    var warm = 0.0;
-+    if (!blank) {
++    if (!blank && is_offline <= 0.5 && beat_count > 0u) {
 +        let info_l = col_tw(max(0.0, cell.x - 1.0), head, cols, t_rel, sweep);
 +        let info_r = col_tw(min(cols - 1.0, cell.x + 1.0), head, cols, t_rel, sweep);
 +

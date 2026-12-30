@@ -1,6 +1,6 @@
 diff --git a/apps/web/boot-auth.js b/apps/web/boot-auth.js
 new file mode 100644
-index 0000000000..92cf3ea443
+index 00000000..92cf3ea4
 --- /dev/null
 +++ b/apps/web/boot-auth.js
 @@ -0,0 +1,1169 @@
@@ -1176,7 +1176,7 @@ index 0000000000..92cf3ea443
 \ No newline at end of file
 diff --git a/apps/web/boot-pairing.js b/apps/web/boot-pairing.js
 new file mode 100644
-index 0000000000..1e749ecf83
+index 00000000..1e749ecf
 --- /dev/null
 +++ b/apps/web/boot-pairing.js
 @@ -0,0 +1,432 @@
@@ -1615,7 +1615,7 @@ index 0000000000..1e749ecf83
 \ No newline at end of file
 diff --git a/apps/web/boot-sw.js b/apps/web/boot-sw.js
 new file mode 100644
-index 0000000000..5bbb16c01c
+index 00000000..5bbb16c0
 --- /dev/null
 +++ b/apps/web/boot-sw.js
 @@ -0,0 +1,511 @@
@@ -2133,10 +2133,10 @@ index 0000000000..5bbb16c01c
 \ No newline at end of file
 diff --git a/apps/web/boot-ui.js b/apps/web/boot-ui.js
 new file mode 100644
-index 0000000000..c89bbb3d0b
+index 00000000..52eb8b5e
 --- /dev/null
 +++ b/apps/web/boot-ui.js
-@@ -0,0 +1,417 @@
+@@ -0,0 +1,434 @@
 +// Frame-0 appearance sync (theme, sidebar skeleton, mobile titlebar), `#status` / `#shell-skeleton`
 +// controller, cold-offline recovery state machine, and runtime panic recovery overlay.
 +
@@ -2402,6 +2402,23 @@ index 0000000000..c89bbb3d0b
 +  root.dataset.sidebar = sidebarOpen ? 'open' : 'closed';
 +  if (sidebarOpen && sidebarWidth !== null) root.style.setProperty('--sk-side-w', `${sidebarWidth}px`);
 +  root.dataset.mobileTitlebar = mobileTitlebar;
++  // iOS Home Screen apps can report navigator.standalone === true while display-mode is false.
++  if (typeof navigator !== 'undefined' && navigator.standalone === true) root.dataset.standalone = 'true';
++  // Use `resizes-content` on Android to avoid Chromium/Brave's `visualViewport.height`
++  // bottom-toolbar gap while keeping iOS Safari 27.3+ and desktop on `resizes-visual`.
++  if (typeof document !== 'undefined' && typeof navigator !== 'undefined'
++    && (navigator.userAgentData?.platform === 'Android' || /\bAndroid\b/i.test(navigator.userAgent ?? ''))) {
++    const viewport = document.querySelector('meta[name="viewport"]');
++    if (viewport) {
++      const raw = viewport.getAttribute('content');
++      const content = raw ?? '';
++      const trimmed = content.trim().replace(/[,\s]+$/, '');
++      const next = /\binteractive-widget\s*=/i.test(content)
++        ? content.replace(/\binteractive-widget\s*=\s*resizes-visual\b/i, 'interactive-widget=resizes-content')
++        : (trimmed ? `${trimmed},interactive-widget=resizes-content` : 'interactive-widget=resizes-content');
++      if (next !== raw) viewport.setAttribute('content', next);
++    }
++  }
 +}
 +
 +// Explicit `#status` + `#shell-skeleton` display state:
@@ -2556,7 +2573,7 @@ index 0000000000..c89bbb3d0b
 +}
 \ No newline at end of file
 diff --git a/apps/web/boot.js b/apps/web/boot.js
-index 724830f631..35a74596fe 100644
+index a9ace1cf..35a74596 100644
 --- a/apps/web/boot.js
 +++ b/apps/web/boot.js
 @@ -1,56 +1,43 @@
@@ -2655,7 +2672,7 @@ index 724830f631..35a74596fe 100644
  const mountPath = new URL('.', import.meta.url).pathname;
  const needsSlash = !/\/$|\.html$/.test(location.pathname);
  if (needsSlash) {
-@@ -73,310 +60,33 @@ if (needsSlash) {
+@@ -73,327 +60,33 @@ if (needsSlash) {
  const PAGE = JSON.parse(document.querySelector('#page')?.textContent ?? '{}');
  const isPlayground = PAGE.playground === true;
  let messages = PAGE.en ?? {};
@@ -2942,6 +2959,23 @@ index 724830f631..35a74596fe 100644
 -  root.dataset.sidebar = sidebarOpen ? 'open' : 'closed';
 -  if (sidebarOpen && sidebarWidth !== null) root.style.setProperty('--sk-side-w', `${sidebarWidth}px`);
 -  root.dataset.mobileTitlebar = mobileTitlebar;
+-  // iOS Home Screen apps can report navigator.standalone === true while display-mode is false.
+-  if (typeof navigator !== 'undefined' && navigator.standalone === true) root.dataset.standalone = 'true';
+-  // Use `resizes-content` on Android to avoid Chromium/Brave's `visualViewport.height`
+-  // bottom-toolbar gap while keeping iOS Safari 27.3+ and desktop on `resizes-visual`.
+-  if (typeof document !== 'undefined' && typeof navigator !== 'undefined'
+-    && (navigator.userAgentData?.platform === 'Android' || /\bAndroid\b/i.test(navigator.userAgent ?? ''))) {
+-    const viewport = document.querySelector('meta[name="viewport"]');
+-    if (viewport) {
+-      const raw = viewport.getAttribute('content');
+-      const content = raw ?? '';
+-      const trimmed = content.trim().replace(/[,\s]+$/, '');
+-      const next = /\binteractive-widget\s*=/i.test(content)
+-        ? content.replace(/\binteractive-widget\s*=\s*resizes-visual\b/i, 'interactive-widget=resizes-content')
+-        : (trimmed ? `${trimmed},interactive-widget=resizes-content` : 'interactive-widget=resizes-content');
+-      if (next !== raw) viewport.setAttribute('content', next);
+-    }
+-  }
 -}
 -if (!needsSlash) applyInitialAppearance();
 -
@@ -2979,7 +3013,7 @@ index 724830f631..35a74596fe 100644
      const exact = tags.find(([, tag]) => tag.toLowerCase() === w);
      if (exact) return exact[0];
      if (w.startsWith('zh')) return /hant|-tw|-hk|-mo/.test(w) ? 'zht' : 'zh';
-@@ -385,414 +95,546 @@ function detectLocale() {
+@@ -402,414 +95,546 @@ function detectLocale() {
    }
    return 'en';
  }
@@ -3301,7 +3335,8 @@ index 724830f631..35a74596fe 100644
 +    case 'ensureBootLoad': {
 +      if (isLoadingWasm(state) || state.kind === 'ready' || state.kind === 'reloading' || state.kind === 'requestingPoisonedReload') {
 +        return { state, effects: [] };
-+      }
+       }
+-      return { state: { kind: 'candidate', server, token, authHeader }, effects: [] };
 +      if (isFailedWasm(state)) {
 +        if (state.cause === 'offlinePoisoned' && event.online && event.canReloadPoisoned) {
 +          return {
@@ -3357,7 +3392,11 @@ index 724830f631..35a74596fe 100644
 +        state: { kind: 'ready', attemptId: state.attemptId, appModule: event.appModule, compiled: state.compiled, ready: state.ready },
 +        effects: [{ type: 'clearOfflineReloadGuard' }],
 +      };
-+    }
+     }
+-    case 'confirmed': {
+-      const server = serverKey(event.server);
+-      const authHeader = typeof event.authHeader === 'string' ? event.authHeader : '';
+-      if (state.kind === 'candidate' && state.server === server && state.authHeader === authHeader) {
 +    case 'loadSettledErr': {
 +      if (!isLoadingWasm(state) || state.attemptId !== event.attemptId) return { state, effects: [] };
 +      const effectiveStage = state.moduleStatus === 'offlineFailed' ? 'module' : event.stage;
@@ -3374,14 +3413,9 @@ index 724830f631..35a74596fe 100644
 +      }
 +      if (isFailedWasm(state) && state.attemptId === event.attemptId && state.cause === 'offline' && !event.online) {
 +        return { state: { ...state, cause: 'offlinePoisoned' }, effects: [] };
-       }
--      return { state: { kind: 'candidate', server, token, authHeader }, effects: [] };
++      }
 +      return { state, effects: [] };
-     }
--    case 'confirmed': {
--      const server = serverKey(event.server);
--      const authHeader = typeof event.authHeader === 'string' ? event.authHeader : '';
--      if (state.kind === 'candidate' && state.server === server && state.authHeader === authHeader) {
++    }
 +    case 'bootLoadFailed': {
 +      if (state.kind === 'reloading' || state.kind === 'requestingPoisonedReload') return { state, effects: [] };
 +      if ('attemptId' in state && state.attemptId !== event.attemptId) {
@@ -3471,8 +3505,7 @@ index 724830f631..35a74596fe 100644
 +      if (state.kind !== 'requestingPoisonedReload') return { state, effects: [] };
 +      if (event.written) {
 +        return { state: { kind: 'reloading' }, effects: [{ type: 'reloadForPoisonedModule' }] };
-       }
--      if (state.kind === 'verified' && state.authHeader === authHeader) {
++      }
 +      // Guard write failed (for example sessionStorage quota); never enter reloading.
 +      // Continue a bounded load retry or restore an actionable offline error state.
 +      if (state.origin === 'ensureBoot') {
@@ -3485,7 +3518,8 @@ index 724830f631..35a74596fe 100644
 +          ready: null,
 +        };
 +        return { state: next, effects: [{ type: 'startLoad', attemptId: state.attemptId, appModule: next.appModule }] };
-+      }
+       }
+-      if (state.kind === 'verified' && state.authHeader === authHeader) {
 +      if (state.origin === 'bootFailed') {
 +        if (state.failedKind === 'failed') {
 +          return {
@@ -3882,7 +3916,7 @@ index 724830f631..35a74596fe 100644
    } catch {}
    return false;
  }
-@@ -801,33 +643,35 @@ function clearWarmSentinel() {
+@@ -818,33 +643,35 @@ function clearWarmSentinel() {
    const key = warmSentinelKey;
    warmSentinelKey = null;
    window.removeEventListener('pagehide', clearWarmSentinel);
@@ -3941,7 +3975,7 @@ index 724830f631..35a74596fe 100644
      if (warmState.kind !== 'active') return;
      if (!(compiled instanceof WebAssembly.Module) || !WebAssembly.Module.customSections(compiled, 'rune.warm').length) {
        stopWarming();
-@@ -836,28 +680,39 @@ function startWarming(compiledPromise) {
+@@ -853,28 +680,39 @@ function startWarming(compiledPromise) {
      if (warmPrefix) {
        if (hasWarmSentinel(warmPrefix)) { stopWarming(); return; }
        const key = warmPrefix + (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -3990,7 +4024,7 @@ index 724830f631..35a74596fe 100644
        }, 250);
        state.timers.add(watch);
        worker.onmessage = ({ data }) => {
-@@ -867,815 +722,653 @@ function startWarming(compiledPromise) {
+@@ -884,815 +722,653 @@ function startWarming(compiledPromise) {
          finish();
        };
        worker.onerror = () => finish();
@@ -4296,7 +4330,7 @@ index 724830f631..35a74596fe 100644
 +      if (state.kind === 'rejected') return { state, effects: [], action: 'ignore' };
 +      if ((state.kind === 'probing' || state.kind === 'optimisticPending' || state.kind === 'optimisticRunning') && state.verifyId !== event.verifyId) {
 +        return { state, effects: [], action: 'ignore' };
-       }
++      }
 +      return state.kind === 'optimisticRunning'
 +        ? { state: { kind: 'rejected', server: state.server, authHeader: state.authHeader, source: 'probe' }, effects: [], action: 'reloadForAuth' }
 +        : { state: { kind: 'rejected', server: state.server ?? '', authHeader: state.authHeader ?? '', source: 'probe' }, effects: [], action: 'abortBoot' };
@@ -4311,7 +4345,7 @@ index 724830f631..35a74596fe 100644
 +      const effects = abortPrevious();
 +      if (state.kind === 'optimisticPending' || state.kind === 'optimisticRunning') {
 +        effects.push({ type: 'markSkip' });
-+      }
+       }
 +      return {
 +        state: { kind: 'rejected', server: state.server, authHeader: state.authHeader, source: 'runtime' },
 +        effects,
@@ -5407,7 +5441,7 @@ index 724830f631..35a74596fe 100644
  }
 \ No newline at end of file
 diff --git a/apps/web/index.html b/apps/web/index.html
-index ddbbd44b33..20357ec0f6 100644
+index d8765fb9..9e93b2a7 100644
 --- a/apps/web/index.html
 +++ b/apps/web/index.html
 @@ -3,6 +3,10 @@
@@ -5451,7 +5485,7 @@ index ddbbd44b33..20357ec0f6 100644
        --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
      }
    }
-@@ -69,13 +69,15 @@
+@@ -69,8 +69,6 @@
      --sk-ink-soft: rgba(237, 237, 237, 0.04);
      --fg: #ededed;
      --fg-muted: #a0a0a0;
@@ -5460,6 +5494,9 @@ index ddbbd44b33..20357ec0f6 100644
      --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
    }
    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: none; }
+@@ -81,7 +79,11 @@
+   }
+   :root[data-standalone="true"], :root[data-standalone="true"] body { height: 100vh; height: 100lvh; }
    html { background: var(--bg-deep); }
 -  body { font: 13px/18px system-ui, sans-serif; color: var(--fg); background: var(--bg-deep); }
 +  body { font: 13px/18px system-ui, sans-serif; color: CanvasText; background: var(--bg-deep); }
@@ -5470,7 +5507,7 @@ index ddbbd44b33..20357ec0f6 100644
  
    /* Pure-CSS 0 ms FCP shell skeleton matching desktop sidebar + header + composer and mobile bars. */
    #shell-skeleton {
-@@ -167,6 +169,9 @@
+@@ -173,6 +175,9 @@
    .sk-chip { width: 72px; height: 18px; border-radius: 5px; background: var(--sk-ink-soft); }
    .sk-send { width: 24px; height: 24px; border-radius: 6px; background: var(--sk-ink); }
  
@@ -5480,7 +5517,7 @@ index ddbbd44b33..20357ec0f6 100644
    #status {
      position: fixed;
      inset: 0;
-@@ -188,30 +193,74 @@
+@@ -194,30 +199,74 @@
    #status[data-kind="error"] {
      padding-bottom: 24px;
      font-size: 13px;
@@ -5571,7 +5608,7 @@ index ddbbd44b33..20357ec0f6 100644
  
    @media (max-width: 767px) {
      #shell-skeleton { padding: 0; }
-@@ -236,11 +285,127 @@
+@@ -242,11 +291,127 @@
        padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
      }
      :root[data-mobile-titlebar="bottom"] .sk-body { padding-top: env(safe-area-inset-top); }
@@ -5701,7 +5738,7 @@ index ddbbd44b33..20357ec0f6 100644
  <div id="shell-skeleton" aria-hidden="true">
    <aside class="sk-side">
      <div class="sk-side-top">
-@@ -265,6 +430,92 @@
+@@ -271,6 +436,92 @@
      </div>
    </main>
  </div>
@@ -5798,7 +5835,7 @@ index ddbbd44b33..20357ec0f6 100644
 +</html>
 diff --git a/apps/web/pwa/check.js b/apps/web/pwa/check.js
 new file mode 100644
-index 0000000000..ead2f830cf
+index 00000000..ead2f830
 --- /dev/null
 +++ b/apps/web/pwa/check.js
 @@ -0,0 +1,325 @@
@@ -6128,7 +6165,7 @@ index 0000000000..ead2f830cf
 +  return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 +}
 diff --git a/apps/web/sw.js b/apps/web/sw.js
-index ca525f2b13..4a64739f45 100644
+index ca525f2b..4a64739f 100644
 --- a/apps/web/sw.js
 +++ b/apps/web/sw.js
 @@ -15,7 +15,7 @@ const DIGESTS = __DIGESTS__;

@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/shell/view/sidebar/sections/mod.rs b/apps/desktop/src/shell/view/sidebar/sections/mod.rs
-index 51cf960..a56545b 100644
+index 51cf9605..a56545b9 100644
 --- a/apps/desktop/src/shell/view/sidebar/sections/mod.rs
 +++ b/apps/desktop/src/shell/view/sidebar/sections/mod.rs
 @@ -129,10 +129,10 @@ pub(crate) fn list(s: &App, p: &Pal, lead: Option<El>) -> El {
@@ -16,7 +16,7 @@ index 51cf960..a56545b 100644
              return true;
          }
 diff --git a/apps/desktop/src/surfaces/files/html_preview.rs b/apps/desktop/src/surfaces/files/html_preview.rs
-index 2849299..91de8e9 100644
+index 28492998..91de8e9d 100644
 --- a/apps/desktop/src/surfaces/files/html_preview.rs
 +++ b/apps/desktop/src/surfaces/files/html_preview.rs
 @@ -11,15 +11,15 @@ use std::collections::HashMap;
@@ -242,7 +242,7 @@ index 2849299..91de8e9 100644
      s.composer.focused = false;
      s.kernel.slots.get_mut(&crate::panels::SIDE).focus.focus();
 diff --git a/apps/desktop/src/workspace/lifecycle/launch/saved/list.rs b/apps/desktop/src/workspace/lifecycle/launch/saved/list.rs
-index 3f1d7c0..253b8e3 100644
+index 3f1d7c0a..253b8e30 100644
 --- a/apps/desktop/src/workspace/lifecycle/launch/saved/list.rs
 +++ b/apps/desktop/src/workspace/lifecycle/launch/saved/list.rs
 @@ -52,7 +52,7 @@ static PREWARMED_LIST: Mutex<Option<PrewarmedSavedList>> = Mutex::new(None);
@@ -267,7 +267,7 @@ index 3f1d7c0..253b8e3 100644
  }
  
 diff --git a/apps/desktop/src/workspace/lifecycle/rune_mcp/split.rs b/apps/desktop/src/workspace/lifecycle/rune_mcp/split.rs
-index ce6d816..27d8a8c 100644
+index ce6d8166..27d8a8c8 100644
 --- a/apps/desktop/src/workspace/lifecycle/rune_mcp/split.rs
 +++ b/apps/desktop/src/workspace/lifecycle/rune_mcp/split.rs
 @@ -213,7 +213,7 @@ impl RuneMcpHost for App {
