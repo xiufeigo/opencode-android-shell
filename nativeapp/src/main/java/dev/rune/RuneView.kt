@@ -3727,6 +3727,12 @@ open class RuneView @JvmOverloads constructor(
         suggestionCounts: IntArray,
         flatSuggestions: Array<String>,
     )
+    private external fun nativePaymentResult(id: Long, status: Int, data: String?)
+
+    @Suppress("unused")
+    private fun startPayment(id: Long, type: Int, data: String, extra: String) {
+        nativePaymentResult(id, 1, null)
+    }
 
     /** Isolated API 33+ helper so ART on API 26–32 never verifies `Choreographer.VsyncCallback`. */
     private object Api33Choreographer {
