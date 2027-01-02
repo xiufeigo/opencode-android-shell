@@ -122,6 +122,8 @@ open class RuneView @JvmOverloads constructor(
     private var colorSchemeApplied = false
     private var currentPointerIconType: Int = POINTER_ICON_ARROW
     private var mousePrimaryPressed = false
+    private var pointerCaptureRequested = false
+    private var pointerCaptured = false
     private var votedRefreshHz: Float = 0f
     private var imeEnabled = false
     private var imeInputType: Int = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
@@ -134,6 +136,11 @@ open class RuneView @JvmOverloads constructor(
     private val autofillFieldBounds = Rect()
     private val autofillManager: Any? = if (Build.VERSION.SDK_INT >= 26) {
         context.getSystemService(AutofillManager::class.java)
+    } else {
+        null
+    }
+    private val imeDismissController: Any? = if (Build.VERSION.SDK_INT >= 30) {
+        RuneImeDismissController(this) { hideSoftInputNow() }
     } else {
         null
     }
@@ -880,6 +887,9 @@ open class RuneView @JvmOverloads constructor(
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
             ?: return
         if (enabled) {
+            if (Build.VERSION.SDK_INT >= 30) {
+                (imeDismissController as? RuneImeDismissController)?.cancel()
+            }
             if (!hasFocus()) {
                 requestFocus()
             }
@@ -890,13 +900,44 @@ open class RuneView @JvmOverloads constructor(
                 post(showSoftInputRunnable)
             }
         } else if (wasEnabled) {
-            windowToken?.let { token ->
-                imm.hideSoftInputFromWindow(token, 0)
+            val settlingToHidden = Build.VERSION.SDK_INT >= 30 &&
+                (imeDismissController as? RuneImeDismissController)?.isSettlingToHidden() == true
+            if (!settlingToHidden) {
+                windowToken?.let { token ->
+                    imm.hideSoftInputFromWindow(token, 0)
+                }
             }
             if (restart) {
                 imm.restartInput(this)
             }
         }
+    }
+
+    private fun hideSoftInputNow() {
+        if (detached) return
+        removeCallbacks(showSoftInputRunnable)
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        windowToken?.let { token ->
+            imm?.hideSoftInputFromWindow(token, 0)
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            windowInsetsController?.hide(WindowInsets.Type.ime())
+        }
+    }
+
+    /**
+     * Called by Rust (UI thread) to drive interactive software-keyboard dismissal on API 30+
+     * (`phase` 0 = update bottom px, 1 = finish dismiss ms, 2 = finish restore ms, 3 = cancel)
+     * or trigger an immediate hide on any API level (`phase` 4 = dismiss now).
+     */
+    fun controlImeDismiss(phase: Int, value: Int) {
+        if (detached) return
+        if (phase == 4) {
+            hideSoftInputNow()
+            return
+        }
+        if (Build.VERSION.SDK_INT < 30) return
+        (imeDismissController as? RuneImeDismissController)?.dispatch(phase, value)
     }
 
     /**
@@ -1676,6 +1717,9 @@ open class RuneView @JvmOverloads constructor(
     }
 
     private fun cancelActiveImeAnimations() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            (imeDismissController as? RuneImeDismissController)?.cancel()
+        }
         val hadPrepared = imeAnimationPrepared
         clearPreparedImeAnimation()
         val count = activeImeAnimations.size
@@ -2009,6 +2053,168 @@ open class RuneView @JvmOverloads constructor(
         }
     }
 
+    override fun onPointerCaptureChange(hasCapture: Boolean) {
+        if (Build.VERSION.SDK_INT >= 26) {
+            super.onPointerCaptureChange(hasCapture)
+        }
+        pointerCaptureRequested = false
+        pointerCaptured = hasCapture
+        if (!detached) {
+            nativePointerCaptureChanged(hasCapture)
+        }
+    }
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (!hasWindowFocus && !detached && Build.VERSION.SDK_INT >= 26) {
+            if (pointerCaptureRequested || pointerCaptured) {
+                releasePointerCaptureIfNeeded()
+                nativePointerCaptureChanged(false)
+            }
+        }
+    }
+
+    override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
+        super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
+        if (!gainFocus && !detached && Build.VERSION.SDK_INT >= 26 && pointerCaptureRequested && !pointerCaptured) {
+            pointerCaptureRequested = false
+            nativePointerCaptureChanged(false)
+        }
+    }
+
+    private fun releasePointerCaptureIfNeeded() {
+        pointerCaptureRequested = false
+        pointerCaptured = false
+        if (Build.VERSION.SDK_INT >= 26 && hasPointerCapture()) {
+            releasePointerCapture()
+        }
+    }
+
+    private fun emitCapturedRelativeMotion(event: MotionEvent, isMouseRelative: Boolean) {
+        var dx = 0f
+        var dy = 0f
+        val history = event.historySize
+        if (isMouseRelative) {
+            for (h in 0 until history) {
+                val hx = event.getHistoricalX(0, h)
+                val hy = event.getHistoricalY(0, h)
+                if (hx.isFinite() && hy.isFinite()) {
+                    dx += hx
+                    dy += hy
+                }
+            }
+            val cx = event.getX(0)
+            val cy = event.getY(0)
+            if (cx.isFinite() && cy.isFinite()) {
+                dx += cx
+                dy += cy
+            }
+        } else {
+            for (h in 0 until history) {
+                val hx = event.getHistoricalAxisValue(MotionEvent.AXIS_RELATIVE_X, 0, h)
+                val hy = event.getHistoricalAxisValue(MotionEvent.AXIS_RELATIVE_Y, 0, h)
+                if (hx.isFinite() && hy.isFinite()) {
+                    dx += hx
+                    dy += hy
+                }
+            }
+            val cx = event.getAxisValue(MotionEvent.AXIS_RELATIVE_X, 0)
+            val cy = event.getAxisValue(MotionEvent.AXIS_RELATIVE_Y, 0)
+            if (cx.isFinite() && cy.isFinite()) {
+                dx += cx
+                dy += cy
+            }
+        }
+        if (dx != 0f || dy != 0f) {
+            nativePointerMotion(dx, dy)
+        }
+    }
+
+    override fun onCapturedPointerEvent(event: MotionEvent): Boolean {
+        if (Build.VERSION.SDK_INT < 26) return false
+        if (detached) return super.onCapturedPointerEvent(event)
+        if (event.pointerCount <= 0) return super.onCapturedPointerEvent(event)
+        val isMouseRelative = event.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE)
+        val isTouchpad = !isMouseRelative && event.isFromSource(InputDevice.SOURCE_TOUCHPAD)
+        if (!isMouseRelative && !isTouchpad) {
+            return super.onCapturedPointerEvent(event)
+        }
+        return when (val action = event.actionMasked) {
+            MotionEvent.ACTION_MOVE,
+            MotionEvent.ACTION_HOVER_MOVE -> {
+                emitCapturedRelativeMotion(event, isMouseRelative)
+                true
+            }
+            MotionEvent.ACTION_SCROLL -> {
+                val hScroll = event.getAxisValue(MotionEvent.AXIS_HSCROLL)
+                val vScroll = event.getAxisValue(MotionEvent.AXIS_VSCROLL)
+                if (hScroll != 0f || vScroll != 0f) {
+                    val vc = ViewConfiguration.get(context)
+                    nativeScroll(
+                        0f,
+                        0f,
+                        hScroll,
+                        vScroll,
+                        vc.scaledHorizontalScrollFactor,
+                        vc.scaledVerticalScrollFactor,
+                        event.metaState,
+                    )
+                }
+                true
+            }
+            MotionEvent.ACTION_BUTTON_PRESS,
+            MotionEvent.ACTION_BUTTON_RELEASE -> {
+                val button = event.actionButton
+                if (button != 0) {
+                    val pressed = action == MotionEvent.ACTION_BUTTON_PRESS
+                    nativeMouseButton(pressed, event.getPointerId(0), button, 0f, 0f)
+                }
+                true
+            }
+            MotionEvent.ACTION_DOWN,
+            MotionEvent.ACTION_UP -> {
+                nativeTouch(
+                    action,
+                    event.flags,
+                    event.getPointerId(0),
+                    MotionEvent.TOOL_TYPE_MOUSE,
+                    event.buttonState,
+                    0f,
+                    0f,
+                    -1f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    event.eventTime,
+                    -1L,
+                )
+                true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                mousePrimaryPressed = false
+                nativeTouch(
+                    MotionEvent.ACTION_CANCEL,
+                    event.flags,
+                    event.getPointerId(0),
+                    MotionEvent.TOOL_TYPE_MOUSE,
+                    0,
+                    0f,
+                    0f,
+                    -1f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    event.eventTime,
+                    -1L,
+                )
+                true
+            }
+            else -> super.onCapturedPointerEvent(event)
+        }
+    }
+
     private fun activeDisplay(): Display? {
         val viewDisplay = display
         if (viewDisplay != null) return viewDisplay
@@ -2151,6 +2357,7 @@ open class RuneView @JvmOverloads constructor(
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         surfaceAttached = false
         mousePrimaryPressed = false
+        releasePointerCaptureIfNeeded()
         votedRefreshHz = 0f
         selectionOverlay?.dismissAll()
         cancelFrame()
@@ -2436,6 +2643,34 @@ open class RuneView @JvmOverloads constructor(
     }
 
     /**
+     * Called by Rust (UI thread) to request or release Android API 26+ pointer capture for
+     * `El::pointer_lock`. Reports refusal immediately via [nativePointerCaptureChanged] when the
+     * API level is below 26 or the window/view cannot hold focus, because
+     * [View.requestPointerCapture] is otherwise a silent no-op.
+     */
+    fun setPointerCapture(capture: Boolean) {
+        if (detached) return
+        if (!capture) {
+            releasePointerCaptureIfNeeded()
+            return
+        }
+        if (Build.VERSION.SDK_INT < 26 || !hasWindowFocus() || (!hasFocus() && !requestFocus())) {
+            pointerCaptureRequested = false
+            pointerCaptured = false
+            nativePointerCaptureChanged(false)
+            return
+        }
+        if (hasPointerCapture()) {
+            pointerCaptureRequested = false
+            pointerCaptured = true
+            nativePointerCaptureChanged(true)
+            return
+        }
+        pointerCaptureRequested = true
+        requestPointerCapture()
+    }
+
+    /**
      * Called by Rust (via JNI) to open an `http:`, `https:`, `mailto:`, `tel:`, or `sms:` link
      * using `Intent.ACTION_DIAL` (`tel:`), `Intent.ACTION_SENDTO` (`sms:`), or
      * `Intent.ACTION_VIEW`. Returns `null` on success, or an error string when no app handles
@@ -2556,11 +2791,11 @@ open class RuneView @JvmOverloads constructor(
         if (detached || destroyed || intent == null) return false
         val flags = intent.flags
         if ((flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return false
-        val payload = readNotificationStringExtra(intent, EXTRA_NOTIFICATION_PAYLOAD)
-        val fallbackId = readNotificationStringExtra(intent, EXTRA_NOTIFICATION_ID)
+        val payload = readNotificationStringExtra(intent, RuneNotificationPayload.EXTRA_NOTIFICATION_PAYLOAD)
+        val fallbackId = readNotificationStringExtra(intent, RuneNotificationPayload.EXTRA_NOTIFICATION_ID)
         if (payload == null && fallbackId == null) return false
-        val action = readNotificationStringExtra(intent, EXTRA_NOTIFICATION_ACTION)
-        val nonce = readNotificationStringExtra(intent, EXTRA_NOTIFICATION_NONCE)
+        val action = readNotificationStringExtra(intent, RuneNotificationPayload.EXTRA_NOTIFICATION_ACTION)
+        val nonce = readNotificationStringExtra(intent, RuneNotificationPayload.EXTRA_NOTIFICATION_NONCE)
         removeNotificationExtras(intent)
         return nativeNotifyTap(payload, fallbackId, action, nonce, flags)
     }
@@ -2595,10 +2830,10 @@ open class RuneView @JvmOverloads constructor(
 
     private fun removeNotificationExtras(intent: Intent) {
         try {
-            intent.removeExtra(EXTRA_NOTIFICATION_PAYLOAD)
-            intent.removeExtra(EXTRA_NOTIFICATION_ID)
-            intent.removeExtra(EXTRA_NOTIFICATION_ACTION)
-            intent.removeExtra(EXTRA_NOTIFICATION_NONCE)
+            intent.removeExtra(RuneNotificationPayload.EXTRA_NOTIFICATION_PAYLOAD)
+            intent.removeExtra(RuneNotificationPayload.EXTRA_NOTIFICATION_ID)
+            intent.removeExtra(RuneNotificationPayload.EXTRA_NOTIFICATION_ACTION)
+            intent.removeExtra(RuneNotificationPayload.EXTRA_NOTIFICATION_NONCE)
         } catch (_: Throwable) {
             // Ignore malformed or unparcelable third-party extras bundles.
         }
@@ -3141,6 +3376,7 @@ open class RuneView @JvmOverloads constructor(
     fun onPause() {
         deviceSignals.onPause()
         mousePrimaryPressed = false
+        releasePointerCaptureIfNeeded()
         clearRefreshRateVote(holder.surface)
         selectionOverlay?.dismissAll()
         cancelFrame()
@@ -3431,6 +3667,7 @@ open class RuneView @JvmOverloads constructor(
         unregisterClockReceiver()
         unregisterComponentCallbacks()
         mousePrimaryPressed = false
+        releasePointerCaptureIfNeeded()
         imeEnabled = false
         imeAutofillHint = null
         imeAutofillOff = false
@@ -3455,6 +3692,7 @@ open class RuneView @JvmOverloads constructor(
         clearPreparedImeAnimation()
         activeImeAnimations.clear()
         if (Build.VERSION.SDK_INT >= 30) {
+            (imeDismissController as? RuneImeDismissController)?.cancel()
             setWindowInsetsAnimationCallback(null)
         }
         unregisterNetworkCallback()
@@ -3608,6 +3846,8 @@ open class RuneView @JvmOverloads constructor(
         xPx: Float,
         yPx: Float,
     )
+    private external fun nativePointerMotion(dxPx: Float, dyPx: Float)
+    private external fun nativePointerCaptureChanged(captured: Boolean)
     private external fun nativeTouchControls(touch: Boolean)
     private external fun nativeLongPressTimeout(timeoutMs: Int)
     private external fun nativeWake()
@@ -3850,10 +4090,6 @@ open class RuneView @JvmOverloads constructor(
 
         /** `Activity.requestPermissions` code matching `rune-notify`'s `REQUEST_CODE_POST_NOTIFICATIONS`. */
         const val REQUEST_CODE_POST_NOTIFICATIONS: Int = 0x5257
-        private const val EXTRA_NOTIFICATION_ID: String = "dev.rune.notify.NOTIFICATION_ID"
-        private const val EXTRA_NOTIFICATION_PAYLOAD: String = "dev.rune.notify.NOTIFICATION_PAYLOAD"
-        private const val EXTRA_NOTIFICATION_ACTION: String = "dev.rune.notify.NOTIFICATION_ACTION"
-        private const val EXTRA_NOTIFICATION_NONCE: String = "dev.rune.notify.NOTIFICATION_NONCE"
 
         @Volatile
         private var stagedNotificationLaunchRecreated: Boolean = false
